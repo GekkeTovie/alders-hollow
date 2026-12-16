@@ -1,0 +1,299 @@
+import type {
+  ActionLogRecord,
+  ArtifactKind,
+  ArtifactRecord,
+  BeliefRecord,
+  CausalLearningRecord,
+  CharacterCore,
+  CharacterSheetLine,
+  CompanionState,
+  Decision,
+  DecisionSource,
+  InterestRecord,
+  InterestStage,
+  LlmCallRecord,
+  MemoryKind,
+  MemoryRecord,
+  Needs,
+  NowResponse,
+  OfferingRecord,
+  OfferingStatus,
+  PersistedAgentState,
+  RealtimeEvent,
+  WaitingRoomStatus,
+  WaitingRoomTaskRecord,
+} from "@alders-hollow/shared";
+
+/* ------------------------------- Database ------------------------------- */
+
+export interface MemoryInput {
+  text: string;
+  kind: MemoryKind;
+  strength: number;
+  created_day: number;
+  created_at?: string;
+}
+
+export interface ActionLogInput {
+  world_day: number;
+  world_minute: number;
+  action_type: string;
+  target_location?: string | null;
+  payload_json?: string | null;
+  reason_why?: string | null;
+  speech?: string | null;
+  decision_source: DecisionSource;
+  model_name?: string | null;
+  prompt_tokens?: number | null;
+  completion_tokens?: number | null;
+  latency_ms?: number | null;
+  created_at?: string;
+}
+
+export interface LlmCallInput {
+  world_day: number;
+  tier: "small" | "big";
+  model_name: string;
+  prompt_tokens: number;
+  completion_tokens: number;
+  latency_ms: number;
+  ok: boolean;
+  outcome: string;
+  created_at?: string;
+}
+
+export interface ActionLogQuery {
+  limit?: number;
+  /** Alleen logs met world_day >= sinceDay. */
+  sinceDay?: number;
+  /** Alleen logs van exact deze world_day. */
+  day?: number;
+  /** Alleen logs met created_at >= sinceIso. */
+  sinceIso?: string;
+}
+
+/**
+ * Een facade voor alle opslag. `AppDatabase` in db/Database.ts implementeert deze interface.
+ * Alle lijstfuncties geven nieuwste eerst terug, tenzij anders vermeld.
+ */
+export interface WorldStore {
+  getAgentState(): PersistedAgentState | null;
+  saveAgentState(state: PersistedAgentState): void;
+
+  initLockedSheet(sheet: CharacterCore["character_sheet_locked"], nowIso?: string): void;
+  getSheetLines(opts?: { activeOnly?: boolean }): CharacterSheetLine[];
+  insertSheetLine(input: {
+    section: CharacterSheetLine["section"];
+    text: string;
+    locked?: boolean;
+    evidence_nights?: number;
+    last_confirmed_day?: number | null;
+    active?: boolean;
+    created_at?: string;
+  }): CharacterSheetLine;
+  updateSheetLine(
+    id: number,
+    patch: Partial<Pick<CharacterSheetLine, "evidence_nights" | "last_confirmed_day" | "active" | "text">>,
+  ): void;
+
+  getMemories(opts?: { includeArchived?: boolean; limit?: number }): MemoryRecord[];
+  countActiveMemories(): number;
+  countArchivedMemories(): number;
+  insertMemory(input: MemoryInput): MemoryRecord;
+  updateMemory(
+    id: number,
+    patch: Partial<Pick<MemoryRecord, "recalled" | "last_recalled_at" | "strength" | "archived" | "archived_at">>,
+  ): void;
+
+  getBeliefs(): BeliefRecord[];
+  upsertBelief(input: { text: string; confidence: number; evidenceDelta: number; updated_at?: string }): BeliefRecord;
+
+  getCausalLearnings(): CausalLearningRecord[];
+  upsertCausalLearning(input: {
+    action_type: string;
+    location_id: string;
+    effect_summary: string;
+    avg_mood_delta: number;
+    avg_energy_delta: number;
+    borne_out_count: number;
+    updated_at?: string;
+  }): CausalLearningRecord;
+
+  getInterests(): InterestRecord[];
+  upsertInterest(input: {
+    topic: string;
+    stage: InterestStage;
+    momentum: number;
+    last_touched_day: number;
+    history_json: string;
+  }): InterestRecord;
+  updateInterest(id: number, patch: Partial<Pick<InterestRecord, "stage" | "momentum" | "last_touched_day" | "history_json">>): void;
+
+  insertActionLog(input: ActionLogInput): ActionLogRecord;
+  listActionLogs(query?: ActionLogQuery): ActionLogRecord[];
+  countActionLogsToday(worldDay: number): number;
+  countDistinctWorldDays(): number;
+
+  createOffering(input: { visitor_name: string; message: string; attachment_url?: string | null }): OfferingRecord;
+  getOffering(id: number): OfferingRecord | null;
+  listOfferings(opts?: { status?: OfferingStatus; limit?: number }): OfferingRecord[];
+  updateOffering(id: number, patch: Partial<Pick<OfferingRecord, "status" | "agent_reply" | "reviewed_at">>): OfferingRecord;
+  countPendingOfferings(): number;
+  countOfferings(): number;
+
+  createWaitingRoomTask(input: {
+    offering_id: number | null;
+    requester_name: string;
+    task_summary: string;
+    status?: WaitingRoomStatus;
+  }): WaitingRoomTaskRecord;
+  listWaitingRoomTasks(limit?: number): WaitingRoomTaskRecord[];
+  updateWaitingRoomTask(id: number, patch: Partial<Pick<WaitingRoomTaskRecord, "status" | "task_summary">>): void;
+
+  insertArtifact(input: { kind: ArtifactKind; title: string; content: string; world_day: number; created_at?: string }): ArtifactRecord;
+  listArtifacts(opts?: { kind?: ArtifactKind; limit?: number }): ArtifactRecord[];
+  getArtifact(id: number): ArtifactRecord | null;
+  getLatestArtifact(kind: ArtifactKind): ArtifactRecord | null;
+  countArtifacts(): number;
+
+  insertLlmCall(input: LlmCallInput): void;
+  listLlmCallsSince(sinceIso: string): LlmCallRecord[];
+  countLlmCallsToday(worldDay: number): { calls: number; prompt: number; completion: number };
+  countDecisionSourcesSince(sinceIso: string): { source: string; count: number }[];
+
+  getKv(key: string): string | null;
+  setKv(key: string, value: string): void;
+
+  getCompanionState(): CompanionState | null;
+  saveCompanionState(state: CompanionState): void;
+
+  close(): void;
+}
+
+/* ------------------------------ Engine / Brain ------------------------------ */
+
+export type TriggerReason = "startup" | "action_complete" | "offering" | "companion_flipped" | "idle";
+
+export interface AvailableAction {
+  action: string;
+  label: string;
+  target: string | null;
+  duration_sec?: number;
+  requires?: string;
+  kind: "walk" | "location" | "global" | "special";
+}
+
+export interface DecisionContext {
+  trigger: TriggerReason;
+  world_day: number;
+  world_minute: number;
+  clock: string;
+  sleeping: boolean;
+  weather: string;
+  location: string;
+  nearby: string[];
+  needs: Needs;
+  mood: number;
+  energy: number;
+  feeling_words: string;
+  companion: CompanionState;
+  recent_moves: { action_type: string; target_location: string | null; why: string | null; world_day: number; world_minute: number }[];
+  top_memories: { text: string; kind: MemoryKind; strength: number }[];
+  causal_hints: { action_type: string; location_id: string; effect_summary: string; avg_mood_delta: number; avg_energy_delta: number; borne_out_count: number }[];
+  active_requests: { id: number; visitor_name: string; message: string }[];
+  available_actions: AvailableAction[];
+  current_compass: string | null;
+  current_beliefs: { text: string; confidence: number }[];
+}
+
+export interface DecisionMeta {
+  source: DecisionSource;
+  model_name?: string | null;
+  prompt_tokens?: number | null;
+  completion_tokens?: number | null;
+  latency_ms?: number | null;
+  trigger?: TriggerReason;
+  /** Voor tests/diagnose: korte toelichting bij fallback. */
+  note?: string;
+}
+
+export interface ApplyDecisionResult {
+  accepted: number;
+  rejected: { action: string; reason: string }[];
+}
+
+export interface EngineCallbacks {
+  onDecisionNeeded(trigger: TriggerReason): void;
+  onSleepBegan(worldDay: number): void;
+  onEvent(event: RealtimeEvent): void;
+}
+
+export interface EnginePort {
+  getDecisionContext(trigger: TriggerReason): DecisionContext;
+  applyDecision(decision: Decision, meta: DecisionMeta): ApplyDecisionResult;
+  applyFallback(trigger: TriggerReason, meta?: Partial<DecisionMeta> & { error?: string }): ApplyDecisionResult;
+}
+
+export interface WorldEnginePort extends EnginePort {
+  setCallbacks(callbacks: Partial<EngineCallbacks>): void;
+  start(): void;
+  stop(): void;
+  /** Een deterministische simulatietick (1 seconde echte tijd, tenzij tickMs anders is). */
+  tick(): void;
+  /** Versnelde testloop: `seconds` ticks achter elkaar, zonder echte timers. */
+  advance(seconds: number, options?: { persistEvery?: number }): void;
+  getNow(nowIso?: string): NowResponse;
+  isSleeping(): boolean;
+  getWorldDay(): number;
+  getTicks(): number;
+}
+
+/* --------------------------------- LLM --------------------------------- */
+
+export interface ChatMessage {
+  role: "system" | "user" | "assistant";
+  content: string;
+}
+
+export interface ChatRequest {
+  tier: "small" | "big";
+  messages: ChatMessage[];
+  maxTokens?: number;
+  temperature?: number;
+  signal?: AbortSignal;
+}
+
+export interface ChatResult {
+  content: string;
+  model: string;
+  promptTokens: number;
+  completionTokens: number;
+  latencyMs: number;
+}
+
+export interface LlmRuntimeStatus {
+  enabled: boolean;
+  endpoint_host: string;
+  small_model: string;
+  big_model: string;
+  timeout_ms: number;
+  circuit_open: boolean;
+  last_latency_ms: number | null;
+  last_success_at: string | null;
+}
+
+export interface LlmClientPort {
+  chat(request: ChatRequest): Promise<ChatResult>;
+  getStatus(): LlmRuntimeStatus;
+}
+
+/* ------------------------------ Decision worker ------------------------------ */
+
+export interface DecisionWorkerPort {
+  start(): void;
+  stop(): void;
+  /** Non-blocking; hoge prioriteit voor offering en companion_flipped. */
+  requestDecision(trigger: TriggerReason): void;
+  /** Non-blocking; een keer per slaapcyclus aanroepen. */
+  requestConsolidation(worldDay: number): void;
+}

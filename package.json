@@ -1,0 +1,21 @@
+{
+  "name": "alders-hollow",
+  "version": "1.0.0",
+  "private": true,
+  "packageManager": "pnpm@10.34.10",
+  "engines": {
+    "node": ">=22"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": ["better-sqlite3", "esbuild"]
+  },
+  "scripts": {
+    "build": "pnpm -r build",
+    "test": "pnpm -r test",
+    "typecheck": "pnpm -r typecheck",
+    "dev": "pnpm -r --parallel dev",
+    "start": "pnpm --filter @alders-hollow/server start",
+    "simulate:10d": "pnpm --filter @alders-hollow/server simulate:10d",
+    "pi:health": "pnpm --filter @alders-hollow/server pi:health"
+  }
+}

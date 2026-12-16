@@ -1,0 +1,231 @@
+import { z } from "zod";
+import type {
+  ArtifactRecord,
+  BeliefRecord,
+  CausalLearningRecord,
+  CompanionState,
+  InterestRecord,
+  MemoryRecord,
+  Needs,
+  OfferingRecord,
+  WaitingRoomTaskRecord,
+} from "./types.js";
+
+const countWords = (value: string): number => value.trim().split(/\s+/).filter(Boolean).length;
+
+const wordLimited = (maxWords: number, maxChars: number) =>
+  z
+    .string()
+    .trim()
+    .min(1)
+    .max(maxChars)
+    .refine((s) => countWords(s) <= maxWords, { message: `gebruik maximaal ${maxWords} woorden` });
+
+/** Strikt LLM-beslissingscontract (Observe -> Synthesize -> Decide -> Act). */
+export const DecisionMoveSchema = z
+  .object({
+    action: z.string().trim().min(1).max(60),
+    target: z.string().trim().min(1).max(60).nullable().optional().default(null),
+    params: z.record(z.unknown()).optional().default({}),
+    why: z.string().trim().min(1).max(240),
+    speech: z.string().trim().max(300).nullable().optional().default(null),
+  })
+  .strict();
+
+export const DecisionSchema = z
+  .object({
+    feeling_words: wordLimited(12, 160),
+    thought: wordLimited(25, 300),
+    moves: z.array(DecisionMoveSchema).min(1).max(3),
+  })
+  .strict();
+
+export type DecisionMove = z.infer<typeof DecisionMoveSchema>;
+export type Decision = z.infer<typeof DecisionSchema>;
+
+/** Slaapconsolidatie-contract. */
+export const SleepMemorySchema = z
+  .object({
+    text: z.string().trim().min(3).max(240),
+    kind: z.enum(["episodic", "social", "creation", "discovery"]),
+    strength: z.number().min(0).max(1),
+  })
+  .strict();
+
+export const BeliefUpdateSchema = z
+  .object({
+    text: z.string().trim().min(3).max(220),
+    confidence: z.number().min(0).max(1),
+    evidence_delta: z.number().int().min(0).max(10).optional().default(1),
+  })
+  .strict();
+
+export const SheetProposalSchema = z
+  .object({
+    text: z.string().trim().min(5).max(180),
+    evidence_cycles: z.number().int().min(6).max(60),
+  })
+  .strict();
+
+export const SleepConsolidationSchema = z
+  .object({
+    diary_entry: z.string().trim().min(20).max(2500),
+    new_memories: z.array(SleepMemorySchema).min(0).max(3),
+    belief_updates: z.array(BeliefUpdateSchema).min(0).max(4),
+    sheet_proposal: SheetProposalSchema.nullable().optional().default(null),
+    compass_update: z.string().trim().min(8).max(400),
+  })
+  .strict();
+
+export type SleepConsolidation = z.infer<typeof SleepConsolidationSchema>;
+
+/** Shrine-inzending. */
+export const OfferingInputSchema = z
+  .object({
+    visitor_name: z
+      .string()
+      .trim()
+      .min(1)
+      .max(40)
+      .regex(/^[\p{L}\p{N} ._'’-]+$/u, "gebruik alleen letters, cijfers en eenvoudige leestekens"),
+    message: z.string().trim().min(2).max(500),
+    attachment_url: z
+      .string()
+      .trim()
+      .url()
+      .max(500)
+      .refine((u) => /^https?:\/\//i.test(u), "alleen http(s)-links")
+      .nullable()
+      .optional(),
+  })
+  .strict();
+
+export type OfferingInput = z.infer<typeof OfferingInputSchema>;
+
+/** API-responsvormen (camelCase voor de browser). */
+export interface ApiEnvelope {
+  v: 1;
+  at: string;
+}
+
+export interface NowResponse extends ApiEnvelope {
+  doing: {
+    action: string | null;
+    label: string;
+    location: string;
+    started_at: string | null;
+    ends_at: string | null;
+    progress: number | null;
+  };
+  thought: string;
+  speech: string | null;
+  feeling: { mood: number; energy: number; words: string };
+  needs: Needs;
+  world: {
+    day: number;
+    minute: number;
+    clock: string;
+    phase: "active" | "sleep";
+    weather: string;
+    sleeping: boolean;
+    time_scale: number;
+  };
+  position: { x: number; y: number; z: number; location: string };
+  companion: CompanionState;
+  active_offering_count: number;
+}
+
+export interface FeedItem {
+  id: number;
+  action_type: string;
+  text: string;
+  target_location: string | null;
+  why: string | null;
+  speech: string | null;
+  source: string;
+  world_day: number;
+  world_minute: number;
+  created_at: string;
+  payload: Record<string, unknown> | null;
+}
+
+export interface FeedResponse extends ApiEnvelope {
+  items: FeedItem[];
+  count: number;
+}
+
+export interface WaitingRoomTaskDto extends WaitingRoomTaskRecord {
+  offering_message?: string | null;
+}
+
+export interface MindResponse extends ApiEnvelope {
+  thought: string;
+  speech: string | null;
+  feeling_words: string;
+  compass: { day: number; text: string; updated_at: string } | null;
+  beliefs: BeliefRecord[];
+  waiting_room: WaitingRoomTaskDto[];
+  interests: InterestRecord[];
+  causal_learnings: CausalLearningRecord[];
+  recent_offerings: OfferingRecord[];
+  self_added: { id: number; text: string; evidence_nights: number; last_confirmed_day: number | null }[];
+}
+
+export interface MemoriesResponse extends ApiEnvelope {
+  beliefs: BeliefRecord[];
+  long: MemoryRecord[];
+  archived_count: number;
+}
+
+export interface WhoResponse extends ApiEnvelope {
+  name: string;
+  species: string;
+  core: string[];
+  sheet_locked: { id: number; section: string; text: string }[];
+  sheet_self_added: { id: number; text: string; evidence_nights: number; last_confirmed_day: number | null; created_at: string }[];
+}
+
+export interface FactsResponse extends ApiEnvelope {
+  model_calls_today: number;
+  tokens_today: { prompt: number; completion: number; total: number };
+  decision_sources_24h: { source: string; count: number }[];
+  zero_llm_share_24h: number;
+  lived_days: number;
+  actions_today: number;
+  llm: {
+    enabled: boolean;
+    endpoint_host: string;
+    small_model: string;
+    big_model: string;
+    timeout_ms: number;
+    circuit_open: boolean;
+    last_latency_ms: number | null;
+    last_success_at: string | null;
+    fallbacks_today: number;
+  };
+  world: {
+    ticks: number;
+    uptime_seconds: number;
+    memories_active: number;
+    artifacts_total: number;
+    offerings_total: number;
+  };
+}
+
+export interface ArtifactsResponse extends ApiEnvelope {
+  items: ArtifactRecord[];
+  count: number;
+}
+
+export interface OfferingsResponse extends ApiEnvelope {
+  items: OfferingRecord[];
+  count: number;
+}
+
+export interface CreateOfferingResponse extends ApiEnvelope {
+  offering: OfferingRecord;
+  queued: boolean;
+}
+
+/** WebSocket-berichten. */
+export type ClientWsMessage = { type: "ping" } | { type: "subscribe" };

@@ -1,0 +1,147 @@
+import fs from "node:fs";
+import path from "node:path";
+import dotenv from "dotenv";
+import type { CharacterCore, TownLayout } from "@alders-hollow/shared";
+
+export interface LlmEndpointConfig {
+  baseUrl: string;
+  model: string;
+  apiKey: string;
+  timeoutMs: number;
+}
+
+export interface AppConfig {
+  rootDir: string;
+  port: number;
+  host: string;
+  logLevel: string;
+  webOrigin: string;
+  dataDir: string;
+  dbPath: string;
+  tickMs: number;
+  backupDir: string;
+  backupRetentionDays: number;
+  llm: {
+    enabled: boolean;
+    small: LlmEndpointConfig;
+    big: LlmEndpointConfig;
+    maxTokens: number;
+    temperature: number;
+    minDecisionIntervalMs: number;
+    failureThreshold: number;
+    circuitCooldownMs: number;
+  };
+  character: CharacterCore;
+  town: TownLayout;
+}
+
+/** Zoek de monorepo-root vanaf de huidige werkmap of een expliciete startmap. */
+export function findProjectRoot(startDir: string = process.cwd()): string {
+  let dir = path.resolve(startDir);
+  for (let i = 0; i < 8; i += 1) {
+    if (fs.existsSync(path.join(dir, "pnpm-workspace.yaml"))) return dir;
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  if (fs.existsSync(path.join(startDir, "apps", "server", "config", "town-layout.json"))) {
+    return path.resolve(startDir);
+  }
+  return path.resolve(startDir);
+}
+
+/** Laad .env uit de root (en apps/server/.env als die bestaat), zonder bestaande env te overschrijven. */
+export function loadEnv(rootDir: string, env: NodeJS.ProcessEnv = process.env): void {
+  dotenv.config({ path: path.join(rootDir, ".env"), override: false, processEnv: env });
+  const serverEnv = path.join(rootDir, "apps", "server", ".env");
+  if (fs.existsSync(serverEnv)) {
+    dotenv.config({ path: serverEnv, override: false, processEnv: env });
+  }
+}
+
+function num(value: string | undefined, fallback: number): number {
+  if (value === undefined || value.trim() === "") return fallback;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+function bool(value: string | undefined, fallback: boolean): boolean {
+  if (value === undefined || value.trim() === "") return fallback;
+  return !["0", "false", "no", "off"].includes(value.trim().toLowerCase());
+}
+
+function resolveFrom(rootDir: string, value: string): string {
+  return path.isAbsolute(value) ? value : path.resolve(rootDir, value);
+}
+
+function readJson<T>(filePath: string): T {
+  return JSON.parse(fs.readFileSync(filePath, "utf8")) as T;
+}
+
+/**
+ * Laad de leidende JSON-configs en alle env-instellingen.
+ * `env` kan in tests worden overschreven zonder het echte proces-env te wijzigen.
+ */
+export function loadConfig(options: { env?: NodeJS.ProcessEnv; rootDir?: string; doNotLoadEnvFile?: boolean } = {}): AppConfig {
+  const rootDir = options.rootDir ?? findProjectRoot();
+  const env: NodeJS.ProcessEnv = { ...process.env, ...(options.env ?? {}) };
+  if (!options.doNotLoadEnvFile) loadEnv(rootDir, env);
+
+  const configDir = path.join(rootDir, "apps", "server", "config");
+  const character = readJson<CharacterCore>(path.join(configDir, "character-core.json"));
+  const town = readJson<TownLayout>(path.join(configDir, "town-layout.json"));
+
+  const dataDir = resolveFrom(rootDir, env.DATA_DIR || "./data");
+  const dbPath = resolveFrom(rootDir, env.DB_PATH || path.join(dataDir, "alders-hollow.db"));
+  const backupDir = resolveFrom(rootDir, env.BACKUP_DIR || "./backups");
+
+  const smallBase = (env.LLM_SMALL_BASE_URL || "http://aipi:11434/v1").replace(/\/+$/, "");
+  const smallModel = env.LLM_SMALL_MODEL || "qwen2.5:7b-instruct";
+  const bigBase = (env.LLM_BIG_BASE_URL || smallBase).replace(/\/+$/, "");
+  const bigModel = env.LLM_BIG_MODEL || smallModel;
+
+  return {
+    rootDir,
+    port: num(env.PORT, 8787),
+    host: env.HOST || "127.0.0.1",
+    logLevel: env.LOG_LEVEL || "info",
+    webOrigin: env.WEB_ORIGIN || "http://localhost:3000",
+    dataDir,
+    dbPath,
+    tickMs: Math.max(100, num(env.TICK_MS, 1000)),
+    backupDir,
+    backupRetentionDays: num(env.BACKUP_RETENTION_DAYS, 14),
+    llm: {
+      enabled: bool(env.LLM_ENABLED, true),
+      small: {
+        baseUrl: smallBase,
+        model: smallModel,
+        apiKey: env.LLM_SMALL_API_KEY || "",
+        timeoutMs: num(env.LLM_SMALL_TIMEOUT_MS, 35000),
+      },
+      big: {
+        baseUrl: bigBase,
+        model: bigModel,
+        apiKey: env.LLM_BIG_API_KEY || env.LLM_SMALL_API_KEY || "",
+        timeoutMs: num(env.LLM_BIG_TIMEOUT_MS, 90000),
+      },
+      maxTokens: num(env.LLM_MAX_TOKENS, 300),
+      temperature: num(env.LLM_TEMPERATURE, 0.7),
+      minDecisionIntervalMs: num(env.MIN_DECISION_INTERVAL_MS, 35000),
+      failureThreshold: Math.max(1, num(env.LLM_FAILURE_THRESHOLD, 3)),
+      circuitCooldownMs: num(env.LLM_CIRCUIT_COOLDOWN_MS, 300000),
+    },
+    character,
+    town,
+  };
+}
+
+/** Veilige host-weergave van een endpoint (zonder sleutels of query). */
+export function endpointHost(baseUrl: string): string {
+  try {
+    const u = new URL(baseUrl);
+    return u.host;
+  } catch {
+    return "ongeldig-endpoint";
+  }
+}
