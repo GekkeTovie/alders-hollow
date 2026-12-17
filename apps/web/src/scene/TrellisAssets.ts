@@ -30,6 +30,36 @@ export interface TrellisLoadResult {
 
 const TRELLIS_BASE = "/assets/trellis/";
 
+/** Veilige GLB-URL voor een TRELLIS-asset-id uit het manifest (bijv. "music_stand"). */
+export function trellisAssetUrl(asset: string): string | null {
+  if (!/^[a-z0-9_]+$/.test(asset)) return null;
+  return `${TRELLIS_BASE}${asset}.glb`;
+}
+
+/** Laadt één TRELLIS-GLB voor een decorplek; geeft null bij een fout of buiten de browser. */
+export async function loadTrellisModel(asset: string): Promise<THREE.Object3D | null> {
+  const url = trellisAssetUrl(asset);
+  if (!url || typeof window === "undefined") return null;
+  try {
+    const mod = (await import("three/examples/jsm/loaders/GLTFLoader.js")) as unknown as {
+      GLTFLoader?: new () => { loadAsync(url: string): Promise<{ scene: THREE.Object3D }> };
+    };
+    if (!mod.GLTFLoader) return null;
+    const gltf = await new mod.GLTFLoader().loadAsync(url);
+    const model = gltf.scene;
+    model.traverse((child) => {
+      const mesh = child as THREE.Mesh;
+      if (mesh.isMesh) {
+        mesh.castShadow = false;
+        mesh.receiveShadow = true;
+      }
+    });
+    return model;
+  } catch {
+    return null;
+  }
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }

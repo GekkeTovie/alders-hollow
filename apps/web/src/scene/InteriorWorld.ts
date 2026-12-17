@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { canonicalizeRoomId, type InteriorPropDef, type InteriorRoomDef } from "@alders-hollow/shared";
 import { createV21Material, SCENE_PALETTE } from "./V21Palette";
+import { loadTrellisModel } from "./TrellisAssets";
 
 /**
  * Procedurele kamers en props voor de vijf interieurs.
@@ -408,6 +409,21 @@ export function createInteriorRoom(room: InteriorRoomDef): InteriorRig {
         }
       })();
     }
+  }
+
+  // Decoratieve TRELLIS-props (zonder interactie) op hun vaste plek in de kamer.
+  for (const decor of room.decor ?? []) {
+    const holder = new THREE.Group();
+    holder.name = `decor:${decor.id}`;
+    holder.position.set(decor.position[0], decor.position[1], decor.position[2]);
+    holder.rotation.y = decor.rotation_y ?? 0;
+    if (decor.scale !== undefined) holder.scale.setScalar(decor.scale);
+    holder.userData.decorId = decor.id;
+    holder.userData.asset = decor.asset;
+    group.add(holder);
+    void loadTrellisModel(decor.asset).then((model) => {
+      if (model) holder.add(model);
+    });
   }
 
   const dispose = (): void => {

@@ -382,5 +382,17 @@
         }
       ]
     }
+  ],
+  "decor": [
+    {
+      "id": "paper_roll_archive",
+      "asset": "paper_roll",
+      "position": [
+        0.4,
+        0,
+        2.2
+      ],
+      "rotation_y": 0.7
+    }
   ]
 }

@@ -164,6 +164,27 @@ export interface LanternSpot {
   height?: number;
 }
 
+export interface DecorColliderDef {
+  type: "box" | "cylinder";
+  width?: number;
+  depth?: number;
+  radius?: number;
+  height?: number;
+  padding?: number;
+}
+
+/** Decoratieve TRELLIS-prop (asset-id uit assets/trellis/manifest.json) op de grond. */
+export interface DecorPlacementDef {
+  id: string;
+  asset: string;
+  /** Kamerlokaal (interieur) of offset ten opzichte van locatie.position (buiten). */
+  position: [number, number, number];
+  rotation_y?: number;
+  scale?: number;
+  /** Alleen voor meubels en obstakels; kleine props laten dit weg. */
+  collider?: DecorColliderDef;
+}
+
 export interface TownLocation {
   id: string;
   name_nl: string;
@@ -175,6 +196,7 @@ export interface TownLocation {
   lanterns: LanternSpot[];
   actions: ActionDef[];
   zone?: string;
+  decor?: DecorPlacementDef[];
 }
 
 export interface TownPalette {

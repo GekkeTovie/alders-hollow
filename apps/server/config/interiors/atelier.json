@@ -380,5 +380,43 @@
         }
       ]
     }
+  ],
+  "decor": [
+    {
+      "id": "lectern",
+      "asset": "lectern",
+      "position": [
+        -2.4,
+        0,
+        -3.4
+      ],
+      "rotation_y": 0.35,
+      "collider": {
+        "type": "box",
+        "width": 0.55,
+        "depth": 0.5,
+        "height": 1.25
+      }
+    },
+    {
+      "id": "brush_pot",
+      "asset": "brush_pot",
+      "position": [
+        -1.9,
+        0,
+        -2.55
+      ],
+      "rotation_y": 0.2
+    },
+    {
+      "id": "paper_roll",
+      "asset": "paper_roll",
+      "position": [
+        0.75,
+        0,
+        -2.8
+      ],
+      "rotation_y": -0.25
+    }
   ]
 }

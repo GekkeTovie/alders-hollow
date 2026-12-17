@@ -14,8 +14,10 @@ export { computeSky, PROP_OFFSET_Z } from "./WorldProps";
 export type { SkyState } from "./WorldProps";
 export {
   loadTrellisAssets,
+  loadTrellisModel,
   matchAssetLocation,
   parseTrellisManifest,
+  trellisAssetUrl,
 } from "./TrellisAssets";
 export type { TrellisAssetEntry, TrellisLoadResult } from "./TrellisAssets";
 export {

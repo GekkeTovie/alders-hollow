@@ -542,6 +542,41 @@ export function buildExteriorColliders(
     colliders.push(obstacle);
   }
 
+  // Decoratieve TRELLIS-props buiten: alleen meubels/obstakels met een collider blokkeren.
+  for (const loc of town.locations ?? []) {
+    for (const decor of loc.decor ?? []) {
+      if (!decor.collider) continue;
+      const id = `decor:${loc.id}:${decor.id}`;
+      const padding = decor.collider.padding ?? 0.05;
+      const x = loc.position.x + decor.position[0];
+      const z = loc.position.z + decor.position[2];
+      const scale = decor.scale ?? 1;
+      if (decor.collider.type === "cylinder") {
+        colliders.push({
+          id,
+          type: "circle",
+          x,
+          z,
+          radius: Math.max(0.08, (decor.collider.radius ?? 0.25) * scale + padding),
+          height: decor.collider.height ?? 1,
+          tag: "prop",
+        });
+      } else {
+        colliders.push({
+          id,
+          type: "box",
+          x,
+          z,
+          halfW: Math.max(0.05, ((decor.collider.width ?? 0.6) * scale) / 2 + padding),
+          halfD: Math.max(0.05, ((decor.collider.depth ?? 0.6) * scale) / 2 + padding),
+          rotation: decor.rotation_y ?? 0,
+          height: decor.collider.height ?? 1,
+          tag: "prop",
+        });
+      }
+    }
+  }
+
   for (const spot of collectLanternSpots(town)) {
     colliders.push({
       id: `lantern:${Math.round(spot.x * 10)}:${Math.round(spot.z * 10)}`,

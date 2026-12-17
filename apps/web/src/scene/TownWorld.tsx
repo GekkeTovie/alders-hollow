@@ -18,6 +18,7 @@ import {
 } from "./WorldProps";
 import { EXTRA_BUILDERS } from "./NewProps";
 import type { LocationBuilder } from "./WorldProps";
+import { loadTrellisModel } from "./TrellisAssets";
 
 export interface TownWorldRig {
   group: THREE.Group;
@@ -289,6 +290,22 @@ export function createTownWorld(town: TownLayout, levels = town.palette.dither_c
     hitbox.renderOrder = 999;
     group.add(hitbox);
     hitTargets.push(hitbox);
+
+    // Decoratieve TRELLIS-props rond de locatie (offsets t.o.v. loc.position).
+    for (const decor of loc.decor ?? []) {
+      const decorHolder = new THREE.Group();
+      decorHolder.name = `decor:${loc.id}:${decor.id}`;
+      decorHolder.position.set(loc.position.x + decor.position[0], decor.position[1] + 0.05, loc.position.z + decor.position[2]);
+      decorHolder.rotation.y = decor.rotation_y ?? 0;
+      if (decor.scale !== undefined) decorHolder.scale.setScalar(decor.scale);
+      decorHolder.userData.locationId = loc.id;
+      decorHolder.userData.decorId = decor.id;
+      decorHolder.userData.asset = decor.asset;
+      group.add(decorHolder);
+      void loadTrellisModel(decor.asset).then((model) => {
+        if (model) decorHolder.add(model);
+      });
+    }
   }
 
   /* ------------------------------- Lantaarns ------------------------------- */

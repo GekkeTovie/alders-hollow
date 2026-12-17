@@ -152,7 +152,32 @@
           ]
         }
       ],
-      "zone": "hearth_ring"
+      "zone": "hearth_ring",
+      "decor": [
+        {
+          "id": "wooden_signpost",
+          "asset": "wooden_signpost",
+          "position": [-6.1, 0, 0.7],
+          "rotation_y": 0.5,
+          "collider": {
+            "type": "cylinder",
+            "radius": 0.14,
+            "height": 2.2
+          }
+        },
+        {
+          "id": "clothesline",
+          "asset": "clothesline",
+          "position": [7.2, 0, -1.5],
+          "rotation_y": 0.25,
+          "collider": {
+            "type": "box",
+            "width": 3,
+            "depth": 0.3,
+            "height": 1.8
+          }
+        }
+      ]
     },
     {
       "id": "atelier",
@@ -487,7 +512,44 @@
           ]
         }
       ],
-      "zone": "hearth_ring"
+      "zone": "hearth_ring",
+      "decor": [
+        {
+          "id": "stone_side_table",
+          "asset": "stone_side_table",
+          "position": [-2.9, 0, 0.9],
+          "rotation_y": 0.3,
+          "collider": {
+            "type": "box",
+            "width": 0.6,
+            "depth": 0.6,
+            "height": 0.8
+          }
+        },
+        {
+          "id": "extra_candles",
+          "asset": "extra_candles",
+          "position": [-2.1, 0, 1.5],
+          "rotation_y": 0.2
+        },
+        {
+          "id": "offering_bowl",
+          "asset": "offering_bowl",
+          "position": [3.1, 0, -0.3],
+          "rotation_y": -0.2
+        },
+        {
+          "id": "lamp_post",
+          "asset": "lamp_post",
+          "position": [-9.8, 0, -2.6],
+          "rotation_y": 0.2,
+          "collider": {
+            "type": "cylinder",
+            "radius": 0.16,
+            "height": 3
+          }
+        }
+      ]
     },
     {
       "id": "payphone",
@@ -800,7 +862,15 @@
           ]
         }
       ],
-      "zone": "hearth_ring"
+      "zone": "hearth_ring",
+      "decor": [
+        {
+          "id": "reed_clump",
+          "asset": "reed_clump",
+          "position": [-10.3, 0, 10.1],
+          "rotation_y": 0.6
+        }
+      ]
     },
     {
       "id": "lookout",
@@ -899,7 +969,21 @@
           ]
         }
       ],
-      "zone": "hearth_ring"
+      "zone": "hearth_ring",
+      "decor": [
+        {
+          "id": "stone_bench",
+          "asset": "stone_bench",
+          "position": [-4.5, 0, -4],
+          "rotation_y": 3.1416,
+          "collider": {
+            "type": "box",
+            "width": 1.6,
+            "depth": 0.6,
+            "height": 0.8
+          }
+        }
+      ]
     },
     {
       "id": "night_market",
@@ -1014,7 +1098,31 @@
           ]
         }
       ],
-      "zone": "hearth_ring"
+      "zone": "hearth_ring",
+      "decor": [
+        {
+          "id": "barrel",
+          "asset": "barrel",
+          "position": [-3, 0, 3.2],
+          "rotation_y": 0.4,
+          "collider": {
+            "type": "cylinder",
+            "radius": 0.32,
+            "height": 0.95
+          }
+        },
+        {
+          "id": "lamp_post_market",
+          "asset": "lamp_post",
+          "position": [-8, 0, 6.5],
+          "rotation_y": -0.3,
+          "collider": {
+            "type": "cylinder",
+            "radius": 0.16,
+            "height": 3
+          }
+        }
+      ]
     },
     {
       "id": "museum_newsstand",
@@ -1329,7 +1437,57 @@
           ]
         }
       ],
-      "zone": "hearth_ring"
+      "zone": "hearth_ring",
+      "decor": [
+        {
+          "id": "herb_pots",
+          "asset": "herb_pots",
+          "position": [-3, 0, -1.7],
+          "rotation_y": 0.3
+        },
+        {
+          "id": "bread_basket",
+          "asset": "bread_basket",
+          "position": [3.5, 0, -1],
+          "rotation_y": -0.4
+        },
+        {
+          "id": "water_bucket",
+          "asset": "water_bucket",
+          "position": [3.2, 0, -2.2],
+          "rotation_y": 0.1
+        },
+        {
+          "id": "apple_crate",
+          "asset": "apple_crate",
+          "position": [3.45, 0, -3.2],
+          "rotation_y": 0.35,
+          "collider": {
+            "type": "box",
+            "width": 0.5,
+            "depth": 0.35,
+            "height": 0.35
+          }
+        },
+        {
+          "id": "crate",
+          "asset": "crate",
+          "position": [3.6, 0, -4.3],
+          "rotation_y": 0.2,
+          "collider": {
+            "type": "box",
+            "width": 0.65,
+            "depth": 0.65,
+            "height": 0.6
+          }
+        },
+        {
+          "id": "milk_can",
+          "asset": "milk_can",
+          "position": [4, 0, -1.8],
+          "rotation_y": 0.4
+        }
+      ]
     },
     {
       "id": "archive",
@@ -1443,7 +1601,15 @@
           ]
         }
       ],
-      "zone": "hearth_ring"
+      "zone": "hearth_ring",
+      "decor": [
+        {
+          "id": "ivy",
+          "asset": "ivy",
+          "position": [-3.3, 0, -1.9],
+          "rotation_y": 0.1
+        }
+      ]
     },
     {
       "id": "watchtower",
@@ -1561,7 +1727,15 @@
           ]
         }
       ],
-      "zone": "hearth_ring"
+      "zone": "hearth_ring",
+      "decor": [
+        {
+          "id": "toolbox",
+          "asset": "toolbox",
+          "position": [-5, 0, -1],
+          "rotation_y": 0.3
+        }
+      ]
     },
     {
       "id": "dark_grove",
@@ -1674,7 +1848,37 @@
           ]
         }
       ],
-      "zone": "hearth_ring"
+      "zone": "hearth_ring",
+      "decor": [
+        {
+          "id": "mushroom_cluster",
+          "asset": "mushroom_cluster",
+          "position": [-5, 0, 5.7],
+          "rotation_y": 0.4
+        },
+        {
+          "id": "bush",
+          "asset": "bush",
+          "position": [3.6, 0, -0.5],
+          "rotation_y": 0.2,
+          "collider": {
+            "type": "cylinder",
+            "radius": 0.55,
+            "height": 1.1
+          }
+        },
+        {
+          "id": "small_tree",
+          "asset": "small_tree",
+          "position": [-6, 0, 6.2],
+          "rotation_y": 1.1,
+          "collider": {
+            "type": "cylinder",
+            "radius": 0.3,
+            "height": 3.4
+          }
+        }
+      ]
     }
   ],
   "waypoints": [

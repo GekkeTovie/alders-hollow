@@ -108,3 +108,9 @@
 - **Trigger:** je wilt Alder hoger-definitie maken of zijn animaties en "clips" nalopen.
 - **Les:** Alder is geen GLB/Blender-model met rig en clips, maar code in `apps/web/src/scene/AlderMesh.tsx` (`createAlderMesh` → `{group, update, dispose}`); alle animaties zijn toestanden in `update()` op basis van `NowResponse`. Pas het daar aan en houd het contract aan (voeten op y=0, front +Z, schaal 1.18, palette uit `character-core.json`, zie `docs/ALDER-MODEL.md`). Gebruik je een CanvasTexture die al de palettekleur bevat, zet dan de materiaalkleur op wit; anders vermenigvuldigt Three.js de kleur dubbel en wordt het model bijna zwart.
 - **Bewijs/referentie:** renderharness (`D:/alder-render-20261217/`) toont open/knipperende oogleden; browsercheck op 390 px en desktop zonder JS-fouten; `pnpm --filter @alders-hollow/web typecheck` en build groen; commit met AlderMesh.tsx en docs/ALDER-MODEL.md.
+
+## 2026-12-17 — Alder's Hollow: TRELLIS-decor plaatsen in een worktree
+
+- **Trigger:** een eigen git-worktree van Alder's Hollow mist `node_modules` en draait op Node 26, terwijl `better-sqlite3` daar geen native binding voor heeft.
+- **Les:** installeer in de worktree en bouw eerst `@alders-hollow/shared` (`pnpm --filter @alders-hollow/shared build`); reken de decorposities vooraf door tegen de waypoint-segmenten en bestaande colliders (kleine props zonder collider, meubels/obstakels met) in plaats van te vertrouwen op geschatte coördinaten, en laat een test alle 35 manifest-assets plus deur/pad/collider-vrijheid controleren. DB-tests die `better-sqlite3` laden falen op Node 26 door de ontbrekende binding; dat is een omgevingsbeperking, geen regressie.
+- **Bewijs/referentie:** branch `trellis-props-plaatsen`, commit `25e07c7` (later aangevuld met deze les); web `trellisPlacements`/`trellisManifest` 11 tests groen, server `interiors`/`world-graph`/`sim.pathfinder` groen, typecheck groen.
