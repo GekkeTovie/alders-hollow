@@ -30,6 +30,7 @@ Fastify-server :8787  ── SQLite WAL (data/alders-hollow.db)
 - **Zelflerend brein.** Slaapconsolidatie schrijft een dagboek en een nieuw kompas, maakt maximaal 3 herinneringen per nacht (maximaal 50 actieve herinneringen; de zwakste wordt gearchiveerd), werkt overtuigingen bij, leert causale effecten van acties op stemming en energie en beheert interesses (`interest → hobby → mastery → faded`). Self-added karakterregels verschijnen pas na 6 bevestigde cycli (maximaal 15) en verdwijnen na 30 cycli zonder bevestiging.
 - **Data-driven.** Alle locaties, coördinaten, acties, need-deltas, het waypoint-netwerk en de palette komen letterlijk uit `apps/server/config/town-layout.json`; Alder en Tik komen uit `apps/server/config/character-core.json`.
 - **3D-wereld.** Alle 8 locaties (De Roost, Atelier, Oude Terminal, Offer-Altaar, Telefooncel, Klankhoek, Vijver, Uitkijkpunt) staan op hun eigen coördinaten, met paden uit de waypoint-graph, lantaarns, dag/nacht-hemel en materiaal-dithering volgens Bayer 4×4 (`onBeforeCompile`, kleurkwantisatie naar 6 niveaus). Alder en Tik zijn procedureel low-poly gemodelleerd en animeren op hun toestand.
+- **Wereldbesturing.** Gedachte- en spraakbubbel boven Alder; alle 8 locaties zijn aanklikbaar met een objectpaneel (beschrijving, acties, snelreizen, Shrine openen); WASD/pijltjes + Shift, drag-look, wielzoom, pinch en zoomknoppen; touch-joystick en mini-kaart met snelreizen (ook op 390 px); fullscreen (`F`) met HUD verbergen (`H`); camera-sneltoetsen `1/2/3/C` en `E` voor het nabije object; dag/nacht-klok in de wereld en HUD. Zie ook [docs/AUDIT.md](docs/AUDIT.md) (addendum na golf 2).
 
 ## Projectstructuur
 
@@ -54,7 +55,7 @@ alders-hollow/
 ├─ scripts/                      start/stop/status (Windows), backup/restore, VPS-deployhulp
 ├─ systemd/                      server-, web- en backuptimer-units + install.sh
 ├─ deploy/                       Caddyfile.example
-├─ docs/                         API.md, DEPLOYMENT.md
+├─ docs/                         API.md, DEPLOYMENT.md, AUDIT.md, MODEL-KEUZE.md
 ├─ Dockerfile, docker-compose.yml
 └─ .env.example                  alleen voorbeeldwaarden; echte waarden staan lokaal in .env (niet in git)
 ```
@@ -105,6 +106,8 @@ Belangrijkste instellingen:
 | `LLM_SMALL_BASE_URL`, `LLM_SMALL_MODEL` | Dagelijkse beslissingen (OpenAI-compatibel) | `http://aipi:11434/v1`, `qwen2.5:7b-instruct` |
 | `LLM_SMALL_API_KEY`, `LLM_SMALL_TIMEOUT_MS` | Optionele sleutel en timeout | leeg, `35000` |
 | `LLM_BIG_BASE_URL`, `LLM_BIG_MODEL`, `LLM_BIG_TIMEOUT_MS` | Slaapconsolidatie; leeg valt terug op small | leeg, `90000` |
+| `LLM_CREATIVE_BASE_URL`, `LLM_CREATIVE_MODEL`, `LLM_CREATIVE_API_KEY`, `LLM_CREATIVE_TIMEOUT_MS` | Optionele creatieve tier voor tekeningen, muziek, code en expressieve keuzes; leeg erft van big/small. Fallback: creative → big → small → autopilot | leeg, `45000` |
+| `LLM_JSON_MODE` | Stuurt `response_format: {"type":"json_object"}` mee naar OpenAI-compatibele endpoints | `true` |
 | `MIN_DECISION_INTERVAL_MS` | Minimale tijd tussen routinebeslissingen; Shrine gaat voor | `35000` |
 | `LLM_FAILURE_THRESHOLD`, `LLM_CIRCUIT_COOLDOWN_MS` | Circuit breaker na opeenvolgende verbindingsfouten | `3`, `300000` |
 | `BACKUP_DIR`, `BACKUP_RETENTION_DAYS` | Backuplocatie en retentie | `./backups`, `14` |
@@ -128,7 +131,7 @@ Het standaard endpoint is de LAN-Pi: `http://aipi:11434/v1` (Ollama). De server 
 
 > De tijdelijke SSH-toegang van de Pi staat bewust **niet** in deze repo. Gebruik eigen SSH-sleutels of vraag Merlijn om het wachtwoord lokaal in te voeren.
 
-> **Desktop-GPU-fallback:** op de ontwikkel-pc staat LM Studio (AMD Radeon RX 7900 XT), maar de LM Studio-server staat uit en de desktop is niet vanaf de VPS bereikbaar (geen Tailscale op de desktop). Daarom blijft `http://aipi:11434/v1` met model-placeholder de standaard en draait de simulatie op de deterministische fallback. Voor een latere GPU-fallback kan `LLM_SMALL_BASE_URL` naar een bereikbaar OpenAI-compatibel endpoint wijzen; de Pi-configuratie blijft dan de standaard tot die tijd.
+> **Desktop-GPU-fallback:** op de ontwikkel-pc staat LM Studio (AMD Radeon RX 7900 XT), maar de LM Studio-server staat uit en heeft nog geen LLM-gewichten; de desktop is niet direct vanaf de VPS bereikbaar. Daarom blijft `http://aipi:11434/v1` de standaard en draait de simulatie op de deterministische fallback. Een klein/slimmer creatief model kan later via `LLM_CREATIVE_*` worden aangesloten (LM Studio via reverse SSH-tunnel of Nvidia NIM); zie [docs/MODEL-KEUZE.md](docs/MODEL-KEUZE.md) voor de vergelijking, adviezen en activeringscommando's.
 
 ## Scripts en commando's
 
@@ -175,7 +178,7 @@ pnpm -r build
 pnpm simulate:10d
 ```
 
-De testsuite dekt onder meer: tijd en dag/nacht-overgang, needs-verval en mood/energy, Dijkstra-pathfinding, Tik flip/help, autopilot, engine-persistentie, Zod-validatie en repair-retry, single-concurrency en prioriteit van de DecisionWorker, time-out/fallback, geheugen-evictie op 50, de 6/30-karakterregels, interesses, slaapconsolidatie, SQLite WAL en de API/WS/SSE-routes.
+De testsuite dekt onder meer: tijd en dag/nacht-overgang, needs-verval en mood/energy, Dijkstra-pathfinding, Tik flip/help, autopilot, engine-persistentie, Zod-validatie en repair-retry, single-concurrency en prioriteit van de DecisionWorker, time-out/fallback, LLM-tiers en fallback (`llmTiers.test.ts`), geheugen-evictie op 50, de 6/30-karakterregels, interesses, slaapconsolidatie, SQLite WAL, de API/WS/SSE-routes en de webcamera-/wereldbesturing (`camera.test.ts`, `worldControls.test.ts`, `scene.test.ts`).
 
 ## Backups en herstel
 

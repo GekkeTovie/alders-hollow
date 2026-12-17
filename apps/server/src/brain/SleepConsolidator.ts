@@ -8,8 +8,8 @@ import {
   type RealtimeEvent,
   type SleepConsolidation,
 } from "@alders-hollow/shared";
-import type { AppConfig } from "../config";
-import type { LlmClientPort, WorldStore } from "../contracts";
+import { llmFallbackTiers, type AppConfig } from "../config";
+import type { LlmClientPort, LlmTier, WorldStore } from "../contracts";
 import type { CharacterSheetManager } from "./CharacterSheetManager";
 import type { InterestManager } from "./InterestManager";
 import type { MemoryManager } from "./MemoryManager";
@@ -386,6 +386,7 @@ export class SleepConsolidator {
       const isLast = index === attempts.length - 1;
       this.store.insertLlmCall({
         world_day: day,
+        // Slaapconsolidatie houdt het bestaande big-contract in llm_calls; creative gebruikt dezelfde bucket.
         tier: "big",
         model_name: attempt.model_name,
         prompt_tokens: attempt.prompt_tokens,
@@ -421,9 +422,13 @@ export class SleepConsolidator {
     let attempts: LlmAttempt[] = [];
 
     const messages = this.promptBuilder.buildSleepMessages(input);
+    const creativeConfigured = Boolean(this.config.llm.creative.configured);
+    const tier: LlmTier = creativeConfigured ? "creative" : "big";
+    const fallbackTiers = creativeConfigured ? llmFallbackTiers(this.config, "creative") : [];
     try {
       const structured = await callStructured(this.llm, {
-        tier: "big",
+        tier,
+        fallbackTiers,
         messages,
         schema: SleepConsolidationSchema,
         maxTokens: Math.max(600, this.config.llm.maxTokens * 2),

@@ -1,14 +1,18 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import type { ComponentProps } from "react";
 import type { NowResponse } from "@alders-hollow/shared";
+import type { CameraMode, WorldSceneExtras } from "@/lib/worldControls";
 
-export type CameraMode = "follow" | "orbit" | "walk";
+export type { CameraMode, FocusRequest, JoystickVector, ViewerState } from "@/lib/worldControls";
 
 const TownScene = dynamic(() => import("@/scene/TownScene"), {
   ssr: false,
   loading: () => <SceneAtmosphere label="De Hollow scherpt zich…" />,
 });
+
+type TownSceneRuntimeProps = ComponentProps<typeof TownScene> & WorldSceneExtras;
 
 export function SceneAtmosphere({ label }: { label: string }) {
   return (
@@ -30,21 +34,28 @@ export function TownViewport({
   onCameraModeChange,
   onSelectLocation,
   onReady,
+  joystick,
+  focusRequest,
+  selectedLocationId,
+  onViewerState,
 }: {
   now: NowResponse | null;
   cameraMode: CameraMode;
   onCameraModeChange: (mode: CameraMode) => void;
   onSelectLocation: (locationId: string) => void;
   onReady?: () => void;
-}) {
+} & WorldSceneExtras) {
   if (!now) return <SceneAtmosphere label="De Hollow wordt wakker…" />;
-  return (
-    <TownScene
-      now={now}
-      cameraMode={cameraMode}
-      onCameraModeChange={onCameraModeChange}
-      onSelectLocation={onSelectLocation}
-      onReady={onReady}
-    />
-  );
+  const sceneProps: TownSceneRuntimeProps = {
+    now,
+    cameraMode,
+    onCameraModeChange,
+    onSelectLocation,
+    onReady,
+    joystick: joystick ?? null,
+    focusRequest: focusRequest ?? null,
+    selectedLocationId: selectedLocationId ?? null,
+    onViewerState,
+  };
+  return <TownScene {...sceneProps} />;
 }

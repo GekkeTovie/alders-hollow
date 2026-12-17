@@ -89,9 +89,10 @@ function modelList(json: unknown): string[] {
 
 async function main(): Promise<void> {
   const config = loadConfig();
+  const creative = process.argv.includes("--creative");
   const big = process.argv.includes("--big");
-  const endpoint = big ? config.llm.big : config.llm.small;
-  const tier = big ? "big" : "small";
+  const endpoint = creative ? config.llm.creative : big ? config.llm.big : config.llm.small;
+  const tier = creative ? "creative" : big ? "big" : "small";
   const secret = endpoint.apiKey;
   const timeoutMs = Number(process.env.PI_HEALTH_TIMEOUT_MS) > 0 ? Number(process.env.PI_HEALTH_TIMEOUT_MS) : endpoint.timeoutMs;
   const headers: Record<string, string> = { Accept: "application/json", "Content-Type": "application/json" };

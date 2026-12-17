@@ -9,8 +9,32 @@ import { createAlderMesh } from "./AlderMesh";
 import { createTikMesh } from "./TikMesh";
 import { TownCameraController, type CameraMode } from "./CameraController";
 import { computeSky, createTownWorld } from "./WorldProps";
+import {
+  ALDER_BUBBLE_HEIGHT,
+  clampBubblePosition,
+  findNearbyLocation,
+  formatWorldClock,
+  projectWorldToOverlay,
+  worldPhase,
+} from "./worldMath";
 
 export type { CameraMode };
+
+export interface ViewerState {
+  viewerX: number;
+  viewerZ: number;
+  viewerYaw: number;
+  alderX: number;
+  alderZ: number;
+  mode: CameraMode;
+  nearbyLocationId: string | null;
+}
+
+export interface FocusRequest {
+  seq: number;
+  target: "alder" | "orbit" | "location";
+  locationId?: string;
+}
 
 export interface TownSceneProps {
   now: NowResponse;
@@ -18,6 +42,14 @@ export interface TownSceneProps {
   onCameraModeChange: (mode: CameraMode) => void;
   onSelectLocation: (locationId: string) => void;
   onReady?: () => void;
+  /** Touch-joystick: x = rechts, y = vooruit (-1..1). */
+  joystick?: { x: number; y: number } | null;
+  /** Snel naar Alder, naar het overzicht of naar een locatie. */
+  focusRequest?: FocusRequest | null;
+  /** Geselecteerd object/locatie voor de highlight-ring. */
+  selectedLocationId?: string | null;
+  /** ~6 Hz stand van bezoeker/Alder voor mini-kaart en actie-knop. */
+  onViewerState?: (state: ViewerState) => void;
 }
 
 const TOWN = townLayoutJson as unknown as TownLayout;
@@ -78,6 +110,87 @@ function normalizeNow(now: NowResponse | null | undefined, fallbackCompanion: Co
   };
 }
 
+const BUBBLE_BASE_STYLE: React.CSSProperties = {
+  maxWidth: "min(280px, calc(100vw - 24px))",
+  padding: "7px 11px",
+  borderRadius: 14,
+  color: "#F6ECD7",
+  fontSize: 13,
+  lineHeight: 1.38,
+  textAlign: "left",
+  wordBreak: "break-word",
+  backdropFilter: "blur(6px)",
+  WebkitBackdropFilter: "blur(6px)",
+  boxShadow: "0 8px 24px rgba(0, 0, 0, 0.42)",
+};
+
+const THOUGHT_BUBBLE_STYLE: React.CSSProperties = {
+  ...BUBBLE_BASE_STYLE,
+  background: "rgba(8, 13, 22, 0.84)",
+  border: "1px solid rgba(232, 217, 184, 0.22)",
+  fontStyle: "italic",
+};
+
+const SPEECH_BUBBLE_STYLE: React.CSSProperties = {
+  ...BUBBLE_BASE_STYLE,
+  background: "rgba(22, 16, 8, 0.92)",
+  border: "1px solid rgba(255, 184, 76, 0.68)",
+  color: "#FFF3DC",
+  fontWeight: 600,
+  boxShadow: "0 8px 28px rgba(255, 184, 76, 0.16), 0 8px 24px rgba(0, 0, 0, 0.45)",
+};
+
+const BUBBLE_LABEL_STYLE: React.CSSProperties = {
+  display: "block",
+  marginBottom: 2,
+  fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
+  fontSize: 9,
+  fontWeight: 700,
+  letterSpacing: "0.14em",
+  textTransform: "uppercase",
+  color: "rgba(232, 217, 184, 0.58)",
+  fontStyle: "normal",
+};
+
+const SPEECH_LABEL_STYLE: React.CSSProperties = {
+  ...BUBBLE_LABEL_STYLE,
+  color: "rgba(255, 184, 76, 0.85)",
+};
+
+const BUBBLE_WRAP_STYLE: React.CSSProperties = {
+  position: "absolute",
+  left: 0,
+  top: 0,
+  zIndex: 30,
+  display: "none",
+  flexDirection: "column",
+  alignItems: "center",
+  gap: 6,
+  pointerEvents: "none",
+  willChange: "transform",
+  maxWidth: "min(280px, calc(100vw - 24px))",
+};
+
+const CLOCK_STYLE: React.CSSProperties = {
+  position: "absolute",
+  top: 76,
+  left: "50%",
+  transform: "translateX(-50%)",
+  zIndex: 25,
+  pointerEvents: "none",
+  padding: "4px 10px",
+  borderRadius: 999,
+  background: "rgba(8, 13, 22, 0.72)",
+  border: "1px solid rgba(255, 255, 255, 0.12)",
+  color: "rgba(246, 236, 215, 0.88)",
+  fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
+  fontSize: 10,
+  letterSpacing: "0.08em",
+  whiteSpace: "nowrap",
+  backdropFilter: "blur(6px)",
+  WebkitBackdropFilter: "blur(6px)",
+};
+
 /**
  * Volledige 3D-scene van Alder's Hollow.
  * Krijgt de live snapshot via props en doet zelf geen API-calls.
@@ -86,22 +199,40 @@ function normalizeNow(now: NowResponse | null | undefined, fallbackCompanion: Co
 export default function TownScene({
   now,
   cameraMode,
-  onCameraModeChange: _onCameraModeChange,
+  onCameraModeChange,
   onSelectLocation,
   onReady,
+  joystick = null,
+  focusRequest = null,
+  selectedLocationId = null,
+  onViewerState,
 }: TownSceneProps): React.ReactElement {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const controllerRef = useRef<TownCameraController | null>(null);
   const nowRef = useRef<NowResponse>(now);
   const modeRef = useRef<CameraMode>(cameraMode);
-  const callbacksRef = useRef({ onSelectLocation, onReady });
+  const joystickRef = useRef(joystick);
+  const selectedRef = useRef<string | null>(selectedLocationId);
+  const focusRequestRef = useRef<FocusRequest | null>(focusRequest);
+  const callbacksRef = useRef({ onSelectLocation, onReady, onCameraModeChange, onViewerState });
+  const bubbleWrapRef = useRef<HTMLDivElement | null>(null);
+  const thoughtBoxRef = useRef<HTMLDivElement | null>(null);
+  const speechBoxRef = useRef<HTMLDivElement | null>(null);
+  const thoughtTextRef = useRef<HTMLSpanElement | null>(null);
+  const speechTextRef = useRef<HTMLSpanElement | null>(null);
+  const clockTextRef = useRef<HTMLSpanElement | null>(null);
   const [webglError, setWebglError] = useState<string | null>(null);
 
   nowRef.current = now;
   modeRef.current = cameraMode;
+  joystickRef.current = joystick;
+  selectedRef.current = selectedLocationId;
+  focusRequestRef.current = focusRequest;
   callbacksRef.current.onSelectLocation = onSelectLocation;
   callbacksRef.current.onReady = onReady;
+  callbacksRef.current.onCameraModeChange = onCameraModeChange;
+  callbacksRef.current.onViewerState = onViewerState;
 
   // Wisselen van camerastand zonder de scene opnieuw op te bouwen.
   useEffect(() => {
@@ -110,8 +241,9 @@ export default function TownScene({
     const snap = normalizeNow(nowRef.current, FALLBACK_COMPANION);
     controller.setMode(cameraMode, new THREE.Vector3(snap.position.x, snap.position.y, snap.position.z));
     const canvas = canvasRef.current;
-    if (canvas && !controller.isDragging() && cameraMode === "walk") canvas.style.cursor = "crosshair";
-    if (canvas && !controller.isDragging() && cameraMode !== "walk") canvas.style.cursor = "grab";
+    if (canvas && !controller.isDragging()) {
+      canvas.style.cursor = cameraMode === "walk" ? "crosshair" : "grab";
+    }
   }, [cameraMode]);
 
   useEffect(() => {
@@ -188,7 +320,6 @@ export default function TownScene({
     controllerRef.current = controller;
     controller.setMode(modeRef.current, new THREE.Vector3(initialSnap.position.x, initialSnap.position.y, initialSnap.position.z));
     if (modeRef.current === "follow") {
-      // SetMode doet niets als de stand al 'follow' is; zet de camera direct goed.
       camera.position.set(8.1, 8.2, -0.7);
       camera.lookAt(initialSnap.position.x, 1.5, initialSnap.position.z);
     }
@@ -201,10 +332,9 @@ export default function TownScene({
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
     let hoverId: string | null = null;
-    let downX = 0;
-    let downY = 0;
-    let downTime = 0;
+    let lastHoverShown: string | null = null;
     let contextLost = false;
+    const pointerDownInfo = new Map<number, { x: number; y: number; time: number }>();
 
     const pickLocation = (clientX: number, clientY: number): string | null => {
       const rect = canvas.getBoundingClientRect();
@@ -224,62 +354,28 @@ export default function TownScene({
       return null;
     };
 
-    const onPointerDown = (event: PointerEvent): void => {
-      if (event.pointerType === "mouse" && event.button !== 0) return;
-      downX = event.clientX;
-      downY = event.clientY;
-      downTime = performance.now();
-    };
-
-    const onPointerUp = (event: PointerEvent): void => {
-      if (event.pointerType === "mouse" && event.button !== 0) return;
-      const moved = Math.hypot(event.clientX - downX, event.clientY - downY);
-      if (moved > 7 || performance.now() - downTime > 750) return;
-      const id = pickLocation(event.clientX, event.clientY);
-      if (id) callbacksRef.current.onSelectLocation(id);
-    };
-
-    const onPointerMove = (event: PointerEvent): void => {
-      if (event.pointerType === "touch" || controller.isDragging()) return;
-      const id = pickLocation(event.clientX, event.clientY);
-      if (id !== hoverId) {
-        hoverId = id;
-        world.setHover(id);
-        canvas.style.cursor = id ? "pointer" : modeRef.current === "walk" ? "crosshair" : "grab";
+    const applyHover = (): void => {
+      const shown = hoverId ?? selectedRef.current ?? null;
+      if (shown !== lastHoverShown) {
+        lastHoverShown = shown;
+        world.setHover(shown);
       }
     };
 
-    const onPointerLeave = (): void => {
-      if (hoverId !== null) {
-        hoverId = null;
-        world.setHover(null);
-      }
-      if (!controller.isDragging()) {
-        canvas.style.cursor = modeRef.current === "walk" ? "crosshair" : "grab";
-      }
+    const setHover = (id: string | null): void => {
+      if (id === hoverId) return;
+      hoverId = id;
+      applyHover();
     };
-
-    const onContextLost = (event: Event): void => {
-      event.preventDefault();
-      contextLost = true;
-      setWebglError("De 3D-weergave viel onverwacht weg. Herlaad de pagina om de Hollow opnieuw te openen.");
-      signalReady();
-    };
-
-    canvas.addEventListener("pointerdown", onPointerDown);
-    canvas.addEventListener("pointerup", onPointerUp);
-    canvas.addEventListener("pointermove", onPointerMove);
-    canvas.addEventListener("pointerleave", onPointerLeave);
-    canvas.addEventListener("webglcontextlost", onContextLost);
 
     /*
-     * Compatibiliteit met de HUD-laag van de homepagina: die legt op desktop
-     * een transparante wrapper over het canvas. Events die precies op die lege
-     * wrapper landen, geven we door aan de camera en raycast; knoppen en panels
-     * (die zelf pointer-events krijgen) blijven gewoon van de HUD.
+     * De homepagina legt op desktop een transparante HUD-wrapper over het canvas.
+     * Events die op die lege wrapper of op het canvas zelf landen, geven we aan
+     * de camera en raycast; knoppen en panels blijven gewoon van de HUD.
      */
     const isInertHudOverlay = (target: EventTarget | null): target is HTMLElement => {
       if (!(target instanceof HTMLElement)) return false;
+      if (target.dataset.worldPassthrough === "true") return true;
       const cl = target.classList;
       return (
         cl.contains("pointer-events-auto") &&
@@ -287,6 +383,10 @@ export default function TownScene({
         cl.contains("h-full") &&
         cl.contains("w-full")
       );
+    };
+    const isInteractiveTarget = (target: EventTarget | null): boolean => {
+      if (!(target instanceof Element)) return false;
+      return Boolean(target.closest("button, a, input, textarea, select, option, label, [role='button'], [role='dialog'], [data-world-interactive]"));
     };
     const pointInCanvas = (clientX: number, clientY: number): boolean => {
       const rect = canvas.getBoundingClientRect();
@@ -299,65 +399,101 @@ export default function TownScene({
         clientY <= rect.bottom
       );
     };
-    const setOverlayCursor = (el: HTMLElement, id: string | null): void => {
-      el.style.cursor = id ? "pointer" : modeRef.current === "walk" ? "crosshair" : "grab";
-    };
+    const baseCursor = (): string => (modeRef.current === "walk" ? "crosshair" : "grab");
 
     const onWindowPointerDown = (event: PointerEvent): void => {
       if (event.pointerType === "mouse" && event.button !== 0) return;
-      if (!isInertHudOverlay(event.target) || !pointInCanvas(event.clientX, event.clientY)) return;
+      if (isInteractiveTarget(event.target)) return;
+      const onCanvas = event.target === canvas;
+      if (!onCanvas && !isInertHudOverlay(event.target)) return;
+      if (!pointInCanvas(event.clientX, event.clientY)) return;
       controller.handleExternalPointerDown(event);
-      onPointerDown(event);
+      pointerDownInfo.set(event.pointerId, { x: event.clientX, y: event.clientY, time: performance.now() });
     };
 
     const onWindowPointerMove = (event: PointerEvent): void => {
-      if (!pointInCanvas(event.clientX, event.clientY)) {
-        if (hoverId !== null) {
-          hoverId = null;
-          world.setHover(null);
-        }
-        return;
-      }
-      if (!isInertHudOverlay(event.target)) return;
-      if (event.pointerType !== "touch" && controller.isDragging()) {
+      if (controller.hasPointer(event.pointerId)) {
         controller.handleExternalPointerMove(event);
+        if (event.pointerType === "mouse") canvas.style.cursor = "grabbing";
         return;
       }
       if (event.pointerType === "touch") return;
+      if (!pointInCanvas(event.clientX, event.clientY)) {
+        setHover(null);
+        return;
+      }
+      const onCanvas = event.target === canvas;
+      const inert = isInertHudOverlay(event.target);
+      if (!onCanvas && !inert) return;
       const id = pickLocation(event.clientX, event.clientY);
-      setOverlayCursor(event.target, id);
-      if (id !== hoverId) {
-        hoverId = id;
-        world.setHover(id);
+      setHover(id);
+      const cursor = id ? "pointer" : baseCursor();
+      if (onCanvas) {
+        canvas.style.cursor = cursor;
+      } else if (event.target instanceof HTMLElement) {
+        event.target.style.cursor = cursor;
       }
     };
 
-    const onWindowPointerUp = (event: PointerEvent): void => {
-      if (!isInertHudOverlay(event.target)) return;
+    const finishPointer = (event: PointerEvent, allowClick: boolean): void => {
+      if (!controller.hasPointer(event.pointerId)) return;
       controller.handleExternalPointerUp(event);
-      onPointerUp(event);
-      if (event.pointerType !== "touch") {
-        const id = pickLocation(event.clientX, event.clientY);
-        setOverlayCursor(event.target, id);
+      const info = pointerDownInfo.get(event.pointerId);
+      pointerDownInfo.delete(event.pointerId);
+      if (allowClick && info) {
+        const moved = Math.hypot(event.clientX - info.x, event.clientY - info.y);
+        const elapsed = performance.now() - info.time;
+        if (moved <= 7 && elapsed <= 750) {
+          const id = pickLocation(event.clientX, event.clientY);
+          if (id) callbacksRef.current.onSelectLocation(id);
+        }
+      }
+      if (!controller.isDragging()) {
+        canvas.style.cursor = baseCursor();
+        if (isInertHudOverlay(event.target)) event.target.style.cursor = "";
       }
     };
+
+    const onWindowPointerUp = (event: PointerEvent): void => finishPointer(event, true);
+    const onWindowPointerCancel = (event: PointerEvent): void => finishPointer(event, false);
 
     const onWindowWheel = (event: WheelEvent): void => {
-      if (!isInertHudOverlay(event.target) || !pointInCanvas(event.clientX, event.clientY)) return;
+      if (isInteractiveTarget(event.target)) return;
+      if (!pointInCanvas(event.clientX, event.clientY)) return;
+      if (event.target !== canvas && !isInertHudOverlay(event.target)) return;
       controller.handleExternalWheel(event);
     };
 
+    const onCanvasPointerLeave = (): void => {
+      if (controller.isDragging()) return;
+      setHover(null);
+      canvas.style.cursor = baseCursor();
+    };
+
+    const onContextLost = (event: Event): void => {
+      event.preventDefault();
+      contextLost = true;
+      setWebglError("De 3D-weergave viel onverwacht weg. Herlaad de pagina om de Hollow opnieuw te openen.");
+      signalReady();
+    };
+
+    canvas.addEventListener("pointerleave", onCanvasPointerLeave);
+    canvas.addEventListener("webglcontextlost", onContextLost);
     window.addEventListener("pointerdown", onWindowPointerDown, true);
     window.addEventListener("pointermove", onWindowPointerMove, true);
     window.addEventListener("pointerup", onWindowPointerUp, true);
-    window.addEventListener("pointercancel", onWindowPointerUp, true);
+    window.addEventListener("pointercancel", onWindowPointerCancel, true);
     window.addEventListener("wheel", onWindowWheel, { capture: true, passive: false });
 
     /* ------------------------------- Resize -------------------------------- */
+    let viewWidth = 1;
+    let viewHeight = 1;
     const resize = (): void => {
       const width = container.clientWidth || 0;
       const height = container.clientHeight || 0;
       if (width < 2 || height < 2) return;
+      viewWidth = width;
+      viewHeight = height;
       renderer.setSize(width, height, false);
       camera.aspect = width / Math.max(1, height);
       camera.updateProjectionMatrix();
@@ -372,7 +508,14 @@ export default function TownScene({
     let lastTime = performance.now();
     let elapsed = 0;
     let firstFrame = true;
+    let lastFocusSeq = -1;
+    let lastViewerEmit = 0;
+    let lastThought = "\u0000";
+    let lastSpeech = "\u0000";
+    let lastClockText = "\u0000";
+    let lastBubbleTransform = "";
     const alderVec = new THREE.Vector3(initialSnap.position.x, initialSnap.position.y, initialSnap.position.z);
+    const bubbleAnchor = new THREE.Vector3();
 
     const frame = (time: number): void => {
       if (contextLost) return;
@@ -393,12 +536,101 @@ export default function TownScene({
       sunLight.intensity = 0.55 + 0.68 * sky.dayFactor;
       sunLight.position.set(-14 + 28 * sky.dayFactor, 24, 10);
 
+      alderVec.set(snap.position.x, snap.position.y, snap.position.z);
+      controller.setJoystick(joystickRef.current?.x ?? 0, joystickRef.current?.y ?? 0);
+
+      const focus = focusRequestRef.current;
+      if (focus && focus.seq !== lastFocusSeq) {
+        lastFocusSeq = focus.seq;
+        if (focus.target === "alder") {
+          controller.focusAlder(alderVec);
+          if (modeRef.current !== "follow") callbacksRef.current.onCameraModeChange("follow");
+        } else if (focus.target === "orbit") {
+          controller.focusOrbit();
+          if (modeRef.current !== "orbit") callbacksRef.current.onCameraModeChange("orbit");
+        } else if (focus.target === "location" && focus.locationId) {
+          const loc = TOWN.locations.find((item) => item.id === focus.locationId);
+          if (loc) {
+            const wasWalk = controller.getMode() === "walk";
+            controller.focusLocation(loc.position.x, loc.position.z);
+            if (!wasWalk && modeRef.current !== "orbit") callbacksRef.current.onCameraModeChange("orbit");
+          }
+        }
+      }
+
       world.update(dt, elapsed, snap.world.minute);
       alder.update(snap, dt, elapsed);
       tik.update(snap.companion ?? FALLBACK_COMPANION, dt, elapsed);
-
-      alderVec.set(snap.position.x, snap.position.y, snap.position.z);
       controller.update(dt, alderVec);
+      camera.updateMatrixWorld();
+      applyHover();
+
+      /* Gedachte- en praatbubbel boven Alder's hoofd. */
+      const thought = (snap.thought ?? "").trim();
+      const speech = (snap.speech ?? "").trim();
+      if (thought !== lastThought) {
+        lastThought = thought;
+        if (thoughtTextRef.current) thoughtTextRef.current.textContent = thought;
+        if (thoughtBoxRef.current) thoughtBoxRef.current.style.display = thought ? "block" : "none";
+      }
+      if (speech !== lastSpeech) {
+        lastSpeech = speech;
+        if (speechTextRef.current) speechTextRef.current.textContent = speech;
+        if (speechBoxRef.current) speechBoxRef.current.style.display = speech ? "block" : "none";
+      }
+      const bubbleWrap = bubbleWrapRef.current;
+      if (bubbleWrap) {
+        if (thought || speech) {
+          bubbleAnchor.set(snap.position.x, snap.position.y + ALDER_BUBBLE_HEIGHT, snap.position.z);
+          const projection = projectWorldToOverlay(bubbleAnchor, camera, viewWidth, viewHeight);
+          if (projection.visible) {
+            const clamped = clampBubblePosition(projection.x, projection.y, viewWidth, viewHeight);
+            const transform = `translate3d(${clamped.x.toFixed(1)}px, ${clamped.y.toFixed(1)}px, 0) translate(-50%, -100%)`;
+            if (transform !== lastBubbleTransform) {
+              lastBubbleTransform = transform;
+              bubbleWrap.style.transform = transform;
+            }
+            if (bubbleWrap.style.display === "none") bubbleWrap.style.display = "flex";
+          } else if (bubbleWrap.style.display !== "none") {
+            bubbleWrap.style.display = "none";
+          }
+        } else if (bubbleWrap.style.display !== "none") {
+          bubbleWrap.style.display = "none";
+        }
+      }
+
+      /* Leesbare wereldklok in de scène (blijft zichtbaar in fullscreen). */
+      const phase = worldPhase(snap.world.minute);
+      const clockText = `Dag ${snap.world.day} · ${formatWorldClock(snap.world.minute)} · ${phase.icon} ${phase.label}`;
+      if (clockText !== lastClockText) {
+        lastClockText = clockText;
+        if (clockTextRef.current) clockTextRef.current.textContent = clockText;
+      }
+
+      /* ~6 Hz stand voor mini-kaart en contextuele actieknop. */
+      const viewerCb = callbacksRef.current.onViewerState;
+      const nowTs = performance.now();
+      if (viewerCb && nowTs - lastViewerEmit >= 140) {
+        lastViewerEmit = nowTs;
+        const view = controller.getViewPosition();
+        const mode = controller.getMode();
+        const refX = mode === "walk" ? view.x : snap.position.x;
+        const refZ = mode === "walk" ? view.z : snap.position.z;
+        const nearbyLocationId = findNearbyLocation(TOWN.locations, refX, refZ, mode === "walk" ? 5.2 : 4.6);
+        try {
+          viewerCb({
+            viewerX: view.x,
+            viewerZ: view.z,
+            viewerYaw: view.yaw,
+            alderX: snap.position.x,
+            alderZ: snap.position.z,
+            mode,
+            nearbyLocationId,
+          });
+        } catch {
+          // Een fout in de HUD-callback mag de 3D-lus niet breken.
+        }
+      }
 
       renderer.render(scene, camera);
       if (firstFrame) {
@@ -413,15 +645,12 @@ export default function TownScene({
       cancelAnimationFrame(raf);
       resizeObserver.disconnect();
       window.removeEventListener("resize", resize);
-      canvas.removeEventListener("pointerdown", onPointerDown);
-      canvas.removeEventListener("pointerup", onPointerUp);
-      canvas.removeEventListener("pointermove", onPointerMove);
-      canvas.removeEventListener("pointerleave", onPointerLeave);
+      canvas.removeEventListener("pointerleave", onCanvasPointerLeave);
       canvas.removeEventListener("webglcontextlost", onContextLost);
       window.removeEventListener("pointerdown", onWindowPointerDown, true);
       window.removeEventListener("pointermove", onWindowPointerMove, true);
       window.removeEventListener("pointerup", onWindowPointerUp, true);
-      window.removeEventListener("pointercancel", onWindowPointerUp, true);
+      window.removeEventListener("pointercancel", onWindowPointerCancel, true);
       window.removeEventListener("wheel", onWindowWheel, true);
       controller.dispose();
       if (controllerRef.current === controller) controllerRef.current = null;
@@ -467,11 +696,29 @@ export default function TownScene({
           display: "block",
           width: "100%",
           height: "100%",
-          touchAction: "pan-y",
+          touchAction: "none",
           outline: "none",
           userSelect: "none",
         }}
       />
+
+      <div ref={bubbleWrapRef} style={BUBBLE_WRAP_STYLE} aria-live="polite" aria-atomic="false">
+        <div ref={thoughtBoxRef} style={{ display: "none", ...THOUGHT_BUBBLE_STYLE }}>
+          <span style={BUBBLE_LABEL_STYLE}>Gedachte</span>
+          <span ref={thoughtTextRef} data-testid="alder-bubble-thought" />
+        </div>
+        <div ref={speechBoxRef} style={{ display: "none", ...SPEECH_BUBBLE_STYLE }}>
+          <span style={SPEECH_LABEL_STYLE}>Alder zegt</span>
+          <span ref={speechTextRef} data-testid="alder-bubble-speech" />
+        </div>
+      </div>
+
+      <div style={CLOCK_STYLE} aria-label="Wereldklok">
+        <span ref={clockTextRef} data-testid="scene-world-clock">
+          Dag 1 · 18:00 · ◐ Schemer
+        </span>
+      </div>
+
       {webglError ? (
         <div
           role="status"

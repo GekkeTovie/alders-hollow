@@ -1,9 +1,9 @@
 import { z, type ZodTypeAny } from "zod";
-import type { ChatMessage, ChatResult, LlmClientPort } from "../contracts";
+import type { ChatMessage, ChatResult, LlmClientPort, LlmRuntimeStatus, LlmTier } from "../contracts";
 import { LlmError } from "./LlmClient";
 
 export interface LlmAttempt {
-  tier: "small" | "big";
+  tier: LlmTier;
   model_name: string;
   prompt_tokens: number;
   completion_tokens: number;
@@ -48,7 +48,9 @@ export function extractJsonObject(content: string): unknown {
 }
 
 export interface StructuredRequest<S extends ZodTypeAny> {
-  tier: "small" | "big";
+  tier: LlmTier;
+  /** Optionele fallback-tiers bij transportfouten (niet bij time-out/abort/disabled). */
+  fallbackTiers?: LlmTier[];
   messages: ChatMessage[];
   schema: S;
   maxTokens: number;
@@ -83,7 +85,12 @@ function outcomeForLlmError(error: LlmError): string {
   }
 }
 
-function failureAttempt(tier: "small" | "big", model: string, error: unknown, attempted: boolean): LlmAttempt {
+function modelForTier(status: LlmRuntimeStatus, tier: LlmTier): string {
+  if (tier === "creative") return status.creative_model ?? status.big_model;
+  return tier === "big" ? status.big_model : status.small_model;
+}
+
+function failureAttempt(tier: LlmTier, model: string, error: unknown, attempted: boolean): LlmAttempt {
   const latency = error instanceof LlmError ? Math.round(error.latencyMs) : 0;
   const outcome = error instanceof LlmError ? outcomeForLlmError(error) : "llm_error";
   return {
@@ -108,25 +115,50 @@ export async function callStructured<S extends ZodTypeAny>(
 ): Promise<StructuredResult<z.infer<S>>> {
   const attempts: LlmAttempt[] = [];
   const status = llm.getStatus();
-  const tier = request.tier;
-  const baseModel = tier === "big" ? status.big_model : status.small_model;
-  let response: ChatResult;
+  const tierPlan: LlmTier[] = [request.tier];
+  for (const fallback of request.fallbackTiers ?? []) {
+    if (!tierPlan.includes(fallback)) tierPlan.push(fallback);
+  }
+  let response: ChatResult | null = null;
+  let tier: LlmTier = request.tier;
+  let lastError: unknown = null;
+  let lastOutcome = "llm_error";
+  let lastKind = "unknown";
 
-  try {
-    response = await llm.chat({
-      tier,
-      messages: request.messages,
-      maxTokens: request.maxTokens,
-      temperature: request.temperature,
-    });
-  } catch (error) {
-    const attempted = !(error instanceof LlmError && (error.kind === "disabled" || error.kind === "circuit_open"));
-    const attempt = failureAttempt(tier, baseModel, error, attempted);
-    attempts.push(attempt);
-    const kind = error instanceof LlmError ? error.kind : "unknown";
-    throw new StructuredCallError(error instanceof Error ? error.message : "LLM-aanroep mislukt", attempt.outcome, attempts, kind);
+  for (const candidate of tierPlan) {
+    const candidateModel = modelForTier(status, candidate);
+    try {
+      response = await llm.chat({
+        tier: candidate,
+        messages: request.messages,
+        maxTokens: request.maxTokens,
+        temperature: request.temperature,
+      });
+      tier = candidate;
+      lastError = null;
+      break;
+    } catch (error) {
+      const attempted = !(error instanceof LlmError && (error.kind === "disabled" || error.kind === "circuit_open"));
+      const attempt = failureAttempt(candidate, candidateModel, error, attempted);
+      attempts.push(attempt);
+      lastError = error;
+      lastOutcome = attempt.outcome;
+      lastKind = error instanceof LlmError ? error.kind : "unknown";
+      // Bij time-out/abort/disabled niet nog een trage of zinloze tweede call doen: de beslissing valt dan direct terug.
+      if (error instanceof LlmError && (error.kind === "disabled" || error.kind === "aborted" || error.kind === "timeout")) break;
+    }
   }
 
+  if (!response) {
+    throw new StructuredCallError(
+      lastError instanceof Error ? lastError.message : "LLM-aanroep mislukt",
+      lastOutcome,
+      attempts,
+      lastKind,
+    );
+  }
+
+  const baseModel = modelForTier(status, tier);
   const firstAttempt: LlmAttempt = {
     tier,
     model_name: response.model || baseModel,

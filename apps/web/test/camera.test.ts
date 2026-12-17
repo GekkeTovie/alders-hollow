@@ -1,0 +1,149 @@
+import { describe, expect, it } from "vitest";
+import * as THREE from "three";
+import townLayout from "../../server/config/town-layout.json";
+import { TownCameraController } from "../src/scene/CameraController";
+import {
+  ALDER_BUBBLE_HEIGHT,
+  cameraRadiusLimits,
+  clampBubblePosition,
+  clampIslandPosition,
+  computeBubbleAnchor,
+  findNearbyLocation,
+  formatWorldClock,
+  normalizeJoystick,
+  projectWorldToOverlay,
+  worldPhase,
+} from "../src/scene/worldMath";
+
+describe("gedachte- en praatbubbel-projectie", () => {
+  it("projecteert een punt voor de camera naar het midden van het beeld", () => {
+    const camera = new THREE.PerspectiveCamera(46, 16 / 9, 0.1, 190);
+    camera.position.set(0, 2, 10);
+    camera.lookAt(0, 2, 0);
+    camera.updateMatrixWorld();
+    camera.updateProjectionMatrix();
+
+    const projection = projectWorldToOverlay(new THREE.Vector3(0, 2, 0), camera, 800, 450);
+    expect(projection.inFront).toBe(true);
+    expect(projection.visible).toBe(true);
+    expect(projection.x).toBeCloseTo(400, 0);
+    expect(projection.y).toBeCloseTo(225, 0);
+  });
+
+  it("verbergt een punt achter de camera", () => {
+    const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 190);
+    camera.position.set(0, 2, 10);
+    camera.lookAt(0, 2, 0);
+    camera.updateMatrixWorld();
+    camera.updateProjectionMatrix();
+
+    const projection = projectWorldToOverlay(new THREE.Vector3(0, 2, 20), camera, 390, 473);
+    expect(projection.inFront).toBe(false);
+    expect(projection.visible).toBe(false);
+  });
+
+  it("houdt de bubbel binnen 390 px en binnen de bovenrand", () => {
+    const clampedLow = clampBubblePosition(-80, 20, 390, 473);
+    expect(clampedLow.x).toBeGreaterThanOrEqual(140);
+    expect(clampedLow.x).toBeLessThanOrEqual(250);
+    expect(clampedLow.y).toBeGreaterThanOrEqual(180);
+
+    const clampedHigh = clampBubblePosition(900, 900, 390, 473);
+    expect(clampedHigh.x).toBeLessThanOrEqual(250);
+    expect(clampedHigh.y).toBeLessThanOrEqual(461);
+  });
+
+  it("hangt de bubbel boven Alder's puntmuts", () => {
+    const anchor = computeBubbleAnchor({ x: 3, y: 0, z: -4 });
+    expect(anchor.x).toBe(3);
+    expect(anchor.y).toBe(ALDER_BUBBLE_HEIGHT);
+    expect(anchor.z).toBe(-4);
+  });
+});
+
+describe("wereldklok en dag/nacht", () => {
+  it("formatteert wereldminuten als HH:MM", () => {
+    expect(formatWorldClock(0)).toBe("00:00");
+    expect(formatWorldClock(1080)).toBe("18:00");
+    expect(formatWorldClock(1440)).toBe("00:00");
+    expect(formatWorldClock(-60)).toBe("23:00");
+  });
+
+  it("gebruikt dag, schemer en nacht volgens dezelfde grenzen als de hemel", () => {
+    expect(worldPhase(0).key).toBe("night");
+    expect(worldPhase(420).key).toBe("dusk");
+    expect(worldPhase(420).label).toBe("Schemer");
+    expect(worldPhase(700).key).toBe("day");
+    expect(worldPhase(1080).key).toBe("dusk");
+    expect(worldPhase(1300).key).toBe("night");
+  });
+});
+
+describe("dichtstbijzijnde locatie en lopen", () => {
+  const locations = townLayout.locations.map((loc) => ({ id: loc.id, position: loc.position }));
+
+  it("vindt de locatie bij de speler binnen de afstand", () => {
+    expect(findNearbyLocation(locations, 0, 2, 5)).toBe("shrine");
+    expect(findNearbyLocation(locations, 0, 4.2, 5)).toBe("shrine");
+    expect(findNearbyLocation(locations, 0, 5, 1)).toBeNull();
+  });
+
+  it("geeft null als er geen locatie dichtbij is", () => {
+    expect(findNearbyLocation(locations, 0, -30, 5)).toBeNull();
+  });
+
+  it("begrenst de joystick tot een eenheidsvector met deadzone", () => {
+    expect(normalizeJoystick(0.01, 0)).toEqual({ x: 0, y: 0 });
+    expect(normalizeJoystick(3, 4)).toEqual({ x: 0.6, y: 0.8 });
+    expect(normalizeJoystick(0.5, 0)).toEqual({ x: 0.5, y: 0 });
+  });
+
+  it("houdt de loper binnen de ronde rand van het eiland", () => {
+    const bounded = clampIslandPosition(40, 1, 17.2);
+    expect(Math.hypot(bounded.x, bounded.z - 1)).toBeCloseTo(17.2, 5);
+  });
+
+  it("gebruikt passende zoomgrenzen per cameramodus", () => {
+    expect(cameraRadiusLimits("orbit")).toEqual({ min: 8, max: 34 });
+    expect(cameraRadiusLimits("follow")).toEqual({ min: 7, max: 24 });
+    expect(cameraRadiusLimits("walk")).toEqual({ min: 7, max: 24 });
+  });
+});
+
+describe("camera-aansturing", () => {
+  it("beweegt in walk-stand met de joystick en blijft binnen de wereld", () => {
+    const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 190);
+    const controller = new TownCameraController(camera, {} as HTMLCanvasElement);
+    controller.setMode("walk", new THREE.Vector3(0, 0, 0));
+    const before = controller.getViewPosition();
+    controller.setJoystick(0, 1);
+    for (let i = 0; i < 6; i += 1) controller.update(0.05, new THREE.Vector3(0, 0, 0));
+    const after = controller.getViewPosition();
+    expect(Math.hypot(after.x - before.x, after.z - before.z)).toBeGreaterThan(0.5);
+    expect(Math.hypot(after.x, after.z - 1)).toBeLessThanOrEqual(17.2);
+    controller.dispose();
+  });
+
+  it("gaat snel naar een locatie en terug naar Alder", () => {
+    const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 190);
+    const controller = new TownCameraController(camera, {} as HTMLCanvasElement);
+    controller.setMode("walk", new THREE.Vector3(0, 0, -2));
+    controller.focusLocation(0, 2);
+    controller.update(0.016, new THREE.Vector3(0, 0, -2));
+    const nearShrine = controller.getViewPosition();
+    expect(controller.getMode()).toBe("walk");
+    expect(Math.hypot(nearShrine.x, nearShrine.z - 2)).toBeLessThan(6);
+
+    controller.focusAlder(new THREE.Vector3(0, 0, -2));
+    expect(controller.getMode()).toBe("follow");
+
+    controller.focusOrbit();
+    expect(controller.getMode()).toBe("orbit");
+
+    controller.focusLocation(-10, -4);
+    expect(controller.getMode()).toBe("orbit");
+    controller.update(0.016, new THREE.Vector3(0, 0, -2));
+    expect(Math.hypot(camera.position.x + 10, camera.position.z + 4)).toBeLessThan(25);
+    controller.dispose();
+  });
+});

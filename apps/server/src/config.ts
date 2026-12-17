@@ -2,12 +2,15 @@ import fs from "node:fs";
 import path from "node:path";
 import dotenv from "dotenv";
 import type { CharacterCore, TownLayout } from "@alders-hollow/shared";
+import type { LlmTier } from "./contracts";
 
 export interface LlmEndpointConfig {
   baseUrl: string;
   model: string;
   apiKey: string;
   timeoutMs: number;
+  /** Alleen true als dit tier expliciet via env is ingesteld (niet alleen geerfd). */
+  configured?: boolean;
 }
 
 export interface AppConfig {
@@ -25,6 +28,8 @@ export interface AppConfig {
     enabled: boolean;
     small: LlmEndpointConfig;
     big: LlmEndpointConfig;
+    creative: LlmEndpointConfig;
+    jsonMode: boolean;
     maxTokens: number;
     temperature: number;
     minDecisionIntervalMs: number;
@@ -98,8 +103,34 @@ export function loadConfig(options: { env?: NodeJS.ProcessEnv; rootDir?: string;
 
   const smallBase = (env.LLM_SMALL_BASE_URL || "http://aipi:11434/v1").replace(/\/+$/, "");
   const smallModel = env.LLM_SMALL_MODEL || "qwen2.5:7b-instruct";
-  const bigBase = (env.LLM_BIG_BASE_URL || smallBase).replace(/\/+$/, "");
-  const bigModel = env.LLM_BIG_MODEL || smallModel;
+  const bigBaseRaw = (env.LLM_BIG_BASE_URL || "").trim();
+  const bigModelRaw = (env.LLM_BIG_MODEL || "").trim();
+  const bigBase = (bigBaseRaw || smallBase).replace(/\/+$/, "");
+  const bigModel = bigModelRaw || smallModel;
+  const smallKey = env.LLM_SMALL_API_KEY || "";
+  const bigKey = env.LLM_BIG_API_KEY || smallKey;
+
+  // Creative tier: expliciet via LLM_CREATIVE_* of anders erven van big (en die van small).
+  // Een expliciet andere creative-host erft nooit de API-sleutel van de Pi/big-host.
+  const creativeBaseRaw = (env.LLM_CREATIVE_BASE_URL || "").trim();
+  const creativeModelRaw = (env.LLM_CREATIVE_MODEL || "").trim();
+  const creativeConfigured = Boolean(creativeBaseRaw || creativeModelRaw);
+  const creativeBase = (creativeBaseRaw || bigBase).replace(/\/+$/, "");
+  const creativeModel = creativeModelRaw || bigModel;
+  const creativeKey = env.LLM_CREATIVE_API_KEY
+    ? env.LLM_CREATIVE_API_KEY
+    : creativeBaseRaw
+      ? creativeBase === bigBase
+        ? bigKey
+        : creativeBase === smallBase
+          ? smallKey
+          : ""
+      : bigKey;
+  const bigTimeout = num(env.LLM_BIG_TIMEOUT_MS, 90000);
+  const creativeTimeout = num(
+    env.LLM_CREATIVE_TIMEOUT_MS,
+    creativeConfigured ? 45000 : bigTimeout,
+  );
 
   return {
     rootDir,
@@ -117,15 +148,25 @@ export function loadConfig(options: { env?: NodeJS.ProcessEnv; rootDir?: string;
       small: {
         baseUrl: smallBase,
         model: smallModel,
-        apiKey: env.LLM_SMALL_API_KEY || "",
+        apiKey: smallKey,
         timeoutMs: num(env.LLM_SMALL_TIMEOUT_MS, 35000),
+        configured: true,
       },
       big: {
         baseUrl: bigBase,
         model: bigModel,
-        apiKey: env.LLM_BIG_API_KEY || env.LLM_SMALL_API_KEY || "",
-        timeoutMs: num(env.LLM_BIG_TIMEOUT_MS, 90000),
+        apiKey: bigKey,
+        timeoutMs: bigTimeout,
+        configured: Boolean(bigBaseRaw || bigModelRaw),
       },
+      creative: {
+        baseUrl: creativeBase,
+        model: creativeModel,
+        apiKey: creativeKey,
+        timeoutMs: creativeTimeout,
+        configured: creativeConfigured,
+      },
+      jsonMode: bool(env.LLM_JSON_MODE, true),
       maxTokens: num(env.LLM_MAX_TOKENS, 300),
       temperature: num(env.LLM_TEMPERATURE, 0.7),
       minDecisionIntervalMs: num(env.MIN_DECISION_INTERVAL_MS, 35000),
@@ -145,4 +186,33 @@ export function endpointHost(baseUrl: string): string {
   } catch {
     return "ongeldig-endpoint";
   }
+}
+
+function tierKey(config: AppConfig, tier: LlmTier): string {
+  const endpoint = tier === "creative" ? config.llm.creative : tier === "big" ? config.llm.big : config.llm.small;
+  return `${endpoint.baseUrl.replace(/\/+$/, "")}|${endpoint.model}`;
+}
+
+/**
+ * Fallback-keten voor een tier, oplopend in kosten:
+ * - small/big houden hun bestaande gedrag (geen stille extra poging);
+ * - creative probeert na een fout eenmaal de eerstvolgende écht andere laag
+ *   (big, dan small). Zo valt een dode desktop-GPU of externe API netjes terug
+ *   op de Pi zonder dezelfde endpoint twee keer te proberen.
+ */
+export function llmFallbackTiers(config: AppConfig, tier: LlmTier): LlmTier[] {
+  if (tier !== "creative") return [];
+  const seen = new Set<string>([tierKey(config, "creative")]);
+  const candidates: LlmTier[] = [];
+  // Alleen een expliciet ingestelde big-tier als aparte stap; anders is big een alias van small.
+  if (config.llm.big.configured) candidates.push("big");
+  candidates.push("small");
+  const chain: LlmTier[] = [];
+  for (const candidate of candidates) {
+    const key = tierKey(config, candidate);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    chain.push(candidate);
+  }
+  return chain;
 }

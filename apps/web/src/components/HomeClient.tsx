@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useState } from "react";
-import type { FeedItem, NowResponse } from "@alders-hollow/shared";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
+import type { ArtifactKind, FeedItem, NowResponse } from "@alders-hollow/shared";
 import { actionLabel, actionLocations, locationName, locationShortName } from "@/lib/config";
 import {
+  ARTIFACT_KIND_LABELS,
   clamp,
   companionLabel,
   energyWord,
@@ -20,16 +22,129 @@ import {
 } from "@/lib/format";
 import { useNowMs } from "@/lib/hooks";
 import { useWorldSocket } from "@/lib/useWorldSocket";
+import {
+  cameraModeForShortcut,
+  cameraModeLabel,
+  cycleCameraMode,
+  nextFocusRequest,
+  resolveWorldShortcut,
+  type CameraMode,
+  type FocusRequest,
+  type JoystickVector,
+  type ViewerState,
+} from "@/lib/worldControls";
 import { ArtifactGallery } from "./ArtifactGallery";
+import { DayNightBar, DayNightClock } from "./DayNightClock";
+import { MiniMap } from "./MiniMap";
 import { ShrineModal } from "./ShrineModal";
-import { TownViewport, type CameraMode } from "./TownViewport";
+import { TouchJoystick } from "./TouchJoystick";
+import { TownViewport } from "./TownViewport";
 import { Badge, cn, CONTAINER, EmptyBlock, Meter, Panel, SectionHeading } from "./Ui";
+import { WorldActionPanel } from "./WorldActionPanel";
 
 const CAMERA_OPTIONS: { id: CameraMode; label: string }[] = [
   { id: "follow", label: "Volg Alder" },
   { id: "orbit", label: "Vrije orbit" },
   { id: "walk", label: "Wandel mee" },
 ];
+
+const DESKTOP_HINTS = ["WASD lopen", "sleep kijken", "scroll zoom", "E interactie", "F scherm", "M kaart"];
+
+type WorldIconName = "expand" | "collapse" | "map" | "eye" | "eyeOff" | "zoomIn" | "zoomOut" | "camera";
+
+function WorldIcon({ name, className = "h-4 w-4" }: { name: WorldIconName; className?: string }) {
+  const common = { viewBox: "0 0 16 16", className, fill: "none", stroke: "currentColor", strokeWidth: 1.5, "aria-hidden": true } as const;
+  switch (name) {
+    case "expand":
+      return (
+        <svg {...common}>
+          <path d="M6 2H2v4M10 2h4v4M6 14H2v-4M10 14h4v-4" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      );
+    case "collapse":
+      return (
+        <svg {...common}>
+          <path d="M2 6h4V2M14 6h-4V2M2 10h4v4M14 10h-4v4" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      );
+    case "map":
+      return (
+        <svg {...common}>
+          <path d="M2 4l4-2 4 2 4-2v10l-4 2-4-2-4 2V4z" strokeLinejoin="round" />
+          <path d="M6 2v10M10 4v10" opacity="0.65" />
+        </svg>
+      );
+    case "eye":
+      return (
+        <svg {...common}>
+          <path d="M1.5 8c1.1-2.6 3.6-4.3 6.5-4.3s5.4 1.7 6.5 4.3c-1.1 2.6-3.6 4.3-6.5 4.3S2.6 10.6 1.5 8z" strokeLinejoin="round" />
+          <circle cx="8" cy="8" r="1.9" />
+        </svg>
+      );
+    case "eyeOff":
+      return (
+        <svg {...common}>
+          <path d="M2 2l12 12M6.4 6.4a2.2 2.2 0 003.1 3.1M4.3 4.8C2.9 5.7 1.9 6.9 1.5 8c1.1 2.6 3.6 4.3 6.5 4.3 1 0 2-.2 2.8-.6M6.5 3.8c.5-.1 1-.1 1.5-.1 2.9 0 5.4 1.7 6.5 4.3-.3.8-.8 1.5-1.4 2.1" strokeLinecap="round" />
+        </svg>
+      );
+    case "zoomIn":
+    case "zoomOut":
+      return (
+        <svg {...common}>
+          <circle cx="7" cy="7" r="4.6" />
+          <path d="M10.5 10.5L14 14" strokeLinecap="round" />
+          <path d="M5 7h4" strokeLinecap="round" />
+          {name === "zoomIn" ? <path d="M7 5v4" strokeLinecap="round" /> : null}
+        </svg>
+      );
+    case "camera":
+      return (
+        <svg {...common}>
+          <path d="M2 5h3l1-2h4l1 2h3v8H2V5z" strokeLinejoin="round" />
+          <circle cx="8" cy="9" r="2.2" />
+        </svg>
+      );
+  }
+}
+
+function WordButton({
+  testId,
+  ariaLabel,
+  onClick,
+  pressed,
+  disabled,
+  className,
+  children,
+}: {
+  testId: string;
+  ariaLabel: string;
+  onClick: () => void;
+  pressed?: boolean;
+  disabled?: boolean;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      data-testid={testId}
+      aria-label={ariaLabel}
+      aria-pressed={pressed}
+      title={ariaLabel}
+      disabled={disabled}
+      onClick={onClick}
+      className={cn(
+        "pointer-events-auto inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 rounded-full border px-2.5 text-[11px] font-medium backdrop-blur-md transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/55 disabled:cursor-not-allowed disabled:opacity-40",
+        pressed
+          ? "border-hollow-lantern/60 bg-hollow-lantern/20 text-hollow-lantern"
+          : "border-white/12 bg-[#080d16]/80 text-white/70 hover:border-hollow-lantern/40 hover:text-hollow-parchment",
+        className,
+      )}
+    >
+      {children}
+    </button>
+  );
+}
 
 function actionProgress(now: NowResponse, nowMs: number): number | null {
   if (typeof now.doing.progress === "number" && Number.isFinite(now.doing.progress)) {
@@ -150,10 +265,11 @@ function CameraSwitch({
         <button
           key={option.id}
           type="button"
+          data-testid={`world-camera-${option.id}`}
           aria-pressed={mode === option.id}
           onClick={() => onChange(option.id)}
           className={cn(
-            "rounded-full px-2.5 py-1.5 text-[11px] font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/50 sm:px-3",
+            "min-h-[34px] rounded-full px-2.5 py-1.5 text-[11px] font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/50 sm:px-3",
             mode === option.id ? "bg-hollow-lantern text-hollow-ink shadow-sm" : "text-white/55 hover:text-hollow-parchment",
           )}
         >
@@ -180,11 +296,14 @@ function WorldStatus({
   return (
     <div className="panel min-w-0 p-4 sm:p-5">
       <div className="flex items-start justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <p className="eyebrow">Dag {now.world.day}</p>
-          <p className="mt-1 font-display text-4xl leading-none tracking-tight text-hollow-parchment">{formatClock(now.world.clock || worldClockFromMinute(now.world.minute))}</p>
+          <p data-testid="world-clock" className="mt-1 font-display text-4xl leading-none tracking-tight text-hollow-parchment">
+            {formatClock(now.world.clock || worldClockFromMinute(now.world.minute))}
+          </p>
+          <DayNightBar minute={now.world.minute} className="mt-2.5 w-[150px]" />
         </div>
-        <div className="text-right">
+        <div className="shrink-0 text-right">
           <Badge tone={now.world.sleeping ? "sky" : "amber"}>{phaseLabel(now.world.sleeping)}</Badge>
           <p className="mt-2 inline-flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.14em] text-white/35">
             <LiveDot connected={connected} />
@@ -333,35 +452,302 @@ function HowItWorks() {
   );
 }
 
+function isTypingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  const tag = target.tagName;
+  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target.isContentEditable;
+}
+
 export default function HomeClient() {
   const { now, feed, connected, transport, error, eventTick, refreshFeed, retry } = useWorldSocket();
   const nowMs = useNowMs(Boolean(now?.doing.ends_at && !now?.doing.progress));
   const [cameraMode, setCameraMode] = useState<CameraMode>("follow");
   const [shrineOpen, setShrineOpen] = useState(false);
   const [onShrineUpdated, setOnShrineUpdated] = useState(0);
+  const [selectedLocationId, setSelectedLocationId] = useState<string | null>(null);
+  const [objectPanelOpen, setObjectPanelOpen] = useState(false);
+  const [nearbyLocationId, setNearbyLocationId] = useState<string | null>(null);
+  const [viewerState, setViewerState] = useState<ViewerState | null>(null);
+  const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null);
+  const [joystick, setJoystick] = useState<JoystickVector | null>(null);
+  const [mapOpen, setMapOpen] = useState(false);
+  const [chromeHidden, setChromeHidden] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [focusMode, setFocusMode] = useState(false);
+  const [artifactFilter, setArtifactFilter] = useState<ArtifactKind[] | null>(null);
+
+  const worldStageRef = useRef<HTMLElement | null>(null);
+  const lastViewerPushRef = useRef(-1);
+  const lastJoystickPushRef = useRef(0);
+  const isImmersive = isFullscreen || focusMode;
+
+  const exitImmersive = useCallback(() => {
+    if (typeof document !== "undefined" && document.fullscreenElement) {
+      void document.exitFullscreen().catch(() => undefined);
+    }
+    setFocusMode(false);
+    setChromeHidden(false);
+  }, []);
+
+  const openShrine = useCallback(() => {
+    exitImmersive();
+    setObjectPanelOpen(false);
+    setShrineOpen(true);
+  }, [exitImmersive]);
 
   const handleSelectLocation = useCallback((locationId: string) => {
-    if (locationId === "shrine") setShrineOpen(true);
+    setSelectedLocationId(locationId);
+    if (locationId === "shrine") {
+      openShrine();
+    } else {
+      setObjectPanelOpen(true);
+    }
+  }, [openShrine]);
+
+  const closeShrine = useCallback(() => {
+    setShrineOpen(false);
+    setSelectedLocationId(null);
   }, []);
-  const closeShrine = useCallback(() => setShrineOpen(false), []);
+
+  const closeObjectPanel = useCallback(() => {
+    setObjectPanelOpen(false);
+    setSelectedLocationId(null);
+  }, []);
+
   const handleOffered = useCallback(() => {
     setOnShrineUpdated((value) => value + 1);
     refreshFeed();
   }, [refreshFeed]);
 
+  const handleViewerState = useCallback((state: ViewerState) => {
+    setNearbyLocationId((previous) => (previous === state.nearbyLocationId ? previous : state.nearbyLocationId));
+    const stamp = typeof performance !== "undefined" ? performance.now() : Date.now();
+    if (lastViewerPushRef.current >= 0 && stamp - lastViewerPushRef.current < 140) return;
+    lastViewerPushRef.current = stamp;
+    setViewerState(state);
+  }, []);
+
+  const handleJoystick = useCallback((vector: JoystickVector | null) => {
+    if (!vector) {
+      lastJoystickPushRef.current = 0;
+      setJoystick(null);
+      return;
+    }
+    const stamp = typeof performance !== "undefined" ? performance.now() : Date.now();
+    if (stamp - lastJoystickPushRef.current < 45) return;
+    lastJoystickPushRef.current = stamp;
+    setJoystick({ x: vector.x, y: vector.y });
+  }, []);
+
+  const requestFocusLocation = useCallback((locationId: string) => {
+    setFocusRequest((previous) => nextFocusRequest(previous, "location", locationId));
+  }, []);
+
+  const requestFocusAlder = useCallback(() => {
+    setCameraMode("follow");
+    setFocusRequest((previous) => nextFocusRequest(previous, "alder"));
+  }, []);
+
+  const requestOverview = useCallback(() => {
+    setCameraMode("orbit");
+    setFocusRequest((previous) => nextFocusRequest(previous, "orbit"));
+  }, []);
+
+  const handleZoom = useCallback(
+    (direction: "in" | "out") => {
+      if (cameraMode === "walk") return;
+      const canvas = worldStageRef.current?.querySelector<HTMLCanvasElement>('[data-testid="town-scene"] canvas');
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      canvas.dispatchEvent(
+        new WheelEvent("wheel", {
+          deltaY: direction === "in" ? -140 : 140,
+          clientX: rect.left + rect.width / 2,
+          clientY: rect.top + rect.height / 2,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    },
+    [cameraMode],
+  );
+
+  const toggleFullscreen = useCallback(() => {
+    const stage = worldStageRef.current;
+    if (!stage || typeof document === "undefined") return;
+    if (document.fullscreenElement) {
+      void document.exitFullscreen().catch(() => undefined);
+      return;
+    }
+    if (focusMode) {
+      exitImmersive();
+      return;
+    }
+    if (typeof stage.requestFullscreen === "function" && document.fullscreenEnabled !== false) {
+      setChromeHidden(false);
+      void stage
+        .requestFullscreen()
+        .then(() => {
+          setIsFullscreen(true);
+        })
+        .catch(() => {
+          // Fullscreen API niet toegestaan (bijv. iOS of iframe): gebruik de CSS-focusmodus.
+          setFocusMode(true);
+        });
+    } else {
+      setFocusMode(true);
+      setChromeHidden(false);
+    }
+  }, [focusMode, exitImmersive]);
+
+  const toggleChrome = useCallback(() => setChromeHidden((value) => !value), []);
+
+  const showArtifactsFromLocation = useCallback((kinds: ArtifactKind[] | null) => {
+    exitImmersive();
+    setArtifactFilter(kinds);
+    setObjectPanelOpen(false);
+    setSelectedLocationId(null);
+    window.setTimeout(() => document.getElementById("atelier")?.scrollIntoView({ behavior: "smooth", block: "start" }), 120);
+  }, [exitImmersive]);
+
+  const showFeedFromLocation = useCallback(() => {
+    exitImmersive();
+    setObjectPanelOpen(false);
+    setSelectedLocationId(null);
+    window.setTimeout(() => document.getElementById("kroniek")?.scrollIntoView({ behavior: "smooth", block: "start" }), 120);
+  }, [exitImmersive]);
+
+  useEffect(() => {
+    const onFullscreenChange = () => {
+      const active = document.fullscreenElement === worldStageRef.current;
+      setIsFullscreen(active);
+      if (!active) {
+        setFocusMode(false);
+        setChromeHidden(false);
+      }
+    };
+    document.addEventListener("fullscreenchange", onFullscreenChange);
+    return () => document.removeEventListener("fullscreenchange", onFullscreenChange);
+  }, []);
+
+  useEffect(() => {
+    if (!isImmersive) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, [isImmersive]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.repeat) return;
+      if (isTypingTarget(event.target)) return;
+      if (document.querySelector('[role="dialog"]')) return;
+      const shortcut = resolveWorldShortcut(event);
+      if (!shortcut) return;
+
+      if (shortcut === "escape") {
+        if (chromeHidden) {
+          setChromeHidden(false);
+          event.preventDefault();
+          return;
+        }
+        if (objectPanelOpen || selectedLocationId) {
+          closeObjectPanel();
+          event.preventDefault();
+          return;
+        }
+        if (mapOpen) {
+          setMapOpen(false);
+          event.preventDefault();
+          return;
+        }
+        if (focusMode) {
+          setFocusMode(false);
+          setChromeHidden(false);
+          event.preventDefault();
+          return;
+        }
+        if (document.fullscreenElement) {
+          void document.exitFullscreen().catch(() => undefined);
+          event.preventDefault();
+        }
+        return;
+      }
+      if (shortcut === "fullscreen") {
+        event.preventDefault();
+        toggleFullscreen();
+        return;
+      }
+      if (shortcut === "toggle-ui") {
+        event.preventDefault();
+        toggleChrome();
+        return;
+      }
+      if (shortcut === "map") {
+        event.preventDefault();
+        setMapOpen((value) => !value);
+        return;
+      }
+      if (shortcut === "interact") {
+        const targetId = nearbyLocationId ?? selectedLocationId;
+        if (targetId) {
+          event.preventDefault();
+          handleSelectLocation(targetId);
+        }
+        return;
+      }
+      if (shortcut === "cycle-camera") {
+        event.preventDefault();
+        setCameraMode((mode) => cycleCameraMode(mode));
+        return;
+      }
+      const mode = cameraModeForShortcut(shortcut);
+      if (mode) {
+        event.preventDefault();
+        setCameraMode(mode);
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [
+    chromeHidden,
+    closeObjectPanel,
+    focusMode,
+    handleSelectLocation,
+    mapOpen,
+    nearbyLocationId,
+    objectPanelOpen,
+    selectedLocationId,
+    toggleChrome,
+    toggleFullscreen,
+  ]);
+
   const activeLocationName = now ? locationShortName(now.position.location) : "de Hollow";
+  const showNearbyAction = Boolean(now && !chromeHidden && !objectPanelOpen && !shrineOpen && nearbyLocationId);
+  const artifactFilterLabel = artifactFilter ? artifactFilter.map((kind) => ARTIFACT_KIND_LABELS[kind]).join(" · ") : null;
 
   return (
     <div className="pb-20">
       <h1 className="sr-only">Alder&apos;s Hollow — live 3D-simulatie van een alchemie-uil aan de rand van het internet</h1>
-      <section className="relative isolate overflow-hidden border-b border-white/10 bg-[#060a11]">
-        <div className="relative h-[56svh] min-h-[390px] w-full sm:h-[62svh] lg:h-[78vh] lg:min-h-[700px] lg:max-h-[880px]">
+      <section
+        ref={worldStageRef}
+        data-testid="world-stage"
+        data-fullscreen={isImmersive ? "true" : "false"}
+        className="world-stage relative isolate overflow-hidden border-b border-white/10 bg-[#060a11]"
+      >
+        <div className="world-frame relative h-[56svh] min-h-[390px] w-full sm:h-[62svh] lg:h-[78vh] lg:min-h-[700px] lg:max-h-[880px]">
           <div className="absolute inset-0">
             <TownViewport
               now={now}
               cameraMode={cameraMode}
               onCameraModeChange={setCameraMode}
               onSelectLocation={handleSelectLocation}
+              joystick={joystick}
+              focusRequest={focusRequest}
+              selectedLocationId={selectedLocationId}
+              onViewerState={handleViewerState}
             />
           </div>
           <div className="pointer-events-none absolute inset-0 z-10 bg-[linear-gradient(180deg,rgba(6,10,17,0.78)_0%,rgba(6,10,17,0.08)_28%,rgba(6,10,17,0.02)_62%,rgba(6,10,17,0.86)_100%)]" aria-hidden="true" />
@@ -369,7 +755,7 @@ export default function HomeClient() {
 
           {now ? (
             <>
-              <div className="pointer-events-none absolute inset-0 z-20 hidden p-6 lg:block xl:p-8">
+              <div className={cn("pointer-events-none absolute inset-0 z-20 p-6 xl:p-8", chromeHidden ? "hidden" : "hidden lg:block")} aria-hidden={chromeHidden}>
                 <div className="pointer-events-none relative h-full w-full">
                   <div className="pointer-events-auto absolute left-0 top-0 w-[min(370px,30vw)]">
                     <ActionCard now={now} nowMs={nowMs} />
@@ -388,7 +774,7 @@ export default function HomeClient() {
                   </div>
                   <div className="pointer-events-auto absolute bottom-0 right-0 flex w-[290px] flex-col items-stretch gap-3">
                     <CompanionCard now={now} />
-                    <button type="button" onClick={() => setShrineOpen(true)} className="btn-primary w-full !justify-between !px-4 !py-3">
+                    <button type="button" onClick={openShrine} className="btn-primary w-full !justify-between !px-4 !py-3">
                       <span>Briefje achterlaten</span>
                       <span className="inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.12em] text-hollow-ink/70">
                         {now.active_offering_count > 0 ? `${now.active_offering_count} op het altaar` : "bij de Shrine"}
@@ -401,7 +787,7 @@ export default function HomeClient() {
                 </div>
               </div>
 
-              <div className="absolute inset-x-0 bottom-0 z-20 p-3 lg:hidden">
+              <div className={cn("absolute inset-x-0 bottom-0 z-20 p-3 lg:hidden", chromeHidden && "hidden")} aria-hidden={chromeHidden}>
                 <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#080d16]/80 px-4 py-3 backdrop-blur-md">
                   <div className="flex min-w-0 items-center gap-2.5">
                     <LiveDot connected={connected} />
@@ -413,6 +799,180 @@ export default function HomeClient() {
                   <Badge tone={now.world.sleeping ? "sky" : "amber"} className="shrink-0">{phaseLabel(now.world.sleeping)}</Badge>
                 </div>
               </div>
+
+              {!chromeHidden ? (
+                <div className="pointer-events-none absolute left-3 top-3 z-40 lg:hidden">
+                  <DayNightClock now={now} />
+                </div>
+              ) : null}
+
+              {chromeHidden ? (
+                <button
+                  type="button"
+                  data-testid="world-ui-toggle"
+                  onClick={toggleChrome}
+                  aria-label="UI tonen"
+                  className="pointer-events-auto absolute right-3 top-3 z-50 inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-white/12 bg-[#080d16]/85 px-3 text-[11px] font-medium text-white/75 backdrop-blur-md transition hover:border-hollow-lantern/45 hover:text-hollow-parchment focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/55 lg:right-6 lg:top-6"
+                >
+                  <WorldIcon name="eye" />
+                  UI tonen
+                </button>
+              ) : (
+                <div
+                  role="toolbar"
+                  aria-label="Wereldbesturing"
+                  className="pointer-events-auto absolute right-3 top-3 z-40 flex items-center gap-1.5 lg:left-1/2 lg:right-auto lg:top-6 lg:-translate-x-1/2"
+                >
+                  <WordButton
+                    testId="world-fullscreen-toggle"
+                    ariaLabel={isImmersive ? "Volledig scherm sluiten" : "Volledig scherm openen"}
+                    pressed={isImmersive}
+                    onClick={toggleFullscreen}
+                  >
+                    <WorldIcon name={isImmersive ? "collapse" : "expand"} />
+                    <span className="hidden min-[380px]:inline">Scherm</span>
+                  </WordButton>
+                  <WordButton
+                    testId="world-map-toggle"
+                    ariaLabel={mapOpen ? "Kaart sluiten" : "Kaart openen"}
+                    pressed={mapOpen}
+                    onClick={() => setMapOpen((value) => !value)}
+                  >
+                    <WorldIcon name="map" />
+                    <span className="hidden min-[380px]:inline">Kaart</span>
+                  </WordButton>
+                  <WordButton testId="world-ui-toggle" ariaLabel="UI verbergen" onClick={toggleChrome}>
+                    <WorldIcon name="eyeOff" />
+                    <span className="hidden min-[380px]:inline">UI</span>
+                  </WordButton>
+                  <span className="mx-0.5 hidden h-6 w-px bg-white/10 lg:block" aria-hidden="true" />
+                  <div className="hidden items-center gap-1.5 lg:flex">
+                    <WordButton
+                      testId="world-zoom-in"
+                      ariaLabel="Inzoomen"
+                      onClick={() => handleZoom("in")}
+                      disabled={cameraMode === "walk"}
+                      className="!px-0"
+                    >
+                      <WorldIcon name="zoomIn" />
+                    </WordButton>
+                    <WordButton
+                      testId="world-zoom-out"
+                      ariaLabel="Uitzoomen"
+                      onClick={() => handleZoom("out")}
+                      disabled={cameraMode === "walk"}
+                      className="!px-0"
+                    >
+                      <WorldIcon name="zoomOut" />
+                    </WordButton>
+                  </div>
+                </div>
+              )}
+
+              {!chromeHidden && !mapOpen ? (
+                <div
+                  role="group"
+                  aria-label="Camera en zoom"
+                  className="pointer-events-auto absolute right-3 bottom-16 z-30 flex flex-col items-center gap-1.5 lg:hidden"
+                >
+                  <span className="rounded-full bg-[#080d16]/75 px-2 py-0.5 font-mono text-[8px] uppercase tracking-[0.1em] text-white/50 backdrop-blur-md">
+                    {cameraModeLabel(cameraMode)}
+                  </span>
+                  <WordButton
+                    testId="world-camera-cycle"
+                    ariaLabel={`Cameramodus wisselen (nu ${cameraModeLabel(cameraMode)})`}
+                    onClick={() => setCameraMode((mode) => cycleCameraMode(mode))}
+                    className="!px-0"
+                  >
+                    <WorldIcon name="camera" />
+                  </WordButton>
+                  <WordButton
+                    testId="world-zoom-in-mobile"
+                    ariaLabel="Inzoomen"
+                    onClick={() => handleZoom("in")}
+                    disabled={cameraMode === "walk"}
+                    className="!px-0"
+                  >
+                    <WorldIcon name="zoomIn" />
+                  </WordButton>
+                  <WordButton
+                    testId="world-zoom-out-mobile"
+                    ariaLabel="Uitzoomen"
+                    onClick={() => handleZoom("out")}
+                    disabled={cameraMode === "walk"}
+                    className="!px-0"
+                  >
+                    <WorldIcon name="zoomOut" />
+                  </WordButton>
+                </div>
+              ) : null}
+
+              {!chromeHidden ? (
+                <div className="world-touch-only pointer-events-auto absolute bottom-16 left-3 z-40">
+                  <TouchJoystick onChange={handleJoystick} hint={cameraMode === "walk" ? "Sleep om te lopen" : "Sleep om te bewegen"} />
+                </div>
+              ) : null}
+
+              {showNearbyAction && nearbyLocationId ? (
+                <button
+                  type="button"
+                  data-testid="world-action-nearby"
+                  onClick={() => handleSelectLocation(nearbyLocationId)}
+                  className="pointer-events-auto absolute bottom-[4.5rem] left-1/2 z-40 inline-flex min-h-[44px] max-w-[168px] -translate-x-1/2 items-center gap-2 rounded-full border border-hollow-lantern/45 bg-[#080d16]/90 px-3.5 text-xs font-semibold text-hollow-lantern shadow-[0_8px_30px_rgba(0,0,0,0.4)] backdrop-blur-md transition hover:bg-hollow-lantern hover:text-hollow-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/60 lg:bottom-16"
+                >
+                  <span className="truncate">{locationShortName(nearbyLocationId)}</span>
+                  <span className="rounded-full border border-current px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em]">E</span>
+                </button>
+              ) : null}
+
+              {mapOpen && !chromeHidden ? (
+                <div className="pointer-events-auto absolute right-3 top-16 z-40 w-[196px] sm:w-[220px] lg:right-6 lg:top-[276px]">
+                  <MiniMap
+                    alderX={now.position.x}
+                    alderZ={now.position.z}
+                    viewer={viewerState}
+                    cameraMode={cameraMode}
+                    selectedLocationId={selectedLocationId}
+                    nearbyLocationId={nearbyLocationId}
+                    onPickLocation={requestFocusLocation}
+                    onFocusAlder={requestFocusAlder}
+                    onOverview={requestOverview}
+                    onClose={() => setMapOpen(false)}
+                  />
+                </div>
+              ) : null}
+
+              {objectPanelOpen && selectedLocationId && !chromeHidden ? (
+                <div className="pointer-events-auto absolute bottom-[5.5rem] left-1/2 z-50 w-[min(330px,calc(100%-1.5rem))] -translate-x-1/2 lg:bottom-6 lg:w-[340px]">
+                  <WorldActionPanel
+                    locationId={selectedLocationId}
+                    nearby={nearbyLocationId === selectedLocationId}
+                    onClose={closeObjectPanel}
+                    onOpenShrine={openShrine}
+                    onShowArtifacts={showArtifactsFromLocation}
+                    onShowFeed={showFeedFromLocation}
+                    onFocusLocation={(locationId) => {
+                      requestFocusLocation(locationId);
+                      closeObjectPanel();
+                    }}
+                    onFollowAlder={() => {
+                      requestFocusAlder();
+                      closeObjectPanel();
+                    }}
+                  />
+                </div>
+              ) : null}
+
+              {!chromeHidden ? (
+                <div className="pointer-events-none absolute bottom-5 left-1/2 z-30 hidden -translate-x-1/2 items-center gap-2 rounded-full border border-white/10 bg-[#080d16]/70 px-3.5 py-1.5 font-mono text-[9px] uppercase tracking-[0.12em] text-white/45 backdrop-blur-md xl:flex">
+                  {DESKTOP_HINTS.map((hint, index) => (
+                    <span key={hint} className="inline-flex items-center gap-2">
+                      {index > 0 ? <span aria-hidden="true" className="text-white/20">·</span> : null}
+                      {hint}
+                    </span>
+                  ))}
+                </div>
+              ) : null}
             </>
           ) : (
             <div className="absolute inset-x-0 bottom-0 z-20 flex items-end justify-between gap-4 p-5">
@@ -451,7 +1011,7 @@ export default function HomeClient() {
             <NeedsPanel now={now} />
             <div className="grid gap-3 sm:grid-cols-2">
               <CompanionCard now={now} />
-              <button type="button" onClick={() => setShrineOpen(true)} className="btn-primary w-full !justify-center !py-3">
+              <button type="button" onClick={openShrine} className="btn-primary w-full !justify-center !py-3">
                 Briefje achterlaten {now.active_offering_count > 0 ? `· ${now.active_offering_count}` : ""}
               </button>
             </div>
@@ -459,7 +1019,7 @@ export default function HomeClient() {
         ) : null}
 
         <section className="grid gap-10 lg:grid-cols-12 lg:gap-12" aria-label="Kroniek en atelier">
-          <div className="min-w-0 lg:col-span-7">
+          <div id="kroniek" className="min-w-0 scroll-mt-24 lg:col-span-7">
             <SectionHeading
               index="01"
               title="Wat er gebeurde"
@@ -472,11 +1032,28 @@ export default function HomeClient() {
             />
             <FeedList now={now} feed={feed} onRefresh={refreshFeed} />
           </div>
-          <aside className="min-w-0 lg:col-span-5">
-            <SectionHeading index="02" title="Uit het atelier" note="tekeningen, code & klank" />
+          <aside id="atelier" className="min-w-0 scroll-mt-24 lg:col-span-5">
+            <SectionHeading
+              index="02"
+              title="Uit het atelier"
+              note={artifactFilterLabel ? `filter: ${artifactFilterLabel}` : "tekeningen, code & klank"}
+              action={
+                artifactFilter ? (
+                  <button
+                    type="button"
+                    data-testid="artifact-filter-clear"
+                    onClick={() => setArtifactFilter(null)}
+                    className="btn-ghost !px-3 !py-1.5 !text-xs"
+                  >
+                    Toon alles
+                  </button>
+                ) : null
+              }
+            />
             <ArtifactGallery
               reloadKey={eventTick + onShrineUpdated}
               limit={6}
+              kinds={artifactFilter ?? undefined}
               gridClassName="grid gap-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2"
             />
           </aside>
@@ -496,7 +1073,7 @@ export default function HomeClient() {
                 </p>
               </div>
               <div className="flex shrink-0 flex-col items-stretch gap-2.5 sm:flex-row md:flex-col">
-                <button type="button" onClick={() => setShrineOpen(true)} className="btn-primary !px-5 !py-3">
+                <button type="button" onClick={openShrine} className="btn-primary !px-5 !py-3">
                   Briefje achterlaten
                 </button>
                 {now ? (

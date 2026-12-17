@@ -1,0 +1,224 @@
+"use client";
+
+import { useMemo } from "react";
+import type { KeyboardEvent } from "react";
+import { locations, locationShortName, town } from "@/lib/config";
+import { cameraModeLabel, minimapBounds, minimapPoint, type CameraMode, type ViewerState } from "@/lib/worldControls";
+import { cn } from "./Ui";
+
+const WIDTH = 220;
+const HEIGHT = 176;
+
+interface MiniMapProps {
+  alderX: number;
+  alderZ: number;
+  viewer?: ViewerState | null;
+  cameraMode: CameraMode;
+  selectedLocationId?: string | null;
+  nearbyLocationId?: string | null;
+  onPickLocation: (locationId: string) => void;
+  onFocusAlder: () => void;
+  onOverview: () => void;
+  onClose?: () => void;
+}
+
+function edgePairs(): Array<[string, string]> {
+  const graph = town.waypoint_graph as Record<string, string[]>;
+  const seen = new Set<string>();
+  const pairs: Array<[string, string]> = [];
+  for (const [from, neighbours] of Object.entries(graph)) {
+    for (const to of neighbours) {
+      const key = from < to ? `${from}|${to}` : `${to}|${from}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      pairs.push([from, to]);
+    }
+  }
+  return pairs;
+}
+
+const EDGES = edgePairs();
+
+export function MiniMap({
+  alderX,
+  alderZ,
+  viewer,
+  cameraMode,
+  selectedLocationId,
+  nearbyLocationId,
+  onPickLocation,
+  onFocusAlder,
+  onOverview,
+  onClose,
+}: MiniMapProps) {
+  const bounds = useMemo(() => minimapBounds(locations), []);
+  const point = (x: number, z: number) => minimapPoint(x, z, bounds, WIDTH, HEIGHT, 16);
+  const alderPoint = point(alderX, alderZ);
+  const rawViewerPoint = viewer ? point(viewer.viewerX, viewer.viewerZ) : null;
+  const viewerPoint = rawViewerPoint
+    ? { x: Math.max(6, Math.min(WIDTH - 6, rawViewerPoint.x)), y: Math.max(6, Math.min(HEIGHT - 6, rawViewerPoint.y)) }
+    : null;
+  const viewerForward = viewer
+    ? point(viewer.viewerX - Math.sin(viewer.viewerYaw) * 2.2, viewer.viewerZ - Math.cos(viewer.viewerYaw) * 2.2)
+    : null;
+
+  const handleKey = (event: KeyboardEvent<SVGGElement>, locationId: string) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      onPickLocation(locationId);
+    }
+  };
+
+  return (
+    <div
+      data-testid="world-minimap"
+      className="panel w-full rounded-2xl p-3"
+      role="region"
+      aria-label="Mini-kaart van Alder's Hollow"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0">
+          <p className="eyebrow">Kaart</p>
+          <p className="truncate text-[11px] text-white/50">{cameraModeLabel(cameraMode)}</p>
+        </div>
+        {onClose ? (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Kaart sluiten"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.03] text-white/60 transition hover:border-hollow-lantern/45 hover:text-hollow-lantern focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/50"
+          >
+            <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+              <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" strokeLinecap="round" />
+            </svg>
+          </button>
+        ) : null}
+      </div>
+
+      <svg
+        viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+        className="mt-2 h-auto w-full select-none"
+        role="group"
+        aria-label="Klik op een plek om erheen te gaan"
+      >
+        <rect x="1" y="1" width={WIDTH - 2} height={HEIGHT - 2} rx="14" fill="#080d16" stroke="rgba(255,255,255,0.1)" />
+        <ellipse cx={WIDTH / 2} cy={HEIGHT / 2} rx={WIDTH / 2 - 24} ry={HEIGHT / 2 - 20} fill="rgba(255,255,255,0.018)" stroke="rgba(232,217,184,0.08)" strokeDasharray="3 4" pointerEvents="none" />
+
+        {EDGES.map(([from, to]) => {
+          const a = locations.find((loc) => loc.id === from);
+          const b = locations.find((loc) => loc.id === to);
+          if (!a || !b) return null;
+          const p1 = point(a.position.x, a.position.z);
+          const p2 = point(b.position.x, b.position.z);
+          return (
+            <line
+              key={`${from}|${to}`}
+              x1={p1.x}
+              y1={p1.y}
+              x2={p2.x}
+              y2={p2.y}
+              stroke="rgba(232,217,184,0.14)"
+              strokeWidth="1"
+              strokeDasharray="2 3"
+            />
+          );
+        })}
+
+        {locations.map((loc) => {
+          const p = point(loc.position.x, loc.position.z);
+          const selected = selectedLocationId === loc.id;
+          const nearby = nearbyLocationId === loc.id;
+          const labelLeft = p.x > WIDTH * 0.62;
+          return (
+            <g
+              key={loc.id}
+              data-testid={`minimap-location-${loc.id}`}
+              role="button"
+              tabIndex={0}
+              aria-label={`Ga naar ${loc.name}`}
+              onClick={() => onPickLocation(loc.id)}
+              onKeyDown={(event) => handleKey(event, loc.id)}
+              style={{ cursor: "pointer", outline: "none" }}
+            >
+              <rect
+                x={labelLeft ? p.x - 66 : p.x - 12}
+                y={p.y - 10}
+                width={78}
+                height={20}
+                fill="transparent"
+              />
+              <circle cx={p.x} cy={p.y} r="12" fill="transparent" />
+              {nearby ? (
+                <circle cx={p.x} cy={p.y} r="9" fill="none" stroke="#5eead4" strokeWidth="1.2" strokeDasharray="2 2" opacity="0.9" />
+              ) : null}
+              {selected ? (
+                <circle cx={p.x} cy={p.y} r="8.5" fill="none" stroke="#FFB84C" strokeWidth="1.6" opacity="0.95" />
+              ) : null}
+              <circle cx={p.x} cy={p.y} r={selected ? 4.2 : 3.2} fill={selected ? "#FFB84C" : "#D49B54"} stroke="#080d16" strokeWidth="1" />
+              <text
+                x={labelLeft ? p.x - 7 : p.x + 7}
+                y={p.y + 3}
+                textAnchor={labelLeft ? "end" : "start"}
+                fontSize="6.6"
+                fill={selected ? "#FFE2AE" : "rgba(232,217,184,0.72)"}
+                style={{ fontFamily: "ui-sans-serif, system-ui, sans-serif", pointerEvents: "none" }}
+              >
+                {locationShortName(loc.id)}
+              </text>
+            </g>
+          );
+        })}
+
+        {viewerPoint && viewerForward ? (
+          <g pointerEvents="none" aria-hidden="true">
+            <line
+              x1={viewerPoint.x}
+              y1={viewerPoint.y}
+              x2={viewerForward.x}
+              y2={viewerForward.y}
+              stroke="#5eead4"
+              strokeWidth="2"
+              strokeLinecap="round"
+              opacity="0.85"
+            />
+            <circle cx={viewerPoint.x} cy={viewerPoint.y} r="3.4" fill="#5eead4" stroke="#080d16" strokeWidth="1" />
+          </g>
+        ) : null}
+
+        <g pointerEvents="none" aria-hidden="true">
+          <circle cx={alderPoint.x} cy={alderPoint.y} r="6.5" fill="none" stroke="#FFB84C" strokeWidth="1" opacity="0.55" />
+          <circle cx={alderPoint.x} cy={alderPoint.y} r="2.6" fill="#FFB84C" stroke="#17130F" strokeWidth="0.8" />
+        </g>
+      </svg>
+
+      <div className="mt-1.5 flex items-center justify-between gap-2 font-mono text-[8px] uppercase tracking-[0.1em] text-white/35">
+        <span className="inline-flex items-center gap-1">
+          <span className="h-1.5 w-1.5 rounded-full bg-hollow-lantern" aria-hidden="true" /> Alder
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <span className="h-1.5 w-1.5 rounded-full bg-teal-300" aria-hidden="true" /> Jij
+        </span>
+        <span className="truncate">{cameraMode === "walk" ? "tik om te lopen" : "tik om te kijken"}</span>
+      </div>
+
+      <div className="mt-2.5 grid grid-cols-2 gap-1.5">
+        <button
+          type="button"
+          data-testid="world-focus-alder"
+          onClick={onFocusAlder}
+          className={cn("btn-ghost min-h-[40px] !px-2 !py-1.5 !text-[11px]")}
+        >
+          Naar Alder
+        </button>
+        <button
+          type="button"
+          data-testid="world-overview"
+          onClick={onOverview}
+          className="btn-ghost min-h-[40px] !px-2 !py-1.5 !text-[11px]"
+        >
+          Overzicht
+        </button>
+      </div>
+    </div>
+  );
+}

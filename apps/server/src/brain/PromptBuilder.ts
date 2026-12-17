@@ -66,11 +66,11 @@ function paramsHint(action: string): string | null {
     case "reply_to_offering":
       return '{"offering_id": <id uit open_verzoeken>, "reject": false}';
     case "draw_in_atelier":
-      return '{"motif": "korte noot over je tekening"}';
+      return '{"motif": "kort, concreet beeld voor je tekening (max 44 tekens)"}';
     case "write_mini_code":
-      return '{"idea": "korte noot over je code-brouwsel"}';
+      return '{"idea": "kort, concreet idee voor je code-brouwsel (max 40 tekens)"}';
     case "patch_synth":
-      return '{"mood": "korte noot over je klank"}';
+      return '{"idea": "korte klanknaam of sfeer (max 36 tekens)", "name": "optionele naam"}';
     case "help_tik":
       return "{}";
     case "speak_aloud":
@@ -137,7 +137,9 @@ export class PromptBuilder {
       "- moves: 1 tot 3 items, in de volgorde waarin je ze wilt doen.",
       "- Elke move heeft precies de velden action, target, params, why en speech.",
       "- reply_to_offering: gebruik het offering_id uit open_verzoeken in params; zet eventueel reject op true.",
-      "- Creatieve acties mogen in params een korte noot hebben: draw_in_atelier {motif}, write_mini_code {idea}, patch_synth {mood}.",
+      "- Creatieve acties mogen in params een korte, concrete noot hebben: draw_in_atelier {motif}, write_mini_code {idea}, patch_synth {idea, name}.",
+      "- Maak iets nieuws: herhaal geen motief, klanknaam of code-idee uit recente_creaties als er een ander beeld of invalshoek past bij je herinneringen, kompas en interesses.",
+      "- Zoek bij keuzes en interesses naar een kleine verdieping: wat je eerder leerde, wat je nog niet begrijpt, of een vraag die je openhoudt. Blijf kort en in je eigen stem.",
       "- Gebruik geen tekst buiten de JSON. Geen markdown, geen uitleg eromheen.",
       "",
       "## JSON-schema",
@@ -148,6 +150,20 @@ export class PromptBuilder {
   /** Compacte user-prompt met alleen dynamische context. */
   buildDecisionMessages(context: DecisionContext): ChatMessage[] {
     const actions = context.available_actions.map((a) => this.compactAction(a));
+    const recentCreations = this.store
+      .listArtifacts({ limit: 12 })
+      .filter((artifact) => ["drawing", "code", "music_patch"].includes(artifact.kind))
+      .slice(0, 6)
+      .map((artifact) => ({ soort: artifact.kind, titel: trimText(artifact.title, 80) }));
+    const interests = this.store
+      .getInterests()
+      .filter((interest) => interest.stage !== "faded")
+      .slice(0, 5)
+      .map((interest) => ({
+        onderwerp: trimText(interest.topic, 60),
+        fase: interest.stage,
+        momentum: round3(interest.momentum),
+      }));
     const payload: Record<string, unknown> = {
       tijd: { dag: context.world_day, klok: context.clock, weer: context.weather },
       locatie: context.location,
@@ -191,6 +207,8 @@ export class PromptBuilder {
         tekst: trimText(b.text, 140),
         zekerheid: round3(b.confidence),
       })),
+      interesses: interests,
+      recente_creaties: recentCreations,
     };
     return [
       { role: "system", content: this.decisionSystemPrompt() },

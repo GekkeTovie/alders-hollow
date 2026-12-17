@@ -133,10 +133,17 @@ export function ArtifactGallery({
     let cancelled = false;
     const run = async () => {
       try {
-        const response = await fetchArtifacts({ limit: Math.max(limit, 24) });
+        const wanted = kinds && kinds.length > 0 ? kinds : null;
+        const responses = await Promise.all(
+          wanted
+            ? wanted.map((kind) => fetchArtifacts({ kind, limit: Math.max(limit, 24) }))
+            : [fetchArtifacts({ limit: Math.max(limit, 24) })],
+        );
         if (cancelled) return;
-        const filtered = kinds && kinds.length > 0 ? response.items.filter((item) => kinds.includes(item.kind)) : response.items;
-        setItems(filtered.slice(0, limit));
+        const merged = responses
+          .flatMap((response) => response.items)
+          .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id);
+        setItems(merged.slice(0, limit));
         setError(null);
       } catch (err) {
         if (!cancelled) setError(errorMessage(err));
@@ -178,8 +185,10 @@ export function ArtifactGallery({
   if (items.length === 0) {
     if (!showEmpty) return null;
     return (
-      <EmptyBlock title="Nog niets gemaakt">
-        Tekeningen, code-brouwsels en klankpatches verschijnen hier zodra Alder iets heeft afgerond.
+      <EmptyBlock title={kinds && kinds.length > 0 ? "Nog niets in deze selectie" : "Nog niets gemaakt"}>
+        {kinds && kinds.length > 0
+          ? "Alder heeft hier nog geen werk voor gemaakt. Kies \"Toon alles\" om alle voortbrengselen te zien."
+          : "Tekeningen, code-brouwsels en klankpatches verschijnen hier zodra Alder iets heeft afgerond."}
       </EmptyBlock>
     );
   }

@@ -3,7 +3,7 @@ import {
   type Decision,
   type RealtimeEvent,
 } from "@alders-hollow/shared";
-import type { AppConfig } from "../config";
+import { llmFallbackTiers, type AppConfig } from "../config";
 import type {
   ApplyDecisionResult,
   DecisionContext,
@@ -12,6 +12,7 @@ import type {
   EnginePort,
   LlmClientPort,
   LlmRuntimeStatus,
+  LlmTier,
   TriggerReason,
   WorldStore,
 } from "../contracts";
@@ -50,6 +51,20 @@ const TRIGGER_PRIORITY: Record<TriggerReason, number> = {
 
 function isRoutine(trigger: TriggerReason): boolean {
   return trigger !== "offering" && trigger !== "companion_flipped";
+}
+
+const CREATIVE_ACTIONS = new Set(["draw_in_atelier", "write_mini_code", "patch_synth"]);
+const CREATIVE_REQUEST = /(teken|schets|schilder|draw|illustr|muziek|klank|synth|melodie|lied|toon|compon|code|program|brouwsel|script|html|gedicht|verhaal|foto)/i;
+
+/** Kiest de creative tier voor maakbeslissingen en anders de gewone small tier. */
+export function chooseDecisionTier(context: DecisionContext): LlmTier {
+  const creativeAvailable = context.available_actions.some((a) => CREATIVE_ACTIONS.has(a.action));
+  if (!creativeAvailable) return "small";
+  if (context.trigger === "offering" && context.active_requests.some((r) => CREATIVE_REQUEST.test(r.message))) return "creative";
+  if (context.needs.expression >= 0.6) return "creative";
+  const maxNeed = Math.max(...Object.values(context.needs));
+  if (context.needs.expression >= 0.45 && context.needs.expression >= maxNeed) return "creative";
+  return "small";
 }
 
 /**
@@ -253,7 +268,8 @@ export class DecisionWorker implements DecisionWorkerPort {
       const last = index === attempts.length - 1;
       this.store.insertLlmCall({
         world_day: worldDay,
-        tier: attempt.tier,
+        // llm_calls houdt het bestaande small/big-contract; creative-calls tellen als big met hun eigen modelnaam.
+        tier: attempt.tier === "creative" ? "big" : attempt.tier,
         model_name: attempt.model_name,
         prompt_tokens: attempt.prompt_tokens,
         completion_tokens: attempt.completion_tokens,
@@ -271,10 +287,13 @@ export class DecisionWorker implements DecisionWorkerPort {
     context = this.refreshMemories(context);
     const messages = this.promptBuilder.buildDecisionMessages(context);
     const nowIso = new Date(this.nowMs()).toISOString();
+    const requestedTier = chooseDecisionTier(context);
+    const fallbackTiers = requestedTier === "creative" ? llmFallbackTiers(this.config, "creative") : [];
 
     try {
       const structured = await callStructured(this.llm, {
-        tier: "small",
+        tier: requestedTier,
+        fallbackTiers,
         messages,
         schema: DecisionSchema,
         maxTokens: this.config.llm.maxTokens,
@@ -283,6 +302,7 @@ export class DecisionWorker implements DecisionWorkerPort {
       });
       const last = structured.attempts[structured.attempts.length - 1]!;
       const meta: DecisionMeta = {
+        // API-contract blijft ongewijzigd: beslissingen tellen als small_model; model_name toont de echte tier.
         source: "small_model",
         model_name: last.model_name,
         prompt_tokens: last.prompt_tokens,

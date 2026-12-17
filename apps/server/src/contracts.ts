@@ -250,13 +250,15 @@ export interface WorldEnginePort extends EnginePort {
 
 /* --------------------------------- LLM --------------------------------- */
 
+export type LlmTier = "small" | "big" | "creative";
+
 export interface ChatMessage {
   role: "system" | "user" | "assistant";
   content: string;
 }
 
 export interface ChatRequest {
-  tier: "small" | "big";
+  tier: LlmTier;
   messages: ChatMessage[];
   maxTokens?: number;
   temperature?: number;
@@ -280,6 +282,13 @@ export interface LlmRuntimeStatus {
   circuit_open: boolean;
   last_latency_ms: number | null;
   last_success_at: string | null;
+  /** Optionele creative-tier info; backward-compatible voor bestaande clients. */
+  creative_model?: string;
+  creative_endpoint_host?: string;
+  creative_configured?: boolean;
+  creative_timeout_ms?: number;
+  creative_circuit_open?: boolean;
+  tiers?: Record<LlmTier, { circuit_open: boolean; last_latency_ms: number | null; last_success_at: string | null }>;
 }
 
 export interface LlmClientPort {
