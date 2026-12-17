@@ -1,0 +1,356 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "id": "night_market_stall",
+      "name": "Nachtkraam met zeil",
+      "file": "night_market_stall.glb",
+      "location": "night_market",
+      "prop_style": "night_market_stall_with_canopy",
+      "origin": "ground",
+      "up": "y",
+      "dimensions": {
+        "x": 4.4,
+        "y": 3.4,
+        "z": 2.6
+      },
+      "triangles": 7415,
+      "preview": "previews/night_market_stall.png"
+    },
+    {
+      "id": "old_stone_bridge",
+      "name": "Oude stenen brug",
+      "file": "old_stone_bridge.glb",
+      "location": "old_bridge",
+      "prop_style": "old_stone_pond_bridge",
+      "origin": "ground",
+      "up": "y",
+      "dimensions": {
+        "x": 6.5,
+        "y": 1.2,
+        "z": 2.8
+      },
+      "triangles": 7464,
+      "preview": "previews/old_stone_bridge.png"
+    },
+    {
+      "id": "vegetable_garden_bed",
+      "name": "Moestuinbed met groenten",
+      "file": "vegetable_garden_bed.glb",
+      "location": "kitchen_garden",
+      "prop_style": "vegetable_garden_beds_basket",
+      "origin": "ground",
+      "up": "y",
+      "dimensions": {
+        "x": 4.2,
+        "y": 0.9,
+        "z": 2.8
+      },
+      "triangles": 7218,
+      "preview": "previews/vegetable_garden_bed.png"
+    },
+    {
+      "id": "archive_bookshelf",
+      "name": "Boekenplank / archiefkast",
+      "file": "archive_bookshelf.glb",
+      "location": "archive",
+      "prop_style": "archive_bookshelf_cabinet",
+      "origin": "ground",
+      "up": "y",
+      "dimensions": {
+        "x": 3.2,
+        "y": 4.2,
+        "z": 1.0
+      },
+      "triangles": 7233,
+      "preview": "previews/archive_bookshelf.png"
+    },
+    {
+      "id": "wooden_watchtower",
+      "name": "Houten uitkijktoren",
+      "file": "wooden_watchtower.glb",
+      "location": "watchtower",
+      "prop_style": "wooden_watchtower",
+      "origin": "ground",
+      "up": "y",
+      "dimensions": {
+        "x": 3.4,
+        "y": 7.0,
+        "z": 3.4
+      },
+      "triangles": 7381,
+      "preview": "previews/wooden_watchtower.png"
+    },
+    {
+      "id": "dark_grove_gate",
+      "name": "Poort naar donker bosje",
+      "file": "dark_grove_gate.glb",
+      "location": "dark_grove",
+      "prop_style": "dark_grove_gate",
+      "origin": "ground",
+      "up": "y",
+      "dimensions": {
+        "x": 3.0,
+        "y": 3.8,
+        "z": 1.2
+      },
+      "triangles": 7513,
+      "preview": "previews/dark_grove_gate.png"
+    },
+    {
+      "id": "mushroom_cluster",
+      "name": "Paddenstoelengroep",
+      "file": "mushroom_cluster.glb",
+      "origin": "ground",
+      "up": "y",
+      "dimensions": {
+        "x": 1.1,
+        "y": 0.5,
+        "z": 1.0
+      },
+      "triangles": 2728,
+      "preview": "previews/mushroom_cluster.png",
+      "area": "natuur"
+    },
+    {
+      "id": "reed_clump",
+      "name": "Rietpol",
+      "file": "reed_clump.glb",
+      "origin": "ground",
+      "up": "y",
+      "dimensions": {
+        "x": 1.4,
+        "y": 1.6,
+        "z": 1.2
+      },
+      "triangles": 2769,
+      "preview": "previews/reed_clump.png",
+      "area": "natuur"
+    },
+    {
+      "id": "bush",
+      "name": "Struik",
+      "file": "bush.glb",
+      "origin": "ground",
+      "up": "y",
+      "dimensions": {
+        "x": 1.6,
+        "y": 1.2,
+        "z": 1.5
+      },
+      "triangles": 2854,
+      "preview": "previews/bush.png",
+      "area": "natuur"
+    },
+    {
+      "id": "small_tree",
+      "name": "Kleine boom",
+      "file": "small_tree.glb",
+      "origin": "ground",
+      "up": "y",
+      "dimensions": {
+        "x": 2.2,
+        "y": 3.6,
+        "z": 2.2
+      },
+      "triangles": 2800,
+      "preview": "previews/small_tree.png",
+      "area": "natuur"
+    },
+    {
+      "id": "ivy",
+      "name": "Klimop",
+      "file": "ivy.glb",
+      "origin": "ground",
+      "up": "y",
+      "dimensions": {
+        "x": 1.2,
+        "y": 1.8,
+        "z": 0.3
+      },
+      "triangles": 2813,
+      "preview": "previews/ivy.png",
+      "area": "natuur"
+    },
+    {
+      "id": "stone_bench",
+      "name": "Stenen bankje",
+      "file": "stone_bench.glb",
+      "origin": "ground",
+      "up": "y",
+      "dimensions": {
+        "x": 1.8,
+        "y": 0.8,
+        "z": 0.7
+      },
+      "triangles": 2697,
+      "preview": "previews/stone_bench.png",
+      "area": "natuur"
+    },
+    {
+      "id": "lamp_post",
+      "name": "Lantaarnpaal",
+      "file": "lamp_post.glb",
+      "origin": "ground",
+      "up": "y",
+      "dimensions": {
+        "x": 0.7,
+        "y": 3.0,
+        "z": 0.7
+      },
+      "triangles": 3749,
+      "preview": "previews/lamp_post.png",
+      "area": "straat"
+    },
+    {
+      "id": "wooden_signpost",
+      "name": "Houten wijzerbord",
+      "file": "wooden_signpost.glb",
+      "origin": "ground",
+      "up": "y",
+      "dimensions": {
+        "x": 0.9,
+        "y": 2.2,
+        "z": 0.4
+      },
+      "triangles": 2752,
+      "preview": "previews/wooden_signpost.png",
+      "area": "straat"
+    },
+    {
+      "id": "crate",
+      "name": "Krat",
+      "file": "crate.glb",
+      "origin": "ground",
+      "up": "y",
+      "dimensions": {
+        "x": 0.7,
+        "y": 0.6,
+        "z": 0.7
+      },
+      "triangles": 2754,
+      "preview": "previews/crate.png",
+      "area": "straat"
+    },
+    {
+      "id": "milk_can",
+      "name": "Melkbus",
+      "file": "milk_can.glb",
+      "origin": "ground",
+      "up": "y",
+      "dimensions": {
+        "x": 0.4,
+        "y": 0.75,
+        "z": 0.4
+      },
+      "triangles": 2822,
+      "preview": "previews/milk_can.png",
+      "area": "straat"
+    },
+    {
+      "id": "toolbox",
+      "name": "Gereedschapskist",
+      "file": "toolbox.glb",
+      "origin": "ground",
+      "up": "y",
+      "dimensions": {
+        "x": 0.7,
+        "y": 0.35,
+        "z": 0.4
+      },
+      "triangles": 2808,
+      "preview": "previews/toolbox.png",
+      "area": "straat"
+    },
+    {
+      "id": "barrel",
+      "name": "Ton",
+      "file": "barrel.glb",
+      "origin": "ground",
+      "up": "y",
+      "dimensions": {
+        "x": 0.65,
+        "y": 0.95,
+        "z": 0.65
+      },
+      "triangles": 2737,
+      "preview": "previews/barrel.png",
+      "area": "straat"
+    },
+    {
+      "id": "clothesline",
+      "name": "Waslijn met doek",
+      "file": "clothesline.glb",
+      "origin": "ground",
+      "up": "y",
+      "dimensions": {
+        "x": 3.2,
+        "y": 1.9,
+        "z": 0.3
+      },
+      "triangles": 2751,
+      "preview": "previews/clothesline.png",
+      "area": "straat"
+    },
+    {
+      "id": "extra_candles",
+      "name": "Extra kaarsen",
+      "file": "extra_candles.glb",
+      "origin": "ground",
+      "up": "y",
+      "dimensions": {
+        "x": 0.35,
+        "y": 0.3,
+        "z": 0.3
+      },
+      "triangles": 2661,
+      "preview": "previews/extra_candles.png",
+      "area": "shrine"
+    },
+    {
+      "id": "offering_bowl",
+      "name": "Offerkom",
+      "file": "offering_bowl.glb",
+      "origin": "ground",
+      "up": "y",
+      "dimensions": {
+        "x": 0.4,
+        "y": 0.2,
+        "z": 0.4
+      },
+      "triangles": 2630,
+      "preview": "previews/offering_bowl.png",
+      "area": "shrine"
+    },
+    {
+      "id": "stone_side_table",
+      "name": "Stenen tafeltje",
+      "file": "stone_side_table.glb",
+      "origin": "ground",
+      "up": "y",
+      "dimensions": {
+        "x": 0.7,
+        "y": 0.8,
+        "z": 0.7
+      },
+      "triangles": 2770,
+      "preview": "previews/stone_side_table.png",
+      "area": "shrine"
+    },
+    {
+      "id": "brush_pot",
+      "name": "Kwastpot",
+      "file": "brush_pot.glb",
+      "origin": "ground",
+      "up": "y",
+      "dimensions": {
+        "x": 0.25,
+        "y": 0.35,
+        "z": 0.25
+      },
+      "triangles": 2687,
+      "preview": "previews/brush_pot.png",
+      "area": "atelier"
+    }
+  ]
+}
