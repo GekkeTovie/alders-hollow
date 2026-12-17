@@ -1,0 +1,91 @@
+# Alder's Hollow — wat Merlijn ziet en kan doen
+
+Korte gids voor de uitgebreide wereld (17 december 2026). De site staat live op <https://alder.tovie.it.com>.
+
+## Rondlopen in first person
+
+- De home opent direct in **eerste persoon**: je staat zelf op ooghoogte bij Alder in de wereld. Bewegen gaat met **WASD of de pijltjestoetsen** (Shift is sneller) of met de **touch-joystick** op mobiel. Slepen met muis of vinger laat je rondkijken.
+- **E** opent het object of de locatie waar je dichtbij staat. Klikken op een locatie werkt ook. **Rechtsklik** (of de **Menuknop** op mobiel) opent het contextmenu met de panelen.
+- Camera wisselen: **C** of `1` (eerste persoon), `2` (volg Alder), `3` (overzicht). **F** of de knop **Scherm** opent volledig scherm; **H** verbergt de UI; **M** opent de mini-kaart. De spel-UI blijft als overlay over de wereld staan, ook in volledig scherm.
+- Je kunt niet door het water van de vijver lopen; de **oude brug** is de enige oversteek. De wereld is drie keer zo groot als eerst, met zes nieuwe plekken:
+  - **Nachtmarkt** (noordwest): kraampjes, lantaarns, zeil.
+  - **Oude brug** (over de vijver): uitzicht op het water.
+  - **Moestuin en voedselhoek** (noordoost): hier eet Alder en kun je eten brengen.
+  - **Nachtarchief** (west): boeken, paperassen, patronen.
+  - **Houten uitkijktoren** (oost): sterren en horizon.
+  - **Donker bosje** (zuid): uilen, stilte en een poort.
+
+## Klok: jouw tijd
+
+- De wereldklok loopt gelijk met **jouw lokale tijd (Europe/Amsterdam)**. Is het bij jou 11:55, dan is het in de wereld 11:55. Eén werelddag duurt 24 echte uren (tempo 1:1).
+- Alder houdt zijn nachtritme: hij is **wakker van 18:00 tot 08:00** en **slaapt overdag** in De Roost (08:00–18:00). Overdag zie je hem dus slapen; je hulpacties blijven dan netjes in de wachtrij staan en worden vanaf 18:00 opgepakt. 's Avonds en 's nachts zie je hem lopen, werken en reageren.
+
+## Behoeften in procenten en wat Alder mist
+
+De HUD toont zeven behoeften als percentage (0% = groot tekort, 100% = volledig vervuld), plus stemming en energie als percentage:
+
+| Behoefte | Betekenis als het laag is |
+|---|---|
+| Rust | moe |
+| Nieuwsgierigheid | niets nieuws ontdekt |
+| Sociaal | mist bezoek |
+| Expressie | wil iets maken |
+| Stilte | te veel prikkels |
+| **Voeding** (nieuw) | honger — "Ik heb honger." |
+| **Prikkels** (nieuw) | verveling — "Ik verveel me." |
+
+- **Wat Alder mist** toont alleen de behoeften onder hun drempel, gesorteerd op grootste tekort, met de bijbehorende zin. Die zin verschijnt ook als spraakbubbel boven zijn hoofd zodra een tekort ontstaat.
+- De lopende actie toont voortgang in procenten. Op een telefoon (390 px) staan de behoeften in twee kolommen en is er geen horizontale scroll.
+
+## Zes hulpacties voor jou
+
+In de hulp-sectie van de HUD kun je Alder echt helpen. Elke hulp is een wereldactie: Alder loopt naar de plek, doet iets en onthoudt het in zijn herinneringen.
+
+| Hulp | Wat er gebeurt | Effect | Cooldown |
+|---|---|---|---|
+| **Eten brengen** | Aanbieding bij de voedselhoek; Alder gaat eten. | Voeding +45%, Sociaal +5% | 90 s |
+| **Iets tegen verveling geven** | Alder bekijkt of gebruikt je voorwerp. | Prikkels +40%, Nieuwsgierigheid +10% | 90 s |
+| **Boodschap achterlaten** | Briefje bij het Offer-Altaar; Alder leest het. | Sociaal +20% | 30 s |
+| **Taakje klaarzetten** | Kies: planten water geven, lantaarns controleren of archief ordenen. | Prikkels +20%, Expressie +10% | 90 s |
+| **Gezelschap houden** | Je blijft even bij Alder; hij merkt dat je er bent. | Sociaal +30% | 120 s |
+| **Helpen bij een project** | Samen verder aan het atelierproject (koperen sterrenkaart, 4 stappen). | Expressie +25%, Sociaal +10% | 120 s |
+
+- De hulp-sectie laat per actie zien of hij nu kan, hoe lang de cooldown nog duurt en wat hij oplevert. Forceren kan niet: bij cooldown of een volle wachtrij krijg je een nette melding. Tweemaal op dezelfde knop drukken levert nooit dubbele hulp op.
+- Voor een **boodschap** geldt max 300 tekens; bij een **cadeau** geef je een kort voorwerp mee (bijv. "een koperen sleutel"); notities zijn kort (max 120–160 tekens).
+- Tijdens slaap staat je hulp klaar in de wachtrij (max 5) en wordt hij bij het wakker worden (18:00) uitgevoerd.
+
+## Gedachten, uitspraken en het log
+
+- Alder's gedachte en uitspraak staan boven zijn hoofd, ook als je in first person naast hem staat. Elke actie of beslissing krijgt een eigen, situationele zin; de oude zin blijft niet hangen en verdwijnt na ongeveer 25 seconden.
+- Het **log** in de viewer toont de gedachten en uitspraken met tijd (`HH:MM`) en werelddag (`Dag N`), zodat je terug kunt lezen wat hij zei.
+
+## Panelen in de wereld
+
+Via rechtsklik, de Menuknop of `E` bij een locatie open je panelen terwijl je in de wereld blijft staan:
+
+- **Gedrag** — wat Alder nu doet en de laatste acties met reden en uitspraak.
+- **Stats** — behoeften, stemming, energie, voortgang en wereldtoestand.
+- **Interesses** — waar hij momenteel door geraakt wordt.
+- **Tekeningen & creaties** — tekeningen, code-brouwsels, klankpatches, dagboek en kompas.
+- **Herinneringen** — zijn actieve langetermijngeheugen.
+- **Overtuigingen** — wat hij denkt te hebben geleerd.
+- **Karakterblad** — zijn vaste kern, drijfveren, eigenaardigheden, angsten en zelf toegevoegde regels.
+- **Feiten** — live cijfers over het brein en de wereld.
+
+De oude aparte pagina's `/brain`, `/memories` en `/facts` zijn vervangen door deze panelen en sturen door naar de wereld. **Alleen `/admin`** toont de volledige details en ruwe data (alle JSON, alle herinneringen, feed, feiten en hulpacties). `/developers` blijft voor de API-uitleg.
+
+## Tekeningen en variatie
+
+Alder kiest nu uit meer dan twintig motieven die bij de wereld horen (vijver, brug, nachtmarkt, moestuin, archief, toren, bosje, Tik, kompas, enz.) en de generator heeft twaalf verschillende composities. De maan en de uil staan er niet meer standaard in elke tekening; recente motieven worden vermeden.
+
+## 3D-assets (TRELLIS)
+
+De nieuwe locaties en decoraties gebruiken nu procedurele low-poly placeholders in de bestaande stijl. De TRELLIS-sessie levert later de echte GLB's en het manifest in `apps/web/public/assets/trellis/`. Zodra dat manifest er staat, laadt de app de modellen automatisch en verdwijnen de placeholders; ontbreekt het (of is het ongeldig), dan blijft alles gewoon werken. De specificatie voor de assets staat in `docs/trellis-assets.md`.
+
+## Als er iets niet klopt
+
+- **Klok wijkt af:** herstart de server; de klok synchroniseert bij de start op Europe/Amsterdam en corrigeert daarna drift automatisch. Controleer `/api/v1/now` → `world.clock`.
+- **Hulp komt niet door:** kijk in het hulp-paneel naar de cooldown of "wachtrij vol", of in `/admin`/`GET /api/v1/help/actions`. Overdag (08:00–18:00) staat de hulp in de wachtrij tot Alder wakker wordt.
+- **Alder reageert traag of valt terug:** controleer `/api/v1/facts` (bron `fallback`, circuit breaker) en of het Strata-model en de tunnel op de desktop lopen (zie `docs/MODEL-KEUZE.md`). De simulatie blijft altijd draaien.
+- **Geen 3D of vreemde wereld:** herlaad de pagina; bij WebGL-problemen toont de app een nette melding en blijft de rest van de HUD werken.
+- **Meer technische details:** `docs/UITBREIDING-PLAN.md` (plan), `docs/API.md` (API), `docs/DEPLOYMENT.md` (beheer), `README.md` (overzicht en scripts).

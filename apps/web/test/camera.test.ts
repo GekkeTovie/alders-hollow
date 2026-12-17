@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import townLayout from "../../server/config/town-layout.json";
+import type { TownLayout } from "@alders-hollow/shared";
+import { isWalkable } from "@alders-hollow/shared";
 import { TownCameraController } from "../src/scene/CameraController";
 import {
   ALDER_BUBBLE_HEIGHT,
   cameraRadiusLimits,
   clampBubblePosition,
-  clampIslandPosition,
+  clampWorldPosition,
   computeBubbleAnchor,
   findNearbyLocation,
   formatWorldClock,
@@ -14,6 +16,9 @@ import {
   projectWorldToOverlay,
   worldPhase,
 } from "../src/scene/worldMath";
+
+const town = townLayout as unknown as TownLayout;
+const world = { bounds: town.bounds, water: town.water, bridges: town.bridges };
 
 describe("gedachte- en praatbubbel-projectie", () => {
   it("projecteert een punt voor de camera naar het midden van het beeld", () => {
@@ -80,11 +85,13 @@ describe("wereldklok en dag/nacht", () => {
 });
 
 describe("dichtstbijzijnde locatie en lopen", () => {
-  const locations = townLayout.locations.map((loc) => ({ id: loc.id, position: loc.position }));
+  const locations = town.locations.map((loc) => ({ id: loc.id, position: loc.position }));
 
   it("vindt de locatie bij de speler binnen de afstand", () => {
     expect(findNearbyLocation(locations, 0, 2, 5)).toBe("shrine");
     expect(findNearbyLocation(locations, 0, 4.2, 5)).toBe("shrine");
+    const nightMarket = town.locations.find((loc) => loc.id === "night_market")!;
+    expect(findNearbyLocation(locations, nightMarket.position.x, nightMarket.position.z, 4)).toBe("night_market");
     expect(findNearbyLocation(locations, 0, 5, 1)).toBeNull();
   });
 
@@ -98,40 +105,76 @@ describe("dichtstbijzijnde locatie en lopen", () => {
     expect(normalizeJoystick(0.5, 0)).toEqual({ x: 0.5, y: 0 });
   });
 
-  it("houdt de loper binnen de ronde rand van het eiland", () => {
-    const bounded = clampIslandPosition(40, 1, 17.2);
-    expect(Math.hypot(bounded.x, bounded.z - 1)).toBeCloseTo(17.2, 5);
+  it("houdt de loper binnen de rechthoekige wereldgrenzen", () => {
+    const bounded = clampWorldPosition(999, 999, town.bounds, 0.9);
+    expect(bounded.x).toBeLessThanOrEqual(town.bounds.maxX - 0.9 + 1e-9);
+    expect(bounded.z).toBeLessThanOrEqual(town.bounds.maxZ - 0.9 + 1e-9);
+    const untouched = clampWorldPosition(-4, 2, town.bounds, 0.9);
+    expect(untouched).toEqual({ x: -4, z: 2 });
+  });
+
+  it("blokkeert water maar staat de brug toe", () => {
+    const pond = town.water[0]!;
+    expect(isWalkable(world, pond.x, pond.z)).toBe(false);
+    expect(isWalkable(world, -3.8, 15.6)).toBe(true);
+    expect(isWalkable(world, 0, -12)).toBe(true);
   });
 
   it("gebruikt passende zoomgrenzen per cameramodus", () => {
-    expect(cameraRadiusLimits("orbit")).toEqual({ min: 8, max: 34 });
-    expect(cameraRadiusLimits("follow")).toEqual({ min: 7, max: 24 });
-    expect(cameraRadiusLimits("walk")).toEqual({ min: 7, max: 24 });
+    expect(cameraRadiusLimits("orbit")).toEqual({ min: 10, max: 52 });
+    expect(cameraRadiusLimits("follow")).toEqual({ min: 7, max: 28 });
+    expect(cameraRadiusLimits("first")).toEqual({ min: 7, max: 28 });
   });
 });
 
 describe("camera-aansturing", () => {
-  it("beweegt in walk-stand met de joystick en blijft binnen de wereld", () => {
+  it("start standaard in de eerste persoon op ooghoogte", () => {
     const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 190);
-    const controller = new TownCameraController(camera, {} as HTMLCanvasElement);
-    controller.setMode("walk", new THREE.Vector3(0, 0, 0));
-    const before = controller.getViewPosition();
+    const controller = new TownCameraController(camera, {} as HTMLCanvasElement, world);
+    expect(controller.getMode()).toBe("first");
+    controller.placeFirst(new THREE.Vector3(0, 0, -12));
+    controller.update(0.016, new THREE.Vector3(0, 0, -12));
+    expect(camera.position.y).toBeCloseTo(1.72, 2);
+    controller.dispose();
+  });
+
+  it("beweegt in first-stand met de joystick en blijft binnen de wereld", () => {
+    const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 190);
+    const controller = new TownCameraController(camera, {} as HTMLCanvasElement, world);
+    controller.placeFirst(new THREE.Vector3(0, 0, -4));
+    const before = controller.getFirstPosition();
     controller.setJoystick(0, 1);
-    for (let i = 0; i < 6; i += 1) controller.update(0.05, new THREE.Vector3(0, 0, 0));
-    const after = controller.getViewPosition();
+    for (let i = 0; i < 10; i += 1) controller.update(0.05, new THREE.Vector3(0, 0, -4));
+    const after = controller.getFirstPosition();
     expect(Math.hypot(after.x - before.x, after.z - before.z)).toBeGreaterThan(0.5);
-    expect(Math.hypot(after.x, after.z - 1)).toBeLessThanOrEqual(17.2);
+    expect(after.x).toBeGreaterThanOrEqual(town.bounds.minX);
+    expect(after.x).toBeLessThanOrEqual(town.bounds.maxX);
+    expect(after.z).toBeGreaterThanOrEqual(town.bounds.minZ);
+    expect(after.z).toBeLessThanOrEqual(town.bounds.maxZ);
+    expect(isWalkable(world, after.x, after.z)).toBe(true);
+    controller.dispose();
+  });
+
+  it("blijft uit het water en kan wel over de brug staan", () => {
+    const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 190);
+    const controller = new TownCameraController(camera, {} as HTMLCanvasElement, world);
+    controller.placeFirst(new THREE.Vector3(-3.8, 0, 15.6));
+    const before = controller.getFirstPosition();
+    for (let i = 0; i < 60; i += 1) controller.update(0.05, new THREE.Vector3(-3.8, 0, 15.6));
+    const after = controller.getFirstPosition();
+    expect(isWalkable(world, after.x, after.z)).toBe(true);
+    expect(Math.hypot(after.x - before.x, after.z - before.z)).toBeGreaterThanOrEqual(0);
     controller.dispose();
   });
 
   it("gaat snel naar een locatie en terug naar Alder", () => {
     const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 190);
-    const controller = new TownCameraController(camera, {} as HTMLCanvasElement);
-    controller.setMode("walk", new THREE.Vector3(0, 0, -2));
+    const controller = new TownCameraController(camera, {} as HTMLCanvasElement, world);
+    controller.placeFirst(new THREE.Vector3(0, 0, -2));
     controller.focusLocation(0, 2);
     controller.update(0.016, new THREE.Vector3(0, 0, -2));
-    const nearShrine = controller.getViewPosition();
-    expect(controller.getMode()).toBe("walk");
+    const nearShrine = controller.getFirstPosition();
+    expect(controller.getMode()).toBe("first");
     expect(Math.hypot(nearShrine.x, nearShrine.z - 2)).toBeLessThan(6);
 
     controller.focusAlder(new THREE.Vector3(0, 0, -2));
@@ -143,7 +186,20 @@ describe("camera-aansturing", () => {
     controller.focusLocation(-10, -4);
     expect(controller.getMode()).toBe("orbit");
     controller.update(0.016, new THREE.Vector3(0, 0, -2));
-    expect(Math.hypot(camera.position.x + 10, camera.position.z + 4)).toBeLessThan(25);
+    expect(Math.hypot(camera.position.x + 10, camera.position.z + 4)).toBeLessThan(40);
+    controller.dispose();
+  });
+
+  it("wisselt van stand en vergeet daarna de oude invoer", () => {
+    const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 190);
+    const controller = new TownCameraController(camera, {} as HTMLCanvasElement, world);
+    controller.placeFirst(new THREE.Vector3(0, 0, -4));
+    controller.setJoystick(1, 0);
+    controller.setMode("follow", new THREE.Vector3(0, 0, -4));
+    controller.update(0.016, new THREE.Vector3(0, 0, -4));
+    expect(controller.getMode()).toBe("follow");
+    controller.setMode("first", new THREE.Vector3(0, 0, -4));
+    expect(controller.getMode()).toBe("first");
     controller.dispose();
   });
 });

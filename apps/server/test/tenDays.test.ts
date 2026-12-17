@@ -55,7 +55,9 @@ describe("10 in-world dagen (versnelde integratietest)", () => {
         });
       }
 
-      const engine = new WorldEngine(config, store);
+      // Vaste avondklok (18:00 CET op 16-12-2026) zodat de test deterministisch wakker start.
+      const T0 = Date.UTC(2026, 11, 16, 17, 0, 0);
+      const engine = new WorldEngine(config, store, { nowMs: T0, tickMs: 1000 });
       const worker = new DecisionWorker({ config, store, engine });
       const sleepDays: number[] = [];
       engine.setCallbacks({

@@ -2,9 +2,13 @@ import type {
   ApiEnvelope,
   ArtifactRecord,
   ArtifactsResponse,
+  CreateHelpActionResponse,
   CreateOfferingResponse,
   FactsResponse,
   FeedResponse,
+  HelpActionStatusResponse,
+  HelpActionsResponse,
+  HelpKind,
   MemoriesResponse,
   MindResponse,
   NowResponse,
@@ -36,7 +40,7 @@ export class ApiError extends Error {
 }
 
 interface ErrorEnvelope {
-  error?: { code?: string; message?: string; issues?: unknown };
+  error?: { code?: string; message?: string; issues?: unknown; retry_after_seconds?: number };
   message?: string;
 }
 
@@ -89,7 +93,13 @@ async function request<T>(path: string, init: RequestInit = {}, timeoutMs = 1200
           ? "Te veel briefjes in korte tijd. Wacht even voor je er nog een achterlaat."
           : `De Hollow gaf status ${response.status}.`);
     const retryHeader = response.headers.get("retry-after");
-    const retryAfterSeconds = retryHeader && Number.isFinite(Number(retryHeader)) ? Number(retryHeader) : undefined;
+    const retryBody = envelope.error?.retry_after_seconds;
+    const retryAfterSeconds =
+      retryHeader && Number.isFinite(Number(retryHeader))
+        ? Number(retryHeader)
+        : typeof retryBody === "number" && Number.isFinite(retryBody)
+          ? retryBody
+          : undefined;
     throw new ApiError(message, {
       status: response.status,
       code: envelope.error?.code,
@@ -157,6 +167,29 @@ export async function postOffering(input: OfferingInput): Promise<CreateOffering
     { method: "POST", body: JSON.stringify(body) },
     15000,
   );
+}
+
+export async function fetchHelpActions(): Promise<HelpActionsResponse> {
+  return request<HelpActionsResponse>("/api/v1/help/actions");
+}
+
+export interface CreateHelpActionInput {
+  kind: HelpKind;
+  payload: Record<string, unknown>;
+  idempotency_key: string;
+  visitor_id?: string;
+}
+
+export async function createHelpAction(input: CreateHelpActionInput): Promise<CreateHelpActionResponse> {
+  return request<CreateHelpActionResponse>(
+    "/api/v1/help/actions",
+    { method: "POST", body: JSON.stringify(input) },
+    15000,
+  );
+}
+
+export async function fetchHelpAction(id: string): Promise<HelpActionStatusResponse> {
+  return request<HelpActionStatusResponse>(`/api/v1/help/actions/${encodeURIComponent(id)}`);
 }
 
 /** WebSocket-URL: lokaal op poort 3000 direct naar de server op 8787; anderszelfde origin. */

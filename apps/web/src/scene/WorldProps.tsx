@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import type { TownLayout, TownLocation, TownPalette } from "@alders-hollow/shared";
+import type { TownLocation, TownPalette } from "@alders-hollow/shared";
 import { createDitherMaterial, createDitherStandardMaterial } from "./DitherMaterial";
 
 /* ------------------------------- Sky / tijd ------------------------------- */
@@ -85,7 +85,7 @@ interface RippleEntry {
   maxScale: number;
 }
 
-interface WorldCtx {
+export interface WorldCtx {
   levels: number;
   palette: TownPalette;
   glowTex: THREE.CanvasTexture | null;
@@ -114,7 +114,7 @@ interface WorldCtx {
   ): THREE.Sprite;
 }
 
-function makeGlowTexture(): THREE.CanvasTexture | null {
+export function makeGlowTexture(): THREE.CanvasTexture | null {
   if (typeof document === "undefined") return null;
   const canvas = document.createElement("canvas");
   canvas.width = 64;
@@ -138,7 +138,7 @@ function stableKey(color: THREE.ColorRepresentation, extra: object): string {
   return `${c}|${JSON.stringify(extra, Object.keys(extra).sort())}`;
 }
 
-function createCtx(palette: TownPalette, levels: number, glowTex: THREE.CanvasTexture | null): WorldCtx {
+export function createCtx(palette: TownPalette, levels: number, glowTex: THREE.CanvasTexture | null): WorldCtx {
   const lamMap = new Map<string, THREE.MeshLambertMaterial>();
   const stdMap = new Map<string, THREE.MeshStandardMaterial>();
   const basicMap = new Map<string, THREE.MeshBasicMaterial>();
@@ -211,7 +211,7 @@ interface Rot {
   rz?: number;
 }
 
-function addBox(
+export function addBox(
   parent: THREE.Object3D,
   w: number,
   h: number,
@@ -232,7 +232,7 @@ function addBox(
   return mesh;
 }
 
-function addCyl(
+export function addCyl(
   parent: THREE.Object3D,
   rTop: number,
   rBottom: number,
@@ -253,7 +253,7 @@ function addCyl(
   return mesh;
 }
 
-function addCone(
+export function addCone(
   parent: THREE.Object3D,
   radius: number,
   height: number,
@@ -273,7 +273,7 @@ function addCone(
   return mesh;
 }
 
-function addIco(
+export function addIco(
   parent: THREE.Object3D,
   radius: number,
   detail: number,
@@ -292,7 +292,7 @@ function addIco(
   return mesh;
 }
 
-function addDisc(
+export function addDisc(
   parent: THREE.Object3D,
   radius: number,
   segments: number,
@@ -311,7 +311,7 @@ function addDisc(
   return mesh;
 }
 
-function addShadow(parent: THREE.Object3D, ctx: WorldCtx, x: number, z: number, sx: number, sz: number, opacity = 0.3): void {
+export function addShadow(parent: THREE.Object3D, ctx: WorldCtx, x: number, z: number, sx: number, sz: number, opacity = 0.3): void {
   addDisc(parent, 1, 14, ctx.basic(0x04060a, { transparent: true, opacity, depthWrite: false }), x, 0.04, z, sx, sz);
 }
 
@@ -336,7 +336,7 @@ function addGable(
   return mesh;
 }
 
-function addCandle(
+export function addCandle(
   ctx: WorldCtx,
   parent: THREE.Object3D,
   x: number,
@@ -369,7 +369,7 @@ function addCandle(
   ctx.flames.push({ flame, sprite, spriteMat, phase, baseScale });
 }
 
-function addLantern(
+export function addLantern(
   ctx: WorldCtx,
   parent: THREE.Object3D,
   x: number,
@@ -401,7 +401,7 @@ function addLantern(
 
 /* ------------------------------- Locaties ------------------------------- */
 
-type LocationBuilder = (ctx: WorldCtx, loc: TownLocation) => THREE.Group;
+export type LocationBuilder = (ctx: WorldCtx, loc: TownLocation) => THREE.Group;
 
 const buildRoost: LocationBuilder = (ctx) => {
   const g = new THREE.Group();
@@ -1128,7 +1128,7 @@ const buildLookout: LocationBuilder = (ctx) => {
   return g;
 };
 
-const BUILDERS: Record<string, LocationBuilder> = {
+export const BUILDERS: Record<string, LocationBuilder> = {
   small_stone_tower_with_warm_window: buildRoost,
   timber_workshop_with_easel: buildAtelier,
   retro_crt_booth_with_green_glow: buildTerminal,
@@ -1161,14 +1161,6 @@ function distToSegment(px: number, pz: number, ax: number, az: number, bx: numbe
   return Math.hypot(px - (ax + dx * t), pz - (az + dz * t));
 }
 
-export interface TownWorldRig {
-  group: THREE.Group;
-  hitTargets: THREE.Object3D[];
-  update(dt: number, elapsed: number, minute: number): void;
-  setHover(locationId: string | null): void;
-  dispose(): void;
-}
-
 /**
  * De waypoints uit town-layout.json zijn loop- en sta-plekken. De gebouwen
  * staan daarom iets naar achteren (-z), zodat Alder bij aankomst vóór de deur
@@ -1183,415 +1175,10 @@ export const PROP_OFFSET_Z: Record<string, number> = {
   upright_piano_and_mini_synth: -2.4,
   reflective_dark_pond_with_reeds: -4.4,
   wooden_railing_at_world_edge: -1.5,
+  night_market_stall_with_canopy: -2.6,
+  old_stone_pond_bridge: 0,
+  vegetable_garden_beds_basket: -2.8,
+  archive_bookshelf_cabinet: -3.0,
+  wooden_watchtower: -2.2,
+  dark_grove_gate: -2.2,
 };
-
-/**
- * Bouwt de volledige low-poly wereld van Alder's Hollow uit town-layout.json:
- * alle locaties op hun eigen coördinaten, paden volgens waypoint_graph,
- * lantaarns, dag/nacht-hemel, sterren, dichtbijzijnde details en hover-ring.
- */
-export function createTownWorld(town: TownLayout, levels = town.palette.dither_color_levels || 6): TownWorldRig {
-  const palette = town.palette;
-  const glowTex = makeGlowTexture();
-  const ctx = createCtx(palette, levels, glowTex);
-  const group = new THREE.Group();
-  group.name = "Alder's Hollow";
-
-  const locationsById = new Map<string, TownLocation>();
-  for (const loc of town.locations) locationsById.set(loc.id, loc);
-
-  /* Eiland en kliffen. */
-  addCyl(group, 20.6, 18.6, 1.35, 12, ctx.lam(palette.ground), 0, -0.675, 1);
-  addCyl(group, 23.5, 21.5, 0.18, 12, ctx.lam("#171C22"), 0, 0.01, 1.2);
-  addCone(group, 18.3, 6.8, 12, ctx.lam("#12161C"), 0, -4.45, 1, { rx: Math.PI });
-  for (let i = 0; i < 10; i += 1) {
-    const a = (i / 10) * Math.PI * 2 + 0.3;
-    addIco(group, 1.1 + (i % 3) * 0.35, 0, ctx.lam("#1A1F27"), Math.cos(a) * 15.5, -1.8 - (i % 2) * 0.7, 1 + Math.sin(a) * 15.5, 1.1, 0.8, 1.1);
-  }
-
-  /* Paden volgens waypoint_graph. */
-  const edgeKeys = new Set<string>();
-  const edges: { a: TownLocation; b: TownLocation }[] = [];
-  for (const [fromId, neighbours] of Object.entries(town.waypoint_graph)) {
-    const from = locationsById.get(fromId);
-    if (!from) continue;
-    for (const toId of neighbours) {
-      const to = locationsById.get(toId);
-      if (!to) continue;
-      const key = [fromId, toId].sort().join("|");
-      if (edgeKeys.has(key)) continue;
-      edgeKeys.add(key);
-      edges.push({ a: from, b: to });
-    }
-  }
-  for (const { a, b } of edges) {
-    const dx = b.position.x - a.position.x;
-    const dz = b.position.z - a.position.z;
-    const len = Math.hypot(dx, dz);
-    if (len < 0.01) continue;
-    const path = addBox(
-      group,
-      1.15,
-      0.055,
-      len,
-      ctx.lam(palette.path),
-      (a.position.x + b.position.x) / 2,
-      0.035,
-      (a.position.z + b.position.z) / 2,
-      { ry: Math.atan2(dx, dz) },
-    );
-    path.renderOrder = 0;
-  }
-
-  /* Locaties en hun stevige voetstukken. */
-  const hitTargets: THREE.Object3D[] = [];
-  for (const loc of town.locations) {
-    const pad = ctx.lam("#2F343C");
-    addCyl(group, 2.34, 2.5, 0.14, 8, pad, loc.position.x, 0.07, loc.position.z);
-    addCyl(group, 2.48, 2.56, 0.04, 8, ctx.lam("#3D434C"), loc.position.x, 0.02, loc.position.z);
-    const builder = BUILDERS[loc.prop_style];
-    const prop = builder ? builder(ctx, loc) : new THREE.Group();
-    const offsetZ = PROP_OFFSET_Z[loc.prop_style] ?? 0;
-    prop.position.set(loc.position.x, 0.12, loc.position.z + offsetZ);
-    group.add(prop);
-
-    // Onzichtbare, royale hitbox voor klik/tap (ook op mobiel).
-    // Centreer hem tussen de sta-plek en de verschoven prop in.
-    const hitMat = ctx.basic(0x000000, { transparent: true, opacity: 0, depthWrite: false, colorWrite: false });
-    const hitRadius = offsetZ === 0 ? 3.3 : 4.15;
-    const hitbox = new THREE.Mesh(new THREE.CylinderGeometry(hitRadius, hitRadius, 6.8, 8), hitMat);
-    hitbox.position.set(loc.position.x, 3.0, loc.position.z + offsetZ * 0.55);
-    hitbox.userData.locationId = loc.id;
-    hitbox.renderOrder = 999;
-    group.add(hitbox);
-    hitTargets.push(hitbox);
-  }
-
-  /* Lantaarns langs de paden en het plein. */
-  const lanternSpots: [number, number, number][] = [
-    [-1.9, -8.2, 2.9],
-    [2.1, -8.2, 2.9],
-    [-5.4, -8.0, 2.8],
-    [5.4, -8.0, 2.85],
-    [-3.3, 3.8, 2.7],
-    [3.5, 3.2, 2.8],
-    [-8.4, 8.1, 2.75],
-    [8.3, 8.8, 2.8],
-    [-2.1, 14.6, 2.7],
-    [3.2, 15.2, 2.75],
-  ];
-  for (const [lx, lz, lh] of lanternSpots) addLantern(ctx, group, lx, lz, lh);
-
-  /* Bomen (instanced) en rotsen (instanced). */
-  const rng = mulberry32(0x0a1de2);
-  const locPoints = town.locations.map((loc) => ({ x: loc.position.x, z: loc.position.z }));
-  const pond = locationsById.get("pond");
-  const pondPoint = pond ? { x: pond.position.x, z: pond.position.z } : { x: -5, z: 13 };
-  const trees: { x: number; z: number; s: number }[] = [];
-  for (let attempt = 0; attempt < 700 && trees.length < 17; attempt += 1) {
-    const x = (rng() * 2 - 1) * 17.2;
-    const z = 1 + (rng() * 2 - 1) * 16.6;
-    if (Math.hypot(x, z - 1) > 16.8) continue;
-    if (locPoints.some((p) => Math.hypot(p.x - x, p.z - z) < 4.7)) continue;
-    if (Math.hypot(pondPoint.x - x, pondPoint.z - z) < 5.9) continue;
-    if (edges.some(({ a, b }) => distToSegment(x, z, a.position.x, a.position.z, b.position.x, b.position.z) < 1.9)) continue;
-    if (trees.some((t) => Math.hypot(t.x - x, t.z - z) < 2.15)) continue;
-    trees.push({ x, z, s: 0.78 + rng() * 0.5 });
-  }
-  const treeDummy = new THREE.Object3D();
-  const trunkMesh = new THREE.InstancedMesh(
-    new THREE.CylinderGeometry(0.2, 0.32, 1.5, 5),
-    ctx.lam("#3A2C25"),
-    trees.length,
-  );
-  const foliageMesh = new THREE.InstancedMesh(
-    new THREE.ConeGeometry(1.15, 1.9, 6),
-    ctx.lam("#223331"),
-    trees.length * 3,
-  );
-  trees.forEach((tree, i) => {
-    treeDummy.position.set(tree.x, 0.75 * tree.s, tree.z);
-    treeDummy.rotation.set(0, i * 1.3, 0);
-    treeDummy.scale.set(tree.s, tree.s, tree.s);
-    treeDummy.updateMatrix();
-    trunkMesh.setMatrixAt(i, treeDummy.matrix);
-
-    const layers: [number, number, number][] = [
-      [1.18, 1.9, 1.82],
-      [0.9, 1.62, 2.72],
-      [0.6, 1.32, 3.5],
-    ];
-    layers.forEach(([radius, height, y], layer) => {
-      treeDummy.position.set(tree.x, y * tree.s, tree.z);
-      treeDummy.rotation.set(0, i * 0.7 + layer * 0.5, 0);
-      treeDummy.scale.set(radius * tree.s * 0.95, height * tree.s, radius * tree.s * 0.95);
-      treeDummy.updateMatrix();
-      foliageMesh.setMatrixAt(i * 3 + layer, treeDummy.matrix);
-    });
-  });
-  trunkMesh.instanceMatrix.needsUpdate = true;
-  foliageMesh.instanceMatrix.needsUpdate = true;
-  trunkMesh.computeBoundingSphere();
-  foliageMesh.computeBoundingSphere();
-  group.add(trunkMesh, foliageMesh);
-
-  const rocks: { x: number; z: number; s: number }[] = [];
-  for (let attempt = 0; attempt < 400 && rocks.length < 16; attempt += 1) {
-    const x = (rng() * 2 - 1) * 17.5;
-    const z = 1 + (rng() * 2 - 1) * 16.8;
-    if (Math.hypot(x, z - 1) > 16.7) continue;
-    if (locPoints.some((p) => Math.hypot(p.x - x, p.z - z) < 3.6)) continue;
-    if (edges.some(({ a, b }) => distToSegment(x, z, a.position.x, a.position.z, b.position.x, b.position.z) < 1.6)) continue;
-    rocks.push({ x, z, s: 0.45 + rng() * 0.65 });
-  }
-  const rockMesh = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.55, 0), ctx.lam("#343A44"), rocks.length);
-  rocks.forEach((rock, i) => {
-    treeDummy.position.set(rock.x, rock.s * 0.3, rock.z);
-    treeDummy.rotation.set(i * 0.6, i * 1.4, i * 0.25);
-    treeDummy.scale.set(rock.s * 1.25, rock.s * 0.8, rock.s);
-    treeDummy.updateMatrix();
-    rockMesh.setMatrixAt(i, treeDummy.matrix);
-  });
-  rockMesh.instanceMatrix.needsUpdate = true;
-  rockMesh.computeBoundingSphere();
-  group.add(rockMesh);
-
-  // Gloeiende paddenstoelen bij bomen en de vijver.
-  const shroomMat = ctx.basic("#7FD6C0");
-  for (let i = 0; i < 7; i += 1) {
-    const a = i * 1.7;
-    const sx = Math.cos(a) * (4.2 + (i % 3) * 0.7) - 2.2;
-    const sz = 11.2 + Math.sin(a) * 2.1 + (i % 2) * 0.8;
-    addCyl(group, 0.03, 0.04, 0.16, 5, ctx.lam("#D8CFB8"), sx, 0.1, sz);
-    addCone(group, 0.11, 0.12, 6, shroomMat, sx, 0.23, sz);
-  }
-
-  /* Sterrenhemel, maan en zon. */
-  const starGeometry = new THREE.BufferGeometry();
-  const starCount = 460;
-  const starPositions = new Float32Array(starCount * 3);
-  for (let i = 0; i < starCount; i += 1) {
-    const theta = rng() * Math.PI * 2;
-    const y = 0.1 + rng() * 0.88;
-    const radius = 52 + rng() * 30;
-    const horizontal = Math.sqrt(Math.max(0, 1 - y * y)) * radius;
-    starPositions[i * 3] = Math.cos(theta) * horizontal;
-    starPositions[i * 3 + 1] = y * radius + 3;
-    starPositions[i * 3 + 2] = Math.sin(theta) * horizontal;
-  }
-  starGeometry.setAttribute("position", new THREE.BufferAttribute(starPositions, 3));
-  const starMaterial = new THREE.PointsMaterial({
-    size: 0.68,
-    map: glowTex ?? undefined,
-    color: 0xfff0d2,
-    transparent: true,
-    opacity: 0.85,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-    sizeAttenuation: true,
-    fog: false,
-  });
-  const stars = new THREE.Points(starGeometry, starMaterial);
-  stars.frustumCulled = false;
-  group.add(stars);
-
-  const moonMat = new THREE.MeshBasicMaterial({ color: "#EFE4C6", fog: false, transparent: true, opacity: 1 });
-  const moon = new THREE.Mesh(new THREE.SphereGeometry(2.9, 16, 12), moonMat);
-  moon.position.set(-27, 29, -38);
-  group.add(moon);
-  const moonGlowMat = new THREE.SpriteMaterial({
-    map: glowTex ?? undefined,
-    color: "#BFD4FF",
-    transparent: true,
-    opacity: 0.38,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-    fog: false,
-  });
-  const moonGlow = new THREE.Sprite(moonGlowMat);
-  moonGlow.scale.set(22, 22, 1);
-  moonGlow.position.copy(moon.position);
-  group.add(moonGlow);
-
-  const sunMat = new THREE.MeshBasicMaterial({ color: "#FFE2AD", fog: false, transparent: true, opacity: 0 });
-  const sun = new THREE.Mesh(new THREE.SphereGeometry(3.1, 16, 12), sunMat);
-  sun.position.set(24, 27, -42);
-  sun.visible = false;
-  group.add(sun);
-  const sunGlowMat = new THREE.SpriteMaterial({
-    map: glowTex ?? undefined,
-    color: "#FFD08A",
-    transparent: true,
-    opacity: 0,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-    fog: false,
-  });
-  const sunGlow = new THREE.Sprite(sunGlowMat);
-  sunGlow.scale.set(20, 20, 1);
-  sunGlow.position.copy(sun.position);
-  group.add(sunGlow);
-
-  // Zwevende eilandjes aan de rand van de wereld.
-  const floating: { group: THREE.Group; baseY: number; phase: number }[] = [];
-  for (const [fx, fy, fz, fs, phase] of [
-    [-24, 7, -17, 1.3, 0.4],
-    [25, 10, -7, 1.05, 2.1],
-    [20, 5, 21, 0.95, 4.2],
-  ] as const) {
-    const island = new THREE.Group();
-    const rock = new THREE.Mesh(new THREE.ConeGeometry(2.2 * fs, 2.4 * fs, 6), ctx.lam("#1B2029"));
-    rock.rotation.x = Math.PI;
-    rock.position.y = -0.5 * fs;
-    island.add(rock);
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(2.35 * fs, 2.2 * fs, 0.35 * fs, 6), ctx.lam("#273039"));
-    island.add(cap);
-    const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.34 * fs, 0), ctx.basic("#6EC5D8"));
-    crystal.position.set(0.4 * fs, 0.65 * fs, 0.1);
-    island.add(crystal);
-    island.position.set(fx, fy, fz);
-    group.add(island);
-    floating.push({ group: island, baseY: fy, phase });
-  }
-
-  /* Vuurvliegjes boven de vijver en het plein. */
-  const fireflyCount = 38;
-  const fireflyBase = new Float32Array(fireflyCount * 3);
-  const fireflyPhase = new Float32Array(fireflyCount);
-  for (let i = 0; i < fireflyCount; i += 1) {
-    if (i < 22) {
-      const a = rng() * Math.PI * 2;
-      const r = 1.2 + rng() * 3.4;
-      fireflyBase[i * 3] = pondPoint.x + Math.cos(a) * r;
-      fireflyBase[i * 3 + 2] = pondPoint.z + Math.sin(a) * r * 0.8;
-    } else {
-      const a = rng() * Math.PI * 2;
-      const r = 2 + rng() * 6;
-      fireflyBase[i * 3] = Math.cos(a) * r;
-      fireflyBase[i * 3 + 2] = 2 + Math.sin(a) * r;
-    }
-    fireflyBase[i * 3 + 1] = 0.7 + rng() * 1.9;
-    fireflyPhase[i] = rng() * Math.PI * 2;
-  }
-  const fireflyGeometry = new THREE.BufferGeometry();
-  fireflyGeometry.setAttribute("position", new THREE.BufferAttribute(fireflyBase.slice(), 3));
-  const fireflyMat = new THREE.PointsMaterial({
-    size: 0.42,
-    map: glowTex ?? undefined,
-    color: 0xffd27a,
-    transparent: true,
-    opacity: 0.8,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-    sizeAttenuation: true,
-    fog: false,
-  });
-  const fireflies = new THREE.Points(fireflyGeometry, fireflyMat);
-  fireflies.frustumCulled = false;
-  group.add(fireflies);
-
-  /* Hover-ring voor locaties. */
-  const hoverRingMat = new THREE.MeshBasicMaterial({
-    color: palette.lantern_glow,
-    transparent: true,
-    opacity: 0.7,
-    side: THREE.DoubleSide,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-  });
-  const hoverRing = new THREE.Mesh(new THREE.RingGeometry(2.45, 2.78, 36), hoverRingMat);
-  hoverRing.rotation.x = -Math.PI / 2;
-  hoverRing.position.y = 0.17;
-  hoverRing.visible = false;
-  group.add(hoverRing);
-
-  const setHover = (locationId: string | null): void => {
-    if (!locationId) {
-      hoverRing.visible = false;
-      return;
-    }
-    const loc = locationsById.get(locationId);
-    if (!loc) {
-      hoverRing.visible = false;
-      return;
-    }
-    hoverRing.position.set(loc.position.x, 0.17, loc.position.z);
-    hoverRing.visible = true;
-  };
-
-  const fireflyPositions = fireflyGeometry.getAttribute("position") as THREE.BufferAttribute;
-
-  const update = (dt: number, elapsed: number, minute: number): void => {
-    const sky = computeSky(palette, minute);
-
-    for (const entry of ctx.glowEntries) {
-      entry.material.opacity = entry.baseOpacity * (1 - entry.nightWeight + entry.nightWeight * sky.lanternFactor);
-    }
-
-    for (const flame of ctx.flames) {
-      const f = 0.8 + 0.2 * Math.sin(elapsed * 10 + flame.phase) + 0.08 * Math.sin(elapsed * 23 + flame.phase * 2.1);
-      flame.flame.scale.set(0.9 + 0.12 * f, 0.7 + 0.55 * f, 0.9 + 0.12 * f);
-      flame.flame.rotation.z = Math.sin(elapsed * 5 + flame.phase) * 0.12;
-      flame.spriteMat.opacity = (0.45 + 0.55 * sky.lanternFactor) * (0.72 + 0.28 * f);
-      flame.sprite.scale.setScalar(flame.baseScale * (0.88 + 0.18 * f));
-    }
-
-    for (const ripple of ctx.ripples) {
-      const t = (((elapsed * ripple.speed + ripple.phase) % 1) + 1) % 1;
-      const scale = 0.55 + t * ripple.maxScale;
-      ripple.mesh.scale.set(scale, scale, 1);
-      (ripple.mesh.material as THREE.MeshBasicMaterial).opacity = (1 - t) * 0.28 * (0.45 + 0.55 * sky.nightFactor);
-    }
-
-    for (let i = 0; i < fireflyCount; i += 1) {
-      const phase = fireflyPhase[i] ?? 0;
-      fireflyPositions.setXYZ(
-        i,
-        (fireflyBase[i * 3] ?? 0) + Math.sin(elapsed * 0.55 + phase) * 0.55,
-        (fireflyBase[i * 3 + 1] ?? 1) + Math.sin(elapsed * 0.9 + phase * 1.7) * 0.3,
-        (fireflyBase[i * 3 + 2] ?? 0) + Math.cos(elapsed * 0.48 + phase * 1.3) * 0.55,
-      );
-    }
-    fireflyPositions.needsUpdate = true;
-    fireflyMat.opacity = 0.12 + 0.72 * sky.nightFactor;
-
-    starMaterial.opacity = sky.starOpacity;
-    stars.rotation.y += dt * 0.0028;
-    moonMat.opacity = THREE.MathUtils.clamp(sky.nightFactor * 1.15, 0, 1);
-    moon.visible = moonMat.opacity > 0.03;
-    moonGlowMat.opacity = 0.38 * sky.nightFactor;
-    moonGlow.visible = moon.visible;
-
-    sunMat.opacity = sky.dayFactor;
-    sun.visible = sky.dayFactor > 0.04;
-    sunGlowMat.opacity = 0.3 * sky.dayFactor;
-    sunGlow.visible = sun.visible;
-
-    for (const item of floating) {
-      item.group.position.y = item.baseY + Math.sin(elapsed * 0.24 + item.phase) * 0.45;
-      item.group.rotation.y += dt * 0.035;
-    }
-
-    if (hoverRing.visible) {
-      const pulse = 1 + 0.035 * Math.sin(elapsed * 3.4);
-      hoverRing.scale.set(pulse, pulse, 1);
-      hoverRingMat.opacity = 0.55 + 0.22 * Math.sin(elapsed * 3.4);
-    }
-  };
-
-  const dispose = (): void => {
-    group.traverse((obj) => {
-      const mesh = obj as THREE.Mesh;
-      if (mesh.geometry) mesh.geometry.dispose();
-      const materials = Array.isArray(mesh.material) ? mesh.material : mesh.material ? [mesh.material] : [];
-      for (const mat of materials) {
-        const map = (mat as THREE.MeshBasicMaterial).map;
-        if (map) map.dispose();
-        mat.dispose();
-      }
-    });
-    glowTex?.dispose();
-  };
-
-  return { group, hitTargets, update, setHover, dispose };
-}

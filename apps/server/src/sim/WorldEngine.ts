@@ -1,5 +1,4 @@
 import {
-  NEED_KEYS,
   WALK_TO,
   findActionDef,
   locationOfAction,
@@ -8,6 +7,9 @@ import {
   type Decision,
   type DecisionMove,
   type DecisionSource,
+  type HelpActionConfig,
+  type HelpActionRecord,
+  type HelpKind,
   type NeedKey,
   type Needs,
   type NowResponse,
@@ -37,19 +39,21 @@ import {
   actionRelief,
   applyActionNeedDeltas,
   applyNeedDecay,
+  applyNeedDeltas,
   bonusForRelief,
+  buildNeedMeta,
   clamp,
-  clampMood,
   cloneNeeds,
   computeEnergy,
   computeMood,
   describeFeeling,
   initialNeeds,
+  missingNeeds,
+  pickReaction,
 } from "./NeedsSystem";
 import { Pathfinder } from "./Pathfinder";
 import { SeededRng } from "./rng";
-import { formatClock, normalizeMinute, worldMinuteAbsolute } from "./TimeSystem";
-import { TimeSystem } from "./TimeSystem";
+import { daysBetweenDateKeys, formatClock, normalizeMinute, worldMinuteAbsolute, TimeSystem } from "./TimeSystem";
 
 const WALK_SPEED_UNITS_PER_SEC = 2.6;
 const IDLE_DECISION_DELAY_MS = 1500;
@@ -70,6 +74,7 @@ interface PlannedMove {
   speech: string | null;
   source: DecisionSource;
   meta: DecisionMeta;
+  help?: { id: string; kind: HelpKind };
 }
 
 interface ActiveAction {
@@ -102,6 +107,7 @@ interface EngineRuntimeState {
   recentEventBonus: number;
   sleepCycleDay: number | null;
   sleepNotifiedCycleDay: number | null;
+  lastDateKey?: string | null;
 }
 
 type NormalizeResult =
@@ -142,6 +148,8 @@ export class WorldEngine implements WorldEnginePort {
   private readonly pathfinder: Pathfinder;
   private readonly autopilot: Autopilot;
   private readonly tickMs: number;
+  private readonly wallClock: boolean;
+  private readonly speechTtlMs: number;
   private readonly locations = new Map<string, TownLocation>();
   private readonly roostId: string;
 
@@ -154,13 +162,24 @@ export class WorldEngine implements WorldEnginePort {
   private sleeping = false;
   private location = "roost";
   private position: Vec3 = { x: 0, y: 0, z: -12 };
-  private needs: Needs = { rest: 0.15, curiosity: 0.45, social: 0.3, expression: 0.35, quiet: 0.2 };
+  private needs: Needs = {
+    rest: 0.85,
+    curiosity: 0.55,
+    social: 0.7,
+    expression: 0.65,
+    quiet: 0.8,
+    food: 0.7,
+    stimulation: 0.55,
+  };
   private mood = 0;
   private energy = 0;
   private feelingWords = "";
   private thought = "";
   private speech: string | null = null;
+  private speechExpiresAtMs: number | null = null;
   private weatherMod = 0;
+  private lastDateKey: string | null = null;
+  private shortageKeys = new Set<NeedKey>();
 
   private currentAction: string | null = null;
   private actionStartedAtMs: number | null = null;
@@ -187,6 +206,8 @@ export class WorldEngine implements WorldEnginePort {
     this.pathfinder = new Pathfinder(config.town);
     this.autopilot = new Autopilot(config);
     this.tickMs = Math.max(1, options.tickMs ?? config.tickMs);
+    this.wallClock = options.nowMs === undefined;
+    this.speechTtlMs = Math.max(1000, (config.character.speech_ttl_sec ?? 25) * 1000);
     this.simNowMs = options.nowMs ?? Date.now();
     this.rng = new SeededRng(options.seed ?? 0x51f15e);
 
@@ -210,15 +231,23 @@ export class WorldEngine implements WorldEnginePort {
       this.sleeping = Boolean(saved.is_sleeping);
       this.location = this.locations.has(saved.current_location) ? saved.current_location : this.config.town.spawn_location;
       this.position = { x: saved.pos_x, y: saved.pos_y, z: saved.pos_z };
+      const fallbackNeeds = initialNeeds(this.config.needs);
       this.needs = {
         rest: clamp(saved.need_rest, 0, 1),
         curiosity: clamp(saved.need_curiosity, 0, 1),
         social: clamp(saved.need_social, 0, 1),
         expression: clamp(saved.need_expression, 0, 1),
         quiet: clamp(saved.need_quiet, 0, 1),
+        food: clamp(Number.isFinite(saved.need_food) ? saved.need_food : fallbackNeeds.food, 0, 1),
+        stimulation: clamp(
+          Number.isFinite(saved.need_stimulation) ? saved.need_stimulation : fallbackNeeds.stimulation,
+          0,
+          1,
+        ),
       };
       this.thought = saved.thought ?? "";
       this.speech = saved.speech ?? null;
+      this.speechExpiresAtMs = parseIsoMs(saved.speech_expires_at);
       this.feelingWords = saved.feeling_words ?? "";
       this.weatherMod = saved.weather_mood_modifier ?? 0;
       this.currentAction = saved.current_action ?? null;
@@ -227,18 +256,22 @@ export class WorldEngine implements WorldEnginePort {
       this.actionEndsAtMs = savedEndsAtMs;
     } else {
       this.day = 1;
-      this.minute = 1080;
-      this.sleeping = false;
+      const sync = this.time.syncToLocal(this.simNowMs);
+      this.minute = sync.minute;
+      this.lastDateKey = sync.dateKey;
+      this.sleeping = this.time.isSleepMinute(this.minute);
       this.location = this.config.town.spawn_location;
       const spawnLoc = this.pathfinder.getLocation(this.location);
       this.position = { ...spawnLoc.position };
-      this.needs = initialNeeds(this.config.character);
+      this.needs = initialNeeds(this.config.needs);
       this.thought = "De avond is stil. Ik luister naar wat er beweegt.";
       this.speech = null;
+      this.speechExpiresAtMs = null;
       this.feelingWords = "";
-      this.currentAction = null;
+      this.currentAction = this.sleeping ? "rest_at_roost" : null;
       this.actionStartedAtMs = null;
       this.actionEndsAtMs = null;
+      if (this.sleeping) this.sleepCycleDay = this.day;
     }
 
     // Runtime (wachtrij, wandeling, RNG, slapcyclus) uit kv.
@@ -262,9 +295,40 @@ export class WorldEngine implements WorldEnginePort {
           if (rt.sleepNotifiedCycleDay === null || Number.isFinite(rt.sleepNotifiedCycleDay)) {
             this.sleepNotifiedCycleDay = (rt.sleepNotifiedCycleDay as number | null) ?? null;
           }
+          if (typeof rt.lastDateKey === "string" && rt.lastDateKey.length > 0) this.lastDateKey = rt.lastDateKey;
         }
       } catch {
         // Corrupte runtime negeren; de agent_state blijft leidend.
+      }
+    }
+
+    // In productie (zonder vaste nowMs) loopt de wereldklok gelijk met de echte
+    // lokale tijd van Merlijn (Europe/Amsterdam). Bij een herstart halen we klok
+    // en slaapfase opnieuw op en laten we oude lopende acties vallen.
+    if (saved && this.wallClock) {
+      this.simNowMs = Date.now();
+      const sync = this.time.syncToLocal(this.simNowMs);
+      if (this.lastDateKey) {
+        const dayDelta = daysBetweenDateKeys(this.lastDateKey, sync.dateKey);
+        if (dayDelta > 0) this.day += dayDelta;
+      }
+      this.minute = sync.minute;
+      this.lastDateKey = sync.dateKey;
+      this.sleeping = this.time.isSleepMinute(this.minute);
+      this.queue = [];
+      this.active = null;
+      this.walking = null;
+      this.location = this.roostId;
+      const roost = this.pathfinder.getLocation(this.roostId);
+      this.position = { ...roost.position };
+      this.actionStartedAtMs = null;
+      this.actionEndsAtMs = null;
+      savedEndsAtMs = null;
+      if (this.sleeping) {
+        this.currentAction = "rest_at_roost";
+        if (this.sleepCycleDay === null) this.sleepCycleDay = this.day;
+      } else {
+        this.currentAction = null;
       }
     }
 
@@ -323,9 +387,33 @@ export class WorldEngine implements WorldEnginePort {
     this.recomputeVitals();
     if (!this.feelingWords) this.feelingWords = describeFeeling(this.mood, this.energy);
     if (!this.thought) this.thought = "De avond is stil. Ik luister naar wat er beweegt.";
+    if (this.speech && this.speechExpiresAtMs !== null && this.simNowMs >= this.speechExpiresAtMs) {
+      this.speech = null;
+      this.speechExpiresAtMs = null;
+    }
+    this.shortageKeys = new Set(missingNeeds(this.needs, this.config.needs).map((need) => need.key));
     this.awaitingDecision = false;
     this.lastDecisionRequestMs = this.simNowMs;
     this.idleSinceMs = this.simNowMs;
+  }
+
+  /** Zet (of wist) de spraakbubbel met een geldigheidsduur; oude tekst blijft nooit hangen. */
+  private setSpeech(text: string | null, action?: string | null): void {
+    const clean = typeof text === "string" ? text.replace(/\s+/g, " ").trim().slice(0, 300) : "";
+    if (!clean) {
+      this.speech = null;
+      this.speechExpiresAtMs = null;
+      return;
+    }
+    this.speech = clean;
+    this.speechExpiresAtMs = this.simNowMs + this.speechTtlMs;
+    this.emit("speech", {
+      text: clean,
+      action: action ?? this.currentAction,
+      world_day: this.day,
+      world_minute: this.minute,
+      expires_at: isoFromMs(this.speechExpiresAtMs),
+    });
   }
 
   /* --------------------------------- callbacks --------------------------------- */
@@ -369,7 +457,7 @@ export class WorldEngine implements WorldEnginePort {
   /* ---------------------------------- timing ---------------------------------- */
 
   private recomputeVitals(): void {
-    this.mood = computeMood(this.needs, this.recentEventBonus, this.weatherMod);
+    this.mood = computeMood(this.needs, this.recentEventBonus, this.weatherMod, this.config.needs);
     this.energy = computeEnergy(this.needs);
   }
 
@@ -381,7 +469,7 @@ export class WorldEngine implements WorldEnginePort {
     if (this.timer) return;
     this.notifySleepIfNeeded();
     if (!this.sleeping && this.isIdle && !this.awaitingDecision) {
-      this.requestDecision("startup");
+      if (!this.maybeStartHelp()) this.requestDecision("startup");
     }
     this.timer = setInterval(() => {
       try {
@@ -418,25 +506,57 @@ export class WorldEngine implements WorldEnginePort {
   }
 
   private runTick(persist: boolean): void {
-    this.simNowMs += this.tickMs;
     this.ticks += 1;
 
-    // 1. Wereldklok met tijdsschaal van de huidige fase (actief/slapend).
-    const advanced = this.time.advance(this.day, this.minute, this.tickMs, this.sleeping);
-    this.day = advanced.day;
-    this.minute = normalizeMinute(advanced.minute);
+    // 1. Wereldklok. In productie loopt de klok exact gelijk met de lokale tijd
+    // van Merlijn (Europe/Amsterdam); in tests/versnelde simulaties met een vaste
+    // nowMs schuift de klok met de ingestelde tijdsschaal op.
+    if (this.wallClock) {
+      this.simNowMs = Date.now();
+      const sync = this.time.syncToLocal(this.simNowMs);
+      if (this.lastDateKey && sync.dateKey !== this.lastDateKey) {
+        const dayDelta = daysBetweenDateKeys(this.lastDateKey, sync.dateKey);
+        if (dayDelta > 0) this.day += dayDelta;
+      }
+      this.lastDateKey = sync.dateKey;
+      this.minute = sync.minute;
+    } else {
+      this.simNowMs += this.tickMs;
+      const advanced = this.time.advance(this.day, this.minute, this.tickMs, this.sleeping);
+      this.day = advanced.day;
+      this.minute = normalizeMinute(advanced.minute);
+    }
 
     const shouldSleep = this.time.isSleepMinute(this.minute);
     if (shouldSleep && !this.sleeping) this.enterSleep();
     else if (!shouldSleep && this.sleeping) this.enterWake();
 
-    // 2. Needs, weer, recent_event_bonus en gevoelens.
+    // 2. Needs, weer, recent_event_bonus en gevoelens (vervulling: 0=tekort, 1=vol).
     const scale = this.time.timeScaleFor(this.sleeping);
-    const deltaMinutes = (scale * this.tickMs) / 60000;
-    this.needs = applyNeedDecay(this.needs, deltaMinutes, this.sleeping, this.config.character);
+    const deltaSeconds = (scale * this.tickMs) / 1000;
+    this.needs = applyNeedDecay(this.needs, deltaSeconds, this.sleeping, this.config.needs);
     this.refreshWeather();
     this.recentEventBonus *= Math.pow(0.9985, this.tickMs / 1000);
     this.recomputeVitals();
+
+    // Spraak verloopt vanzelf; een oude zin blijft nooit hangen.
+    if (this.speech && this.speechExpiresAtMs !== null && this.simNowMs >= this.speechExpiresAtMs) {
+      this.speech = null;
+      this.speechExpiresAtMs = null;
+    }
+
+    // Tekorten die net onder de drempel zakken krijgen een korte uitspraak.
+    if (this.sleeping) {
+      this.shortageKeys.clear();
+    } else {
+      const missingNow = missingNeeds(this.needs, this.config.needs);
+      const fresh = missingNow.filter((need) => !this.shortageKeys.has(need.key));
+      this.shortageKeys = new Set(missingNow.map((need) => need.key));
+      if (fresh.length > 0) {
+        const chosen = [...fresh].sort((a, b) => a.value - b.value || a.key.localeCompare(b.key))[0]!;
+        this.setSpeech(chosen.speech, "need_shortage");
+      }
+    }
 
     // 3. Tik zwerft en kan omrollen.
     const companionResult = this.companion.tick(this.day, this.minute, this.tickMs);
@@ -462,6 +582,15 @@ export class WorldEngine implements WorldEnginePort {
   }
 
   private enterSleep(): void {
+    // Een lopende hulpactie wordt onderbroken door de ochtend en blijft in de wachtrij.
+    const interruptedHelp = this.active?.move.help?.id ?? this.walking?.forAction?.help?.id ?? null;
+    if (interruptedHelp) {
+      try {
+        this.store.updateHelpAction(interruptedHelp, { status: "queued", start_tick: null });
+      } catch {
+        // mag de slaap niet breken
+      }
+    }
     this.sleeping = true;
     this.queue = [];
     this.active = null;
@@ -476,6 +605,8 @@ export class WorldEngine implements WorldEnginePort {
     this.sleepCycleDay = this.day;
     this.thought = "Het is ochtend. Ik trek me terug in De Roost.";
     this.speech = null;
+    this.speechExpiresAtMs = null;
+    this.shortageKeys.clear();
     this.recomputeVitals();
     this.feelingWords = describeFeeling(this.mood, this.energy);
     this.emit("sleep", { sleeping: true, day: this.day, cycle_day: this.day, clock: formatClock(this.minute) });
@@ -495,12 +626,14 @@ export class WorldEngine implements WorldEnginePort {
     this.position = { ...roost.position };
     this.thought = "De schemering valt. De nacht ligt open.";
     this.speech = null;
+    this.speechExpiresAtMs = null;
+    this.shortageKeys.clear();
     this.recomputeVitals();
     this.feelingWords = describeFeeling(this.mood, this.energy);
     this.idleSinceMs = this.simNowMs;
     this.awaitingDecision = false;
     this.emit("sleep", { sleeping: false, day: this.day, clock: formatClock(this.minute) });
-    this.requestDecision("startup");
+    if (!this.maybeStartHelp()) this.requestDecision("startup");
   }
 
   private handleIdle(nowMs: number): void {
@@ -510,10 +643,14 @@ export class WorldEngine implements WorldEnginePort {
     }
     const idleRetryMs = Math.max(30000, this.config.llm.small.timeoutMs + 10000);
     if (!this.awaitingDecision) {
-      if (nowMs - this.idleSinceMs >= IDLE_DECISION_DELAY_MS) this.requestDecision("idle");
+      if (nowMs - this.idleSinceMs >= IDLE_DECISION_DELAY_MS) {
+        if (this.maybeStartHelp()) return;
+        this.requestDecision("idle");
+      }
     } else if (nowMs - this.lastDecisionRequestMs >= idleRetryMs) {
       this.awaitingDecision = false;
       this.idleSinceMs = nowMs;
+      if (this.maybeStartHelp()) return;
       this.requestDecision("idle");
     }
   }
@@ -732,6 +869,8 @@ export class WorldEngine implements WorldEnginePort {
       if (started) return;
     }
     if (!this.sleeping && !this.active && !this.walking) {
+      if (this.queue.length > 0) return;
+      if (this.maybeStartHelp()) return;
       this.idleSinceMs = this.simNowMs;
       this.requestDecision("action_complete");
     }
@@ -740,6 +879,18 @@ export class WorldEngine implements WorldEnginePort {
   /** Start een geplande move: wandel eerst (indien nodig) en voer daarna de actie uit. */
   private dispatchMove(move: PlannedMove): boolean {
     if (this.sleeping) return false;
+    if (move.help) {
+      const cfg = this.helpCfg(move.help.kind);
+      const stored = this.store.getHelpAction(move.help.id);
+      const target = move.target && this.pathfinder.hasLocation(move.target)
+        ? move.target
+        : stored
+          ? this.resolveHelpTarget(stored)
+          : this.location;
+      if (target !== this.location) return this.beginWalk(move, target, move, true);
+      this.beginHelpAction(move, cfg, target);
+      return true;
+    }
     if (move.action === WALK_TO) {
       if (!move.target || !this.pathfinder.hasLocation(move.target)) return false;
       if (move.target === this.location) return false;
@@ -784,7 +935,7 @@ export class WorldEngine implements WorldEnginePort {
     }
     if (path.length < 2) return false;
 
-    const destLoc = this.pathfinder.getLocation(destination);
+    const destNode = this.pathfinder.getNode(destination);
     const totalDistance = Math.max(0.001, this.pathfinder.pathDistance(path));
     const startedAtMs = this.simNowMs;
     const endsAtMs = startedAtMs + Math.max(1000, (totalDistance / WALK_SPEED_UNITS_PER_SEC) * 1000);
@@ -794,7 +945,7 @@ export class WorldEngine implements WorldEnginePort {
           action: WALK_TO,
           target: destination,
           params: { auto: true, for_action: forAction?.action ?? null },
-          why: `Op weg naar ${destLoc.name}${forAction ? ` voor ${forAction.action}` : ""}.`,
+          why: `Op weg naar ${destNode.name}${forAction ? ` voor ${forAction.action}` : ""}.`,
           speech: null,
           source: "queued",
           meta: { source: "queued", trigger: move.meta.trigger },
@@ -818,13 +969,14 @@ export class WorldEngine implements WorldEnginePort {
     this.actionStartedAtMs = startedAtMs;
     this.actionEndsAtMs = endsAtMs;
     this.awaitingDecision = false;
-    this.speech = null;
+    if (walkMove.speech && walkMove.speech.trim()) this.setSpeech(walkMove.speech, WALK_TO);
+    else this.setSpeech(null);
 
     this.emit("action_started", {
       action: WALK_TO,
       target_location: destination,
       location: destination,
-      label: `Onderweg naar ${destLoc.name}`,
+      label: `Onderweg naar ${destNode.name}`,
       why: walkMove.why,
       source: walkMove.source,
       auto,
@@ -836,8 +988,8 @@ export class WorldEngine implements WorldEnginePort {
   private positionAlongPath(path: string[], traveled: number): Vec3 {
     let remaining = Math.max(0, traveled);
     for (let i = 1; i < path.length; i += 1) {
-      const a = this.pathfinder.getLocation(path[i - 1]!).position;
-      const b = this.pathfinder.getLocation(path[i]!).position;
+      const a = this.pathfinder.getNode(path[i - 1]!).position;
+      const b = this.pathfinder.getNode(path[i]!).position;
       const segLen = Math.hypot(b.x - a.x, b.z - a.z);
       if (remaining <= segLen || i === path.length - 1) {
         const t = segLen > 0 ? Math.min(1, remaining / segLen) : 1;
@@ -845,7 +997,7 @@ export class WorldEngine implements WorldEnginePort {
       }
       remaining -= segLen;
     }
-    const last = this.pathfinder.getLocation(path[path.length - 1]!).position;
+    const last = this.pathfinder.getNode(path[path.length - 1]!).position;
     return { ...last };
   }
 
@@ -865,9 +1017,9 @@ export class WorldEngine implements WorldEnginePort {
     if (!walk) return;
     this.walking = null;
 
-    const targetLoc = this.pathfinder.getLocation(walk.targetLocation);
-    this.location = targetLoc.id;
-    this.position = { ...targetLoc.position };
+    const targetNode = this.pathfinder.getNode(walk.targetLocation);
+    this.location = targetNode.id;
+    this.position = { ...targetNode.position };
     this.currentAction = null;
     this.actionStartedAtMs = null;
     this.actionEndsAtMs = null;
@@ -914,30 +1066,30 @@ export class WorldEngine implements WorldEnginePort {
       const started = this.dispatchMove(walk.forAction);
       if (started) return;
     }
-    if (this.queue.length > 0) {
-      this.startNextQueued();
-      return;
-    }
-    this.idleSinceMs = this.simNowMs;
-    this.requestDecision("action_complete");
+    this.continueAfterWork();
   }
 
   private beginAction(move: PlannedMove, def: ActionDef, locationId: string): void {
     const startedAtMs = this.simNowMs;
     const endsAtMs = startedAtMs + Math.max(1, def.duration_sec) * 1000;
-    const loc = this.pathfinder.getLocation(locationId);
+    const node = this.pathfinder.getNode(locationId);
     this.location = locationId;
-    this.position = { ...loc.position };
+    this.position = { ...node.position };
     this.active = { move, startedAtMs, endsAtMs };
     this.currentAction = move.action;
     this.actionStartedAtMs = startedAtMs;
     this.actionEndsAtMs = endsAtMs;
     this.awaitingDecision = false;
 
-    let effectiveSpeech = move.speech;
-    if (move.action === "speak_aloud" && !effectiveSpeech) effectiveSpeech = this.thought;
-    if (move.action === "speak_aloud") move.speech = effectiveSpeech;
-    this.speech = effectiveSpeech;
+    let effectiveSpeech: string | null = null;
+    if (!move.help) {
+      effectiveSpeech = move.speech && move.speech.trim() ? move.speech.trim() : null;
+      if (move.action === "speak_aloud" && !effectiveSpeech) effectiveSpeech = this.thought;
+      if (!effectiveSpeech) {
+        effectiveSpeech = pickReaction(def.reactions_nl, [this.day, Math.round(this.minute), move.action, this.ticks]) || null;
+      }
+      move.speech = effectiveSpeech;
+    }
 
     this.emit("action_started", {
       action: move.action,
@@ -947,9 +1099,7 @@ export class WorldEngine implements WorldEnginePort {
       why: move.why,
       source: move.source,
     });
-    if (effectiveSpeech) {
-      this.emit("speech", { text: effectiveSpeech, action: move.action });
-    }
+    this.setSpeech(effectiveSpeech, move.action);
   }
 
   private completeAction(): void {
@@ -970,27 +1120,141 @@ export class WorldEngine implements WorldEnginePort {
 
     const move = active.move;
     const def = findActionDef(this.config.town, move.action) ?? null;
-    const actionLocation = locationOfAction(this.config.town, move.action) ?? this.location;
+    const actionLocation = move.help
+      ? (move.target ?? this.location)
+      : (locationOfAction(this.config.town, move.action) ?? this.location);
     const nowIso = this.isoNow();
 
     const needsBefore = cloneNeeds(this.needs);
     const moodBefore = this.mood;
     const energyBefore = this.energy;
+    const extras: Record<string, unknown> = {};
+    let effectiveSpeech = move.speech;
+    let helpCfg: HelpActionConfig | null = null;
+    let helpReaction: string | null = null;
 
-    if (def) {
+    if (move.help) {
+      const stored = this.store.getHelpAction(move.help.id);
+      helpCfg = this.helpCfg(move.help.kind);
+      const actor = stored?.visitor_id ?? "merlijn";
+      const payload = stored && isRecord(stored.payload) ? stored.payload : {};
+      if (!stored || !stored.applied) {
+        const deltas = helpCfg.need_deltas;
+        const updatedNeeds = applyNeedDeltas(this.needs, deltas);
+        const relief = actionRelief(needsBefore, updatedNeeds);
+        this.needs = updatedNeeds;
+        this.recentEventBonus = clamp(this.recentEventBonus + bonusForRelief(relief), -0.2, 0.25);
+        for (const [needKey, delta] of Object.entries(deltas)) {
+          if (typeof delta === "number" && Number.isFinite(delta)) {
+            this.store.insertHelpEffect({
+              help_action_id: move.help.id,
+              effect_type: `need_${needKey}`,
+              need_key: needKey as NeedKey,
+              delta,
+              applied_at: nowIso,
+            });
+          }
+        }
+        const rawTaskId = payload.visitor_task_id;
+        const taskId = typeof rawTaskId === "number" ? rawTaskId : typeof rawTaskId === "string" ? Number(rawTaskId) : NaN;
+        if (Number.isFinite(taskId) && taskId > 0) {
+          const task = this.store.getVisitorTask(taskId);
+          if (task) {
+            if (task.kind === "project") {
+              const projectId = typeof payload.project_id === "string" ? payload.project_id : "";
+              const project = this.config.help.projects.find((p) => p.id === projectId) ?? this.config.help.projects[0];
+              const nextProgress = clamp((task.progress ?? 0) + (project?.step_delta ?? 0.25), 0, 1);
+              this.store.updateVisitorTask(taskId, {
+                progress: nextProgress,
+                status: nextProgress >= 1 ? "completed" : "queued",
+                completed_at: nextProgress >= 1 ? nowIso : null,
+              });
+            } else {
+              this.store.updateVisitorTask(taskId, { status: "completed", progress: 1, completed_at: nowIso });
+            }
+          }
+        }
+        const rawOfferingId = payload.offering_id;
+        const offeringId = typeof rawOfferingId === "number" ? rawOfferingId : typeof rawOfferingId === "string" ? Number(rawOfferingId) : NaN;
+        const reaction =
+          pickReaction(helpCfg.reaction_nl, [this.day, Math.round(this.minute), move.help.id, this.ticks]) ||
+          helpCfg.action_label_nl;
+        if (Number.isFinite(offeringId) && offeringId > 0) {
+          const offering = this.store.getOffering(offeringId);
+          if (offering && offering.status === "pending") {
+            this.store.updateOffering(offeringId, { status: "kept", agent_reply: reaction, reviewed_at: nowIso });
+          }
+        }
+        const note = this.helpNote(payload);
+        const template = helpCfg.memory_template_nl || "{actor} hielp me.";
+        const memoryText = template.replace(/\{actor\}/g, actor).replace(/\{note\}/g, note || "iets vriendelijks");
+        const memory = this.store.insertMemory({
+          text: memoryText,
+          kind: "social",
+          strength: 0.7,
+          created_day: this.day,
+          created_at: nowIso,
+          meta_json: JSON.stringify({
+            type: "help_completed",
+            actor,
+            help_action_id: move.help.id,
+            kind: move.help.kind,
+            effects: deltas,
+            tick: this.ticks,
+            world_day: this.day,
+            world_minute: this.minute,
+            location: actionLocation,
+          }),
+        });
+        const updatedHelp = this.store.updateHelpAction(move.help.id, {
+          status: "completed",
+          end_tick: this.ticks,
+          applied: true,
+          result_text: reaction,
+        });
+        extras.help_action_id = move.help.id;
+        extras.help_kind = move.help.kind;
+        extras.help_actor = actor;
+        extras.help_effects = deltas;
+        extras.memory_id = memory.id;
+        extras.help_status = updatedHelp?.status ?? "completed";
+        this.emit("help", {
+          help_action: updatedHelp ?? { ...(stored ?? {}), id: move.help.id, status: "completed", result_text: reaction },
+          effects: deltas,
+          memory_id: memory.id,
+        });
+        try {
+          this.callbacks.onHelpCompleted?.({
+            help_action_id: move.help.id,
+            kind: move.help.kind,
+            actor,
+            effect_summary: helpCfg.effect_summary_nl,
+            fallback_text: reaction,
+            note: note || null,
+          });
+        } catch {
+          // Een LLM-reactie mag de wereld nooit breken.
+        }
+        helpReaction = reaction;
+      } else {
+        const fallbackReaction =
+          pickReaction(helpCfg.reaction_nl, [this.day, Math.round(this.minute), move.help.id, this.ticks]) ||
+          helpCfg.action_label_nl;
+        helpReaction = stored.result_text ?? fallbackReaction;
+        this.store.updateHelpAction(move.help.id, { status: "completed", end_tick: this.ticks });
+        extras.help_action_id = move.help.id;
+        extras.help_kind = move.help.kind;
+      }
+      effectiveSpeech = helpReaction;
+    } else if (def) {
       const updatedNeeds = applyActionNeedDeltas(this.needs, def);
       const relief = actionRelief(needsBefore, updatedNeeds);
       this.needs = updatedNeeds;
       this.recentEventBonus = clamp(this.recentEventBonus + bonusForRelief(relief), -0.2, 0.25);
     }
 
-    const extras: Record<string, unknown> = {};
-    let effectiveSpeech = move.speech;
     if (move.action === "speak_aloud" && !effectiveSpeech) effectiveSpeech = this.thought;
-    if (move.action === "speak_aloud") {
-      move.speech = effectiveSpeech;
-      this.speech = effectiveSpeech;
-    }
+    if (move.action === "speak_aloud") move.speech = effectiveSpeech;
 
     if (move.action === "reply_to_offering") {
       const offeringInfo = this.handleOfferingReply(move, effectiveSpeech, nowIso);
@@ -1011,6 +1275,18 @@ export class WorldEngine implements WorldEnginePort {
 
     if (def?.creates_artifact) {
       const kind = def.creates_artifact as CreativeArtifactKind;
+      const avoidMotifs = this.store
+        .listArtifacts({ kind: "drawing", limit: 10 })
+        .map((artifact) => {
+          try {
+            const parsed = JSON.parse(artifact.content) as { motif?: unknown };
+            if (typeof parsed.motif === "string" && parsed.motif.trim()) return parsed.motif.trim();
+          } catch {
+            // geen geldige tekening-JSON; val terug op de titel
+          }
+          return artifact.title.replace(/^Schets:\s*/i, "").trim();
+        })
+        .filter((motif) => motif.length > 0);
       const draft = createArtifactDraft(kind, {
         seed: seedForArtifact([
           this.day,
@@ -1023,6 +1299,7 @@ export class WorldEngine implements WorldEnginePort {
         params: move.params,
         thought: this.thought,
         speech: effectiveSpeech,
+        avoidMotifs,
       });
       const artifact = this.store.insertArtifact({
         kind: draft.kind,
@@ -1037,6 +1314,8 @@ export class WorldEngine implements WorldEnginePort {
     }
 
     this.recomputeVitals();
+    if (move.help && helpReaction) this.setSpeech(helpReaction, move.action);
+    if (move.action === "speak_aloud" && effectiveSpeech) this.setSpeech(effectiveSpeech, "speak_aloud");
     const outcome = {
       mood_before: moodBefore,
       energy_before: energyBefore,
@@ -1070,19 +1349,120 @@ export class WorldEngine implements WorldEnginePort {
     this.emit("action_completed", {
       action: move.action,
       location: actionLocation,
-      label: def?.label ?? move.action,
+      label: move.help ? (helpCfg?.action_label_nl ?? move.action) : (def?.label ?? move.action),
       source: move.source,
       outcome,
       artifact_id: extras.artifact_id ?? null,
       offering_id: extras.offering_id ?? null,
+      help_action_id: extras.help_action_id ?? null,
+      help_kind: extras.help_kind ?? null,
     });
 
+    this.continueAfterWork();
+  }
+
+  /* ------------------------------- hulpacties ------------------------------- */
+
+  private helpCfg(kind: HelpKind): HelpActionConfig {
+    return this.config.help.actions[kind];
+  }
+
+  private helpNote(payload: Record<string, unknown>): string {
+    const pick = (value: unknown): string => (typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "");
+    const direct = pick(payload.message) || pick(payload.item_nl) || pick(payload.note);
+    if (direct) return direct.slice(0, 180);
+    const taskId = pick(payload.task_id);
+    const task = this.config.help.tasks.find((item) => item.id === taskId);
+    if (task) return task.note_nl;
+    const projectId = pick(payload.project_id);
+    const project = this.config.help.projects.find((item) => item.id === projectId);
+    return project?.label_nl ?? "";
+  }
+
+  private resolveHelpTarget(action: HelpActionRecord): string {
+    const cfg = this.helpCfg(action.kind);
+    let target = cfg.target_location;
+    if (target === "$alder") {
+      target = this.location;
+    } else if (target === "$task") {
+      const taskId = typeof action.payload?.task_id === "string" ? action.payload.task_id : "";
+      const task = this.config.help.tasks.find((item) => item.id === taskId) ?? this.config.help.tasks[0];
+      target = task?.location ?? this.location;
+    }
+    return this.pathfinder.hasLocation(target) ? target : this.location;
+  }
+
+  private helpDuration(action: HelpActionRecord, cfg: HelpActionConfig): number {
+    if (action.kind === "task") {
+      const taskId = typeof action.payload?.task_id === "string" ? action.payload.task_id : "";
+      const task = this.config.help.tasks.find((item) => item.id === taskId);
+      if (task) return Math.max(1, task.duration_sec);
+    }
+    return Math.max(1, cfg.duration_sec);
+  }
+
+  private nextQueuedHelp(): HelpActionRecord | null {
+    const queued = this.store.listHelpActions({ statuses: ["queued"], limit: 25 });
+    if (queued.length === 0) return null;
+    return [...queued].sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id))[0] ?? null;
+  }
+
+  /** Start de oudste wachtende hulpactie zodra Alder wakker en vrij is. */
+  private maybeStartHelp(): boolean {
+    if (this.sleeping || this.active || this.walking || this.queue.length > 0) return false;
+    const action = this.nextQueuedHelp();
+    if (!action) return false;
+    const target = this.resolveHelpTarget(action);
+    const cfg = this.helpCfg(action.kind);
+    this.store.updateHelpAction(action.id, { status: "active", start_tick: this.ticks, target_location: target });
+    const move: PlannedMove = {
+      action: cfg.action_id,
+      target,
+      params: { help_action_id: action.id, help_kind: action.kind },
+      why: cfg.description_nl,
+      speech: null,
+      source: "queued",
+      meta: { source: "queued" },
+      help: { id: action.id, kind: action.kind },
+    };
+    if (target !== this.location) return this.beginWalk(move, target, move, true);
+    this.beginHelpAction(move, cfg, target);
+    return true;
+  }
+
+  private beginHelpAction(move: PlannedMove, cfg: HelpActionConfig, locationId: string): void {
+    const stored = move.help ? this.store.getHelpAction(move.help.id) : null;
+    const def: ActionDef = {
+      id: cfg.action_id,
+      label: cfg.action_label_nl,
+      duration_sec: stored ? this.helpDuration(stored, cfg) : Math.max(1, cfg.duration_sec),
+      need_deltas: {},
+      reactions_nl: cfg.reaction_nl,
+    };
+    this.beginAction(move, def, locationId);
+  }
+
+  private continueAfterWork(): void {
     if (this.queue.length > 0) {
       this.startNextQueued();
-    } else {
-      this.idleSinceMs = this.simNowMs;
-      this.requestDecision("action_complete");
+      return;
     }
+    if (this.maybeStartHelp()) return;
+    this.idleSinceMs = this.simNowMs;
+    this.requestDecision("action_complete");
+  }
+
+  /** Vervang de terugvalreactie door de door het brein geformuleerde zin (alleen tekst). */
+  applyHelpReaction(helpActionId: string, text: string): boolean {
+    const clean = typeof text === "string" ? text.replace(/\s+/g, " ").trim().slice(0, 160) : "";
+    if (!clean) return false;
+    const action = this.store.getHelpAction(helpActionId);
+    if (!action || action.status !== "completed") return false;
+    if (this.speechExpiresAtMs === null || this.simNowMs >= this.speechExpiresAtMs) return false;
+    if (!this.speech || this.speech !== action.result_text) return false;
+    this.store.updateHelpAction(helpActionId, { result_text: clean });
+    this.setSpeech(clean, `help_${action.kind}`);
+    return true;
   }
 
   private handleOfferingReply(
@@ -1187,7 +1567,7 @@ export class WorldEngine implements WorldEnginePort {
       if (loc.id === this.location) continue;
       actions.push({
         action: WALK_TO,
-        label: `Reis naar ${loc.name}`,
+        label: `Reis naar ${loc.name_nl}`,
         target: loc.id,
         kind: "walk",
       });
@@ -1267,6 +1647,12 @@ export class WorldEngine implements WorldEnginePort {
       available_actions: this.getAvailableActions(),
       current_compass: compassArtifact ? compassArtifact.content.slice(0, 500) : null,
       current_beliefs: beliefs,
+      missing_needs: missingNeeds(this.needs, this.config.needs),
+      recent_creations: this.store
+        .listArtifacts({ limit: 12 })
+        .filter((artifact) => ["drawing", "code", "music_patch"].includes(artifact.kind))
+        .slice(0, 8)
+        .map((artifact) => ({ kind: artifact.kind, title: artifact.title })),
     };
   }
 
@@ -1275,12 +1661,15 @@ export class WorldEngine implements WorldEnginePort {
   getNow(nowIso?: string): NowResponse {
     const at = nowIso ?? this.isoNow();
     const def = this.currentAction ? findActionDef(this.config.town, this.currentAction) : undefined;
+    const activeHelp = this.active?.move.help ?? null;
     let label: string;
     if (this.sleeping) {
       label = "Slapen in De Roost";
     } else if (this.currentAction === WALK_TO) {
       const target = this.walking?.targetLocation ?? this.active?.move.target ?? null;
       label = target ? `Onderweg naar ${this.pathfinder.locationName(target)}` : "Onderweg";
+    } else if (activeHelp) {
+      label = this.config.help.actions[activeHelp.kind]?.action_label_nl ?? "Bezig met hulp";
     } else if (def) {
       label = def.label;
     } else {
@@ -1298,6 +1687,13 @@ export class WorldEngine implements WorldEnginePort {
     }
 
     const weather = this.time.weatherFor(this.day, this.minute);
+    const helpActions = this.store
+      .listHelpActions({ statuses: ["active", "queued"], limit: 10 })
+      .slice()
+      .sort((a, b) => {
+        const rank = (status: string): number => (status === "active" ? 0 : 1);
+        return rank(a.status) - rank(b.status) || a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id);
+      });
     return {
       v: 1,
       at,
@@ -1308,15 +1704,20 @@ export class WorldEngine implements WorldEnginePort {
         started_at: !this.sleeping && this.actionStartedAtMs !== null ? isoFromMs(this.actionStartedAtMs) : null,
         ends_at: !this.sleeping && this.actionEndsAtMs !== null ? isoFromMs(this.actionEndsAtMs) : null,
         progress,
+        progress_percent: progress === null ? null : Math.round(progress * 100),
       },
       thought: this.thought,
       speech: this.speech,
+      speech_expires_at: this.speech && this.speechExpiresAtMs !== null ? isoFromMs(this.speechExpiresAtMs) : null,
       feeling: {
         mood: this.mood,
         energy: this.energy,
         words: this.feelingWords || describeFeeling(this.mood, this.energy),
       },
       needs: cloneNeeds(this.needs),
+      need_meta: buildNeedMeta(this.needs, this.config.needs),
+      missing: missingNeeds(this.needs, this.config.needs),
+      help_actions: helpActions,
       world: {
         day: this.day,
         minute: this.minute,
@@ -1380,11 +1781,14 @@ export class WorldEngine implements WorldEnginePort {
       action_ends_at: this.sleeping ? null : this.actionEndsAtMs !== null ? isoFromMs(this.actionEndsAtMs) : null,
       thought: this.thought,
       speech: this.speech,
+      speech_expires_at: this.speech && this.speechExpiresAtMs !== null ? isoFromMs(this.speechExpiresAtMs) : null,
       need_rest: this.needs.rest,
       need_curiosity: this.needs.curiosity,
       need_social: this.needs.social,
       need_expression: this.needs.expression,
       need_quiet: this.needs.quiet,
+      need_food: this.needs.food,
+      need_stimulation: this.needs.stimulation,
       mood: this.mood,
       energy: this.energy,
       feeling_words: this.feelingWords,
@@ -1403,6 +1807,7 @@ export class WorldEngine implements WorldEnginePort {
       recentEventBonus: this.recentEventBonus,
       sleepCycleDay: this.sleepCycleDay,
       sleepNotifiedCycleDay: this.sleepNotifiedCycleDay,
+      lastDateKey: this.lastDateKey,
     };
     this.store.setKv(RUNTIME_KV_KEY, JSON.stringify(runtime));
     this.store.saveCompanionState(this.companion.getState());

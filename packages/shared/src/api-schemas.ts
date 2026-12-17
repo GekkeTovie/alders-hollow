@@ -1,11 +1,15 @@
 import { z } from "zod";
 import type {
+  ApiEnvelope,
   ArtifactRecord,
   BeliefRecord,
   CausalLearningRecord,
   CompanionState,
+  HelpActionRecord,
   InterestRecord,
   MemoryRecord,
+  MissingNeed,
+  NeedMeta,
   Needs,
   OfferingRecord,
   WaitingRoomTaskRecord,
@@ -102,12 +106,6 @@ export const OfferingInputSchema = z
 
 export type OfferingInput = z.infer<typeof OfferingInputSchema>;
 
-/** API-responsvormen (camelCase voor de browser). */
-export interface ApiEnvelope {
-  v: 1;
-  at: string;
-}
-
 export interface NowResponse extends ApiEnvelope {
   doing: {
     action: string | null;
@@ -116,11 +114,16 @@ export interface NowResponse extends ApiEnvelope {
     started_at: string | null;
     ends_at: string | null;
     progress: number | null;
+    progress_percent: number | null;
   };
   thought: string;
   speech: string | null;
+  speech_expires_at: string | null;
   feeling: { mood: number; energy: number; words: string };
   needs: Needs;
+  need_meta: NeedMeta[];
+  missing: MissingNeed[];
+  help_actions: HelpActionRecord[];
   world: {
     day: number;
     minute: number;

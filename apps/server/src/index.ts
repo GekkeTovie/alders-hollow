@@ -31,6 +31,11 @@ async function main(): Promise<void> {
   engine.setCallbacks({
     onDecisionNeeded: (trigger) => worker.requestDecision(trigger),
     onSleepBegan: (worldDay) => worker.requestConsolidation(worldDay),
+    onHelpCompleted: (input) => {
+      // De reactie mag door het brein geformuleerd worden; de motor toont al een korte terugvaltekst.
+      const target = worker as unknown as { requestHelpReaction?: (value: typeof input) => void };
+      if (typeof target.requestHelpReaction === "function") target.requestHelpReaction(input);
+    },
     onEvent: emit,
   });
 

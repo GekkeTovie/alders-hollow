@@ -1,10 +1,30 @@
 import * as THREE from "three";
-import { cameraRadiusLimits, clampIslandPosition, normalizeJoystick } from "./worldMath";
+import type { BridgeZone, TownBounds, WaterZone } from "@alders-hollow/shared";
+import { clampToWorldBounds, isWalkable } from "@alders-hollow/shared";
+import { cameraRadiusLimits, normalizeJoystick } from "./worldMath";
 
-export type CameraMode = "follow" | "orbit" | "walk";
+export type CameraMode = "first" | "follow" | "orbit";
+
+export interface CameraWorldBounds {
+  bounds?: TownBounds;
+  water?: WaterZone[];
+  bridges?: BridgeZone[];
+}
+
+const DEFAULT_BOUNDS: TownBounds = {
+  minX: -22,
+  maxX: 22,
+  minZ: -18.5,
+  maxZ: 20.5,
+  width: 44,
+  depth: 39,
+  previous_width: 22,
+  previous_depth: 26,
+};
+const DEFAULT_ORBIT_CENTER = new THREE.Vector3(0, 1.0, 1.2);
+const EYE_HEIGHT = 1.72;
 
 const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value));
-const DEFAULT_ORBIT_CENTER = new THREE.Vector3(0, 1.0, 1.2);
 
 function isTypingTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
@@ -14,9 +34,10 @@ function isTypingTarget(target: EventTarget | null): boolean {
 
 /**
  * Drie camerastanden:
+ * - first: ooghoogte in de wereld (standaard), bewegen met WASD/pijltjes/joystick,
+ *   omkijken met slepen; binnen de wereldgrenzen en niet door het water (behalve op de brug);
  * - follow: volgt Alder op afstand, draaien/zoomen kan met muis of touch;
- * - orbit: vrije baan rond het stadje (of rond een gekozen locatie);
- * - walk: ooghoogte in het stadje, bewegen met WASD/pijltjes/joystick, omkijken met slepen.
+ * - orbit: vrije baan rond de wereld (of rond een gekozen locatie).
  *
  * Pointer-events worden door TownScene op window-niveau opgevangen en via de
  * handleExternal*-methoden doorgegeven. Zo blijft slepen soepel als de HUD-laag
@@ -25,7 +46,10 @@ function isTypingTarget(target: EventTarget | null): boolean {
 export class TownCameraController {
   private readonly camera: THREE.PerspectiveCamera;
   private readonly dom: HTMLCanvasElement;
-  private mode: CameraMode = "follow";
+  private readonly bounds: TownBounds;
+  private readonly water?: WaterZone[];
+  private readonly bridges?: BridgeZone[];
+  private mode: CameraMode = "first";
 
   private theta = 0.62;
   private elevation = 0.5;
@@ -36,9 +60,9 @@ export class TownCameraController {
   private readonly orbitCenter = DEFAULT_ORBIT_CENTER.clone();
   private readonly desiredPos = new THREE.Vector3();
   private readonly lookTarget = new THREE.Vector3();
-  private readonly walkPos = new THREE.Vector3(0, 0, -8);
-  private walkYaw = 0.62;
-  private walkPitch = 0.02;
+  private readonly firstPos = new THREE.Vector3(0, 0, -8);
+  private firstYaw = 0.62;
+  private firstPitch = 0.02;
   private readonly forwardVec = new THREE.Vector3();
   private readonly rightVec = new THREE.Vector3();
   private readonly moveVec = new THREE.Vector3();
@@ -50,9 +74,12 @@ export class TownCameraController {
   private lastPinch = 0;
   private readonly keys = new Set<string>();
 
-  constructor(camera: THREE.PerspectiveCamera, dom: HTMLCanvasElement) {
+  constructor(camera: THREE.PerspectiveCamera, dom: HTMLCanvasElement, world: CameraWorldBounds = {}) {
     this.camera = camera;
     this.dom = dom;
+    this.bounds = world.bounds ?? DEFAULT_BOUNDS;
+    this.water = world.water;
+    this.bridges = world.bridges;
     if (typeof window !== "undefined") {
       window.addEventListener("keydown", this.onKeyDown);
       window.addEventListener("keyup", this.onKeyUp);
@@ -77,6 +104,18 @@ export class TownCameraController {
     const next = normalizeJoystick(x, y);
     this.joystick.x = next.x;
     this.joystick.y = next.y;
+  }
+
+  /** Mag de bezoeker op (x,z) staan? Binnen de grenzen en droog (of op de brug). */
+  private canStand(x: number, z: number): boolean {
+    const bounded = clampToWorldBounds(this.bounds, x, z, 0.9);
+    if (Math.abs(bounded.x - x) > 1e-6 || Math.abs(bounded.z - z) > 1e-6) return false;
+    if (!this.water || !this.bridges) return true;
+    return isWalkable(
+      { bounds: this.bounds, water: this.water, bridges: this.bridges },
+      bounded.x,
+      bounded.z,
+    );
   }
 
   /**
@@ -117,49 +156,57 @@ export class TownCameraController {
       this.orbitCenter.copy(DEFAULT_ORBIT_CENTER);
       this.smoothCenter.copy(this.orbitCenter);
       this.smoothLook.copy(this.orbitCenter);
-      this.radius = clamp(Math.max(this.radius, 34), 8, 34);
-      this.elevation = clamp(Math.max(this.elevation, 0.58), 0.12, 1.2);
+      this.radius = clamp(Math.max(this.radius, 36), 10, 52);
+      this.elevation = clamp(Math.max(this.elevation, 0.62), 0.12, 1.2);
       this.snapCameraAround(this.orbitCenter);
     } else if (mode === "follow") {
       this.smoothCenter.set(alder.x, Math.max(0.2, alder.y) + 1.3, alder.z);
       this.smoothLook.copy(this.smoothCenter);
-      this.radius = clamp(this.radius, 8, 24);
+      this.radius = clamp(this.radius, 10, 28);
       this.snapCameraAround(this.smoothCenter);
     } else {
-      this.placeWalkNearAlder(alder);
+      this.placeFirstNearAlder(alder);
     }
   }
 
-  /** Direct naar Alder (follow-stand), gebruikt door de "Naar Alder"-knop. */
+  /** Zet de eerste-persoonscamera direct bij Alder neer (ook als de modus al "first" is). */
+  placeFirst(alderPosition?: THREE.Vector3): void {
+    this.mode = "first";
+    this.resetInteraction();
+    const alder = alderPosition ?? this.smoothCenter.clone().setY(0);
+    this.placeFirstNearAlder(alder);
+  }
+
+  /** Direct naar Alder (follow-stand). */
   focusAlder(alderPosition?: THREE.Vector3): void {
     this.mode = "follow";
     this.resetInteraction();
     const alder = alderPosition ?? this.smoothCenter.clone().setY(0);
     this.smoothCenter.set(alder.x, Math.max(0.2, alder.y) + 1.3, alder.z);
     this.smoothLook.copy(this.smoothCenter);
-    this.radius = clamp(this.radius, 8, 24);
+    this.radius = clamp(this.radius, 10, 28);
     this.snapCameraAround(this.smoothCenter);
   }
 
-  /** Overzichtsstand rond het hele stadje. */
+  /** Overzichtsstand rond de hele wereld. */
   focusOrbit(): void {
     this.mode = "orbit";
     this.resetInteraction();
     this.orbitCenter.copy(DEFAULT_ORBIT_CENTER);
     this.smoothCenter.copy(this.orbitCenter);
     this.smoothLook.copy(this.orbitCenter);
-    this.radius = clamp(Math.max(this.radius, 34), 8, 34);
-    this.elevation = clamp(Math.max(this.elevation, 0.58), 0.12, 1.2);
+    this.radius = clamp(Math.max(this.radius, 38), 10, 52);
+    this.elevation = clamp(Math.max(this.elevation, 0.64), 0.12, 1.2);
     this.snapCameraAround(this.orbitCenter);
   }
 
   /**
-   * Ga snel naar een locatie: in walk-stand wandel je dichterbij en kijk je
+   * Ga snel naar een locatie: in first-stand wandel je dichterbij en kijk je
    * ernaar; in follow/orbit centreert de camera op de locatie.
    */
   focusLocation(x: number, z: number): void {
-    if (this.mode === "walk") {
-      this.placeWalkNearLocation(x, z);
+    if (this.mode === "first") {
+      this.placeFirstNearLocation(x, z);
       return;
     }
     this.mode = "orbit";
@@ -167,42 +214,74 @@ export class TownCameraController {
     this.orbitCenter.set(x, 1.0, z);
     this.smoothCenter.copy(this.orbitCenter);
     this.smoothLook.copy(this.orbitCenter);
-    this.radius = 17.5;
-    this.elevation = clamp(Math.max(this.elevation, 0.52), 0.12, 1.2);
+    this.radius = 22;
+    this.elevation = clamp(Math.max(this.elevation, 0.54), 0.12, 1.2);
     this.snapCameraAround(this.orbitCenter);
   }
 
-  private placeWalkNearAlder(alder: THREE.Vector3): void {
-    const back = 6.6;
-    let wx = alder.x + Math.sin(this.theta) * back;
-    let wz = alder.z + Math.cos(this.theta) * back;
-    const bounded = clampIslandPosition(wx, wz, 17.0);
-    wx = bounded.x;
-    wz = bounded.z;
-    this.walkPos.set(wx, 0, wz);
-    this.walkYaw = Math.atan2(wx - alder.x, wz - alder.z);
-    this.walkPitch = 0.04;
-    this.applyWalkCamera(0);
+  private placeFirstSpotNear(x: number, z: number, targetX: number, targetZ: number): void {
+    this.firstPos.set(x, 0, z);
+    this.firstYaw = Math.atan2(x - targetX, z - targetZ);
+    this.firstPitch = 0.03;
+    this.applyFirstCamera(0);
   }
 
-  private placeWalkNearLocation(x: number, z: number): void {
-    const dx = x;
-    const dz = z - 1;
+  private placeFirstNearAlder(alder: THREE.Vector3): void {
+    const back = 5.5;
+    const base = clampToWorldBounds(this.bounds, alder.x + Math.sin(this.theta) * back, alder.z + Math.cos(this.theta) * back, 1.2);
+    let px = base.x;
+    let pz = base.z;
+    if (!this.canStand(px, pz)) {
+      // Zoek een droge plek tussen Alder en het centrum van de wereld.
+      for (let t = 0.2; t <= 1; t += 0.2) {
+        const tx = alder.x + (0 - alder.x) * t * 0.35;
+        const tz = alder.z + (1 - alder.z) * t * 0.35;
+        if (this.canStand(tx, tz)) {
+          px = tx;
+          pz = tz;
+          break;
+        }
+      }
+      if (!this.canStand(px, pz)) {
+        const fallback = clampToWorldBounds(this.bounds, 0.6, 0, 1.2);
+        px = fallback.x;
+        pz = fallback.z;
+      }
+    }
+    this.placeFirstSpotNear(px, pz, alder.x, alder.z);
+  }
+
+  private placeFirstNearLocation(x: number, z: number): void {
+    const center = { x: 0, z: 1 };
+    const dx = x - center.x;
+    const dz = z - center.z;
     const length = Math.hypot(dx, dz) || 1;
     // Sta tussen het centrum en de locatie in, zodat je het object van voren ziet.
-    const px = x - (dx / length) * 3.6;
-    const pz = z - (dz / length) * 3.6;
-    const bounded = clampIslandPosition(px, pz, 17.0);
-    this.walkPos.set(bounded.x, 0, bounded.z);
-    this.walkYaw = Math.atan2(-(x - bounded.x), -(z - bounded.z));
-    this.walkPitch = 0.02;
-    this.applyWalkCamera(0);
+    let px = x - (dx / length) * 3.8;
+    let pz = z - (dz / length) * 3.8;
+    const bounded = clampToWorldBounds(this.bounds, px, pz, 1.2);
+    px = bounded.x;
+    pz = bounded.z;
+    if (!this.canStand(px, pz)) {
+      // Schot voor de wal: dichter naar het centrum tot het droog is.
+      for (let t = 0.1; t <= 1; t += 0.1) {
+        const tx = px + (center.x - px) * t;
+        const tz = pz + (center.z - pz) * t;
+        const b = clampToWorldBounds(this.bounds, tx, tz, 1.2);
+        if (this.canStand(b.x, b.z)) {
+          px = b.x;
+          pz = b.z;
+          break;
+        }
+      }
+    }
+    this.placeFirstSpotNear(px, pz, x, z);
   }
 
-  private applyWalkCamera(bob: number): void {
-    this.camera.position.set(this.walkPos.x, 1.72 + bob, this.walkPos.z);
+  private applyFirstCamera(bob: number): void {
+    this.camera.position.set(this.firstPos.x, EYE_HEIGHT + bob, this.firstPos.z);
     this.camera.rotation.order = "YXZ";
-    this.camera.rotation.set(this.walkPitch, this.walkYaw, 0);
+    this.camera.rotation.set(this.firstPitch, this.firstYaw, 0);
   }
 
   private snapCameraAround(center: THREE.Vector3): void {
@@ -219,8 +298,8 @@ export class TownCameraController {
   update(dt: number, alderPosition: THREE.Vector3): void {
     dt = clamp(dt, 0.001, 0.05);
 
-    if (this.mode === "walk") {
-      this.updateWalk(dt);
+    if (this.mode === "first") {
+      this.updateFirst(dt);
       return;
     }
 
@@ -260,7 +339,7 @@ export class TownCameraController {
     this.camera.lookAt(this.smoothLook);
   }
 
-  private updateWalk(dt: number): void {
+  private updateFirst(dt: number): void {
     const keyForward =
       (this.keys.has("KeyW") || this.keys.has("ArrowUp") ? 1 : 0) -
       (this.keys.has("KeyS") || this.keys.has("ArrowDown") ? 1 : 0);
@@ -275,8 +354,8 @@ export class TownCameraController {
     const moving = magnitude > 0.06;
 
     if (moving) {
-      this.forwardVec.set(-Math.sin(this.walkYaw), 0, -Math.cos(this.walkYaw));
-      this.rightVec.set(Math.cos(this.walkYaw), 0, -Math.sin(this.walkYaw));
+      this.forwardVec.set(-Math.sin(this.firstYaw), 0, -Math.cos(this.firstYaw));
+      this.rightVec.set(Math.cos(this.firstYaw), 0, -Math.sin(this.firstYaw));
       this.moveVec
         .copy(this.forwardVec)
         .multiplyScalar(forwardInput)
@@ -284,14 +363,21 @@ export class TownCameraController {
         .normalize()
         .multiplyScalar(Math.min(1, magnitude));
       const speed = this.keys.has("ShiftLeft") || this.keys.has("ShiftRight") ? 6.4 : 4.0;
-      this.walkPos.addScaledVector(this.moveVec, speed * dt);
-      const bounded = clampIslandPosition(this.walkPos.x, this.walkPos.z, 17.2);
-      this.walkPos.x = bounded.x;
-      this.walkPos.z = bounded.z;
+      const step = speed * dt;
+      const nx = this.firstPos.x + this.moveVec.x * step;
+      const nz = this.firstPos.z + this.moveVec.z * step;
+      if (this.canStand(nx, nz)) {
+        this.firstPos.x = nx;
+        this.firstPos.z = nz;
+      } else if (this.canStand(nx, this.firstPos.z)) {
+        this.firstPos.x = nx;
+      } else if (this.canStand(this.firstPos.x, nz)) {
+        this.firstPos.z = nz;
+      }
     }
 
     const bob = moving ? Math.sin(performance.now() * 0.009) * 0.025 * Math.min(1, magnitude) : 0;
-    this.applyWalkCamera(bob);
+    this.applyFirstCamera(bob);
   }
 
   /* ----------------------------- Input events ----------------------------- */
@@ -318,7 +404,7 @@ export class TownCameraController {
     if (this.pointers.size >= 2) {
       const pts = Array.from(this.pointers.values());
       const dist = Math.hypot((pts[0]?.x ?? 0) - (pts[1]?.x ?? 0), (pts[0]?.y ?? 0) - (pts[1]?.y ?? 0));
-      if (this.lastPinch > 0 && this.mode !== "walk") {
+      if (this.lastPinch > 0 && this.mode !== "first") {
         const factor = this.lastPinch / Math.max(dist, 1);
         const limits = cameraRadiusLimits(this.mode);
         this.radius = clamp(this.radius * factor, limits.min, limits.max);
@@ -332,9 +418,9 @@ export class TownCameraController {
     const dy = event.clientY - this.lastPointer.y;
     this.lastPointer.set(event.clientX, event.clientY);
 
-    if (this.mode === "walk") {
-      this.walkYaw -= dx * 0.0042;
-      this.walkPitch = clamp(this.walkPitch - dy * 0.0032, -1.0, 0.8);
+    if (this.mode === "first") {
+      this.firstYaw -= dx * 0.0042;
+      this.firstPitch = clamp(this.firstPitch - dy * 0.0032, -1.0, 0.8);
     } else {
       this.theta -= dx * 0.006;
       this.elevation = clamp(this.elevation + dy * 0.004, 0.12, 1.2);
@@ -354,7 +440,7 @@ export class TownCameraController {
   };
 
   private readonly onWheel = (event: WheelEvent): void => {
-    if (this.mode === "walk") return;
+    if (this.mode === "first") return;
     event.preventDefault();
     const factor = Math.exp(event.deltaY * 0.0011);
     const limits = cameraRadiusLimits(this.mode);
@@ -380,7 +466,7 @@ export class TownCameraController {
     ) {
       this.keys.add(code);
       if (
-        this.mode === "walk" &&
+        this.mode === "first" &&
         (code.startsWith("Arrow") || code === "KeyW" || code === "KeyA" || code === "KeyS" || code === "KeyD")
       ) {
         event.preventDefault();
@@ -411,12 +497,17 @@ export class TownCameraController {
 
   /** Kijkpositie van de bezoeker voor de mini-kaart. */
   getViewPosition(): { x: number; z: number; yaw: number } {
-    if (this.mode === "walk") return { x: this.walkPos.x, z: this.walkPos.z, yaw: this.walkYaw };
+    if (this.mode === "first") return { x: this.firstPos.x, z: this.firstPos.z, yaw: this.firstYaw };
     return { x: this.camera.position.x, z: this.camera.position.z, yaw: this.theta };
   }
 
   /** Huidige kijkrichting als eenheidsvector (voor eventuele HUD-hints). */
   getForward(): THREE.Vector3 {
     return this.forwardVec.set(-Math.sin(this.theta), 0, -Math.cos(this.theta)).clone();
+  }
+
+  /** Alleen voor tests/diagnose: huidige eerste-persoonspositie. */
+  getFirstPosition(): { x: number; z: number } {
+    return { x: this.firstPos.x, z: this.firstPos.z };
   }
 }

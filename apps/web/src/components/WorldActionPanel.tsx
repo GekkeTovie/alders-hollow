@@ -6,7 +6,7 @@ import { cn } from "./Ui";
 
 const LOCATION_ARTIFACT_KINDS: Record<string, ArtifactKind[] | null> = {
   roost: ["diary", "compass"],
-  atelier: ["drawing"],
+  atelier: ["drawing", "code", "music_patch"],
   terminal: ["code"],
   sound_corner: ["music_patch"],
 };
@@ -43,13 +43,13 @@ export function WorldActionPanel({
     <div
       data-testid="world-object-panel"
       role="region"
-      aria-label={`Voorwerp: ${location.name}`}
+      aria-label={`Voorwerp: ${location.name_nl}`}
       className="panel pointer-events-auto w-full rounded-2xl border-hollow-lantern/25 p-4 shadow-[0_18px_50px_rgba(0,0,0,0.45)]"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="eyebrow">{nearby ? "Dichtbij" : "Voorwerp in de wereld"}</p>
-          <h3 className="mt-1 break-words font-display text-xl leading-snug text-hollow-parchment">{location.name}</h3>
+          <h3 className="mt-1 break-words font-display text-xl leading-snug text-hollow-parchment">{location.name_nl}</h3>
         </div>
         <button
           type="button"
@@ -64,15 +64,18 @@ export function WorldActionPanel({
         </button>
       </div>
 
-      <p className="mt-2 break-words text-sm leading-relaxed text-white/60">{location.description}</p>
+      <p className="mt-2 break-words text-sm leading-relaxed text-white/60">{location.description_nl}</p>
 
       <div className="mt-3 rounded-xl border border-white/10 bg-white/[0.025] px-3 py-2">
         <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-white/35">Alder kan hier</p>
         <ul className="mt-1.5 space-y-1">
           {location.actions.map((action) => (
-            <li key={action.id} className="flex items-start gap-2 text-[12px] leading-snug text-white/65">
-              <span aria-hidden="true" className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-hollow-lantern/70" />
-              <span className="break-words">{action.label}</span>
+            <li key={action.id} className="flex items-start justify-between gap-3 text-[12px] leading-snug text-white/65">
+              <span className="flex min-w-0 items-start gap-2">
+                <span aria-hidden="true" className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-hollow-lantern/70" />
+                <span className="break-words">{action.label}</span>
+              </span>
+              <span className="shrink-0 font-mono text-[9px] uppercase tracking-[0.1em] text-white/30">{action.duration_sec}s</span>
             </li>
           ))}
         </ul>
@@ -104,7 +107,7 @@ export function WorldActionPanel({
             onClick={onShowFeed}
             className="btn-primary min-h-[40px] flex-1 !px-3 !py-2 !text-xs"
           >
-            Bekijk in de kroniek
+            Bekijk in de log
           </button>
         )}
         <button

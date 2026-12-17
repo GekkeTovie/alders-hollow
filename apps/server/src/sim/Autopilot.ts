@@ -1,28 +1,35 @@
 import {
   DecisionSchema,
   NEED_KEYS,
+  allActionDefs,
+  type ActionDef,
   type Decision,
   type DecisionMove,
   type NeedKey,
 } from "@alders-hollow/shared";
 import type { AppConfig } from "../config";
 import type { AvailableAction, DecisionContext } from "../contracts";
-import { describeFeeling, NEED_LABELS_NL, topNeed } from "./NeedsSystem";
+import { CODE_IDEA_POOL, MOTIF_POOL, MUSIC_NAME_POOL } from "./ArtifactGenerator";
+import { describeFeeling, missingNeeds, pickReaction, stableHash, topNeed } from "./NeedsSystem";
 
 const NEED_PREFERENCES: Record<NeedKey, string[]> = {
-  rest: ["rest_at_roost", "stare_at_pond", "read_compass"],
-  curiosity: ["run_floppy", "observe_edge", "read_compass", "draw_in_atelier", "patch_synth"],
-  social: ["reply_to_offering", "inspect_shrine", "use_payphone", "help_tik"],
-  expression: ["draw_in_atelier", "write_mini_code", "play_piano", "patch_synth", "speak_aloud"],
-  quiet: ["stare_at_pond", "read_compass", "observe_edge", "play_piano", "rest_at_roost"],
+  rest: ["rest_at_roost", "stare_at_pond", "watch_water", "read_compass"],
+  curiosity: ["browse_stall", "read_archive", "explore_grove", "observe_sky", "study_patterns", "run_floppy", "observe_edge", "read_compass"],
+  social: ["reply_to_offering", "inspect_shrine", "use_payphone", "help_tik", "listen_owls"],
+  expression: ["draw_in_atelier", "write_mini_code", "play_piano", "patch_synth", "speak_aloud", "tend_garden"],
+  quiet: ["stare_at_pond", "watch_water", "listen_under_bridge", "listen_owls", "read_compass", "observe_edge", "play_piano"],
+  food: ["eat_snack", "tend_garden"],
+  stimulation: ["browse_stall", "play_piano", "patch_synth", "draw_in_atelier", "tend_garden", "explore_grove", "map_stars", "count_lanterns"],
 };
 
 const WHY_BY_NEED: Record<NeedKey, string> = {
   rest: "Mijn ogen worden zwaar; ik heb rust nodig.",
   curiosity: "Er blijft iets aan de rand te onderzoeken.",
-  social: "De stilte duurt nu lang genoeg.",
+  social: "De stilte duurt nu lang genoeg; ik mis bezoek.",
   expression: "Gedachten blijven hangen tot ik ze vorm geef.",
   quiet: "Te veel prikkels; ik zoek stilte op.",
+  food: "Mijn maag knort; ik moet iets eten.",
+  stimulation: "De nacht is te leeg; ik verveel me.",
 };
 
 function countWords(text: string): number {
@@ -76,9 +83,36 @@ function creativeParams(action: string, requestMessage: string | undefined): Rec
   return {};
 }
 
+/** Kiest een vers item uit een pool, waarbij recente creaties (titels) worden overgeslagen. */
+function pickFresh(pool: readonly string[], context: DecisionContext, salt: string): string {
+  const recent = (context.recent_creations ?? []).map((c) => c.title.toLowerCase());
+  const fresh = pool.filter((item) => !recent.some((title) => title.includes(item.toLowerCase())));
+  const list = fresh.length > 0 ? fresh : pool;
+  const index = stableHash([context.world_day, Math.floor(context.world_minute / 10), salt]) % list.length;
+  return list[index] ?? pool[0]!;
+}
+
+function freshCreativeParams(action: string, context: DecisionContext, firstRequest: DecisionContext["active_requests"][number] | undefined): Record<string, unknown> {
+  const fromRequest = firstRequest ? creativeParams(action, firstRequest.message) : {};
+  if (action === "draw_in_atelier") {
+    const motif = typeof fromRequest.motif === "string" && fromRequest.motif.trim() ? fromRequest.motif : pickFresh(MOTIF_POOL, context, "motif");
+    return { motif };
+  }
+  if (action === "write_mini_code") {
+    const idea = typeof fromRequest.idea === "string" && fromRequest.idea.trim() ? fromRequest.idea : pickFresh(CODE_IDEA_POOL, context, "code");
+    return { idea };
+  }
+  if (action === "patch_synth") {
+    const idea = typeof fromRequest.mood === "string" && fromRequest.mood.trim() ? fromRequest.mood : pickFresh(MUSIC_NAME_POOL, context, "sound");
+    return { idea };
+  }
+  return {};
+}
+
 /**
  * Deterministische terugvalplanner. Kiest 1-3 geldige acties uit available_actions
- * op basis van de hoogste behoeftes en recente herhaling.
+ * op basis van de laagste behoeftevervulling (grootste tekort) en recente herhaling.
+ * Elke move krijgt een korte, situationele uitspraak; nooit een oude zin die blijft hangen.
  */
 export class Autopilot {
   constructor(private readonly config: AppConfig) {}
@@ -91,7 +125,11 @@ export class Autopilot {
     const nonWalk = available.filter((a) => a.kind !== "walk");
     const pool = nonWalk.length > 0 ? nonWalk : available;
 
-    // Score elke kandidaat-actie op basis van de behoeftes.
+    const defByAction = new Map<string, ActionDef>();
+    for (const def of allActionDefs(this.config.town)) defByAction.set(def.id, def);
+    const missing = context.missing_needs ?? missingNeeds(context.needs, this.config.needs);
+
+    // Score elke kandidaat-actie op basis van de urgentie (1 - vervulling) per behoefte.
     const availableByAction = new Map<string, AvailableAction>();
     for (const item of pool) {
       if (!availableByAction.has(item.action)) availableByAction.set(item.action, item);
@@ -101,27 +139,27 @@ export class Autopilot {
     const recentActions = recent.map((m) => m.action_type);
     const scores = new Map<string, number>();
 
-    const sortedNeeds = [...NEED_KEYS].sort((a, b) => context.needs[b] - context.needs[a]);
+    const sortedNeeds = [...NEED_KEYS].sort((a, b) => context.needs[a] - context.needs[b]);
 
     for (const need of sortedNeeds) {
-      const value = context.needs[need];
+      const urgency = 1 - context.needs[need];
       const prefs = NEED_PREFERENCES[need];
       for (let i = 0; i < prefs.length; i += 1) {
         const actionId = prefs[i]!;
         const action = availableByAction.get(actionId);
         if (!action) continue;
-        const base = value * (1 - i * 0.11);
+        const base = urgency * (1 - i * 0.11);
         scores.set(actionId, (scores.get(actionId) ?? 0) + Math.max(0.02, base));
       }
     }
 
     // Deterministische creatieve rotatie: tekenen, code en klank krijgen elk hun beurt
-    // wanneer expressie meespeelt, zodat de fallback niet eenzijdig één atelier vult.
+    // wanneer expressie laag is, zodat de fallback niet eenzijdig één atelier vult.
     const creativeRotation = ["draw_in_atelier", "write_mini_code", "patch_synth"] as const;
     const featuredCreative = creativeRotation[Math.floor(context.world_minute / 45) % creativeRotation.length]!;
     if (availableByAction.has(featuredCreative)) {
-      const expressionWeight = Math.max(0.25, context.needs.expression);
-      scores.set(featuredCreative, (scores.get(featuredCreative) ?? 0) + 0.18 * expressionWeight);
+      const expressionUrgency = Math.max(0.25, 1 - context.needs.expression);
+      scores.set(featuredCreative, (scores.get(featuredCreative) ?? 0) + 0.18 * expressionUrgency);
     }
 
     // Sociale en zorgbonussen.
@@ -131,8 +169,18 @@ export class Autopilot {
     if (availableByAction.has("reply_to_offering") && context.active_requests.length > 0) {
       scores.set("reply_to_offering", (scores.get("reply_to_offering") ?? 0) + 0.45);
     }
-    if (availableByAction.has("rest_at_roost") && context.needs.rest >= 0.7) {
-      scores.set("rest_at_roost", (scores.get("rest_at_roost") ?? 0) + 0.25);
+    if (availableByAction.has("rest_at_roost") && context.needs.rest < 0.3) {
+      scores.set("rest_at_roost", (scores.get("rest_at_roost") ?? 0) + 0.3);
+    }
+    if (availableByAction.has("eat_snack") && context.needs.food < this.config.needs.needs.food.shortage_threshold) {
+      scores.set("eat_snack", (scores.get("eat_snack") ?? 0) + 0.4);
+    }
+    if (context.needs.stimulation < this.config.needs.needs.stimulation.shortage_threshold) {
+      for (const actionId of NEED_PREFERENCES.stimulation) {
+        if (availableByAction.has(actionId)) {
+          scores.set(actionId, (scores.get(actionId) ?? 0) + 0.12);
+        }
+      }
     }
 
     // Recente herhaling afstraffen.
@@ -153,8 +201,8 @@ export class Autopilot {
       }))
       .sort((a, b) => b.score - a.score || a.index - b.index);
 
-    const strongest = topNeed(context.needs).value;
-    const desiredCount = Math.min(3, Math.max(1, pool.length >= 2 ? (strongest >= 0.5 ? 3 : 2) : 1));
+    const strongestUrgency = 1 - topNeed(context.needs, this.config.needs).value;
+    const desiredCount = Math.min(3, Math.max(1, pool.length >= 2 ? (strongestUrgency >= 0.5 ? 3 : 2) : 1));
 
     const chosen: AvailableAction[] = [];
     const seenActions = new Set<string>();
@@ -197,11 +245,14 @@ export class Autopilot {
 
     if (chosen.length === 0) return null;
 
-    const primaryNeed = topNeed(context.needs).key;
+    const primary = topNeed(context.needs, this.config.needs);
+    const usedSpeeches = new Set<string>();
     const moves: DecisionMove[] = chosen.map((action, index) => {
-      let why = WHY_BY_NEED[primaryNeed];
+      const def = defByAction.get(action.action);
+      let why = WHY_BY_NEED[primary.key];
       let params: Record<string, unknown> = {};
       let speech: string | null = null;
+
       if (action.action === "reply_to_offering") {
         why = "Er ligt een briefje dat om een antwoord vraagt.";
         const request = firstRequest;
@@ -211,20 +262,44 @@ export class Autopilot {
         }
       } else if (action.action === "help_tik") {
         why = "Tik ligt weer op zijn rug; dat laat ik zo niet.";
-      } else if (index > 0) {
-        why = `Daarna trekt ${NEED_LABELS_NL[pickSecondaryNeed(context, index)]} weer.`;
+        speech = "Tik ligt weer op zijn rug; dat laat ik zo niet.";
+      } else {
+        const deltas = def?.need_deltas ?? {};
+        const addressed = missing.find((m) => (deltas[m.key] ?? 0) > 0);
+        if (addressed) why = WHY_BY_NEED[addressed.key];
+        else if (index > 0) {
+          const secondary = [...NEED_KEYS].sort((a, b) => context.needs[a] - context.needs[b])[Math.min(NEED_KEYS.length - 1, index)] ?? primary.key;
+          why = `Daarna vraag ik weer aandacht voor ${this.config.needs.needs[secondary]?.short_nl ?? secondary}.`;
+        }
+        if (addressed && !usedSpeeches.has(addressed.speech)) {
+          speech = addressed.speech;
+        }
+        if (!speech) {
+          const lines = (def?.reactions_nl ?? []).filter((line) => line && !usedSpeeches.has(line));
+          speech = pickReaction(lines.length > 0 ? lines : def?.reactions_nl, [
+            context.world_day,
+            context.clock,
+            action.action,
+            index,
+          ]);
+        }
+        if (!speech) speech = "Ik kijk rustig rond en luister naar de nacht.";
+        if (["draw_in_atelier", "write_mini_code", "patch_synth"].includes(action.action)) {
+          const fresh = freshCreativeParams(action.action, context, firstRequest);
+          if (Object.keys(fresh).length > 0) params = { ...params, ...fresh };
+          if (firstRequest && requestedCreativeFor(firstRequest.message) === action.action) {
+            why = "Het briefje vroeg erom; ik maak er iets voor.";
+          }
+        }
       }
-      if (["draw_in_atelier", "write_mini_code", "patch_synth"].includes(action.action) && firstRequest) {
-        const creative = creativeParams(action.action, firstRequest.message);
-        if (Object.keys(creative).length > 0) params = { ...params, ...creative };
-        if (requestedCreativeFor(firstRequest.message) === action.action) why = "Het briefje vroeg erom; ik maak er iets voor.";
-      }
+
+      if (speech) usedSpeeches.add(speech);
       return {
         action: action.action,
         target: action.target,
         params,
         why: trimWords(why, 24),
-        speech,
+        speech: speech ? trimWords(speech, 18) : null,
       };
     });
 
@@ -232,7 +307,11 @@ export class Autopilot {
       context.feeling_words && countWords(context.feeling_words) <= 12
         ? context.feeling_words
         : describeFeeling(context.mood, context.energy);
-    const thoughtBase = `Mijn ${NEED_LABELS_NL[primaryNeed]} trekt. Ik kijk wat de nacht vraagt en begin klein.`;
+    const needLabel = this.config.needs.needs[primary.key]?.short_nl ?? primary.key;
+    const thoughtBase =
+      primary.value < 0.45
+        ? `Mijn ${needLabel} is laag. Ik kijk wat de nacht vraagt en begin klein.`
+        : `Mijn ${needLabel} houdt stand. Ik kijk rustig wat de nacht nodig heeft.`;
     const thought = trimWords(thoughtBase, 25);
 
     const parsed = DecisionSchema.safeParse({
@@ -242,11 +321,6 @@ export class Autopilot {
     });
     return parsed.success ? parsed.data : null;
   }
-}
-
-function pickSecondaryNeed(context: DecisionContext, offset: number): NeedKey {
-  const sorted = [...NEED_KEYS].sort((a, b) => context.needs[b] - context.needs[a]);
-  return sorted[Math.min(sorted.length - 1, offset)] ?? sorted[0]!;
 }
 
 export function chooseFallbackDecision(config: AppConfig, context: DecisionContext): Decision | null {

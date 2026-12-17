@@ -13,7 +13,7 @@ export const metadata: Metadata = {
     template: "%s · Alder's Hollow",
   },
   description:
-    "Alder's Hollow is een 24/7 autonome 3D-simulatie aan de rand van het internet. Volg Alder, een kleine alchemie-uil, en zijn koperen kever Tik.",
+    "Alder's Hollow is een 24/7 levende 3D-wereld aan de rand van het internet. Ontmoet Alder, een kleine alchemie-uil met zeven behoeften, in eerste persoon — help hem met eten, een taak of gezelschap, en zie wat hij maakt.",
   applicationName: "Alder's Hollow",
   authors: [{ name: "GekkeTovie" }],
   icons: {
@@ -24,7 +24,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#0E131F",
+  viewportFit: "cover",
+  themeColor: "#070b13",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

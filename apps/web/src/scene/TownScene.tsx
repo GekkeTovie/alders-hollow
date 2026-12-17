@@ -2,13 +2,24 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
-import type { CharacterCore, CompanionState, NowResponse, TownLayout } from "@alders-hollow/shared";
+import type {
+  CharacterCore,
+  CompanionState,
+  Needs,
+  NeedsConfig,
+  NowResponse,
+  TownLayout,
+} from "@alders-hollow/shared";
+import { NEED_KEYS, buildNeedMeta, sortedMissingNeeds } from "@alders-hollow/shared";
 import townLayoutJson from "../../../server/config/town-layout.json";
 import characterCoreJson from "../../../server/config/character-core.json";
+import needsConfigJson from "../../../server/config/needs.json";
 import { createAlderMesh } from "./AlderMesh";
 import { createTikMesh } from "./TikMesh";
 import { TownCameraController, type CameraMode } from "./CameraController";
-import { computeSky, createTownWorld } from "./WorldProps";
+import { createTownWorld } from "./TownWorld";
+import { loadTrellisAssets, matchAssetLocation } from "./TrellisAssets";
+import { computeSky } from "./WorldProps";
 import {
   ALDER_BUBBLE_HEIGHT,
   clampBubblePosition,
@@ -28,12 +39,20 @@ export interface ViewerState {
   alderZ: number;
   mode: CameraMode;
   nearbyLocationId: string | null;
+  hoveredLocationId?: string | null;
 }
 
 export interface FocusRequest {
   seq: number;
   target: "alder" | "orbit" | "location";
   locationId?: string;
+}
+
+export interface ContextMenuInfo {
+  clientX: number;
+  clientY: number;
+  locationId: string | null;
+  alder: boolean;
 }
 
 export interface TownSceneProps {
@@ -50,11 +69,18 @@ export interface TownSceneProps {
   selectedLocationId?: string | null;
   /** ~6 Hz stand van bezoeker/Alder voor mini-kaart en actie-knop. */
   onViewerState?: (state: ViewerState) => void;
+  /** Rechtsklik in de wereld: contextmenu voor spelpanelen. */
+  onContextMenu?: (info: ContextMenuInfo) => void;
 }
 
 const TOWN = townLayoutJson as unknown as TownLayout;
 const CHARACTER = characterCoreJson as unknown as CharacterCore;
+const NEEDS_CONFIG = needsConfigJson as unknown as NeedsConfig;
 const PALETTE = TOWN.palette;
+
+const FALLBACK_NEEDS: Needs = Object.fromEntries(
+  NEED_KEYS.map((key) => [key, NEEDS_CONFIG.needs[key]?.initial ?? 0.5]),
+) as Needs;
 
 const FALLBACK_COMPANION: CompanionState = {
   id: CHARACTER.companion_npc?.id ?? "tik",
@@ -77,11 +103,16 @@ const FALLBACK_NOW: NowResponse = {
     started_at: null,
     ends_at: null,
     progress: null,
+    progress_percent: null,
   },
   thought: "De schemering valt over de Hollow.",
   speech: null,
+  speech_expires_at: null,
   feeling: { mood: 0.2, energy: 0.7, words: "kalm en wakker" },
-  needs: { rest: 0.15, curiosity: 0.45, social: 0.3, expression: 0.35, quiet: 0.2 },
+  needs: FALLBACK_NEEDS,
+  need_meta: buildNeedMeta(FALLBACK_NEEDS, NEEDS_CONFIG),
+  missing: sortedMissingNeeds(FALLBACK_NEEDS, NEEDS_CONFIG),
+  help_actions: [],
   world: {
     day: 1,
     minute: 1080,
@@ -104,10 +135,20 @@ function normalizeNow(now: NowResponse | null | undefined, fallbackCompanion: Co
     doing: { ...FALLBACK_NOW.doing, ...(now.doing ?? {}) },
     feeling: { ...FALLBACK_NOW.feeling, ...(now.feeling ?? {}) },
     needs: { ...FALLBACK_NOW.needs, ...(now.needs ?? {}) },
+    need_meta: now.need_meta ?? FALLBACK_NOW.need_meta,
+    missing: now.missing ?? FALLBACK_NOW.missing,
+    help_actions: now.help_actions ?? [],
+    speech_expires_at: now.speech_expires_at ?? null,
     world: { ...FALLBACK_NOW.world, ...now.world },
     position: { ...FALLBACK_NOW.position, ...now.position },
     companion: now.companion ?? fallbackCompanion,
   };
+}
+
+function clockLabel(snap: NowResponse): string {
+  const raw = (snap.world.clock ?? "").trim();
+  if (/^\d{2}:\d{2}$/.test(raw)) return raw;
+  return formatWorldClock(snap.world.minute);
 }
 
 const BUBBLE_BASE_STYLE: React.CSSProperties = {
@@ -206,6 +247,7 @@ export default function TownScene({
   focusRequest = null,
   selectedLocationId = null,
   onViewerState,
+  onContextMenu,
 }: TownSceneProps): React.ReactElement {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -215,7 +257,7 @@ export default function TownScene({
   const joystickRef = useRef(joystick);
   const selectedRef = useRef<string | null>(selectedLocationId);
   const focusRequestRef = useRef<FocusRequest | null>(focusRequest);
-  const callbacksRef = useRef({ onSelectLocation, onReady, onCameraModeChange, onViewerState });
+  const callbacksRef = useRef({ onSelectLocation, onReady, onCameraModeChange, onViewerState, onContextMenu });
   const bubbleWrapRef = useRef<HTMLDivElement | null>(null);
   const thoughtBoxRef = useRef<HTMLDivElement | null>(null);
   const speechBoxRef = useRef<HTMLDivElement | null>(null);
@@ -233,6 +275,7 @@ export default function TownScene({
   callbacksRef.current.onReady = onReady;
   callbacksRef.current.onCameraModeChange = onCameraModeChange;
   callbacksRef.current.onViewerState = onViewerState;
+  callbacksRef.current.onContextMenu = onContextMenu;
 
   // Wisselen van camerastand zonder de scene opnieuw op te bouwen.
   useEffect(() => {
@@ -242,7 +285,7 @@ export default function TownScene({
     controller.setMode(cameraMode, new THREE.Vector3(snap.position.x, snap.position.y, snap.position.z));
     const canvas = canvasRef.current;
     if (canvas && !controller.isDragging()) {
-      canvas.style.cursor = cameraMode === "walk" ? "crosshair" : "grab";
+      canvas.style.cursor = cameraMode === "first" ? "crosshair" : "grab";
     }
   }, [cameraMode]);
 
@@ -253,6 +296,7 @@ export default function TownScene({
 
     setWebglError(null);
     let readySignalled = false;
+    let disposed = false;
     const signalReady = (): void => {
       if (readySignalled) return;
       readySignalled = true;
@@ -291,7 +335,7 @@ export default function TownScene({
     const fog = new THREE.FogExp2(PALETTE.night_sky, 0.012);
     scene.fog = fog;
 
-    const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 190);
+    const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 320);
     const initialSnap = normalizeNow(nowRef.current, FALLBACK_COMPANION);
     camera.position.set(8.1, 8.2, -0.7);
     camera.lookAt(initialSnap.position.x, 1.5, initialSnap.position.z);
@@ -310,20 +354,36 @@ export default function TownScene({
     const world = createTownWorld(TOWN, PALETTE.dither_color_levels || 6);
     scene.add(world.group);
 
+    // GLB's van de TRELLIS-sessie (indien manifest aanwezig); anders blijven placeholders staan.
+    void loadTrellisAssets(TOWN, (entry, model) => {
+      if (disposed) return;
+      const locationId = entry.location ?? matchAssetLocation(TOWN, entry);
+      if (locationId) world.attachModel(locationId, model);
+    }).catch(() => undefined);
+
     const alder = createAlderMesh(CHARACTER, PALETTE.dither_color_levels || 6);
     scene.add(alder.group);
 
     const tik = createTikMesh(CHARACTER, PALETTE.dither_color_levels || 6);
     scene.add(tik.group);
 
-    const controller = new TownCameraController(camera, canvas);
+    const controller = new TownCameraController(camera, canvas, {
+      bounds: TOWN.bounds,
+      water: TOWN.water,
+      bridges: TOWN.bridges,
+    });
     controllerRef.current = controller;
-    controller.setMode(modeRef.current, new THREE.Vector3(initialSnap.position.x, initialSnap.position.y, initialSnap.position.z));
-    if (modeRef.current === "follow") {
-      camera.position.set(8.1, 8.2, -0.7);
-      camera.lookAt(initialSnap.position.x, 1.5, initialSnap.position.z);
+    const initialAlder = new THREE.Vector3(initialSnap.position.x, initialSnap.position.y, initialSnap.position.z);
+    if (modeRef.current === "first") {
+      controller.placeFirst(initialAlder);
+    } else {
+      controller.setMode(modeRef.current, initialAlder);
+      if (modeRef.current === "follow") {
+        camera.position.set(8.1, 8.2, -0.7);
+        camera.lookAt(initialSnap.position.x, 1.5, initialSnap.position.z);
+      }
     }
-    canvas.style.cursor = modeRef.current === "walk" ? "crosshair" : "grab";
+    canvas.style.cursor = modeRef.current === "first" ? "crosshair" : "grab";
 
     alder.update(initialSnap, 0, 0);
     tik.update(initialSnap.companion, 0, 0);
@@ -399,7 +459,7 @@ export default function TownScene({
         clientY <= rect.bottom
       );
     };
-    const baseCursor = (): string => (modeRef.current === "walk" ? "crosshair" : "grab");
+    const baseCursor = (): string => (modeRef.current === "first" ? "crosshair" : "grab");
 
     const onWindowPointerDown = (event: PointerEvent): void => {
       if (event.pointerType === "mouse" && event.button !== 0) return;
@@ -464,6 +524,34 @@ export default function TownScene({
       controller.handleExternalWheel(event);
     };
 
+    const alderHead = new THREE.Vector3();
+    const onWindowContextMenu = (event: MouseEvent): void => {
+      if (!callbacksRef.current.onContextMenu) return;
+      if (isInteractiveTarget(event.target)) return;
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+      const inside =
+        event.clientX >= rect.left && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom;
+      if (!inside) return;
+      if (event.target !== canvas && !isInertHudOverlay(event.target)) return;
+      event.preventDefault();
+      const locationId = pickLocation(event.clientX, event.clientY);
+      const snap = normalizeNow(nowRef.current, FALLBACK_COMPANION);
+      const viewW = container.clientWidth || rect.width;
+      const viewH = container.clientHeight || rect.height;
+      alderHead.set(snap.position.x, snap.position.y + 2.0, snap.position.z);
+      const proj = projectWorldToOverlay(alderHead, camera, viewW, viewH);
+      const lx = event.clientX - rect.left;
+      const ly = event.clientY - rect.top;
+      const alderHit = proj.visible && Math.hypot(proj.x - lx, proj.y - ly) < 90;
+      callbacksRef.current.onContextMenu({
+        clientX: event.clientX,
+        clientY: event.clientY,
+        locationId,
+        alder: alderHit,
+      });
+    };
+
     const onCanvasPointerLeave = (): void => {
       if (controller.isDragging()) return;
       setHover(null);
@@ -484,6 +572,7 @@ export default function TownScene({
     window.addEventListener("pointerup", onWindowPointerUp, true);
     window.addEventListener("pointercancel", onWindowPointerCancel, true);
     window.addEventListener("wheel", onWindowWheel, { capture: true, passive: false });
+    window.addEventListener("contextmenu", onWindowContextMenu, true);
 
     /* ------------------------------- Resize -------------------------------- */
     let viewWidth = 1;
@@ -551,9 +640,9 @@ export default function TownScene({
         } else if (focus.target === "location" && focus.locationId) {
           const loc = TOWN.locations.find((item) => item.id === focus.locationId);
           if (loc) {
-            const wasWalk = controller.getMode() === "walk";
+            const wasFirst = controller.getMode() === "first";
             controller.focusLocation(loc.position.x, loc.position.z);
-            if (!wasWalk && modeRef.current !== "orbit") callbacksRef.current.onCameraModeChange("orbit");
+            if (!wasFirst && modeRef.current !== "orbit") callbacksRef.current.onCameraModeChange("orbit");
           }
         }
       }
@@ -567,7 +656,9 @@ export default function TownScene({
 
       /* Gedachte- en praatbubbel boven Alder's hoofd. */
       const thought = (snap.thought ?? "").trim();
-      const speech = (snap.speech ?? "").trim();
+      const expiresAt = snap.speech_expires_at ? Date.parse(snap.speech_expires_at) : NaN;
+      const speechExpired = Number.isFinite(expiresAt) && expiresAt <= Date.now();
+      const speech = speechExpired ? "" : (snap.speech ?? "").trim();
       if (thought !== lastThought) {
         lastThought = thought;
         if (thoughtTextRef.current) thoughtTextRef.current.textContent = thought;
@@ -601,7 +692,7 @@ export default function TownScene({
 
       /* Leesbare wereldklok in de scène (blijft zichtbaar in fullscreen). */
       const phase = worldPhase(snap.world.minute);
-      const clockText = `Dag ${snap.world.day} · ${formatWorldClock(snap.world.minute)} · ${phase.icon} ${phase.label}`;
+      const clockText = `Dag ${snap.world.day} · ${clockLabel(snap)} · ${phase.icon} ${phase.label}`;
       if (clockText !== lastClockText) {
         lastClockText = clockText;
         if (clockTextRef.current) clockTextRef.current.textContent = clockText;
@@ -614,9 +705,9 @@ export default function TownScene({
         lastViewerEmit = nowTs;
         const view = controller.getViewPosition();
         const mode = controller.getMode();
-        const refX = mode === "walk" ? view.x : snap.position.x;
-        const refZ = mode === "walk" ? view.z : snap.position.z;
-        const nearbyLocationId = findNearbyLocation(TOWN.locations, refX, refZ, mode === "walk" ? 5.2 : 4.6);
+        const refX = mode === "first" ? view.x : snap.position.x;
+        const refZ = mode === "first" ? view.z : snap.position.z;
+        const nearbyLocationId = findNearbyLocation(TOWN.locations, refX, refZ, mode === "first" ? 5.4 : 4.8);
         try {
           viewerCb({
             viewerX: view.x,
@@ -626,6 +717,7 @@ export default function TownScene({
             alderZ: snap.position.z,
             mode,
             nearbyLocationId,
+            hoveredLocationId: hoverId,
           });
         } catch {
           // Een fout in de HUD-callback mag de 3D-lus niet breken.
@@ -642,6 +734,7 @@ export default function TownScene({
 
     /* ------------------------------- Cleanup ------------------------------- */
     return () => {
+      disposed = true;
       cancelAnimationFrame(raf);
       resizeObserver.disconnect();
       window.removeEventListener("resize", resize);
@@ -652,6 +745,7 @@ export default function TownScene({
       window.removeEventListener("pointerup", onWindowPointerUp, true);
       window.removeEventListener("pointercancel", onWindowPointerCancel, true);
       window.removeEventListener("wheel", onWindowWheel, true);
+      window.removeEventListener("contextmenu", onWindowContextMenu, true);
       controller.dispose();
       if (controllerRef.current === controller) controllerRef.current = null;
 
@@ -691,7 +785,7 @@ export default function TownScene({
     >
       <canvas
         ref={canvasRef}
-        aria-label="3D-wereld van Alder's Hollow: een low-poly stadje in de nacht"
+        aria-label="3D-wereld van Alder's Hollow: een low-poly wereld in de nacht"
         style={{
           display: "block",
           width: "100%",

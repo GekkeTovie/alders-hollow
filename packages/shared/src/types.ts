@@ -1,8 +1,32 @@
 /** Gedeelde types voor simulatie, brein, API en web. */
 
-export type NeedKey = "rest" | "curiosity" | "social" | "expression" | "quiet";
+export type NeedKey = "rest" | "curiosity" | "social" | "expression" | "quiet" | "food" | "stimulation";
 export type Needs = Record<NeedKey, number>;
-export const NEED_KEYS: NeedKey[] = ["rest", "curiosity", "social", "expression", "quiet"];
+export const NEED_KEYS: NeedKey[] = ["rest", "curiosity", "social", "expression", "quiet", "food", "stimulation"];
+
+export interface NeedRule {
+  label_nl: string;
+  short_nl: string;
+  hint_nl: string;
+  /** Positief getal: hoeveel vervulling per seconde daalt wanneer wakker. */
+  decay_per_sec: number;
+  /** Alleen voor rust: hoeveel vervulling per seconde stijgt tijdens slaap. */
+  recovery_per_sec_sleeping?: number;
+  /** Vermenigvuldiger voor decay tijdens slaap (standaard 1). */
+  sleep_decay_factor?: number;
+  shortage_threshold: number;
+  recovery_cap: number;
+  initial: number;
+  weight: number;
+  shortage_speech_nl: string;
+  priority: number;
+}
+
+export interface NeedsConfig {
+  version: number;
+  scale_note?: string;
+  needs: Record<NeedKey, NeedRule>;
+}
 
 export type DecisionSource =
   | "small_model"
@@ -37,7 +61,10 @@ export interface CharacterCore {
     active_end_hour: number;
     active_time_scale: number;
     sleep_time_scale: number;
+    day_length_sec: number;
+    timezone: string;
   };
+  speech_ttl_sec: number;
   visuals: {
     silhouette: string;
     primary_color: string;
@@ -54,15 +81,6 @@ export interface CharacterCore {
     color: string;
     behavior: string;
     flip_chance_per_minute: number;
-  };
-  initial_needs: Needs;
-  need_decay_per_world_minute: {
-    rest_awake: number;
-    rest_sleeping: number;
-    curiosity: number;
-    social: number;
-    expression: number;
-    quiet: number;
   };
   character_sheet_locked: {
     core: string[];
@@ -82,19 +100,67 @@ export interface ActionDef {
   id: string;
   label: string;
   duration_sec: number;
+  /** Positief = vervulling stijgt; negatief = kost vervulling. */
   need_deltas: Partial<Record<NeedKey, number>>;
   requires_pending_offering?: boolean;
   requires_companion_flipped?: boolean;
   creates_artifact?: Exclude<ArtifactKind, "diary" | "compass">;
+  /** Korte, droge Nederlandse reacties bij deze actie. */
+  reactions_nl?: string[];
+  night_only?: boolean;
+}
+
+export interface TownBounds {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+  width: number;
+  depth: number;
+  previous_width: number;
+  previous_depth: number;
+}
+
+export interface WaterZone {
+  id: string;
+  x: number;
+  z: number;
+  rx: number;
+  rz: number;
+}
+
+export interface BridgeZone {
+  id: string;
+  x1: number;
+  z1: number;
+  x2: number;
+  z2: number;
+  width: number;
+}
+
+export interface TownWaypoint {
+  id: string;
+  name_nl: string;
+  position: Vec3;
+  kind?: string;
+  lantern?: boolean;
+}
+
+export interface LanternSpot {
+  x: number;
+  z: number;
+  height?: number;
 }
 
 export interface TownLocation {
   id: string;
-  name: string;
-  description: string;
+  name_nl: string;
+  description_nl: string;
   position: Vec3;
   prop_style: string;
   interactive_for_visitors?: boolean;
+  waypoints: string[];
+  lanterns: LanternSpot[];
   actions: ActionDef[];
 }
 
@@ -113,12 +179,172 @@ export interface TownLayout {
   town_name: string;
   palette: TownPalette;
   spawn_location: string;
+  bounds: TownBounds;
+  water: WaterZone[];
+  bridges: BridgeZone[];
   locations: TownLocation[];
+  waypoints: TownWaypoint[];
   global_actions: ActionDef[];
   waypoint_graph: Record<string, string[]>;
 }
 
-/** Database-rijen (snake_case, gelijk aan SQLite-kolommen). */
+/* --------------------------------- Needs-ui --------------------------------- */
+
+export interface MissingNeed {
+  key: NeedKey;
+  label: string;
+  value: number;
+  percent: number;
+  threshold: number;
+  shortage: number;
+  speech: string;
+}
+
+export interface NeedMeta {
+  key: NeedKey;
+  label: string;
+  short: string;
+  value: number;
+  percent: number;
+  threshold: number;
+  missing: boolean;
+  speech: string;
+}
+
+/* ---------------------------------- Help ---------------------------------- */
+
+export type HelpKind = "food" | "gift" | "message" | "task" | "company" | "project";
+export const HELP_KINDS: HelpKind[] = ["food", "gift", "message", "task", "company", "project"];
+
+export type HelpStatus = "queued" | "active" | "completed" | "expired" | "cancelled";
+
+export interface HelpActionConfig {
+  kind: HelpKind;
+  action_id: string;
+  label_nl: string;
+  description_nl: string;
+  effect_summary_nl: string;
+  /** Locatie-id of "$alder" (huidige plek van Alder) of "$task" (locatie van de taak). */
+  target_location: string;
+  duration_sec: number;
+  cooldown_sec: number;
+  need_deltas: Partial<Record<NeedKey, number>>;
+  action_label_nl: string;
+  reaction_nl: string[];
+  memory_template_nl: string;
+}
+
+export interface HelpTaskConfig {
+  id: string;
+  label_nl: string;
+  location: string;
+  note_nl: string;
+  duration_sec: number;
+}
+
+export interface HelpProjectConfig {
+  id: string;
+  label_nl: string;
+  location: string;
+  steps: number;
+  step_delta: number;
+}
+
+export interface HelpActionsConfig {
+  version: number;
+  queue_limit: number;
+  max_message_length: number;
+  actions: Record<HelpKind, HelpActionConfig>;
+  tasks: HelpTaskConfig[];
+  projects: HelpProjectConfig[];
+}
+
+export interface HelpActionRecord {
+  id: string;
+  visitor_id: string;
+  kind: HelpKind;
+  status: HelpStatus;
+  created_tick: number;
+  start_tick: number | null;
+  end_tick: number | null;
+  target_location: string;
+  payload: Record<string, unknown>;
+  applied: boolean;
+  idempotency_key: string;
+  result_text: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface HelpEffectRecord {
+  id: number;
+  help_action_id: string;
+  effect_type: string;
+  need_key: NeedKey | null;
+  delta: number | null;
+  applied_at: string;
+}
+
+export interface VisitorTaskRecord {
+  id: number;
+  visitor_id: string;
+  kind: "task" | "project" | "message";
+  title: string;
+  status: "queued" | "active" | "completed" | "cancelled";
+  progress: number;
+  payload_json: string | null;
+  created_at: string;
+  updated_at: string;
+  completed_at: string | null;
+}
+
+export interface HelpActionOption {
+  kind: HelpKind;
+  action_id: string;
+  label: string;
+  description: string;
+  effect_summary: string;
+  need_deltas: Partial<Record<NeedKey, number>>;
+  target_location: string;
+  duration_sec: number;
+  cooldown_sec: number;
+  cooldown_remaining_sec: number;
+  available: boolean;
+  reason: string | null;
+  action_label: string;
+}
+
+/* ------------------------------ API-response ------------------------------ */
+
+/** API-responsvormen (camelCase voor de browser). */
+export interface ApiEnvelope {
+  v: 1;
+  at: string;
+}
+
+export interface HelpActionsResponse extends ApiEnvelope {
+  actions: HelpActionOption[];
+  tasks: { id: string; label: string; location: string; note: string }[];
+  projects: { id: string; label: string; location: string; progress: number; steps: number }[];
+  recent: HelpActionRecord[];
+  queue: { active: number; queued: number; limit: number };
+  sleeping: boolean;
+  missing: MissingNeed[];
+}
+
+export interface CreateHelpActionResponse extends ApiEnvelope {
+  help_action: HelpActionRecord;
+  created: boolean;
+}
+
+export interface HelpActionStatusResponse extends ApiEnvelope {
+  help_action: HelpActionRecord;
+  effects: HelpEffectRecord[];
+  visitor_task: VisitorTaskRecord | null;
+}
+
+/* ------------------------------ Database-rijen ------------------------------ */
+
 export interface CharacterSheetLine {
   id: number;
   section: SheetSection;
@@ -141,6 +367,7 @@ export interface MemoryRecord {
   last_recalled_at: string | null;
   archived?: number;
   archived_at?: string | null;
+  meta_json?: string | null;
 }
 
 export interface BeliefRecord {
@@ -257,11 +484,14 @@ export interface PersistedAgentState {
   action_ends_at: string | null;
   thought: string;
   speech: string | null;
+  speech_expires_at?: string | null;
   need_rest: number;
   need_curiosity: number;
   need_social: number;
   need_expression: number;
   need_quiet: number;
+  need_food: number;
+  need_stimulation: number;
   mood: number;
   energy: number;
   feeling_words: string;
@@ -328,7 +558,8 @@ export type RealtimeEventType =
   | "offering"
   | "sleep"
   | "artifact"
-  | "companion";
+  | "companion"
+  | "help";
 
 export interface RealtimeEvent<T = unknown> {
   type: RealtimeEventType;

@@ -10,10 +10,13 @@
   html {
     scroll-behavior: smooth;
     background-color: #070b13;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
   }
 
   body {
     min-height: 100vh;
+    min-height: 100dvh;
     background-color: #070b13;
     background-image:
       radial-gradient(ellipse 80% 50% at 50% -12%, rgba(43, 36, 56, 0.62), transparent 62%),
@@ -21,6 +24,7 @@
     background-attachment: fixed;
     color: #e8d9b8;
     overflow-x: hidden;
+    overscroll-behavior: none;
   }
 
   ::selection {
@@ -62,6 +66,17 @@
 @layer utilities {
   .text-balance {
     text-wrap: balance;
+  }
+
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
   }
 
   .line-clamp-2 {

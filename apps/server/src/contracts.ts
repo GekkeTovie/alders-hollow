@@ -9,17 +9,24 @@ import type {
   CompanionState,
   Decision,
   DecisionSource,
+  HelpActionRecord,
+  HelpEffectRecord,
+  HelpKind,
+  HelpStatus,
   InterestRecord,
   InterestStage,
   LlmCallRecord,
   MemoryKind,
   MemoryRecord,
+  MissingNeed,
+  NeedKey,
   Needs,
   NowResponse,
   OfferingRecord,
   OfferingStatus,
   PersistedAgentState,
   RealtimeEvent,
+  VisitorTaskRecord,
   WaitingRoomStatus,
   WaitingRoomTaskRecord,
 } from "@alders-hollow/shared";
@@ -32,6 +39,7 @@ export interface MemoryInput {
   strength: number;
   created_day: number;
   created_at?: string;
+  meta_json?: string | null;
 }
 
 export interface ActionLogInput {
@@ -164,6 +172,57 @@ export interface WorldStore {
   getKv(key: string): string | null;
   setKv(key: string, value: string): void;
 
+  /* ------------------------------ Hulpacties ------------------------------ */
+
+  insertHelpAction(input: {
+    id: string;
+    visitor_id: string;
+    kind: HelpKind;
+    status?: HelpStatus;
+    created_tick: number;
+    target_location: string;
+    payload: Record<string, unknown>;
+    idempotency_key: string;
+    created_at?: string;
+  }): HelpActionRecord;
+  getHelpAction(id: string): HelpActionRecord | null;
+  getHelpActionByIdempotencyKey(key: string): HelpActionRecord | null;
+  listHelpActions(opts?: { statuses?: HelpStatus[]; kind?: HelpKind; limit?: number }): HelpActionRecord[];
+  countHelpActions(statuses: HelpStatus[]): number;
+  updateHelpAction(
+    id: string,
+    patch: Partial<Pick<HelpActionRecord, "status" | "start_tick" | "end_tick" | "target_location" | "applied" | "result_text" | "payload">>,
+  ): HelpActionRecord | null;
+
+  insertHelpEffect(input: {
+    help_action_id: string;
+    effect_type: string;
+    need_key?: NeedKey | null;
+    delta?: number | null;
+    applied_at?: string;
+  }): { inserted: boolean; effect: HelpEffectRecord };
+  listHelpEffects(helpActionId: string): HelpEffectRecord[];
+
+  createVisitorTask(input: {
+    visitor_id: string;
+    kind: "task" | "project" | "message";
+    title: string;
+    status?: VisitorTaskRecord["status"];
+    progress?: number;
+    payload_json?: string | null;
+    created_at?: string;
+  }): VisitorTaskRecord;
+  getVisitorTask(id: number): VisitorTaskRecord | null;
+  listVisitorTasks(opts?: {
+    kind?: "task" | "project" | "message";
+    status?: VisitorTaskRecord["status"];
+    limit?: number;
+  }): VisitorTaskRecord[];
+  updateVisitorTask(
+    id: number,
+    patch: Partial<Pick<VisitorTaskRecord, "status" | "progress" | "title" | "payload_json" | "completed_at">>,
+  ): VisitorTaskRecord | null;
+
   getCompanionState(): CompanionState | null;
   saveCompanionState(state: CompanionState): void;
 
@@ -204,6 +263,8 @@ export interface DecisionContext {
   available_actions: AvailableAction[];
   current_compass: string | null;
   current_beliefs: { text: string; confidence: number }[];
+  missing_needs?: MissingNeed[];
+  recent_creations?: { kind: ArtifactKind; title: string }[];
 }
 
 export interface DecisionMeta {
@@ -222,16 +283,28 @@ export interface ApplyDecisionResult {
   rejected: { action: string; reason: string }[];
 }
 
+export interface HelpReactionRequest {
+  help_action_id: string;
+  kind: HelpKind;
+  actor: string;
+  effect_summary: string;
+  fallback_text: string;
+  note: string | null;
+}
+
 export interface EngineCallbacks {
   onDecisionNeeded(trigger: TriggerReason): void;
   onSleepBegan(worldDay: number): void;
   onEvent(event: RealtimeEvent): void;
+  onHelpCompleted?(input: HelpReactionRequest): void;
 }
 
 export interface EnginePort {
   getDecisionContext(trigger: TriggerReason): DecisionContext;
   applyDecision(decision: Decision, meta: DecisionMeta): ApplyDecisionResult;
   applyFallback(trigger: TriggerReason, meta?: Partial<DecisionMeta> & { error?: string }): ApplyDecisionResult;
+  /** Optionele LLM-geformuleerde reactie op een afgeronde hulpactie; alleen tekst, nooit needs of paden. */
+  applyHelpReaction?(helpActionId: string, text: string): boolean | void;
 }
 
 export interface WorldEnginePort extends EnginePort {

@@ -15,6 +15,9 @@ import { WorldEngine } from "../src/sim/WorldEngine";
 import { waitFor } from "./helpers/brainTestUtils";
 import { delay, startMockOpenAi, type MockOpenAi, type MockOpenAiHandler, type MockOpenAiRequest } from "./helpers/mockOpenAi";
 
+// Vaste avondklok (18:00 CET) zodat de flow-test deterministisch wakker start.
+const T0 = Date.UTC(2026, 11, 16, 17, 0, 0);
+
 const cleanups: Array<() => Promise<void> | void> = [];
 
 afterEach(async () => {
@@ -147,7 +150,7 @@ async function createFlowHarness(options: {
   store.initLockedSheet(config.character.character_sheet_locked);
   const hub = new WsHub();
   const emit = (event: RealtimeEvent): void => hub.broadcast(event);
-  const engine = new WorldEngine(config, store);
+  const engine = new WorldEngine(config, store, { nowMs: T0, tickMs: 1000 });
   const worker = new DecisionWorker({ config, store, engine, onEvent: emit });
   const app = await buildServer({
     config,
@@ -282,7 +285,9 @@ describe("Shrine-flow en live API", () => {
       expect(typeof nowBody.at).toBe("string");
       expect(nowBody.world.day).toBe(1);
       expect(nowBody.world.sleeping).toBe(false);
-      expect(nowBody.needs.rest).toBeCloseTo(harness.config.character.initial_needs.rest, 2);
+      expect(nowBody.needs.rest).toBeCloseTo(harness.config.needs.needs.rest.initial, 2);
+      expect(nowBody.needs.food).toBeCloseTo(harness.config.needs.needs.food.initial, 2);
+      expect(nowBody.need_meta).toHaveLength(7);
 
       const memoriesRes = await fetch(`${baseUrl}/api/v1/memories`);
       expect(memoriesRes.status).toBe(200);
@@ -295,7 +300,7 @@ describe("Shrine-flow en live API", () => {
       const who = (await whoRes.json()) as { name: string; core: string[]; sheet_locked: unknown[]; sheet_self_added: unknown[] };
       expect(whoRes.status).toBe(200);
       expect(who.name).toBe("Alder");
-      expect(who.core.length).toBe(4);
+      expect(who.core.length).toBe(harness.config.character.character_sheet_locked.core.length);
       expect(who.sheet_locked.length).toBeGreaterThanOrEqual(13);
       expect(who.sheet_self_added).toHaveLength(0);
 

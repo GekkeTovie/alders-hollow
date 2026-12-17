@@ -1,22 +1,50 @@
 import type { TownLayout, TownLocation, Vec3 } from "@alders-hollow/shared";
 
+export interface PathNode {
+  id: string;
+  name: string;
+  position: Vec3;
+  isLocation: boolean;
+}
+
 /**
  * Kortste route over de waypoint_graph uit town-layout.json.
- * Alle randen zijn ongericht en hebben de Euclidische afstand tussen locaties als gewicht.
+ * De graph bevat zowel locaties (met acties) als tussenliggende waypoints
+ * (kruisingen, brug, trap, poort). Alle randen zijn ongericht en hebben de
+ * Euclidische afstand tussen knooppunten als gewicht.
  */
 export class Pathfinder {
   private readonly locations = new Map<string, TownLocation>();
+  private readonly nodes = new Map<string, PathNode>();
   private readonly adjacency = new Map<string, Set<string>>();
 
   constructor(town: TownLayout) {
     for (const loc of town.locations) {
       this.locations.set(loc.id, loc);
+      this.nodes.set(loc.id, {
+        id: loc.id,
+        name: loc.name_nl,
+        position: loc.position,
+        isLocation: true,
+      });
       this.adjacency.set(loc.id, new Set());
     }
-    for (const [from, targets] of Object.entries(town.waypoint_graph)) {
-      if (!this.locations.has(from)) continue;
+    for (const waypoint of town.waypoints ?? []) {
+      if (this.nodes.has(waypoint.id)) continue;
+      this.nodes.set(waypoint.id, {
+        id: waypoint.id,
+        name: waypoint.name_nl,
+        position: waypoint.position,
+        isLocation: false,
+      });
+      this.adjacency.set(waypoint.id, new Set());
+    }
+    for (const [from, targets] of Object.entries(town.waypoint_graph ?? {})) {
+      if (!this.nodes.has(from)) continue;
       for (const to of targets) {
-        if (!this.locations.has(to)) continue;
+        if (!this.nodes.has(to)) continue;
+        if (!this.adjacency.has(from)) this.adjacency.set(from, new Set());
+        if (!this.adjacency.has(to)) this.adjacency.set(to, new Set());
         this.adjacency.get(from)!.add(to);
         this.adjacency.get(to)!.add(from);
       }
@@ -27,14 +55,35 @@ export class Pathfinder {
     return this.locations.has(id);
   }
 
+  hasNode(id: string): boolean {
+    return this.nodes.has(id);
+  }
+
+  /** Alle knooppunt-ids (locaties en waypoints), gesorteerd. */
+  allNodeIds(): string[] {
+    return [...this.nodes.keys()].sort();
+  }
+
+  /** Locaties alleen (voor UI/overzichten). */
+  allLocationIds(): string[] {
+    return [...this.locations.keys()].sort();
+  }
+
   getLocation(id: string): TownLocation {
     const loc = this.locations.get(id);
     if (!loc) throw new Error(`Onbekende locatie: ${id}`);
     return loc;
   }
 
+  /** Knooppunt (locatie of waypoint) met positie en naam. */
+  getNode(id: string): PathNode {
+    const node = this.nodes.get(id);
+    if (!node) throw new Error(`Onbekende locatie: ${id}`);
+    return node;
+  }
+
   locationName(id: string): string {
-    return this.locations.get(id)?.name ?? id;
+    return this.nodes.get(id)?.name ?? id;
   }
 
   neighbors(id: string): string[] {
@@ -42,8 +91,8 @@ export class Pathfinder {
   }
 
   distanceBetween(a: string, b: string): number {
-    const pa = this.getLocation(a).position;
-    const pb = this.getLocation(b).position;
+    const pa = this.getNode(a).position;
+    const pb = this.getNode(b).position;
     return Math.hypot(pa.x - pb.x, pa.z - pb.z);
   }
 
@@ -57,24 +106,24 @@ export class Pathfinder {
 
   /** Dijkstra; geeft het pad inclusief start- en eindpunt terug. */
   findPath(from: string, to: string): string[] {
-    if (!this.locations.has(from)) throw new Error(`Onbekende locatie: ${from}`);
-    if (!this.locations.has(to)) throw new Error(`Onbekende locatie: ${to}`);
+    if (!this.nodes.has(from)) throw new Error(`Onbekende locatie: ${from}`);
+    if (!this.nodes.has(to)) throw new Error(`Onbekende locatie: ${to}`);
     if (from === to) return [from];
 
     const dist = new Map<string, number>();
     const prev = new Map<string, string | null>();
     const visited = new Set<string>();
 
-    for (const id of this.locations.keys()) {
+    for (const id of this.nodes.keys()) {
       dist.set(id, Number.POSITIVE_INFINITY);
       prev.set(id, null);
     }
     dist.set(from, 0);
 
-    while (visited.size < this.locations.size) {
+    while (visited.size < this.nodes.size) {
       let current: string | null = null;
       let currentDist = Number.POSITIVE_INFINITY;
-      for (const id of [...this.locations.keys()].sort()) {
+      for (const id of [...this.nodes.keys()].sort()) {
         if (visited.has(id)) continue;
         const d = dist.get(id) ?? Number.POSITIVE_INFINITY;
         if (d < currentDist) {
@@ -110,12 +159,12 @@ export class Pathfinder {
     return path;
   }
 
-  /** Dichtstbijzijnde waypoint voor een willekeurige positie. */
+  /** Dichtstbijzijnde knooppunt (locatie of waypoint) voor een willekeurige positie. */
   closestWaypoint(position: Vec3): string {
     let best = "";
     let bestDist = Number.POSITIVE_INFINITY;
-    for (const id of [...this.locations.keys()].sort()) {
-      const p = this.locations.get(id)!.position;
+    for (const id of this.allNodeIds()) {
+      const p = this.nodes.get(id)!.position;
       const d = Math.hypot(p.x - position.x, p.z - position.z);
       if (d < bestDist) {
         best = id;

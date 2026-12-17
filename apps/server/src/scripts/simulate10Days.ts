@@ -32,7 +32,9 @@ async function main(): Promise<void> {
 
   const store = new AppDatabase(config);
   store.initLockedSheet(config.character.character_sheet_locked);
-  const engine = new WorldEngine(config, store);
+  // Vaste starttijd (18:00 Amsterdamse tijd) zodat de versnelde simulatie deterministisch is
+  // en niet de echte klok van vandaag volgt (die kan midden in de slaapstand staan).
+  const engine = new WorldEngine(config, store, { nowMs: Date.UTC(2026, 11, 16, 17, 0, 0), tickMs: 1000 });
   const worker = new DecisionWorker({
     config,
     store,

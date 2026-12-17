@@ -1,0 +1,172 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { loadConfig } from "../src/config";
+import { WorldEngine } from "../src/sim/WorldEngine";
+import {
+  TimeSystem,
+  daysBetweenDateKeys,
+  formatClock,
+  localDateKey,
+  localMinuteOfDay,
+  normalizeMinute,
+  zonedClock,
+} from "../src/sim/TimeSystem";
+import { FakeBrainStore } from "./helpers/brainFakeStore";
+import { makeStore } from "./helpers/brainTestUtils";
+
+const config = loadConfig({ env: { LLM_ENABLED: "false" }, doNotLoadEnvFile: true });
+const time = new TimeSystem(config.character.rhythm);
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe("wereldklok = echte lokale tijd (Europe/Amsterdam)", () => {
+  it("gebruikt 1:1 en 24 echte uren per werelddag met het nachtritme 18:00-08:00", () => {
+    expect(config.character.rhythm.day_length_sec).toBe(86400);
+    expect(config.character.rhythm.timezone).toBe("Europe/Amsterdam");
+    expect(time.timeZone).toBe("Europe/Amsterdam");
+    expect(time.timeScaleFor(false)).toBe(1);
+    expect(time.timeScaleFor(true)).toBe(1);
+    expect(time.isActiveMinute(18 * 60)).toBe(true);
+    expect(time.isActiveMinute(7 * 60 + 59)).toBe(true);
+    expect(time.isSleepMinute(8 * 60)).toBe(true);
+    expect(time.isSleepMinute(17 * 60 + 59)).toBe(true);
+
+    const nextMinute = time.advance(1, 1080, 60_000, false);
+    expect(nextMinute.day).toBe(1);
+    expect(nextMinute.minute).toBeCloseTo(1081, 8);
+    const fullDay = time.advance(1, 1080, 24 * 3600 * 1000, false);
+    expect(fullDay.day).toBe(2);
+    expect(fullDay.minute).toBeCloseTo(1080, 8);
+    expect(formatClock(715)).toBe("11:55");
+    expect(normalizeMinute(1440)).toBe(0);
+  });
+
+  it("leest de Amsterdamse klok goed in wintertijd en zomertijd (Intl/DST)", () => {
+    const winterMs = Date.UTC(2026, 11, 17, 10, 55, 0); // 11:55 CET
+    const winter = zonedClock(winterMs);
+    expect(winter).toMatchObject({ year: 2026, month: 12, day: 17, hour: 11, minute: 55, dateKey: "2026-12-17" });
+    expect(winter.minuteOfDay).toBeCloseTo(715, 8);
+    expect(localMinuteOfDay(winterMs)).toBeCloseTo(715, 8);
+    expect(formatClock(localMinuteOfDay(winterMs))).toBe("11:55");
+    expect(localDateKey(winterMs)).toBe("2026-12-17");
+    const winterSync = time.syncToLocal(winterMs);
+    expect(winterSync.minute).toBeCloseTo(715, 8);
+    expect(winterSync.dateKey).toBe("2026-12-17");
+    expect(winterSync.clock.hour).toBe(11);
+
+    const summerMs = Date.UTC(2026, 6, 1, 10, 55, 0); // 12:55 CEST (UTC+2)
+    const summer = zonedClock(summerMs);
+    expect(summer).toMatchObject({ year: 2026, month: 7, day: 1, hour: 12, minute: 55, dateKey: "2026-07-01" });
+    expect(localMinuteOfDay(summerMs)).toBeCloseTo(12 * 60 + 55, 8);
+    expect(formatClock(localMinuteOfDay(summerMs))).toBe("12:55");
+    expect(time.syncToLocal(summerMs).dateKey).toBe("2026-07-01");
+
+    // 23:30 UTC is in Amsterdam al 00:30 de volgende dag.
+    const aroundMidnight = Date.UTC(2026, 11, 16, 23, 30, 0);
+    expect(localDateKey(aroundMidnight)).toBe("2026-12-17");
+    expect(localMinuteOfDay(aroundMidnight)).toBeCloseTo(30, 8);
+
+    expect(daysBetweenDateKeys("2026-12-16", "2026-12-17")).toBe(1);
+    expect(daysBetweenDateKeys("2026-12-17", "2026-12-16")).toBe(-1);
+    expect(daysBetweenDateKeys("2026-12-17", "2026-12-17")).toBe(0);
+    expect(daysBetweenDateKeys("kapot", "2026-12-17")).toBe(0);
+  });
+
+  it("initialiseert een engine met vaste nowMs op de lokale Amsterdamse tijd", () => {
+    // 11:45 UTC = 12:45 CET: Alder hoort dan te slapen.
+    const daytimeStore = makeStore(config);
+    const daytime = new WorldEngine(config, daytimeStore, {
+      nowMs: Date.UTC(2026, 11, 17, 11, 45, 0),
+      tickMs: 1000,
+      seed: 1,
+    });
+    const dayNow = daytime.getNow();
+    expect(dayNow.world.clock).toBe("12:45");
+    expect(dayNow.world.sleeping).toBe(true);
+    expect(dayNow.world.phase).toBe("sleep");
+    expect(dayNow.doing.action).toBe("rest_at_roost");
+    expect(dayNow.position.location).toBe("roost");
+    expect(daytime.getAvailableActions()).toEqual([]);
+
+    // 18:00 CET: Alder is wakker.
+    const eveningStore = makeStore(config);
+    const evening = new WorldEngine(config, eveningStore, { nowMs: Date.UTC(2026, 11, 16, 17, 0, 0), tickMs: 1000, seed: 1 });
+    const eveningNow = evening.getNow();
+    expect(eveningNow.world.clock).toBe("18:00");
+    expect(eveningNow.world.sleeping).toBe(false);
+    expect(eveningNow.world.day).toBe(1);
+    expect(eveningNow.doing.action).toBeNull();
+  });
+
+  it("syncet in wall-clockmodus elke tick met Date.now(): slaap overdag, wakker om 18:00, dagwissel om 00:00", () => {
+    const store = new FakeBrainStore();
+    store.initLockedSheet(config.character.character_sheet_locked);
+    const nowSpy = vi.spyOn(Date, "now").mockReturnValue(Date.UTC(2026, 11, 17, 11, 45, 0)); // 12:45 CET
+    const engine = new WorldEngine(config, store, { tickMs: 1000, seed: 7 });
+    const sleepEvents: boolean[] = [];
+    engine.setCallbacks({
+      onDecisionNeeded: () => undefined,
+      onSleepBegan: () => undefined,
+      onEvent: (event) => {
+        if (event.type === "sleep") sleepEvents.push(Boolean((event.data as { sleeping?: boolean }).sleeping));
+      },
+    });
+
+    expect(engine.isSleeping()).toBe(true);
+    expect(engine.getNow().world.clock).toBe("12:45");
+    expect(engine.getNow().world.sleeping).toBe(true);
+
+    nowSpy.mockReturnValue(Date.UTC(2026, 11, 17, 16, 59, 0)); // 17:59 CET
+    engine.tick();
+    expect(engine.isSleeping()).toBe(true);
+    expect(engine.getNow().world.clock).toBe("17:59");
+
+    nowSpy.mockReturnValue(Date.UTC(2026, 11, 17, 17, 0, 0)); // 18:00 CET
+    engine.tick();
+    expect(engine.isSleeping()).toBe(false);
+    expect(engine.getNow().world.clock).toBe("18:00");
+    expect(engine.getNow().world.day).toBe(1);
+    expect(sleepEvents).toContain(false);
+
+    // Na middernacht (lokale tijd) wordt de werelddag met één opgehoogd.
+    nowSpy.mockReturnValue(Date.UTC(2026, 11, 17, 23, 1, 0)); // 00:01 CET op 18-12
+    engine.tick();
+    expect(engine.getNow().world.day).toBe(2);
+    expect(engine.getNow().world.clock).toBe("00:01");
+    expect(engine.isSleeping()).toBe(false);
+
+    // 08:00 CET: het slaapritme gaat in en Alder ligt in De Roost.
+    nowSpy.mockReturnValue(Date.UTC(2026, 11, 18, 7, 0, 0)); // 08:00 CET
+    engine.tick();
+    expect(engine.isSleeping()).toBe(true);
+    expect(engine.getNow().world.phase).toBe("sleep");
+    expect(engine.getNow().position.location).toBe("roost");
+    expect(engine.getNow().doing.action).toBe("rest_at_roost");
+
+    engine.stop();
+  });
+
+  it("herstelt in wall-clockmodus de klok en slaapfase na een herstart", () => {
+    const store = new FakeBrainStore();
+    store.initLockedSheet(config.character.character_sheet_locked);
+    const nowSpy = vi.spyOn(Date, "now").mockReturnValue(Date.UTC(2026, 11, 17, 17, 0, 0)); // 18:00 CET
+    const engine1 = new WorldEngine(config, store, { tickMs: 1000, seed: 3 });
+    engine1.setCallbacks({ onDecisionNeeded: () => undefined });
+    engine1.tick();
+    expect(engine1.isSleeping()).toBe(false);
+    engine1.stop();
+
+    // Herstart de volgende middag om 12:45 CET: slaapfase en dag worden gesynchroniseerd.
+    nowSpy.mockReturnValue(Date.UTC(2026, 11, 18, 11, 45, 0));
+    const engine2 = new WorldEngine(config, store, { tickMs: 1000, seed: 3 });
+    const now = engine2.getNow();
+    expect(now.world.clock).toBe("12:45");
+    expect(now.world.sleeping).toBe(true);
+    expect(now.world.day).toBe(2);
+    expect(now.position.location).toBe("roost");
+    expect(now.doing.action).toBe("rest_at_roost");
+    expect(now.speech).toBeNull();
+    engine2.stop();
+  });
+});

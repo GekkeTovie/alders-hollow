@@ -305,6 +305,54 @@ describe("DecisionWorker", () => {
     expect(llm.maxActive).toBe(1);
   });
 
+  it("formuleert een hulp-reactie in één kleine LLM-call en geeft die door aan de engine", async () => {
+    const llm = new FakeLlm(() => chatResult('  "Dank voor je brood.\nIk eet het langzaam."  ', { model: "test-small", promptTokens: 120, completionTokens: 12, latencyMs: 33 }));
+    const { engine, store, worker } = makeWorker({ llm });
+    worker.start();
+    worker.requestHelpReaction({
+      help_action_id: "help_1",
+      kind: "food",
+      actor: "merlijn",
+      effect_summary: "Voeding +45%, Sociaal +5%",
+      fallback_text: "Je bracht me brood. Ik eet het langzaam op.",
+      note: "Graag soep",
+    });
+    await waitFor(() => engine.helpReactions.length === 1, 2000, "hulp-reactie");
+    await waitFor(() => !worker.isBusy());
+
+    expect(llm.calls).toHaveLength(1);
+    expect(llm.calls[0]?.tier).toBe("small");
+    expect(llm.calls[0]?.maxTokens).toBe(80);
+    expect(llm.calls[0]?.messages[0]?.content).toContain("Alder");
+    expect(llm.calls[0]?.messages[0]?.content).toContain("één zin");
+    expect(llm.calls[0]?.messages[1]?.content).toContain("Graag soep");
+    expect(engine.helpReactions[0]).toEqual({ helpActionId: "help_1", text: "Dank voor je brood." });
+    expect(store.llmCalls).toHaveLength(1);
+    expect(store.llmCalls[0]).toMatchObject({ tier: "small", model_name: "test-small", ok: 1, outcome: "help_reaction", prompt_tokens: 120, completion_tokens: 12 });
+    expect(engine.applyFallbackCalls).toHaveLength(0);
+  });
+
+  it("valt bij een mislukte hulp-reactie stil terug op de terugvaltekst en logt de fout", async () => {
+    const llm = new FakeLlm(() => {
+      throw new LlmError("LLM niet bereikbaar", "network");
+    });
+    const { engine, store, worker } = makeWorker({ llm });
+    worker.start();
+    worker.requestHelpReaction({
+      help_action_id: "help_2",
+      kind: "gift",
+      actor: "noor",
+      effect_summary: "Prikkels +40%",
+      fallback_text: "Wat een vreemd ding.",
+      note: null,
+    });
+    await waitFor(() => store.llmCalls.length === 1, 2000, "mislukte hulp-reactie");
+    await waitFor(() => !worker.isBusy());
+    expect(engine.helpReactions).toEqual([]);
+    expect(engine.applyFallbackCalls).toEqual([]);
+    expect(store.llmCalls[0]).toMatchObject({ tier: "small", ok: 0, outcome: "help_reaction_failed" });
+  });
+
   it("slaat consolidatie over als er al een dagboekartefact voor die dag bestaat", async () => {
     const consolidateCalls: number[] = [];
     const { store, worker } = makeWorker({

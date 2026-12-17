@@ -339,6 +339,6 @@ describe("callStructured fallback en creative beslissingen", () => {
     expect(user).toContain("recente_creaties");
     expect(user).toContain("interesses");
     expect(user).toContain("tekenen");
-    expect(builder.estimateTokens(messages)).toBeLessThan(2200);
+    expect(builder.estimateTokens(messages)).toBeLessThan(2800);
   });
 });

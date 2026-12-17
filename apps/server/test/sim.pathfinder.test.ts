@@ -36,7 +36,24 @@ describe("Pathfinder", () => {
     expect(pathfinder.distanceBetween("roost", "atelier")).toBeCloseTo(Math.hypot(10, 8), 8);
     expect(pathfinder.closestWaypoint({ x: 0.5, y: 0, z: 2.4 })).toBe("shrine");
     expect(pathfinder.closestWaypoint({ x: -5, y: 0, z: 12.1 })).toBe("pond");
-    expect(pathfinder.neighbors("shrine").sort()).toEqual(["atelier", "lookout", "payphone", "pond", "roost", "sound_corner", "terminal"]);
+    expect(pathfinder.neighbors("shrine").sort()).toEqual([
+      "atelier",
+      "grove_inner",
+      "lookout",
+      "night_market",
+      "payphone",
+      "pond",
+      "roost",
+      "sound_corner",
+      "terminal",
+    ]);
+    // Waypoints zijn ook knopen met een positie en naam.
+    expect(pathfinder.getNode("bridge_mid")).toMatchObject({ id: "bridge_mid", isLocation: false });
+    expect(pathfinder.getNode("bridge_mid").name).toBe("Brug midden");
+    expect(pathfinder.getNode("old_bridge").isLocation).toBe(true);
+    expect(pathfinder.allNodeIds()).toHaveLength(23);
+    expect(pathfinder.allLocationIds()).toHaveLength(14);
+    expect(pathfinder.findPath("roost", "old_bridge")).toContain("bridge_mid");
   });
 
   it("weigert onbekende locaties en niet-verbonden waypoints", () => {

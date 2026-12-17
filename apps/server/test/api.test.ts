@@ -38,11 +38,18 @@ class FakeEngine implements WorldEnginePort {
         started_at: "2026-12-16T11:59:00.000Z",
         ends_at: "2026-12-16T12:00:30.000Z",
         progress: 0.66,
+        progress_percent: 66,
       },
       thought: "De maan vraagt om een dunne lijn.",
       speech: "Inkt is ook een soort geduld.",
+      speech_expires_at: "2026-12-16T12:00:25.000Z",
       feeling: { mood: 0.35, energy: 0.55, words: "rustig en oplettend" },
-      needs: { rest: 0.3, curiosity: 0.2, social: 0.4, expression: 0.15, quiet: 0.25 },
+      needs: { rest: 0.3, curiosity: 0.2, social: 0.4, expression: 0.15, quiet: 0.25, food: 0.55, stimulation: 0.45 },
+      need_meta: [
+        { key: "food", label: "Voeding", short: "voeding", value: 0.55, percent: 55, threshold: 0.35, missing: false, speech: "Ik heb honger." },
+      ],
+      missing: [],
+      help_actions: [],
       world: { day: 3, minute: 1110, clock: "18:30", phase: "active", weather: "heldere nacht", sleeping: false, time_scale: 1 },
       position: { x: -10, y: 0, z: -4, location: "atelier" },
       companion: {
@@ -229,7 +236,19 @@ describe("REST API /api/v1", () => {
     expect(body.world).toMatchObject({ day: 3, clock: "18:30", sleeping: false, phase: "active" });
     expect(body.position).toMatchObject({ x: -10, z: -4, location: "atelier" });
     expect(body.doing.action).toBe("draw_in_atelier");
+    expect(body.doing.progress_percent).toBe(66);
+    expect(body.needs.food).toBe(0.55);
+    expect(body.need_meta[0].label).toBe("Voeding");
+    expect(body.missing).toEqual([]);
+    expect(body.help_actions).toEqual([]);
+    expect(body.speech_expires_at).toBe("2026-12-16T12:00:25.000Z");
     expect(body.companion.name).toBe("Tik");
+
+    const state = await h.app.inject({ method: "GET", url: "/api/v1/state" });
+    expect(state.statusCode).toBe(200);
+    expect(state.headers["cache-control"]).toBe("no-store");
+    expect(json(state).thought).toContain("maan");
+    expect(json(state).needs.food).toBe(0.55);
 
     h.readyRef.value = false;
     const down = await h.app.inject({ method: "GET", url: "/api/v1/now" });
@@ -263,16 +282,27 @@ describe("REST API /api/v1", () => {
       decision_source: "queued",
       created_at: "2026-12-16T11:30:00.000Z",
     });
-    const res = await h.app.inject({ method: "GET", url: "/api/v1/feed?limit=2" });
+    h.store.insertActionLog({
+      world_day: 3,
+      world_minute: 1100,
+      action_type: "help_food",
+      target_location: "kitchen_garden",
+      decision_source: "queued",
+      reason_why: "Eten brengen.",
+      created_at: "2026-12-16T11:45:00.000Z",
+    });
+    const res = await h.app.inject({ method: "GET", url: "/api/v1/feed?limit=3" });
     expect(res.statusCode).toBe(200);
     const body = json(res);
-    expect(body.count).toBe(2);
-    expect(body.items[0].action_type).toBe("draw_in_atelier");
-    expect(body.items[0].text).toBe("Een alchemie-schets of tekening maken");
-    expect(body.items[0].source).toBe("queued");
-    expect(body.items[0].why).toBe("Iets tastbaars maken.");
-    expect(body.items[0].payload).toEqual({ outcome: { mood_delta: 0.2 } });
-    expect(body.items[1].text).toBe("Naar De Vijver");
+    expect(body.count).toBe(3);
+    expect(body.items[0].action_type).toBe("help_food");
+    expect(body.items[0].text).toBe("Alder eet bij de voedselhoek");
+    expect(body.items[1].action_type).toBe("draw_in_atelier");
+    expect(body.items[1].text).toBe("Een alchemie-schets of tekening maken");
+    expect(body.items[1].source).toBe("queued");
+    expect(body.items[1].why).toBe("Iets tastbaars maken.");
+    expect(body.items[1].payload).toEqual({ outcome: { mood_delta: 0.2 } });
+    expect(body.items[2].text).toBe("Naar De Vijver");
 
     const limited = await h.app.inject({ method: "GET", url: "/api/v1/feed?limit=1" });
     expect(json(limited).count).toBe(1);
@@ -341,8 +371,8 @@ describe("REST API /api/v1", () => {
     const whoBody = json(who);
     expect(whoBody.name).toBe("Alder");
     expect(whoBody.species).toBe("Alchemie-Uil");
-    expect(whoBody.core).toHaveLength(4);
-    expect(whoBody.sheet_locked).toHaveLength(13);
+    expect(whoBody.core).toHaveLength(5);
+    expect(whoBody.sheet_locked).toHaveLength(15);
     expect(whoBody.sheet_locked.some((l: { section: string }) => l.section === "fears")).toBe(true);
     expect(whoBody.sheet_self_added).toHaveLength(1);
     expect(whoBody.sheet_self_added[0].text).toBe("Ik teken het liefst bij stilte.");
@@ -465,6 +495,206 @@ describe("REST API /api/v1", () => {
     const blocked = await day.app.inject({ method: "POST", url: "/api/v1/shrine/offerings", headers: dayHeaders, payload });
     expect(blocked.statusCode).toBe(429);
     expect(Number(blocked.headers["retry-after"])).toBeGreaterThan(60);
+  });
+
+  it("geeft help-acties, maakt ze aan met idempotentie, cooldown en koppelingen", async () => {
+    const h = await setup();
+    const events: RealtimeEvent[] = [];
+    h.hub.subscribe((e) => events.push(e));
+    const headers = { "x-forwarded-for": "10.4.4.4" };
+
+    const list = await h.app.inject({ method: "GET", url: "/api/v1/help/actions" });
+    expect(list.statusCode).toBe(200);
+    expect(list.headers["cache-control"]).toBe("no-store");
+    const listBody = json(list);
+    expect(listBody.v).toBe(1);
+    expect(listBody.actions).toHaveLength(6);
+    expect(listBody.actions.map((a: { kind: string }) => a.kind)).toEqual(["food", "gift", "message", "task", "company", "project"]);
+    expect(listBody.actions.every((a: { available: boolean }) => a.available)).toBe(true);
+    expect(listBody.actions[0]).toMatchObject({
+      kind: "food",
+      action_id: "help_food",
+      label: "Eten brengen",
+      target_location: "kitchen_garden",
+      cooldown_remaining_sec: 0,
+      reason: null,
+      action_label: "Alder eet bij de voedselhoek",
+    });
+    expect(listBody.tasks.map((t: { id: string }) => t.id)).toEqual(["water_plants", "check_lantern", "sort_archives"]);
+    expect(listBody.projects[0]).toMatchObject({ id: "atelier_project", progress: 0, steps: 4 });
+    expect(listBody.queue).toEqual({ active: 0, queued: 0, limit: h.config.help.queue_limit });
+    expect(listBody.sleeping).toBe(false);
+    expect(listBody.recent).toEqual([]);
+
+    const invalidKind = await h.app.inject({
+      method: "POST",
+      url: "/api/v1/help/actions",
+      headers,
+      payload: { kind: "onzin", payload: {}, idempotency_key: "key-invalid-1" },
+    });
+    expect(invalidKind.statusCode).toBe(400);
+    expect(json(invalidKind).error.code).toBe("VALIDATION_ERROR");
+    const shortKey = await h.app.inject({
+      method: "POST",
+      url: "/api/v1/help/actions",
+      headers,
+      payload: { kind: "food", payload: {}, idempotency_key: "kort" },
+    });
+    expect(shortKey.statusCode).toBe(400);
+    const badPayload = await h.app.inject({
+      method: "POST",
+      url: "/api/v1/help/actions",
+      headers,
+      payload: { kind: "food", payload: { hack: true }, idempotency_key: "key-invalid-2" },
+    });
+    expect(badPayload.statusCode).toBe(400);
+    expect(json(badPayload).error.code).toBe("VALIDATION_ERROR");
+
+    const created = await h.app.inject({
+      method: "POST",
+      url: "/api/v1/help/actions",
+      headers,
+      payload: { kind: "food", payload: { note: "Graag wat soep" }, idempotency_key: "food-key-0001", visitor_id: "merlijn" },
+    });
+    expect(created.statusCode).toBe(201);
+    const createdBody = json(created);
+    expect(createdBody.created).toBe(true);
+    expect(createdBody.help_action).toMatchObject({
+      kind: "food",
+      visitor_id: "merlijn",
+      status: "queued",
+      target_location: "kitchen_garden",
+      payload: { note: "Graag wat soep" },
+      idempotency_key: "food-key-0001",
+    });
+    const helpId: string = createdBody.help_action.id;
+    expect(events.some((e) => e.type === "help")).toBe(true);
+
+    const replay = await h.app.inject({
+      method: "POST",
+      url: "/api/v1/help/actions",
+      headers,
+      payload: { kind: "food", payload: { note: "Graag wat soep" }, idempotency_key: "food-key-0001", visitor_id: "merlijn" },
+    });
+    expect(replay.statusCode).toBe(200);
+    expect(json(replay).created).toBe(false);
+    expect(json(replay).help_action.id).toBe(helpId);
+    expect(h.store.countHelpActions(["queued"])).toBe(1);
+
+    const cooldown = await h.app.inject({
+      method: "POST",
+      url: "/api/v1/help/actions",
+      headers,
+      payload: { kind: "food", payload: {}, idempotency_key: "food-key-0002" },
+    });
+    expect(cooldown.statusCode).toBe(409);
+    expect(json(cooldown).error.code).toBe("HELP_COOLDOWN");
+    expect(json(cooldown).error.retry_after_seconds).toBeGreaterThan(0);
+    expect(Number(cooldown.headers["retry-after"])).toBeGreaterThan(0);
+
+    const afterCreate = json(await h.app.inject({ method: "GET", url: "/api/v1/help/actions" }));
+    expect(afterCreate.actions.find((a: { kind: string }) => a.kind === "food")).toMatchObject({
+      available: false,
+      cooldown_remaining_sec: expect.any(Number),
+      reason: expect.stringContaining("Nog"),
+    });
+    expect(afterCreate.queue).toEqual({ active: 0, queued: 1, limit: h.config.help.queue_limit });
+    expect(afterCreate.recent).toHaveLength(1);
+
+    const status = await h.app.inject({ method: "GET", url: `/api/v1/help/actions/${helpId}` });
+    expect(status.statusCode).toBe(200);
+    expect(json(status).help_action.id).toBe(helpId);
+    expect(json(status).effects).toEqual([]);
+    expect(json(status).visitor_task).toBeNull();
+    expect((await h.app.inject({ method: "GET", url: "/api/v1/help/actions/help_onbekend" })).statusCode).toBe(404);
+    expect((await h.app.inject({ method: "GET", url: "/api/v1/help/actions/%20" })).statusCode).toBe(400);
+  });
+
+  it("maakt bij message een offering, bij task een visitor_task en bij project een lopend project", async () => {
+    const h = await setup();
+    const headers = { "x-forwarded-for": "10.4.4.5" };
+
+    const message = await h.app.inject({
+      method: "POST",
+      url: "/api/v1/help/actions",
+      headers,
+      payload: { kind: "message", payload: { message: "Kijk eens naar de maan vannacht.", visitor_name: "Noor" }, idempotency_key: "msg-key-0001" },
+    });
+    expect(message.statusCode).toBe(201);
+    const msgAction = json(message).help_action;
+    expect(msgAction.target_location).toBe("shrine");
+    expect(typeof msgAction.payload.offering_id).toBe("number");
+    const offering = h.store.getOffering(msgAction.payload.offering_id as number)!;
+    expect(offering).toMatchObject({ visitor_name: "Noor", message: "Kijk eens naar de maan vannacht.", status: "pending" });
+
+    const task = await h.app.inject({
+      method: "POST",
+      url: "/api/v1/help/actions",
+      headers,
+      payload: { kind: "task", payload: { task_id: "water_plants" }, idempotency_key: "task-key-0001" },
+    });
+    expect(task.statusCode).toBe(201);
+    const taskAction = json(task).help_action;
+    expect(taskAction.target_location).toBe("kitchen_garden");
+    expect(typeof taskAction.payload.visitor_task_id).toBe("number");
+    const taskStatus = json(await h.app.inject({ method: "GET", url: `/api/v1/help/actions/${taskAction.id}` }));
+    expect(taskStatus.visitor_task).toMatchObject({ kind: "task", title: "Planten water geven", status: "queued" });
+
+    const project = await h.app.inject({
+      method: "POST",
+      url: "/api/v1/help/actions",
+      headers,
+      payload: { kind: "project", payload: { project_id: "atelier_project" }, idempotency_key: "proj-key-0001" },
+    });
+    expect(project.statusCode).toBe(201);
+    const projectAction = json(project).help_action;
+    expect(projectAction.target_location).toBe("atelier");
+    expect(typeof projectAction.payload.visitor_task_id).toBe("number");
+    const projectStatus = json(await h.app.inject({ method: "GET", url: `/api/v1/help/actions/${projectAction.id}` }));
+    expect(projectStatus.visitor_task).toMatchObject({ kind: "project", status: "queued", progress: 0 });
+    const list = json(await h.app.inject({ method: "GET", url: "/api/v1/help/actions" }));
+    expect(list.projects[0].progress).toBe(0);
+  });
+
+  it("weigert hulp boven de wachtrijlimiet en rate-limit de hulp-POST", async () => {
+    const h = await setup();
+    (h.config.help as { queue_limit: number }).queue_limit = 1;
+    const headers = { "x-forwarded-for": "10.4.4.6" };
+    const first = await h.app.inject({
+      method: "POST",
+      url: "/api/v1/help/actions",
+      headers,
+      payload: { kind: "food", payload: {}, idempotency_key: "queue-key-0001" },
+    });
+    expect(first.statusCode).toBe(201);
+    const full = await h.app.inject({
+      method: "POST",
+      url: "/api/v1/help/actions",
+      headers,
+      payload: { kind: "gift", payload: { item_nl: "Een koperen sleutel" }, idempotency_key: "queue-key-0002" },
+    });
+    expect(full.statusCode).toBe(409);
+    expect(json(full).error.code).toBe("HELP_QUEUE_FULL");
+
+    // De hulp-POST heeft een eigen limiter van 30/min: de 31e aanvraag krijgt 429.
+    const spamHeaders = { "x-forwarded-for": "10.4.4.7" };
+    let last = 0;
+    let lastBody: Record<string, any> = {};
+    let lastHeaders: Record<string, unknown> = {};
+    for (let i = 0; i < 31; i += 1) {
+      const res = await h.app.inject({
+        method: "POST",
+        url: "/api/v1/help/actions",
+        headers: spamHeaders,
+        payload: { kind: "food", payload: {}, idempotency_key: `spam-key-${String(i).padStart(4, "0")}` },
+      });
+      last = res.statusCode;
+      lastBody = json(res);
+      lastHeaders = res.headers;
+    }
+    expect(last).toBe(429);
+    expect(lastBody.error.code).toBe("RATE_LIMITED");
+    expect(Number(lastHeaders["retry-after"])).toBeGreaterThan(0);
   });
 
   it("stuurt CORS-headers voor toegestane origins en niet voor vreemde origins", async () => {

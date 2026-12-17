@@ -8,10 +8,10 @@ De server draait standaard op `http://127.0.0.1:8787`. De browser praat via Next
 - **Fouten:** `{ "v": 1, "at": "...", "error": { "code": "...", "message": "...", "issues"?: [...] } }`.
 - **CORS:** alleen geconfigureerde `WEB_ORIGIN`-origin(s) (komma-gescheiden) en `http://localhost:3000` / `http://127.0.0.1:3000`.
 - **Bodylimiet:** 32 kB. `Content-Type: application/json` voor POST.
-- **Rate limit POST:** 5 briefjes per minuut en 20 per dag per IP. Bij overschrijding: `429 RATE_LIMITED` met `Retry-After` (seconden).
+- **Rate limit POST:** briefjes 5 per minuut en 20 per dag per IP; hulpacties 30 per minuut en 300 per dag per IP (plus per-soort cooldown en een wachtrijlimiet van 5). Bij overschrijding: `429 RATE_LIMITED` met `Retry-After` (seconden).
 - **Herstartmodus:** als het brein start op of herstart, geven alle `/api/v1/*`-routes behalve `/api/v1/health` tijdelijk `503 BRAIN_RESTARTING` met `Retry-After: 2`. Als Alder slaapt is dat géén 503: `/now` geeft dan `world.sleeping: true`.
-- **Schrijfacties:** alleen `POST /api/v1/shrine/offerings`. Alle andere routes zijn read-only.
-- **Tijd:** wereldtijd is `world.day` (vanaf 1) en `world.minute` (0–1440, 1080 = 18:00). `clock` is `UU:MM`. Beide tijdsschalen staan op 1,0: één werelddag duurt 24 echte uren (1 wereldminuut = 1 echte minuut); Alder is actief van 18:00 tot 08:00 en slaapt van 08:00 tot 18:00.
+- **Schrijfacties:** `POST /api/v1/shrine/offerings` en `POST /api/v1/help/actions`. Alle andere routes zijn read-only.
+- **Tijd:** wereldtijd is `world.day` (vanaf 1) en `world.minute` (0–1440, 1080 = 18:00). `clock` is `UU:MM` in **Europe/Amsterdam** (de echte lokale tijd van Merlijn, DST-bewust): bij 11:55 is het in de wereld 11:55. Beide tijdsschalen staan op 1,0 (`day_length_sec: 86400`): één werelddag duurt 24 echte uren. Alder is actief van 18:00 tot 08:00 en slaapt van 08:00 tot 18:00; overdag is `world.sleeping` dus `true` en blijven hulpacties in de wachtrij staan.
 
 ## Endpoints
 
@@ -30,28 +30,40 @@ Altijd bereikbaar (geen 503). Voorbeeld:
 }
 ```
 
-### GET `/api/v1/now`
+### GET `/api/v1/now` (alias: `/api/v1/state`)
 
-Huidige toestand van Alder. Antwoord header: `Cache-Control: public, max-age=15`.
+Huidige toestand van Alder. Antwoord header: `Cache-Control: public, max-age=15`. `/api/v1/state` geeft exact hetzelfde antwoord.
 
 ```json
 {
   "v": 1,
-  "at": "2026-12-17T04:15:00.000Z",
+  "at": "2026-12-17T10:55:00.000Z",
   "doing": {
     "action": "draw_in_atelier",
     "label": "Een alchemie-schets of tekening maken",
     "location": "atelier",
-    "started_at": "2026-12-17T04:14:20.000Z",
-    "ends_at": "2026-12-17T04:15:50.000Z",
-    "progress": 0.44
+    "started_at": "2026-12-17T10:54:20.000Z",
+    "ends_at": "2026-12-17T10:55:50.000Z",
+    "progress": 0.44,
+    "progress_percent": 44
   },
   "thought": "De lijnen willen nog niet sluiten.",
-  "speech": null,
+  "speech": "Ik heb honger.",
+  "speech_expires_at": "2026-12-17T10:55:25.000Z",
   "feeling": { "mood": 0.31, "energy": 0.62, "words": "rustig en nog wat onvoldaan" },
-  "needs": { "rest": 0.38, "curiosity": 0.52, "social": 0.30, "expression": 0.18, "quiet": 0.22 },
+  "needs": { "rest": 0.78, "curiosity": 0.52, "social": 0.44, "expression": 0.61, "quiet": 0.72, "food": 0.31, "stimulation": 0.48 },
+  "need_meta": [
+    { "key": "rest", "label": "Rust", "short": "rust", "value": 0.78, "percent": 78, "threshold": 0.3, "missing": false, "speech": "Ik ben moe." },
+    { "key": "food", "label": "Voeding", "short": "voeding", "value": 0.31, "percent": 31, "threshold": 0.35, "missing": true, "speech": "Ik heb honger." }
+  ],
+  "missing": [
+    { "key": "food", "label": "Voeding", "value": 0.31, "percent": 31, "threshold": 0.35, "shortage": 0.04, "speech": "Ik heb honger." }
+  ],
+  "help_actions": [
+    { "id": "help_...", "visitor_id": "Merlijn", "kind": "food", "status": "queued", "created_tick": 118420, "start_tick": null, "end_tick": null, "target_location": "kitchen_garden", "payload": { "note": "brood" }, "applied": false, "idempotency_key": "...", "result_text": null, "created_at": "...", "updated_at": "..." }
+  ],
   "world": {
-    "day": 3, "minute": 1335, "clock": "22:15", "phase": "active",
+    "day": 3, "minute": 655, "clock": "10:55", "phase": "active",
     "weather": "mist", "sleeping": false, "time_scale": 1
   },
   "position": { "x": -10, "y": 0, "z": -4, "location": "atelier" },
@@ -64,9 +76,13 @@ Huidige toestand van Alder. Antwoord header: `Cache-Control: public, max-age=15`
 }
 ```
 
-- `doing.progress` is `null` als er geen eindtijd is.
+- `doing.progress` ligt tussen 0 en 1 (of `null` als er geen eindtijd is); `doing.progress_percent` is hetzelfde als afgerond percentage (0–100, of `null`).
+- `speech` is de huidige uitspraak of `null`; `speech_expires_at` is het moment (ISO UTC) waarop de uitspraak automatisch verdwijnt (TTL `speech_ttl_sec: 25`).
 - `companion.mode` is `roaming` of `flipped`.
-- `needs` liggen tussen 0 en 1; hoger betekent meer onvervulde behoefte. `feeling.mood` en `feeling.energy` liggen tussen -1 en 1.
+- `needs` heeft zeven sleutels: `rest`, `curiosity`, `social`, `expression`, `quiet`, `food`, `stimulation`. Ze liggen tussen 0 en 1 en betekenen **vervulling**: 0 = groot tekort, 1 = volledig vervuld. `feeling.mood` en `feeling.energy` liggen tussen -1 en 1.
+- `need_meta` bevat alle zeven needs in vaste volgorde met `label`, `short`, `percent` (`Math.round(clamp01 × 100)`), `threshold`, `missing` en de tekort-zin `speech`.
+- `missing` bevat alleen behoeften onder hun drempel, gesorteerd op grootste tekort (`shortage = threshold − value`).
+- `help_actions` bevat de actieve en wachtende hulpacties (`queued`/`active`), maximaal 10.
 
 ### GET `/api/v1/feed?limit=20`
 
@@ -291,6 +307,116 @@ curl -fsS -X POST http://127.0.0.1:8787/api/v1/shrine/offerings \
   -d '{"visitor_name":"Merlijn","message":"Kun je een tekening van de maan maken?"}'
 ```
 
+### GET `/api/v1/help/actions`
+
+Beschikbare hulpacties voor Merlijn, met effecten, doel, cooldown, beschikbaarheid, taken, projectvoortgang, recente acties, wachtrijstatus en de actuele tekorten.
+
+```json
+{
+  "v": 1,
+  "at": "...",
+  "actions": [
+    {
+      "kind": "food", "action_id": "help_food", "label": "Eten brengen",
+      "description": "Breng iets te eten naar de voedselhoek; Alder gaat er rustig bij zitten.",
+      "effect_summary": "Voeding +45%, Sociaal +5%",
+      "need_deltas": { "food": 0.45, "social": 0.05 },
+      "target_location": "kitchen_garden", "duration_sec": 20, "cooldown_sec": 90,
+      "cooldown_remaining_sec": 0, "available": true, "reason": null,
+      "action_label": "Alder eet bij de voedselhoek"
+    }
+  ],
+  "tasks": [{ "id": "water_plants", "label": "Planten water geven", "location": "kitchen_garden", "note": "de moestuinplanten water geven" }],
+  "projects": [{ "id": "atelier_project", "label": "Het atelierproject: een koperen sterrenkaart", "location": "atelier", "progress": 0.25, "steps": 4 }],
+  "recent": [ /* HelpActionRecord[]; nieuwste eerst */ ],
+  "queue": { "active": 0, "queued": 1, "limit": 5 },
+  "sleeping": false,
+  "missing": [ /* MissingNeed[] zoals in /now */ ]
+}
+```
+
+- `actions` bevat altijd de zes soorten (`food`, `gift`, `message`, `task`, `company`, `project`). `available` is `false` met een Nederlandse `reason` bij cooldown of een volle wachtrij; tijdens slaap blijven acties beschikbaar (ze worden dan gequeued voor de avond).
+- `cooldown_remaining_sec` is het resterende aantal seconden tot dezelfde soort weer mag.
+- `tasks` en `projects` komen uit `apps/server/config/help-actions.json`; `projects[].progress` is de voortgang (0–1) van het lopende project.
+
+### POST `/api/v1/help/actions`
+
+Zet een hulpactie in de wereld. Antwoord `201` bij een nieuwe actie, `200` bij een idempotente replay (zelfde `idempotency_key`; het bestaande record wordt teruggegeven met `created: false`). De actie start als `queued`; de engine laat Alder lopen en de actie uitvoeren zodra hij wakker en idle is. Bij voltooiing worden de effecten eenmalig toegepast en verschijnt een `help`-event.
+
+Body (strikt; onbekende velden → 400):
+
+```json
+{
+  "kind": "food",
+  "payload": { "note": "een warm brood" },
+  "idempotency_key": "merlijn-20261217-01",
+  "visitor_id": "Merlijn"
+}
+```
+
+| Veld | Regels |
+|---|---|
+| `kind` | `food`, `gift`, `message`, `task`, `company` of `project` |
+| `payload` | object; per soort gevalideerd (zie hieronder) |
+| `idempotency_key` | 8–100 tekens; letters, cijfers en `. _ : -` |
+| `visitor_id` | optioneel; 1–40 tekens (letters, cijfers, spatie en eenvoudige leestekens); standaard `merlijn` |
+
+| Soort | Payload |
+|---|---|
+| `food` | `{ note? }` — notitie max 160 tekens |
+| `gift` | `{ item_nl, note? }` — `item_nl` verplicht (1–80 tekens), `note` max 160 |
+| `message` | `{ message, visitor_name? }` — `message` verplicht (1–300 tekens), `visitor_name` optioneel (1–40) |
+| `task` | `{ task_id, note? }` — `task_id` uit `tasks` (`water_plants`, `check_lantern`, `sort_archives`), `note` max 120 |
+| `company` | `{ note? }` — notitie max 160 tekens |
+| `project` | `{ project_id?, note? }` — `project_id` standaard `atelier_project`, `note` max 120 |
+
+Antwoord `201`:
+
+```json
+{
+  "v": 1,
+  "at": "...",
+  "help_action": {
+    "id": "help_...", "visitor_id": "Merlijn", "kind": "food", "status": "queued",
+    "created_tick": 118420, "start_tick": null, "end_tick": null,
+    "target_location": "kitchen_garden", "payload": { "note": "een warm brood" },
+    "applied": false, "idempotency_key": "merlijn-20261217-01",
+    "result_text": null, "created_at": "...", "updated_at": "..."
+  },
+  "created": true
+}
+```
+
+Foutcodes:
+
+- `400 VALIDATION_ERROR` — ongeldige body, onbekend veld of ongeldige payload (met `issues[]` waar van toepassing).
+- `409 HELP_COOLDOWN` — dezelfde soort is nog in cooldown; bevat `retry_after_seconds` (en `Retry-After`-header waar van toepassing).
+- `409 HELP_QUEUE_FULL` — de wachtrij is vol (max 5 queued + active).
+- `409 HELP_UNAVAILABLE` — de actie kan nu niet worden uitgevoerd (bijv. ongeldige taak of project).
+- `429 RATE_LIMITED` — te veel hulp-POSTs per IP (30/min, 300/dag), met `Retry-After` en `retry_after_seconds`.
+- `413 PAYLOAD_TOO_LARGE`, `503 BRAIN_RESTARTING` — zoals bij alle routes.
+
+Een geslaagde POST broadcast een `help`-event op WebSocket/SSE met `{ help_action }`.
+
+### GET `/api/v1/help/actions/:id`
+
+Status van één hulpactie, inclusief de eenmalig toegepaste effecten en de gekoppelde bezoekerstaak (bij `task` en `project`).
+
+```json
+{
+  "v": 1,
+  "at": "...",
+  "help_action": { "id": "help_...", "status": "completed", "applied": true, "result_text": "Je bracht me brood. Ik eet het langzaam op.", "start_tick": 118430, "end_tick": 118452, "created_at": "...", "updated_at": "...", "...": "..." },
+  "effects": [
+    { "id": 1, "help_action_id": "help_...", "effect_type": "need_food", "need_key": "food", "delta": 0.45, "applied_at": "..." },
+    { "id": 2, "help_action_id": "help_...", "effect_type": "need_social", "need_key": "social", "delta": 0.05, "applied_at": "..." }
+  ],
+  "visitor_task": null
+}
+```
+
+Onbekende id → `404 NOT_FOUND`; lege/ongeldige id → `400 VALIDATION_ERROR`.
+
 ## Realtime
 
 ### WebSocket `/ws/world`
@@ -310,7 +436,8 @@ Elk event heeft de vorm `{ "type": "...", "at": "<ISO>", "data": ... }`:
 | `state` | `NowResponse` (elke simulatetick / toestandswijziging) |
 | `action_started`, `action_completed` | actie-uitvoering en locatie |
 | `decision` | gekozen beslissing, bron, gedachte/gevoel |
-| `speech` | korte uitspraak van Alder |
+| `speech` | korte uitspraak van Alder (met `expires_at` en wereldtijd) |
+| `help` | nieuwe of bijgewerkte hulpactie (`help_action`) |
 | `offering` | nieuw briefje |
 | `sleep` | slaap/wakker-overgang |
 | `artifact` | nieuw artefact (tekening, code, muziekpatch, dagboek, kompas) |
@@ -342,6 +469,11 @@ curl -fsS "$BASE/api/v1/facts"
 curl -fsS "$BASE/api/v1/who"
 curl -fsS "$BASE/api/v1/artifacts?kind=drawing&limit=5"
 curl -fsS "$BASE/api/v1/memories"
+curl -fsS "$BASE/api/v1/help/actions"
+curl -fsS -X POST "$BASE/api/v1/help/actions" \
+  -H 'Content-Type: application/json' \
+  -d '{"kind":"food","payload":{"note":"een warm brood"},"idempotency_key":"curl-demo-0001","visitor_id":"Merlijn"}'
+curl -fsS "$BASE/api/v1/help/actions/<id>"
 curl -fsS -N "$BASE/api/v1/stream"      # SSE; Ctrl+C om te stoppen
 ```
 

@@ -3,7 +3,7 @@
  * Geen DOM- of React-afhankelijkheden, zodat ze los te testen zijn.
  */
 
-export type CameraMode = "follow" | "orbit" | "walk";
+export type CameraMode = "first" | "follow" | "orbit";
 export type FocusTarget = "alder" | "orbit" | "location";
 
 export interface FocusRequest {
@@ -25,6 +25,14 @@ export interface ViewerState {
   alderZ: number;
   mode: CameraMode;
   nearbyLocationId: string | null;
+  hoveredLocationId?: string | null;
+}
+
+export interface WorldContextMenuInfo {
+  clientX: number;
+  clientY: number;
+  locationId: string | null;
+  alder: boolean;
 }
 
 export interface WorldSceneExtras {
@@ -32,6 +40,7 @@ export interface WorldSceneExtras {
   focusRequest?: FocusRequest | null;
   selectedLocationId?: string | null;
   onViewerState?: (state: ViewerState) => void;
+  onContextMenu?: (info: WorldContextMenuInfo) => void;
 }
 
 export type WorldShortcut =
@@ -40,9 +49,9 @@ export type WorldShortcut =
   | "map"
   | "interact"
   | "cycle-camera"
+  | "camera-first"
   | "camera-follow"
   | "camera-orbit"
-  | "camera-walk"
   | "escape";
 
 export interface ShortcutInput {
@@ -55,14 +64,13 @@ export interface ShortcutInput {
 export const WORLD_SHORTCUT_HINTS = [
   "WASD lopen",
   "sleep kijken",
-  "scroll zoom",
   "E interactie",
   "F volledig scherm",
   "M kaart",
   "C camera",
 ] as const;
 
-const CAMERA_ORDER: CameraMode[] = ["follow", "orbit", "walk"];
+const CAMERA_ORDER: CameraMode[] = ["first", "follow", "orbit"];
 
 /** Normaliseert een joystick-vector met deadzone naar een eenheidsvector (-1..1). */
 export function normalizeJoystick(x: number, y: number, deadzone = 0.12): JoystickVector {
@@ -85,12 +93,12 @@ export function joystickToInput(vector: JoystickVector | null | undefined, deadz
 
 export function cycleCameraMode(mode: CameraMode): CameraMode {
   const index = CAMERA_ORDER.indexOf(mode);
-  return CAMERA_ORDER[(index + 1) % CAMERA_ORDER.length] ?? "follow";
+  return CAMERA_ORDER[(index + 1) % CAMERA_ORDER.length] ?? "first";
 }
 
 export function cameraModeLabel(mode: CameraMode): string {
+  if (mode === "first") return "Eerste persoon";
   if (mode === "orbit") return "Vrije orbit";
-  if (mode === "walk") return "Wandel mee";
   return "Volg Alder";
 }
 
@@ -111,11 +119,11 @@ export function resolveWorldShortcut(input: ShortcutInput): WorldShortcut | null
     case "c":
       return "cycle-camera";
     case "1":
-      return "camera-follow";
+      return "camera-first";
     case "2":
-      return "camera-orbit";
+      return "camera-follow";
     case "3":
-      return "camera-walk";
+      return "camera-orbit";
     case "escape":
     case "esc":
       return "escape";
@@ -125,9 +133,9 @@ export function resolveWorldShortcut(input: ShortcutInput): WorldShortcut | null
 }
 
 export function cameraModeForShortcut(shortcut: WorldShortcut | null): CameraMode | null {
+  if (shortcut === "camera-first") return "first";
   if (shortcut === "camera-follow") return "follow";
   if (shortcut === "camera-orbit") return "orbit";
-  if (shortcut === "camera-walk") return "walk";
   return null;
 }
 
@@ -174,7 +182,7 @@ export interface MinimapBounds {
 }
 
 export function minimapBounds(locations: Array<{ position: { x: number; z: number } }>): MinimapBounds {
-  if (!locations.length) return { minX: -14, maxX: 14, minZ: -16, maxZ: 18 };
+  if (!locations.length) return { minX: -24, maxX: 24, minZ: -20.5, maxZ: 22.5 };
   let minX = Infinity;
   let maxX = -Infinity;
   let minZ = Infinity;

@@ -1,6 +1,7 @@
-import type { CharacterCore, TownLayout, TownLocation } from "@alders-hollow/shared";
+import type { CharacterCore, HelpActionsConfig, TownLayout, TownLocation, TownWaypoint } from "@alders-hollow/shared";
 import townJson from "../../../server/config/town-layout.json";
 import characterJson from "../../../server/config/character-core.json";
+import helpJson from "../../../server/config/help-actions.json";
 
 export const town = townJson as unknown as TownLayout;
 export const character = characterJson as unknown as CharacterCore;
@@ -12,6 +13,14 @@ export const locationsById: Record<string, TownLocation> = Object.fromEntries(
   town.locations.map((loc) => [loc.id, loc]),
 );
 
+export const waypoints: TownWaypoint[] = town.waypoints ?? [];
+
+export const waypointsById: Record<string, TownWaypoint> = Object.fromEntries(
+  waypoints.map((wp) => [wp.id, wp]),
+);
+
+export const helpConfig = helpJson as unknown as HelpActionsConfig;
+
 export const actionLabels: Record<string, string> = (() => {
   const labels: Record<string, string> = {};
   for (const loc of town.locations) {
@@ -19,6 +28,9 @@ export const actionLabels: Record<string, string> = (() => {
   }
   for (const action of town.global_actions) labels[action.id] = action.label;
   labels.walk_to = "Onderweg naar";
+  for (const help of Object.values(helpConfig.actions)) {
+    labels[help.action_id] = help.action_label_nl;
+  }
   return labels;
 })();
 
@@ -31,14 +43,15 @@ export const actionLocations: Record<string, string> = (() => {
   return map;
 })();
 
+/** Naam van een locatie of waypoint; onbekende id's worden leesbaar gemaakt. */
 export function locationName(id: string | null | undefined): string {
   if (!id) return "Ergens onderweg";
-  return locationsById[id]?.name ?? prettifyId(id);
+  return locationsById[id]?.name_nl ?? waypointsById[id]?.name_nl ?? prettifyId(id);
 }
 
 export function locationShortName(id: string | null | undefined): string {
   if (!id) return "onderweg";
-  const full = locationsById[id]?.name ?? prettifyId(id);
+  const full = locationsById[id]?.name_nl ?? waypointsById[id]?.name_nl ?? prettifyId(id);
   return full.replace(/\s*\(.*\)\s*$/, "");
 }
 

@@ -1,4 +1,4 @@
-import type { CharacterSheetLine, SheetSection } from "@alders-hollow/shared";
+import { sortedMissingNeeds, type CharacterSheetLine, type SheetSection } from "@alders-hollow/shared";
 import type { AppConfig } from "../config";
 import type { AvailableAction, ChatMessage, DecisionContext, WorldStore } from "../contracts";
 
@@ -35,7 +35,7 @@ const DECISION_SCHEMA_TEXT = `{
       "target": "locatie-id of null",
       "params": {},
       "why": "korte reden in eigen woorden",
-      "speech": "korte uitspraak of null"
+      "speech": "korte, situationele uitspraak bij deze actie (max 12 woorden, nooit null)"
     }
   ]
 }`;
@@ -59,6 +59,19 @@ function trimText(text: string, max: number): string {
 
 function round3(value: number): number {
   return Math.round(value * 1000) / 1000;
+}
+
+/** Haalt het motief uit een opgeslagen tekening (JSON) of valt terug op de titel. */
+function motifOfArtifact(artifact: { kind: string; title: string; content: string }): string {
+  if (artifact.kind === "drawing") {
+    try {
+      const parsed = JSON.parse(artifact.content) as { motif?: unknown };
+      if (typeof parsed.motif === "string" && parsed.motif.trim()) return parsed.motif.trim();
+    } catch {
+      // ongeldige JSON: gebruik de titel
+    }
+  }
+  return artifact.title.replace(/^(Schets|Klankpatch):\s*/i, "").trim();
 }
 
 function paramsHint(action: string): string | null {
@@ -131,14 +144,17 @@ export class PromptBuilder {
       "## Spelregels",
       "- Schrijf in het Nederlands. Praat kort, droog en bedachtzaam; nooit als een assistent.",
       "- Kies wat past bij je behoeften, de tijd, je herinneringen en wat er in de buurt gebeurt.",
+      "- Je behoeften lopen van 0 (groot tekort) tot 1 (volledig vervuld). Lage waarden zijn tekorten; hoge waarden zijn voldaan.",
+      "- Als een behoefte onder de drempel zit, noem je tekort expliciet in je gedachte of uitspraak, bijvoorbeeld 'Ik heb honger', 'Ik verveel me' of 'Ik mis bezoek'.",
       "- Als je een locatieactie kiest, zet de locatie-id in target; de simulatie wandelt er automatisch heen.",
       "- Kies geen actie die niet in available_actions staat. Herhaal niet eindeloos dezelfde actie zonder reden.",
       "- feeling_words: maximaal 12 woorden. thought: maximaal 25 woorden, eerste persoon.",
       "- moves: 1 tot 3 items, in de volgorde waarin je ze wilt doen.",
       "- Elke move heeft precies de velden action, target, params, why en speech.",
+      "- Elke move heeft een korte, situationele uitspraak in speech (max 12 woorden, Nederlands, kort en droog) die past bij die actie en dit moment. Gebruik nooit null en herhaal geen uitspraak uit recente_uitspraken.",
       "- reply_to_offering: gebruik het offering_id uit open_verzoeken in params; zet eventueel reject op true.",
       "- Creatieve acties mogen in params een korte, concrete noot hebben: draw_in_atelier {motif}, write_mini_code {idea}, patch_synth {idea, name}.",
-      "- Maak iets nieuws: herhaal geen motief, klanknaam of code-idee uit recente_creaties als er een ander beeld of invalshoek past bij je herinneringen, kompas en interesses.",
+      "- Maak iets nieuws: herhaal geen motief, klanknaam of code-idee uit recente_creaties of recente_motieven. Kies bij voorkeur een nieuw beeld uit de wereld (nachtmarkt, oude brug, moestuin, nachtarchief, uitkijktoren, donker bosje, Tik, altaar, vijver, kompas) in plaats van steeds de maan of jezelf.",
       "- Zoek bij keuzes en interesses naar een kleine verdieping: wat je eerder leerde, wat je nog niet begrijpt, of een vraag die je openhoudt. Blijf kort en in je eigen stem.",
       "- Gebruik geen tekst buiten de JSON. Geen markdown, geen uitleg eromheen.",
       "",
@@ -150,11 +166,26 @@ export class PromptBuilder {
   /** Compacte user-prompt met alleen dynamische context. */
   buildDecisionMessages(context: DecisionContext): ChatMessage[] {
     const actions = context.available_actions.map((a) => this.compactAction(a));
-    const recentCreations = this.store
-      .listArtifacts({ limit: 12 })
+    const recentArtifacts = this.store.listArtifacts({ limit: 16 });
+    const recentCreations = recentArtifacts
       .filter((artifact) => ["drawing", "code", "music_patch"].includes(artifact.kind))
       .slice(0, 6)
       .map((artifact) => ({ soort: artifact.kind, titel: trimText(artifact.title, 80) }));
+    const recentMotifs = [
+      ...new Set(
+        recentArtifacts
+          .filter((artifact) => artifact.kind === "drawing")
+          .slice(0, 8)
+          .map((artifact) => trimText(motifOfArtifact(artifact), 80))
+          .filter(Boolean),
+      ),
+    ];
+    const recentSpeech = this.store
+      .listActionLogs({ limit: 12 })
+      .filter((log) => typeof log.speech === "string" && log.speech.trim().length > 0)
+      .slice(0, 6)
+      .map((log) => trimText(log.speech as string, 120));
+    const missing = context.missing_needs ?? sortedMissingNeeds(context.needs, this.config.needs);
     const interests = this.store
       .getInterests()
       .filter((interest) => interest.stage !== "faded")
@@ -175,7 +206,17 @@ export class PromptBuilder {
           social: round3(context.needs.social),
           expression: round3(context.needs.expression),
           quiet: round3(context.needs.quiet),
+          food: round3(context.needs.food),
+          stimulation: round3(context.needs.stimulation),
         },
+        schaal: "0 = groot tekort, 1 = volledig vervuld",
+        tekorten: missing.map((m) => ({
+          behoefte: m.key,
+          label: m.label,
+          waarde: round3(m.value),
+          drempel: m.threshold,
+          zin: m.speech,
+        })),
         stemming: round3(context.mood),
         energie: round3(context.energy),
         gevoel: trimText(context.feeling_words || "onbestemd", 120),
@@ -209,6 +250,8 @@ export class PromptBuilder {
       })),
       interesses: interests,
       recente_creaties: recentCreations,
+      recente_motieven: recentMotifs,
+      recente_uitspraken: recentSpeech,
     };
     return [
       { role: "system", content: this.decisionSystemPrompt() },

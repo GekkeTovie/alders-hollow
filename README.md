@@ -2,6 +2,8 @@
 
 Alder's Hollow is een eigen, 24/7 draaiende autonome 3D AI-simulatie, geïnspireerd op [Pino's World](https://pinos.world) van @3eyes.iii. In een stil low-poly stadje aan de rand van het internet woont **Alder**, een kleine alchemie-uil met een te grote puntmuts, een zacht oplichtende koperen monocle en een leren schoudertas. Zijn opwindbare koperen kevertje **Tik** zwerft door het stadje en rolt af en toe op zijn rug. Alder leeft autonoom: hij kiest zijn eigen acties, tekent, knutselt aan code en klanken, leest bezoekersbriefjes bij het Offer-Altaar, houdt een dagboek en kompas bij en leert van patronen in zijn eigen gedrag.
 
+Sinds de uitbreiding van 17 december 2026 is de home een **first-person game-shell**: je loopt zelf op ooghoogte bij Alder rond, gedachten en uitspraken staan boven zijn hoofd en in een log, en panelen voor gedrag, stats, interesses, tekeningen & creaties, herinneringen, overtuigingen, karakterblad en feiten openen vanuit de wereld. De wereld is drie keer zo groot met zes nieuwe locaties, Alder heeft zeven behoeften (inclusief **Voeding** en **Prikkels**) en Merlijn kan hem met zes **hulpacties** echt helpen. De wereldklok loopt gelijk met de lokale tijd (**Europe/Amsterdam**): bij 11:55 is het in de wereld 11:55. Alleen `/admin` toont nog de volledige ruwe data. Zie [docs/HELP-EN-WERELD.md](docs/HELP-EN-WERELD.md) en [docs/UITBREIDING-PLAN.md](docs/UITBREIDING-PLAN.md).
+
 De simulatie draait deterministisch op 1 Hz. Een lokaal LLM op de desktop-GPU van Merlijn (Inkling-2-Mini SQ-10 via Strata, OpenAI-compatibel, bereikbaar via een reverse SSH-tunnel) wordt alleen event-driven aangeroepen voor keuzes, creatieve expressie en slaapconsolidatie. Als de desktop niet bereikbaar is of te langzaam antwoordt, neemt een deterministische autopilot het over zonder de simulatie te stoppen.
 
 > **Live-status (17 december 2026):** de app draait 24/7 op de VPS `tovie.it.com` (host `tovieserver`, gebruiker `tovieit`) achter Caddy op **<https://alder.tovie.it.com>**. Server: `127.0.0.1:8787`, web: `127.0.0.1:3030`, SQLite in `/home/tovieit/sites/alders-hollow/data/alders-hollow.db`, dagelijkse backuptimer om 04:15. Het domein `alder.tovie.it.com` wijst naar `185.228.82.238`; Caddy heeft een eigen siteblok en een geldig Let's Encrypt-certificaat, en `WEB_ORIGIN=https://alder.tovie.it.com`. De oude nip.io-naam stuurt door naar het nieuwe domein. `alder.socialrejects.xyz` is vervallen. De AI draait op de desktop-GPU als **Inkling-2-Mini SQ-10** via Strata 0.2.33; de VPS bereikt het model via de reverse SSH-tunnel (`127.0.0.1:11435` → desktop `127.0.0.1:8080`). Live Alder-beslissingen komen binnen als bron `small_model`; `/facts` toont de bronverdeling, fallbackteller en circuit breaker. De wereldklok staat op 1:1 (24 uur per dag). Lokaal getest zijn build, tests, backup/restore en de Windows start/stop/status-scripts; Docker Compose en de systemd-installatie op een Pi/Linux-machine zijn voorbereid maar niet uitgevoerd. De VPS draait via user-systemd-services met linger; zie [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) en [docs/MODEL-KEUZE.md](docs/MODEL-KEUZE.md).
@@ -24,13 +26,16 @@ Fastify-server :8787  ── SQLite WAL (data/alders-hollow.db)
        └─ dagboek · kompas · herinneringen (max 50) · beliefs · causal_learnings · 6/30-regels
 ```
 
-- **Simulatie en cognitie zijn gescheiden.** De 1Hz-tick doet nooit een LLM-call. Alder is actief van 18:00 tot 08:00 en slaapt in De Roost van 08:00 tot 18:00. Beide tijdsschalen staan op 1,0: één werelddag duurt 24 echte uren (1 wereldminuut = 1 echte minuut). De HUD toont de klok en `Tempo 1:1 · 24 u per dag`.
+- **Simulatie en cognitie zijn gescheiden.** De 1Hz-tick doet nooit een LLM-call. Alder is actief van 18:00 tot 08:00 en slaapt in De Roost van 08:00 tot 18:00. Beide tijdsschalen staan op 1,0 (`day_length_sec: 86400`): één werelddag duurt 24 echte uren. De wereldklok is de echte lokale tijd in **Europe/Amsterdam** (DST-bewust via `Intl`, synchronisatie bij start en driftcorrectie); de HUD toont die klok en `Tempo 1:1 · 24 u per dag`. Overdag ziet een bezoeker dus een slapende Alder en staan hulpacties klaar tot 18:00.
 - **Event-driven brein.** Een beslissing wordt gevraagd als een bezoekersbriefje binnenkomt (hoogste prioriteit), als Tik omrolt, als een actie eindigt of na een idle-periode. Eén LLM-antwoord bevat 1–3 opeenvolgende acties (`moves[]`), zodat de meeste handelingen zonder nieuwe LLM-call verlopen. Elke LLM-call heeft een timeout en een deterministische fallback (`source: "fallback"`).
 - **KV-cache-vriendelijke prompt.** De statische system-prefix met het karakterblad staat altijd bovenaan en bevat geen dynamische tijdstempels. De compacte user-prompt bevat tijd, locatie, needs, recente acties, herinneringen, causale hints, open verzoeken en alleen de NU geldige acties.
 - **Zelflerend brein.** Slaapconsolidatie schrijft een dagboek en een nieuw kompas, maakt maximaal 3 herinneringen per nacht (maximaal 50 actieve herinneringen; de zwakste wordt gearchiveerd), werkt overtuigingen bij, leert causale effecten van acties op stemming en energie en beheert interesses (`interest → hobby → mastery → faded`). Self-added karakterregels verschijnen pas na 6 bevestigde cycli (maximaal 15) en verdwijnen na 30 cycli zonder bevestiging.
-- **Data-driven.** Alle locaties, coördinaten, acties, need-deltas, het waypoint-netwerk en de palette komen letterlijk uit `apps/server/config/town-layout.json`; Alder en Tik komen uit `apps/server/config/character-core.json`.
-- **3D-wereld.** Alle 8 locaties (De Roost, Atelier, Oude Terminal, Offer-Altaar, Telefooncel, Klankhoek, Vijver, Uitkijkpunt) staan op hun eigen coördinaten, met paden uit de waypoint-graph, lantaarns, dag/nacht-hemel en materiaal-dithering volgens Bayer 4×4 (`onBeforeCompile`, kleurkwantisatie naar 6 niveaus). Alder en Tik zijn procedureel low-poly gemodelleerd en animeren op hun toestand.
-- **Wereldbesturing.** Gedachte- en spraakbubbel boven Alder; alle 8 locaties zijn aanklikbaar met een objectpaneel (beschrijving, acties, snelreizen, Shrine openen); WASD/pijltjes + Shift, drag-look, wielzoom, pinch en zoomknoppen; touch-joystick en mini-kaart met snelreizen (ook op 390 px); fullscreen (`F`) met HUD verbergen (`H`); camera-sneltoetsen `1/2/3/C` en `E` voor het nabije object; dag/nacht-klok in de wereld en HUD. Zie ook [docs/AUDIT.md](docs/AUDIT.md) (addendum na golf 2).
+- **Data-driven.** Alle locaties, coördinaten, acties, need-deltas, reactions, waypoints, water/brug, palette en het waypoint-netwerk komen uit `apps/server/config/town-layout.json`; Alder en Tik uit `character-core.json`; de zeven need-regels uit `needs.json`; de zes hulpacties, taken en projecten uit `help-actions.json`.
+- **Grotere wereld.** Drie keer de oude oppervlakte (44 × 39 = 1716 eenheden²): de acht oude locaties plus **Nachtmarkt**, **Oude brug**, **Moestuin en voedselhoek**, **Nachtarchief**, **Houten uitkijktoren** en **Donker bosje**, verbonden via negen nieuwe waypoint-nodes en een ongerichte waypoint-graph. De vijver is een waterellips; de oude stenen brug is de enige oversteek. Tot de TRELLIS-sessie de GLB's en het manifest in `apps/web/public/assets/trellis/` levert (die map is van de TRELLIS-sessie), tonen procedurele low-poly placeholders alle nieuwe plekken; de app leest het manifest alleen en valt stil terug op placeholders.
+- **Zeven behoeften en tekorten.** `rest`, `curiosity`, `social`, `expression`, `quiet`, `food` (Voeding) en `stimulation` (Prikkels) met fulfillment-semantiek: 0 = groot tekort, 1 = volledig vervuld. Tekorten worden expliciet in spraakbubbels ("Ik heb honger.", "Ik verveel me.", "Ik mis bezoek."), in de prompt en in het HUD-onderdeel "Wat Alder mist"; alle waarden staan als percentages in de HUD.
+- **Zes hulpacties.** Merlijn kan Alder helpen met **eten brengen**, **iets tegen verveling geven**, **een boodschap achterlaten**, **een taakje klaarzetten**, **gezelschap houden** en **helpen bij een project** (atelierproject, 4 stappen). Elke hulp is een echte wereldactie: Alder loopt ernaartoe en doet iets; effecten worden eenmalig toegepast en als gestructureerde herinnering vastgelegd (`help_actions`, `help_effects`, `visitor_tasks`, `memories.meta_json`). Tijdens slaap blijft hulp klaarstaan voor de avond. Zie [docs/API.md](docs/API.md) voor de help-endpoints.
+- **3D-wereld.** Low-poly met paden uit de waypoint-graph, lantaarns, dag/nacht-hemel en materiaal-dithering volgens Bayer 4×4 (`onBeforeCompile`, kleurkwantisatie naar 6 niveaus). Alder en Tik zijn procedureel low-poly gemodelleerd en animeren op hun toestand. Spraak van Alder is situationeel per actie (LLM-zin of deterministische `reactions_nl`-terugval), verloopt na 25 seconden en blijft nooit hangen; tekeningen variëren over 22+ motieven en twaalf composities.
+- **First person en spel-UI.** De home is een full-viewport game-shell in eerste persoon (ooghoogte 1,72; WASD/pijltjes + Shift of touch-joystick; drag-look; bounds en water/brug-collisie). Gedachten en uitspraken staan boven Alder en in een log met tijd (`HH:MM`) en werelddag. De overlay bevat klok, actievoortgang in procenten, needs in procenten (op 390 px twee kolommen), hulp-sectie met cooldowns, log, mini-kaart en knoppen voor fullscreen (`F`), UI verbergen (`H`), kaart (`M`) en camera (`1/2/3/C`). Rechtsklik of de Menuknop opent de panelen (Gedrag, Stats, Interesses, Tekeningen & creaties, Herinneringen, Overtuigingen, Karakterblad, Feiten) boven de wereld; `E` opent het nabije object. De oude pagina's `/brain`, `/memories` en `/facts` redirecten naar `/`; alleen `/admin` toont volledige details en ruwe data, en `/developers` blijft voor de API-uitleg. Zie ook [docs/HELP-EN-WERELD.md](docs/HELP-EN-WERELD.md) en [docs/AUDIT.md](docs/AUDIT.md) (addendum na golf 4).
 
 ## Projectstructuur
 
@@ -38,24 +43,25 @@ Fastify-server :8787  ── SQLite WAL (data/alders-hollow.db)
 alders-hollow/
 ├─ apps/
 │  ├─ server/
-│  │  ├─ config/                 character-core.json, town-layout.json (leidend)
+│  │  ├─ config/                 character-core.json, town-layout.json, needs.json, help-actions.json (leidend)
 │  │  ├─ src/sim/                WorldEngine, TimeSystem, NeedsSystem, Pathfinder, CompanionNpc, Autopilot, ArtifactGenerator
+│  │  ├─ src/help/               HelpService (hulpacties, cooldowns, validatie)
 │  │  ├─ src/brain/              LlmClient, DecisionWorker, PromptBuilder, SleepConsolidator, MemoryManager, CharacterSheetManager, InterestManager
-│  │  ├─ src/db/                 schema.sql, Database.ts (better-sqlite3, WAL)
+│  │  ├─ src/db/                 schema.sql, Database.ts (better-sqlite3, WAL), migrations/
 │  │  ├─ src/api/                app.ts (REST + SSE), wsHub.ts (WebSocket)
 │  │  ├─ src/scripts/            piHealth.ts, simulate10Days.ts
 │  │  └─ test/                   Vitest-tests voor simulatie, brein, db en API
 │  └─ web/
 │     └─ src/
-│        ├─ app/                 /, /brain, /memories, /facts, /developers
-│        ├─ components/          HUD, ShrineModal, ArtifactViewer, ...
-│        ├─ lib/                 API-client, live WebSocket/SSE-hook
-│        └─ scene/               TownScene, AlderMesh, TikMesh, DitherMaterial, WorldProps, CameraController
+│        ├─ app/                 / (game-shell), /admin, /developers; /brain|/memories|/facts redirecten naar /
+│        ├─ components/          HomeClient, HelpPanel, WorldPanels, WorldContextMenu, VoiceLog, HUD, ShrineModal, ArtifactViewer, ...
+│        ├─ lib/                 API-client, live WebSocket/SSE-hook, worldControls, percent, hud
+│        └─ scene/               TownScene, TownWorld, WorldProps, NewProps, AlderMesh, TikMesh, DitherMaterial, CameraController, TrellisAssets
 ├─ packages/shared/              gedeelde types, Zod-contracten en API-vormen
 ├─ scripts/                      start/stop/status (Windows), backup/restore, VPS-deployhulp
 ├─ systemd/                      server-, web- en backuptimer-units + install.sh
 ├─ deploy/                       Caddyfile.example
-├─ docs/                         API.md, DEPLOYMENT.md, AUDIT.md, MODEL-KEUZE.md
+├─ docs/                         API.md, DEPLOYMENT.md, AUDIT.md, MODEL-KEUZE.md, UITBREIDING-PLAN.md, trellis-assets.md, HELP-EN-WERELD.md
 ├─ Dockerfile, docker-compose.yml
 └─ .env.example                  alleen voorbeeldwaarden; echte waarden staan lokaal in .env (niet in git)
 ```
@@ -161,12 +167,12 @@ Het productiemodel draait op de desktop-GPU (AMD Radeon RX 7900 XT, 20 GB) als *
 
 ## API in het kort
 
-Alle REST-antwoorden hebben de vorm `{ "v": 1, "at": "<ISO>", ... }`. Alleen `POST /api/v1/shrine/offerings` is een schrijfactie; de rest is read-only.
+Alle REST-antwoorden hebben de vorm `{ "v": 1, "at": "<ISO>", ... }`. Schrijfacties zijn `POST /api/v1/shrine/offerings` en `POST /api/v1/help/actions`; de rest is read-only.
 
 | Methode | Pad | Inhoud |
 |---|---|---|
 | GET | `/api/v1/health` | Health/readiness (geen 503) |
-| GET | `/api/v1/now` | Wat Alder nu doet, denkt, voelt, zijn needs, tijd, positie en Tik (cache 15 s) |
+| GET | `/api/v1/now` (alias `/api/v1/state`) | Wat Alder nu doet, denkt, voelt, zijn zeven needs (`need_meta`, `missing`), hulpacties, tijd (Europe/Amsterdam), positie en Tik (cache 15 s) |
 | GET | `/api/v1/feed?limit=20` | Laatste acties met tekst, reden, bron en wereldtijd |
 | GET | `/api/v1/mind` | Gedachten, kompas, overtuigingen, Waiting Room, interesses, causale leerregels, recente briefjes |
 | GET | `/api/v1/memories` | Langetermijngeheugen (max 50 actief) en overtuigingen (cache 300 s) |
@@ -174,6 +180,9 @@ Alle REST-antwoorden hebben de vorm `{ "v": 1, "at": "<ISO>", ... }`. Alleen `PO
 | GET | `/api/v1/facts` | LLM-calls/tokens vandaag, bronverdeling 24 u, zero-LLM-aandeel, geleefde dagen, LLM-status |
 | GET | `/api/v1/artifacts` / `/:id` | Tekeningen, code, muziekpatches, dagboek en kompas |
 | GET/POST | `/api/v1/shrine/offerings` | Briefjes lezen of achterlaten (Zod-validatie, rate limit 5/min + 20/dag per IP) |
+| GET | `/api/v1/help/actions` | Beschikbare hulpacties, effecten, cooldowns, taken, projectvoortgang, wachtrij en tekorten |
+| POST | `/api/v1/help/actions` | Hulpactie klaarzetten (`kind`, `payload`, `idempotency_key`) — 201 nieuw, 200 idempotent, 409 bij cooldown/volle wachtrij |
+| GET | `/api/v1/help/actions/:id` | Status, toegepaste effecten en gekoppelde bezoekerstaak van één hulpactie |
 | WS | `/ws/world` | Live state + events (`hello`, `state`, `action_completed`, `artifact`, ...) |
 | SSE | `/api/v1/stream` | Zelfde events als WebSocket, met `text/event-stream` |
 
@@ -188,7 +197,7 @@ pnpm -r build
 pnpm simulate:10d
 ```
 
-De testsuite dekt onder meer: tijd en dag/nacht-overgang, needs-verval en mood/energy, Dijkstra-pathfinding, Tik flip/help, autopilot, engine-persistentie, Zod-validatie en repair-retry, single-concurrency en prioriteit van de DecisionWorker, time-out/fallback, LLM-tiers en fallback (`llmTiers.test.ts`), geheugen-evictie op 50, de 6/30-karakterregels, interesses, slaapconsolidatie, SQLite WAL, de API/WS/SSE-routes en de webcamera-/wereldbesturing (`camera.test.ts`, `worldControls.test.ts`, `scene.test.ts`).
+De testsuite dekt onder meer: tijd en dag/nacht-overgang, Amsterdamse klok (winter/zomertijd) en 1:1-dag, zeven needs met fulfillment-semantiek, tekorten en mood/energy, Dijkstra-pathfinding over locaties én waypoints, waypointgraph/3× oppervlakte/alleen brug over water, Tik flip/help, autopilot met spraak en motiefvariatie, hulpacties en API (idempotentie, cooldown, queue vol, 400/409/429, engine-uitvoering en herinnering), tekeningvariatie, spraak-TTL, engine-persistentie, Zod-validatie en repair-retry, single-concurrency en prioriteit van de DecisionWorker, time-out/fallback, LLM-tiers en fallback (`llmTiers.test.ts`), geheugen-evictie op 50, de 6/30-karakterregels, interesses, slaapconsolidatie, SQLite WAL en migraties, de API/WS/SSE-routes en de webcamera/first person, scene, wereldbesturing, percentages/HUD en TRELLIS-manifest/placeholder-terugval (`percent.test.ts`, `hud.test.ts`, `trellisManifest.test.ts`, `camera.test.ts`, `worldControls.test.ts`, `scene.test.ts`).
 
 ## Backups en herstel
 
@@ -234,7 +243,7 @@ Zonder `--yes` weigert het restore-script een bestaande database te overschrijve
 - Geen sleutels, wachtwoorden of echte `.env`-bestanden in git; alleen `.env.example`. De frontend bevat geen LLM-configuratie.
 - De browser praat nooit direct met het LLM-endpoint (desktop/Strata of Pi); alleen de server doet dat.
 - Standaard binden server en web aan `127.0.0.1`; publiceer ze alleen via een reverse proxy met HTTPS.
-- `POST /api/v1/shrine/offerings` valideert strikt met Zod, beperkt de bodygrootte tot 32 kB en rate-limit per IP (5 per minuut, 20 per dag).
+- `POST /api/v1/shrine/offerings` valideert strikt met Zod, beperkt de bodygrootte tot 32 kB en rate-limit per IP (5 per minuut, 20 per dag). `POST /api/v1/help/actions` heeft eigen Zod-validatie per soort, idempotency keys, cooldowns (30–120 s), een wachtrijlimiet van 5 en rate limit per IP (30 per minuut, 300 per dag); de effecten worden eenmalig toegepast.
 - CORS en WebSocket `/ws/world` accepteren alleen browser-origins uit `WEB_ORIGIN` (plus lokale localhost-origins); een vreemde Origin krijgt bij WebSocket `403`. Niet-browserclients zonder Origin (curl, SSE) blijven werken.
 - WebSocket `/ws/world` accepteert frames tot 64 kB (`maxPayload`) en maximaal 500 gelijktijdige clients; SSE `/api/v1/stream` accepteert maximaal 500 gelijktijdige streams (daarboven `503 TOO_MANY_STREAMS` met `Retry-After: 5`).
 - `.env`, `.swarm`, `data`, `backups` en `BLUEPRINT.md` worden niet meegenomen in Docker-builds of VPS-deploys; `.env` staat in `.gitignore`.

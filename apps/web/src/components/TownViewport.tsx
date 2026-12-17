@@ -5,7 +5,7 @@ import type { ComponentProps } from "react";
 import type { NowResponse } from "@alders-hollow/shared";
 import type { CameraMode, WorldSceneExtras } from "@/lib/worldControls";
 
-export type { CameraMode, FocusRequest, JoystickVector, ViewerState } from "@/lib/worldControls";
+export type { CameraMode, FocusRequest, JoystickVector, ViewerState, WorldContextMenuInfo } from "@/lib/worldControls";
 
 const TownScene = dynamic(() => import("@/scene/TownScene"), {
   ssr: false,
@@ -38,6 +38,7 @@ export function TownViewport({
   focusRequest,
   selectedLocationId,
   onViewerState,
+  onContextMenu,
 }: {
   now: NowResponse | null;
   cameraMode: CameraMode;
@@ -56,6 +57,7 @@ export function TownViewport({
     focusRequest: focusRequest ?? null,
     selectedLocationId: selectedLocationId ?? null,
     onViewerState,
+    onContextMenu,
   };
   return <TownScene {...sceneProps} />;
 }

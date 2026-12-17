@@ -1,0 +1,309 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import type { ArtifactRecord, HelpActionRecord } from "@alders-hollow/shared";
+
+const API_BASE = (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/+$/, "");
+
+const SOURCES = [
+  { key: "now", label: "Now-snapshot", path: "/api/v1/now" },
+  { key: "help", label: "Hulpacties", path: "/api/v1/help/actions" },
+  { key: "mind", label: "Brein", path: "/api/v1/mind" },
+  { key: "memories", label: "Herinneringen", path: "/api/v1/memories" },
+  { key: "artifacts", label: "Tekeningen & creaties", path: "/api/v1/artifacts?limit=100" },
+  { key: "facts", label: "Feiten", path: "/api/v1/facts" },
+  { key: "who", label: "Karakterblad", path: "/api/v1/who" },
+  { key: "feed", label: "Feed", path: "/api/v1/feed?limit=50" },
+] as const;
+
+type SourceKey = (typeof SOURCES)[number]["key"];
+
+interface RawResult {
+  ok: boolean;
+  status: number;
+  data: unknown;
+  fetchedAt: string;
+}
+
+type Results = Partial<Record<SourceKey, RawResult>>;
+
+async function fetchRaw(path: string): Promise<RawResult> {
+  const fetchedAt = new Date().toISOString();
+  try {
+    const res = await fetch(`${API_BASE}${path}`, {
+      cache: "no-store",
+      credentials: "omit",
+      headers: { Accept: "application/json" },
+    });
+    const text = await res.text();
+    let data: unknown = text;
+    try {
+      data = text ? JSON.parse(text) : null;
+    } catch {
+      // Geen JSON: toon de ruwe tekst zoals de server die gaf.
+    }
+    return { ok: res.ok, status: res.status, data, fetchedAt };
+  } catch (error) {
+    return {
+      ok: false,
+      status: 0,
+      data: { error: error instanceof Error ? error.message : "Netwerkfout" },
+      fetchedAt,
+    };
+  }
+}
+
+function pretty(value: unknown): string {
+  if (typeof value === "string") return value;
+  try {
+    return JSON.stringify(value, null, 2);
+  } catch {
+    return String(value);
+  }
+}
+
+function localTime(iso: string | null): string {
+  if (!iso) return "—";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return date.toLocaleString("nl-NL", { hour12: false });
+}
+
+function RawBlock({ title, endpoint, result }: { title: string; endpoint: string; result: RawResult | undefined }) {
+  return (
+    <div className="min-w-0 overflow-hidden rounded-xl border border-white/10 bg-[#060a11]">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-3 py-2 sm:px-4">
+        <div className="min-w-0">
+          <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-white/40">{title}</p>
+          <p className="break-all font-mono text-[10px] text-white/25">{endpoint}</p>
+        </div>
+        {result ? (
+          <span
+            className={
+              result.ok
+                ? "shrink-0 rounded-full border border-teal-300/25 bg-teal-300/10 px-2 py-0.5 font-mono text-[10px] text-teal-200"
+                : "shrink-0 rounded-full border border-rose-300/25 bg-rose-300/10 px-2 py-0.5 font-mono text-[10px] text-rose-200"
+            }
+          >
+            {result.status || "fout"} · {localTime(result.fetchedAt)}
+          </span>
+        ) : (
+          <span className="shrink-0 font-mono text-[10px] text-white/30">laden…</span>
+        )}
+      </div>
+      <pre className="max-h-[480px] max-w-full overflow-auto whitespace-pre-wrap break-words p-3 font-mono text-[11px] leading-relaxed text-teal-100/75 sm:p-4">
+        <code>{result ? pretty(result.data) : "Laden…"}</code>
+      </pre>
+    </div>
+  );
+}
+
+function SectionHeading({ index, title, note }: { index: string; title: string; note: string }) {
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-2 border-b border-white/10 pb-2">
+      <h2 className="flex items-baseline gap-2.5 font-display text-2xl leading-tight text-hollow-parchment">
+        <span className="font-mono text-[11px] tracking-widest text-hollow-lantern/70">{index}</span>
+        {title}
+      </h2>
+      <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-white/30">{note}</span>
+    </div>
+  );
+}
+
+export default function AdminPage() {
+  const [results, setResults] = useState<Results>({});
+  const [loading, setLoading] = useState(true);
+  const [lastUpdated, setLastUpdated] = useState<string | null>(null);
+  const busyRef = useRef(false);
+
+  const refresh = useCallback(async () => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setLoading(true);
+    try {
+      const entries = await Promise.all(
+        SOURCES.map(async (source) => [source.key, await fetchRaw(source.path)] as const),
+      );
+      const next: Results = {};
+      for (const [key, value] of entries) next[key] = value;
+      setResults(next);
+      setLastUpdated(new Date().toISOString());
+    } finally {
+      busyRef.current = false;
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+    const timer = window.setInterval(() => {
+      void refresh();
+    }, 15000);
+    return () => window.clearInterval(timer);
+  }, [refresh]);
+
+  const helpRaw = results.help?.data as
+    | { recent?: HelpActionRecord[]; queue?: { active: number; queued: number; limit: number }; sleeping?: boolean }
+    | undefined;
+  const recentHelp = useMemo(() => (Array.isArray(helpRaw?.recent) ? helpRaw.recent : []), [helpRaw]);
+
+  const artifactsRaw = results.artifacts?.data as { items?: ArtifactRecord[]; count?: number } | undefined;
+  const artifacts = useMemo(() => (Array.isArray(artifactsRaw?.items) ? artifactsRaw.items : []), [artifactsRaw]);
+
+  const memoriesRaw = results.memories?.data as { long?: unknown[]; archived_count?: number } | undefined;
+  const memoriesCount = Array.isArray(memoriesRaw?.long) ? memoriesRaw.long.length : null;
+
+  const loaded = Object.keys(results).length > 0;
+  const allFailed = loaded && SOURCES.every((source) => results[source.key] && !results[source.key]?.ok);
+
+  return (
+    <div className="mx-auto w-full max-w-6xl min-w-0 px-4 pb-24 pt-6 sm:px-6 sm:pt-8 lg:px-8">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0">
+          <p className="eyebrow">Admin · backend-inzage</p>
+          <h1 className="mt-2 font-display text-3xl leading-tight text-hollow-parchment sm:text-4xl">Ruwe data</h1>
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-white/50">
+            Volledige, onbewerkte antwoorden van de openbare API: now-snapshot, hulpacties, brein, herinneringen, creaties, feiten en feed. Geen aparte login — dit is dezelfde openbare data, alleen zonder de spel-UI eromheen.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href="/" className="btn-ghost !px-3 !py-1.5 !text-xs">
+            Terug naar de wereld
+          </Link>
+          <button type="button" onClick={() => void refresh()} disabled={loading} className="btn-primary !px-3 !py-1.5 !text-xs">
+            {loading ? "Verversen…" : "Ververs nu"}
+          </button>
+        </div>
+      </div>
+
+      <p className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[10px] uppercase tracking-[0.14em] text-white/30">
+        <span className={loading ? "inline-block h-1.5 w-1.5 rounded-full bg-hollow-lantern" : "inline-block h-1.5 w-1.5 rounded-full bg-teal-300/70"} aria-hidden="true" />
+        {lastUpdated ? `laatst opgehaald ${localTime(lastUpdated)}` : "eerste ophaal loopt…"}
+        <span aria-hidden="true">·</span>
+        <span>ververst elke 15 s</span>
+      </p>
+
+      {allFailed ? (
+        <p role="alert" className="mt-5 rounded-2xl border border-rose-300/25 bg-rose-300/[0.06] px-4 py-3 text-xs leading-relaxed text-rose-100/85">
+          Geen enkel endpoint antwoordde. Controleer of de server draait en probeer opnieuw.
+        </p>
+      ) : null}
+
+      <div className="mt-8 space-y-10">
+        <section aria-label="Now-snapshot" className="space-y-3">
+          <SectionHeading index="01" title="Now-snapshot" note="/api/v1/now" />
+          <RawBlock title="NowResponse — volledig" endpoint="/api/v1/now" result={results.now} />
+        </section>
+
+        <section aria-label="Hulpacties" className="space-y-3">
+          <SectionHeading
+            index="02"
+            title="Hulpacties"
+            note={
+              helpRaw?.queue
+                ? `${helpRaw.queue.active} bezig · ${helpRaw.queue.queued} in de rij (max ${helpRaw.queue.limit})${helpRaw.sleeping ? " · Alder slaapt" : ""}`
+                : "/api/v1/help/actions"
+            }
+          />
+          <RawBlock title="HelpActionsResponse — volledig" endpoint="/api/v1/help/actions" result={results.help} />
+          <div className="min-w-0 overflow-hidden rounded-xl border border-white/10">
+            <div className="border-b border-white/10 bg-white/[0.025] px-3 py-2">
+              <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-white/40">
+                Recente hulpacties · {recentHelp.length}
+              </p>
+            </div>
+            {recentHelp.length === 0 ? (
+              <p className="px-3 py-4 text-xs text-white/40">Nog geen hulpacties.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[980px] border-collapse text-left text-[11px]">
+                  <thead>
+                    <tr className="border-b border-white/10 font-mono text-[10px] uppercase tracking-[0.1em] text-white/35">
+                      <th className="px-3 py-2 font-medium">id</th>
+                      <th className="px-3 py-2 font-medium">kind</th>
+                      <th className="px-3 py-2 font-medium">status</th>
+                      <th className="px-3 py-2 font-medium">tick</th>
+                      <th className="px-3 py-2 font-medium">doel</th>
+                      <th className="px-3 py-2 font-medium">resultaat</th>
+                      <th className="px-3 py-2 font-medium">payload</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {recentHelp.map((action) => (
+                      <tr key={action.id} className="border-b border-white/5 align-top last:border-b-0">
+                        <td className="max-w-[140px] break-all px-3 py-2 font-mono text-white/55">{action.id}</td>
+                        <td className="px-3 py-2 text-hollow-parchment/80">{action.kind}</td>
+                        <td className="px-3 py-2 text-hollow-parchment/80">{action.status}</td>
+                        <td className="px-3 py-2 font-mono text-white/45">{action.created_tick}</td>
+                        <td className="px-3 py-2 font-mono text-white/55">{action.target_location}</td>
+                        <td className="max-w-[220px] break-words px-3 py-2 text-white/60">{action.result_text ?? "—"}</td>
+                        <td className="max-w-[280px] break-all px-3 py-2 font-mono text-white/45">{JSON.stringify(action.payload)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </section>
+
+        <section aria-label="Brein en karakter" className="space-y-3">
+          <SectionHeading index="03" title="Brein & karakter" note="/api/v1/mind" />
+          <RawBlock title="MindResponse — volledig" endpoint="/api/v1/mind" result={results.mind} />
+        </section>
+
+        <section aria-label="Herinneringen" className="space-y-3">
+          <SectionHeading
+            index="04"
+            title="Herinneringen"
+            note={
+              memoriesCount !== null
+                ? `${memoriesCount} actief · ${memoriesRaw?.archived_count ?? "?"} gearchiveerd`
+                : "/api/v1/memories"
+            }
+          />
+          <RawBlock title="MemoriesResponse — volledig" endpoint="/api/v1/memories" result={results.memories} />
+        </section>
+
+        <section aria-label="Tekeningen en creaties" className="space-y-3">
+          <SectionHeading
+            index="05"
+            title="Tekeningen & creaties"
+            note={artifacts.length > 0 ? `${artifacts.length} items` : "/api/v1/artifacts"}
+          />
+          <RawBlock title="ArtifactsResponse — volledig" endpoint="/api/v1/artifacts?limit=100" result={results.artifacts} />
+          {artifacts.length > 0 ? (
+            <div className="space-y-2">
+              {artifacts.map((artifact) => (
+                <details key={artifact.id} className="min-w-0 rounded-xl border border-white/10 bg-white/[0.02]">
+                  <summary className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 text-xs text-hollow-parchment/80 marker:text-hollow-lantern/70">
+                    <span className="font-mono text-[10px] text-white/35">#{artifact.id}</span>
+                    <span className="min-w-0 break-words font-medium">{artifact.title}</span>
+                    <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-white/35">
+                      {artifact.kind} · dag {artifact.world_day} · {localTime(artifact.created_at)}
+                    </span>
+                  </summary>
+                  <pre className="max-h-[360px] overflow-auto whitespace-pre-wrap break-words border-t border-white/10 p-3 font-mono text-[11px] leading-relaxed text-teal-100/70">
+                    <code>{JSON.stringify(artifact, null, 2)}</code>
+                  </pre>
+                </details>
+              ))}
+            </div>
+          ) : null}
+        </section>
+
+        <section aria-label="Feiten en LLM" className="space-y-3">
+          <SectionHeading index="06" title="Feiten & LLM" note="/api/v1/facts · /api/v1/who" />
+          <RawBlock title="FactsResponse — volledig" endpoint="/api/v1/facts" result={results.facts} />
+          <RawBlock title="WhoResponse — volledig" endpoint="/api/v1/who" result={results.who} />
+        </section>
+
+        <section aria-label="Feed" className="space-y-3">
+          <SectionHeading index="07" title="Feed" note="/api/v1/feed?limit=50" />
+          <RawBlock title="FeedResponse — volledig" endpoint="/api/v1/feed?limit=50" result={results.feed} />
+        </section>
+      </div>
+    </div>
+  );
+}

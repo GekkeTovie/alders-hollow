@@ -1,0 +1,617 @@
+import * as THREE from "three";
+import type { TownLayout, TownLocation, TownWaypoint, Vec3 } from "@alders-hollow/shared";
+import { distanceToSegment, pointInWater } from "@alders-hollow/shared";
+import {
+  BUILDERS,
+  PROP_OFFSET_Z,
+  addBox,
+  addCone,
+  addCyl,
+  addDisc,
+  addIco,
+  addLantern,
+  computeSky,
+  createCtx,
+  makeGlowTexture,
+} from "./WorldProps";
+import { EXTRA_BUILDERS } from "./NewProps";
+import type { LocationBuilder } from "./WorldProps";
+
+export interface TownWorldRig {
+  group: THREE.Group;
+  hitTargets: THREE.Object3D[];
+  propGroups: Map<string, THREE.Group>;
+  attachModel(locationId: string, model: THREE.Object3D): boolean;
+  update(dt: number, elapsed: number, minute: number): void;
+  setHover(locationId: string | null): void;
+  dispose(): void;
+}
+
+function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function edgeTouchesWater(town: TownLayout, a: Vec3, b: Vec3): boolean {
+  for (let i = 0; i <= 10; i += 1) {
+    const t = i / 10;
+    if (pointInWater(town, a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t, 0.05)) return true;
+  }
+  return false;
+}
+
+/** Bouwt de volledige low-poly wereld (3x oppervlakte) uit town-layout.json. */
+export function createTownWorld(town: TownLayout, levels = town.palette.dither_color_levels || 6): TownWorldRig {
+  const palette = town.palette;
+  const glowTex = makeGlowTexture();
+  const ctx = createCtx(palette, levels, glowTex);
+  const group = new THREE.Group();
+  group.name = "Alder's Hollow";
+
+  const bounds = town.bounds;
+  const centerX = (bounds.minX + bounds.maxX) / 2;
+  const centerZ = (bounds.minZ + bounds.maxZ) / 2;
+  const width = bounds.width;
+  const depth = bounds.depth;
+
+  const locationsById = new Map<string, TownLocation>();
+  for (const loc of town.locations) locationsById.set(loc.id, loc);
+
+  const nodeById = new Map<string, { id: string; x: number; z: number; name: string }>();
+  for (const loc of town.locations) {
+    nodeById.set(loc.id, { id: loc.id, x: loc.position.x, z: loc.position.z, name: loc.name_nl });
+  }
+  for (const wp of town.waypoints as TownWaypoint[]) {
+    nodeById.set(wp.id, { id: wp.id, x: wp.position.x, z: wp.position.z, name: wp.name_nl });
+  }
+
+  /* ------------------------- Grote zwevende wereldplaat ------------------------- */
+  addBox(group, width + 2.4, 1.35, depth + 2.4, ctx.lam(palette.ground), centerX, -0.675, centerZ);
+  addBox(group, width + 4.2, 0.16, depth + 4.0, ctx.lam("#171C22"), centerX, -0.03, centerZ);
+  addBox(group, width - 2.5, 6.2, depth - 3.0, ctx.lam("#12161C"), centerX, -4.45, centerZ);
+  // Kliffen en rotsblokken langs de rand.
+  const rngEdge = mulberry32(0x0a1de2);
+  for (let i = 0; i < 26; i += 1) {
+    const side = i % 4;
+    const t = (Math.floor(i / 4) / 6) * 2 - 1;
+    const jitter = (rngEdge() - 0.5) * 1.6;
+    let px: number;
+    let pz: number;
+    if (side === 0) {
+      px = centerX + t * (width / 2 + 1.3);
+      pz = bounds.minZ - 1.4 + jitter;
+    } else if (side === 1) {
+      px = centerX + t * (width / 2 + 1.3);
+      pz = bounds.maxZ + 1.4 + jitter;
+    } else if (side === 2) {
+      px = bounds.minX - 1.4 + jitter;
+      pz = centerZ + t * (depth / 2 + 1.3);
+    } else {
+      px = bounds.maxX + 1.4 + jitter;
+      pz = centerZ + t * (depth / 2 + 1.3);
+    }
+    const s = 1.0 + rngEdge() * 0.9;
+    addIco(group, s, 0, ctx.lam("#1A1F27"), px, -1.3 - rngEdge() * 0.8, pz, 1.2, 0.85, 1.1);
+  }
+
+  /* ------------------------------- Paden -------------------------------- */
+  const edgeKeys = new Set<string>();
+  const edges: { ax: number; az: number; bx: number; bz: number }[] = [];
+  for (const [fromId, neighbours] of Object.entries(town.waypoint_graph)) {
+    const from = nodeById.get(fromId);
+    if (!from) continue;
+    for (const toId of neighbours) {
+      const to = nodeById.get(toId);
+      if (!to) continue;
+      const key = [fromId, toId].sort().join("|");
+      if (edgeKeys.has(key)) continue;
+      edgeKeys.add(key);
+      edges.push({ ax: from.x, az: from.z, bx: to.x, bz: to.z });
+    }
+  }
+  for (const edge of edges) {
+    const a: Vec3 = { x: edge.ax, y: 0, z: edge.az };
+    const b: Vec3 = { x: edge.bx, y: 0, z: edge.bz };
+    const dx = b.x - a.x;
+    const dz = b.z - a.z;
+    const len = Math.hypot(dx, dz);
+    if (len < 0.01) continue;
+    // Brugranden en water worden apart getekend (brugdek / water).
+    if (edgeTouchesWater(town, a, b)) continue;
+    const path = addBox(
+      group,
+      1.15,
+      0.055,
+      len,
+      ctx.lam(palette.path),
+      (a.x + b.x) / 2,
+      0.035,
+      (a.z + b.z) / 2,
+      { ry: Math.atan2(dx, dz) },
+    );
+    path.renderOrder = 0;
+  }
+
+  /* ---------------------------- Water en bruggen ---------------------------- */
+  for (const zone of town.water) {
+    addDisc(group, 1, 36, ctx.lam("#1E2428"), zone.x, 0.045, zone.z, zone.rx + 0.6, zone.rz + 0.38);
+    const waterMat = ctx.std(
+      "#07151E",
+      { roughness: 0.12, metalness: 0.72, color: "#0A1A24", envMapIntensity: 0.8 },
+      0.38,
+    );
+    addDisc(group, 1, 40, waterMat, zone.x, 0.085, zone.z, zone.rx, zone.rz);
+    // Reflectieplekken van maan en lantaarns.
+    addDisc(
+      group,
+      1,
+      14,
+      ctx.basic("#AEC8DF", { transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending }),
+      zone.x + 0.35,
+      0.1,
+      zone.z + 0.25,
+      0.55,
+      0.55,
+    );
+    addDisc(
+      group,
+      1,
+      12,
+      ctx.basic("#FFB84C", { transparent: true, opacity: 0.14, depthWrite: false, blending: THREE.AdditiveBlending }),
+      zone.x - 1.3,
+      0.105,
+      zone.z - 0.15,
+      0.5,
+      0.4,
+    );
+    // Rimpels op de vijver.
+    for (let i = 0; i < 5; i += 1) {
+      const mat = ctx.basic("#A6C4D8", { transparent: true, opacity: 0.2, depthWrite: false, blending: THREE.AdditiveBlending });
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.48, 0.58, 22), mat);
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(
+        zone.x + [-1.5, 0.7, 1.6, -0.5, 1.0][i]! * (zone.rx / 4.2),
+        0.12,
+        zone.z + [-0.2, 0.5, 0.15, -0.55, -0.35][i]! * (zone.rz / 2),
+      );
+      group.add(ring);
+      ctx.ripples.push({ mesh: ring, phase: i * 0.21, speed: 0.11 + i * 0.018, maxScale: 2.4 + (i % 2) * 0.9 });
+    }
+  }
+  // Algemene brugdekken voor bruggen zonder eigen prop-builder (de Oude brug heeft een eigen builder).
+  const oldBridgeLoc = locationsById.get("old_bridge");
+  for (const bridge of town.bridges) {
+    if (oldBridgeLoc && bridge.id === "old_bridge") continue;
+    const dx = bridge.x2 - bridge.x1;
+    const dz = bridge.z2 - bridge.z1;
+    const len = Math.hypot(dx, dz);
+    const mx = (bridge.x1 + bridge.x2) / 2;
+    const mz = (bridge.z1 + bridge.z2) / 2;
+    const angle = Math.atan2(dx, dz);
+    addBox(group, bridge.width, 0.28, len + 0.6, ctx.lam("#585C63"), mx, 0.2, mz, { ry: angle });
+    addBox(group, bridge.width + 0.2, 0.12, len + 0.8, ctx.lam("#74746F"), mx, 0.38, mz, { ry: angle });
+    for (const side of [-1, 1]) {
+      addBox(group, 0.2, 0.7, len, ctx.lam("#3A3E46"), mx + Math.cos(angle) * side * (bridge.width / 2 - 0.1), 0.82, mz - Math.sin(angle) * side * (bridge.width / 2 - 0.1), { ry: angle });
+    }
+  }
+
+  /* -------------------------- Locaties en placeholders -------------------------- */
+  const hitTargets: THREE.Object3D[] = [];
+  const propGroups = new Map<string, THREE.Group>();
+  const waterByLoc = locationsById.get("pond")
+    ? town.water.find((w) => w.id === "pond") ?? town.water[0]
+    : undefined;
+
+  for (const loc of town.locations) {
+    const pad = ctx.lam("#2F343C");
+    addCyl(group, 2.34, 2.5, 0.14, 8, pad, loc.position.x, 0.07, loc.position.z);
+    addCyl(group, 2.48, 2.56, 0.04, 8, ctx.lam("#3D434C"), loc.position.x, 0.02, loc.position.z);
+
+    const builder: LocationBuilder | undefined = EXTRA_BUILDERS[loc.prop_style] ?? BUILDERS[loc.prop_style];
+    const holder = new THREE.Group();
+    holder.name = `prop:${loc.id}`;
+    const prop = builder ? builder(ctx, loc) : new THREE.Group();
+
+    if (loc.prop_style === "reflective_dark_pond_with_reeds" && waterByLoc) {
+      // Vijverbank rond de waterzone; het water zelf staat hierboven al.
+      holder.position.set(waterByLoc.x, 0.12, waterByLoc.z);
+    } else if (loc.prop_style === "old_stone_pond_bridge") {
+      const bridge = town.bridges.find((b) => b.id === "old_bridge") ?? town.bridges[0];
+      if (bridge) {
+        const dx = bridge.x2 - bridge.x1;
+        const dz = bridge.z2 - bridge.z1;
+        holder.position.set((bridge.x1 + bridge.x2) / 2, 0.12, (bridge.z1 + bridge.z2) / 2);
+        holder.rotation.y = Math.atan2(dx, dz);
+      } else {
+        holder.position.set(loc.position.x, 0.12, loc.position.z);
+      }
+    } else {
+      const offsetZ = PROP_OFFSET_Z[loc.prop_style] ?? 0;
+      holder.position.set(loc.position.x, 0.12, loc.position.z + offsetZ);
+    }
+    holder.add(prop);
+    group.add(holder);
+    propGroups.set(loc.id, holder);
+
+    // Onzichtbare, royale hitbox voor klik/tap (ook op mobiel).
+    const hitMat = ctx.basic(0x000000, { transparent: true, opacity: 0, depthWrite: false, colorWrite: false });
+    const hitRadius = 4.2;
+    const isTall = loc.prop_style === "wooden_watchtower";
+    const hitbox = new THREE.Mesh(new THREE.CylinderGeometry(hitRadius, hitRadius, isTall ? 10.5 : 7.2, 8), hitMat);
+    hitbox.position.set(loc.position.x, isTall ? 4.6 : 3.0, loc.position.z);
+    hitbox.userData.locationId = loc.id;
+    hitbox.renderOrder = 999;
+    group.add(hitbox);
+    hitTargets.push(hitbox);
+  }
+
+  /* ------------------------------- Lantaarns ------------------------------- */
+  const lanternSpots: { x: number; z: number; height: number }[] = [
+    { x: -1.9, z: -8.2, height: 2.9 },
+    { x: 2.1, z: -8.2, height: 2.9 },
+    { x: -5.4, z: -8.0, height: 2.8 },
+    { x: 5.4, z: -8.0, height: 2.85 },
+    { x: -3.3, z: 3.8, height: 2.7 },
+    { x: 3.5, z: 3.2, height: 2.8 },
+    { x: -8.4, z: 8.1, height: 2.75 },
+    { x: 8.3, z: 8.8, height: 2.8 },
+  ];
+  const seenLantern = new Set<string>();
+  const addSpot = (x: number, z: number, height = 2.8): void => {
+    const key = `${Math.round(x * 10)}|${Math.round(z * 10)}`;
+    if (seenLantern.has(key)) return;
+    seenLantern.add(key);
+    lanternSpots.push({ x, z, height });
+  };
+  for (const wp of town.waypoints) {
+    if (wp.lantern) addSpot(wp.position.x, wp.position.z, 2.85);
+  }
+  for (const loc of town.locations) {
+    for (const spot of loc.lanterns ?? []) addSpot(spot.x, spot.z, spot.height ?? 2.8);
+  }
+  const MAX_LIT_LANTERNS = 12;
+  lanternSpots.forEach((spot, index) => {
+    if (index > 46) return;
+    addLantern(ctx, group, spot.x, spot.z, spot.height, { light: index < MAX_LIT_LANTERNS });
+  });
+
+  /* -------------------------- Bomen, rotsen en details -------------------------- */
+  const rng = mulberry32(0x0a1de2);
+  const locPoints = town.locations.map((loc) => ({ x: loc.position.x, z: loc.position.z }));
+  const wpPoints = town.waypoints.map((wp) => ({ x: wp.position.x, z: wp.position.z }));
+  const nearEdge = (x: number, z: number): boolean =>
+    edges.some((e) => distanceToSegment(x, z, e.ax, e.az, e.bx, e.bz) < 1.9);
+
+  const trees: { x: number; z: number; s: number }[] = [];
+  const treeOk = (x: number, z: number, minLoc = 4.3): boolean => {
+    if (x < bounds.minX + 1.5 || x > bounds.maxX - 1.5 || z < bounds.minZ + 1.5 || z > bounds.maxZ - 1.5) return false;
+    if (locPoints.some((p) => Math.hypot(p.x - x, p.z - z) < minLoc)) return false;
+    if (wpPoints.some((p) => Math.hypot(p.x - x, p.z - z) < 2.6)) return false;
+    if (pointInWater(town, x, z, 1.1)) return false;
+    if (nearEdge(x, z)) return false;
+    if (trees.some((t) => Math.hypot(t.x - x, t.z - z) < 2.2)) return false;
+    return true;
+  };
+  // Donker bosje: dicht bij de poort extra bomen.
+  for (let attempt = 0; attempt < 120 && trees.length < 12; attempt += 1) {
+    const x = -3.5 + rng() * 7.5;
+    const z = 14.6 + rng() * 5.2;
+    if (!treeOk(x, z, 3.4)) continue;
+    trees.push({ x, z, s: 0.9 + rng() * 0.6 });
+  }
+  for (let attempt = 0; attempt < 1400 && trees.length < 46; attempt += 1) {
+    const x = bounds.minX + 1.8 + rng() * (width - 3.6);
+    const z = bounds.minZ + 1.8 + rng() * (depth - 3.6);
+    if (!treeOk(x, z)) continue;
+    trees.push({ x, z, s: 0.78 + rng() * 0.52 });
+  }
+  const treeDummy = new THREE.Object3D();
+  const trunkMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.2, 0.32, 1.5, 5), ctx.lam("#3A2C25"), trees.length);
+  const foliageMesh = new THREE.InstancedMesh(new THREE.ConeGeometry(1.15, 1.9, 6), ctx.lam("#223331"), trees.length * 3);
+  trees.forEach((tree, i) => {
+    treeDummy.position.set(tree.x, 0.75 * tree.s, tree.z);
+    treeDummy.rotation.set(0, i * 1.3, 0);
+    treeDummy.scale.set(tree.s, tree.s, tree.s);
+    treeDummy.updateMatrix();
+    trunkMesh.setMatrixAt(i, treeDummy.matrix);
+    const layers: [number, number, number][] = [
+      [1.18, 1.9, 1.82],
+      [0.9, 1.62, 2.72],
+      [0.6, 1.32, 3.5],
+    ];
+    layers.forEach(([radius, height, y], layer) => {
+      treeDummy.position.set(tree.x, y * tree.s, tree.z);
+      treeDummy.rotation.set(0, i * 0.7 + layer * 0.5, 0);
+      treeDummy.scale.set(radius * tree.s * 0.95, height * tree.s, radius * tree.s * 0.95);
+      treeDummy.updateMatrix();
+      foliageMesh.setMatrixAt(i * 3 + layer, treeDummy.matrix);
+    });
+  });
+  trunkMesh.instanceMatrix.needsUpdate = true;
+  foliageMesh.instanceMatrix.needsUpdate = true;
+  trunkMesh.computeBoundingSphere();
+  foliageMesh.computeBoundingSphere();
+  group.add(trunkMesh, foliageMesh);
+
+  const rocks: { x: number; z: number; s: number }[] = [];
+  for (let attempt = 0; attempt < 700 && rocks.length < 30; attempt += 1) {
+    const x = bounds.minX + 1.4 + rng() * (width - 2.8);
+    const z = bounds.minZ + 1.4 + rng() * (depth - 2.8);
+    if (locPoints.some((p) => Math.hypot(p.x - x, p.z - z) < 3.6)) continue;
+    if (wpPoints.some((p) => Math.hypot(p.x - x, p.z - z) < 2.2)) continue;
+    if (pointInWater(town, x, z, 0.5)) continue;
+    if (nearEdge(x, z)) continue;
+    rocks.push({ x, z, s: 0.45 + rng() * 0.65 });
+  }
+  const rockMesh = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.55, 0), ctx.lam("#343A44"), rocks.length);
+  rocks.forEach((rock, i) => {
+    treeDummy.position.set(rock.x, rock.s * 0.3, rock.z);
+    treeDummy.rotation.set(i * 0.6, i * 1.4, i * 0.25);
+    treeDummy.scale.set(rock.s * 1.25, rock.s * 0.8, rock.s);
+    treeDummy.updateMatrix();
+    rockMesh.setMatrixAt(i, treeDummy.matrix);
+  });
+  rockMesh.instanceMatrix.needsUpdate = true;
+  rockMesh.computeBoundingSphere();
+  group.add(rockMesh);
+
+  // Gloeiende paddenstoelen bij het bosje en de vijver.
+  const shroomMat = ctx.basic("#7FD6C0");
+  const shroomSpots: [number, number][] = [
+    [-6.5, 16.6], [0.9, 17.3], [2.1, 18.1], [5.4, 15.9], [-2.9, 18.3], [3.2, 19.2],
+  ];
+  for (const [sx, sz] of shroomSpots) {
+    addCyl(group, 0.03, 0.04, 0.16, 5, ctx.lam("#D8CFB8"), sx, 0.1, sz);
+    addCone(group, 0.11, 0.12, 6, shroomMat, sx, 0.23, sz);
+  }
+
+  /* ---------------------------- Sterren, maan, zon ---------------------------- */
+  const starGeometry = new THREE.BufferGeometry();
+  const starCount = 520;
+  const starPositions = new Float32Array(starCount * 3);
+  for (let i = 0; i < starCount; i += 1) {
+    const theta = rng() * Math.PI * 2;
+    const y = 0.1 + rng() * 0.88;
+    const radius = 72 + rng() * 28;
+    const horizontal = Math.sqrt(Math.max(0, 1 - y * y)) * radius;
+    starPositions[i * 3] = Math.cos(theta) * horizontal;
+    starPositions[i * 3 + 1] = y * radius + 3;
+    starPositions[i * 3 + 2] = Math.sin(theta) * horizontal;
+  }
+  starGeometry.setAttribute("position", new THREE.BufferAttribute(starPositions, 3));
+  const starMaterial = new THREE.PointsMaterial({
+    size: 0.78,
+    map: glowTex ?? undefined,
+    color: 0xfff0d2,
+    transparent: true,
+    opacity: 0.85,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    sizeAttenuation: true,
+    fog: false,
+  });
+  const stars = new THREE.Points(starGeometry, starMaterial);
+  stars.frustumCulled = false;
+  group.add(stars);
+
+  const moonMat = new THREE.MeshBasicMaterial({ color: "#EFE4C6", fog: false, transparent: true, opacity: 1 });
+  const moon = new THREE.Mesh(new THREE.SphereGeometry(3.2, 16, 12), moonMat);
+  moon.position.set(-34, 36, -46);
+  group.add(moon);
+  const moonGlowMat = new THREE.SpriteMaterial({
+    map: glowTex ?? undefined,
+    color: "#BFD4FF",
+    transparent: true,
+    opacity: 0.38,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    fog: false,
+  });
+  const moonGlow = new THREE.Sprite(moonGlowMat);
+  moonGlow.scale.set(26, 26, 1);
+  moonGlow.position.copy(moon.position);
+  group.add(moonGlow);
+
+  const sunMat = new THREE.MeshBasicMaterial({ color: "#FFE2AD", fog: false, transparent: true, opacity: 0 });
+  const sun = new THREE.Mesh(new THREE.SphereGeometry(3.4, 16, 12), sunMat);
+  sun.position.set(31, 34, -50);
+  sun.visible = false;
+  group.add(sun);
+  const sunGlowMat = new THREE.SpriteMaterial({
+    map: glowTex ?? undefined,
+    color: "#FFD08A",
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    fog: false,
+  });
+  const sunGlow = new THREE.Sprite(sunGlowMat);
+  sunGlow.scale.set(22, 22, 1);
+  sunGlow.position.copy(sun.position);
+  group.add(sunGlow);
+
+  // Zwevende eilandjes aan de rand van de grote wereld.
+  const floating: { group: THREE.Group; baseY: number; phase: number }[] = [];
+  for (const [fx, fy, fz, fs, phase] of [
+    [-36, 9, -23, 1.45, 0.4],
+    [37, 12, -9, 1.15, 2.1],
+    [28, 7, 30, 1.05, 4.2],
+    [-31, 6, 27, 0.95, 5.4],
+  ] as const) {
+    const island = new THREE.Group();
+    const rock = new THREE.Mesh(new THREE.ConeGeometry(2.2 * fs, 2.4 * fs, 6), ctx.lam("#1B2029"));
+    rock.rotation.x = Math.PI;
+    rock.position.y = -0.5 * fs;
+    island.add(rock);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(2.35 * fs, 2.2 * fs, 0.35 * fs, 6), ctx.lam("#273039"));
+    island.add(cap);
+    const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.34 * fs, 0), ctx.basic("#6EC5D8"));
+    crystal.position.set(0.4 * fs, 0.65 * fs, 0.1);
+    island.add(crystal);
+    island.position.set(fx, fy, fz);
+    group.add(island);
+    floating.push({ group: island, baseY: fy, phase });
+  }
+
+  /* ------------------------------ Vuurvliegjes ------------------------------ */
+  const waterZone = town.water[0] ?? { id: "pond", x: -5.4, z: 15.7, rx: 3.6, rz: 1.9 };
+  const fireflyCount = 52;
+  const fireflyBase = new Float32Array(fireflyCount * 3);
+  const fireflyPhase = new Float32Array(fireflyCount);
+  for (let i = 0; i < fireflyCount; i += 1) {
+    if (i < 28) {
+      const a = rng() * Math.PI * 2;
+      const r = 0.9 + rng() * 1.25;
+      fireflyBase[i * 3] = waterZone.x + Math.cos(a) * waterZone.rx * r;
+      fireflyBase[i * 3 + 2] = waterZone.z + Math.sin(a) * waterZone.rz * r;
+    } else {
+      const a = rng() * Math.PI * 2;
+      const r = 2 + rng() * 8;
+      fireflyBase[i * 3] = centerX + Math.cos(a) * r;
+      fireflyBase[i * 3 + 2] = centerZ + Math.sin(a) * r;
+    }
+    fireflyBase[i * 3 + 1] = 0.7 + rng() * 2.2;
+    fireflyPhase[i] = rng() * Math.PI * 2;
+  }
+  const fireflyGeometry = new THREE.BufferGeometry();
+  fireflyGeometry.setAttribute("position", new THREE.BufferAttribute(fireflyBase.slice(), 3));
+  const fireflyMat = new THREE.PointsMaterial({
+    size: 0.45,
+    map: glowTex ?? undefined,
+    color: 0xffd27a,
+    transparent: true,
+    opacity: 0.8,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    sizeAttenuation: true,
+    fog: false,
+  });
+  const fireflies = new THREE.Points(fireflyGeometry, fireflyMat);
+  fireflies.frustumCulled = false;
+  group.add(fireflies);
+
+  /* ------------------------------- Hover-ring ------------------------------- */
+  const hoverRingMat = new THREE.MeshBasicMaterial({
+    color: palette.lantern_glow,
+    transparent: true,
+    opacity: 0.7,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  const hoverRing = new THREE.Mesh(new THREE.RingGeometry(2.45, 2.78, 36), hoverRingMat);
+  hoverRing.rotation.x = -Math.PI / 2;
+  hoverRing.position.y = 0.17;
+  hoverRing.visible = false;
+  group.add(hoverRing);
+
+  const setHover = (locationId: string | null): void => {
+    if (!locationId) {
+      hoverRing.visible = false;
+      return;
+    }
+    const loc = locationsById.get(locationId);
+    if (!loc) {
+      hoverRing.visible = false;
+      return;
+    }
+    hoverRing.position.set(loc.position.x, 0.17, loc.position.z);
+    hoverRing.visible = true;
+  };
+
+  /** Vervangt de procedurele placeholder van een locatie door een geladen GLB. */
+  const attachModel = (locationId: string, model: THREE.Object3D): boolean => {
+    const loc = locationsById.get(locationId);
+    const holder = propGroups.get(locationId);
+    if (!loc || !holder) return false;
+    const fallback = holder.children[0];
+    if (fallback) fallback.visible = false;
+    model.position.set(loc.position.x, 0.12, loc.position.z);
+    model.name = `glb:${locationId}`;
+    group.add(model);
+    return true;
+  };
+
+  const fireflyPositions = fireflyGeometry.getAttribute("position") as THREE.BufferAttribute;
+
+  const update = (dt: number, elapsed: number, minute: number): void => {
+    const sky = computeSky(palette, minute);
+
+    for (const entry of ctx.glowEntries) {
+      entry.material.opacity = entry.baseOpacity * (1 - entry.nightWeight + entry.nightWeight * sky.lanternFactor);
+    }
+
+    for (const flame of ctx.flames) {
+      const f = 0.8 + 0.2 * Math.sin(elapsed * 10 + flame.phase) + 0.08 * Math.sin(elapsed * 23 + flame.phase * 2.1);
+      flame.flame.scale.set(0.9 + 0.12 * f, 0.7 + 0.55 * f, 0.9 + 0.12 * f);
+      flame.flame.rotation.z = Math.sin(elapsed * 5 + flame.phase) * 0.12;
+      flame.spriteMat.opacity = (0.45 + 0.55 * sky.lanternFactor) * (0.72 + 0.28 * f);
+      flame.sprite.scale.setScalar(flame.baseScale * (0.88 + 0.18 * f));
+    }
+
+    for (const ripple of ctx.ripples) {
+      const t = (((elapsed * ripple.speed + ripple.phase) % 1) + 1) % 1;
+      const scale = 0.55 + t * ripple.maxScale;
+      ripple.mesh.scale.set(scale, scale, 1);
+      (ripple.mesh.material as THREE.MeshBasicMaterial).opacity = (1 - t) * 0.28 * (0.45 + 0.55 * sky.nightFactor);
+    }
+
+    for (let i = 0; i < fireflyCount; i += 1) {
+      const phase = fireflyPhase[i] ?? 0;
+      fireflyPositions.setXYZ(
+        i,
+        (fireflyBase[i * 3] ?? 0) + Math.sin(elapsed * 0.55 + phase) * 0.55,
+        (fireflyBase[i * 3 + 1] ?? 1) + Math.sin(elapsed * 0.9 + phase * 1.7) * 0.3,
+        (fireflyBase[i * 3 + 2] ?? 0) + Math.cos(elapsed * 0.48 + phase * 1.3) * 0.55,
+      );
+    }
+    fireflyPositions.needsUpdate = true;
+    fireflyMat.opacity = 0.12 + 0.72 * sky.nightFactor;
+
+    starMaterial.opacity = sky.starOpacity;
+    stars.rotation.y += dt * 0.0028;
+    moonMat.opacity = THREE.MathUtils.clamp(sky.nightFactor * 1.15, 0, 1);
+    moon.visible = moonMat.opacity > 0.03;
+    moonGlowMat.opacity = 0.38 * sky.nightFactor;
+    moonGlow.visible = moon.visible;
+
+    sunMat.opacity = sky.dayFactor;
+    sun.visible = sky.dayFactor > 0.04;
+    sunGlowMat.opacity = 0.3 * sky.dayFactor;
+    sunGlow.visible = sun.visible;
+
+    for (const item of floating) {
+      item.group.position.y = item.baseY + Math.sin(elapsed * 0.24 + item.phase) * 0.45;
+      item.group.rotation.y += dt * 0.035;
+    }
+
+    if (hoverRing.visible) {
+      const pulse = 1 + 0.035 * Math.sin(elapsed * 3.4);
+      hoverRing.scale.set(pulse, pulse, 1);
+      hoverRingMat.opacity = 0.55 + 0.22 * Math.sin(elapsed * 3.4);
+    }
+  };
+
+  const dispose = (): void => {
+    group.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (mesh.geometry) mesh.geometry.dispose();
+      const materials = Array.isArray(mesh.material) ? mesh.material : mesh.material ? [mesh.material] : [];
+      for (const mat of materials) {
+        const map = (mat as THREE.MeshBasicMaterial).map;
+        if (map) map.dispose();
+        mat.dispose();
+      }
+    });
+    glowTex?.dispose();
+  };
+
+  return { group, hitTargets, propGroups, attachModel, update, setHover, dispose };
+}

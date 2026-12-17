@@ -30,12 +30,12 @@ describe("joystick-helpers", () => {
 
 describe("camera en sneltoetsen", () => {
   it("wisselt camera in vaste volgorde en geeft Nederlandse labels", () => {
+    expect(cycleCameraMode("first")).toBe("follow");
     expect(cycleCameraMode("follow")).toBe("orbit");
-    expect(cycleCameraMode("orbit")).toBe("walk");
-    expect(cycleCameraMode("walk")).toBe("follow");
+    expect(cycleCameraMode("orbit")).toBe("first");
+    expect(cameraModeLabel("first")).toBe("Eerste persoon");
     expect(cameraModeLabel("follow")).toBe("Volg Alder");
     expect(cameraModeLabel("orbit")).toBe("Vrije orbit");
-    expect(cameraModeLabel("walk")).toBe("Wandel mee");
   });
 
   it("mapt toetsen naar wereldacties en negeert modificatietoetsen", () => {
@@ -44,14 +44,16 @@ describe("camera en sneltoetsen", () => {
     expect(resolveWorldShortcut({ key: "m" })).toBe("map");
     expect(resolveWorldShortcut({ key: "e" })).toBe("interact");
     expect(resolveWorldShortcut({ key: "c" })).toBe("cycle-camera");
-    expect(resolveWorldShortcut({ key: "1" })).toBe("camera-follow");
-    expect(resolveWorldShortcut({ key: "2" })).toBe("camera-orbit");
-    expect(resolveWorldShortcut({ key: "3" })).toBe("camera-walk");
+    expect(resolveWorldShortcut({ key: "1" })).toBe("camera-first");
+    expect(resolveWorldShortcut({ key: "2" })).toBe("camera-follow");
+    expect(resolveWorldShortcut({ key: "3" })).toBe("camera-orbit");
     expect(resolveWorldShortcut({ key: "h" })).toBe("toggle-ui");
     expect(resolveWorldShortcut({ key: "Escape" })).toBe("escape");
     expect(resolveWorldShortcut({ key: "f", ctrlKey: true })).toBeNull();
     expect(resolveWorldShortcut({ key: "m", metaKey: true })).toBeNull();
     expect(resolveWorldShortcut({ key: "x" })).toBeNull();
+    expect(cameraModeForShortcut("camera-first")).toBe("first");
+    expect(cameraModeForShortcut("camera-follow")).toBe("follow");
     expect(cameraModeForShortcut("camera-orbit")).toBe("orbit");
     expect(cameraModeForShortcut("fullscreen")).toBeNull();
   });
@@ -70,7 +72,7 @@ describe("dag/nacht", () => {
     expect(dayProgress(0)).toBe(0);
     expect(dayProgress(720)).toBeCloseTo(0.5, 5);
     expect(dayProgress(1440)).toBe(0);
-    expect(dayProgress(-60)).toBeCloseTo((1380 / 1440), 5);
+    expect(dayProgress(-60)).toBeCloseTo(1380 / 1440, 5);
     expect(dayPhase(120).label).toBe("Nacht");
     expect(dayPhase(400).label).toBe("Dageraad");
     expect(dayPhase(700).label).toBe("Dag");
@@ -103,5 +105,18 @@ describe("mini-kaart", () => {
     expect(rightBottom.y).toBeLessThanOrEqual(180);
     expect(rightBottom.x).toBeGreaterThan(leftTop.x);
     expect(rightBottom.y).toBeGreaterThan(leftTop.y);
+  });
+
+  it("begrenst de kaart op de rechthoekige wereldgrenzen", () => {
+    const bounds = { minX: -22, maxX: 22, minZ: -18.5, maxZ: 20.5 };
+    const center = minimapPoint(0, 1, bounds, 200, 200);
+    expect(center.x).toBeCloseTo(100, 0);
+    expect(center.y).toBeCloseTo(100, 0);
+    const min = minimapPoint(-22, -18.5, bounds, 200, 200);
+    expect(min.x).toBeGreaterThanOrEqual(0);
+    expect(min.y).toBeGreaterThanOrEqual(0);
+    const max = minimapPoint(22, 20.5, bounds, 200, 200);
+    expect(max.x).toBeLessThanOrEqual(200);
+    expect(max.y).toBeLessThanOrEqual(200);
   });
 });

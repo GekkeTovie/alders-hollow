@@ -149,11 +149,13 @@ export class SleepConsolidator {
   }
 
   actionLabel(actionType: string): string {
+    const helpAction = Object.values(this.config.help.actions).find((action) => action.action_id === actionType);
+    if (helpAction) return helpAction.label_nl;
     return allActionDefs(this.config.town).find((a) => a.id === actionType)?.label ?? actionType.replace(/_/g, " ");
   }
 
   locationName(locationId: string): string {
-    return this.config.town.locations.find((l) => l.id === locationId)?.name ?? locationId;
+    return this.config.town.locations.find((l) => l.id === locationId)?.name_nl ?? locationId;
   }
 
   private buildPromptInput(day: number, logs: ActionLogRecord[]): SleepPromptInput {
@@ -309,7 +311,7 @@ export class SleepConsolidator {
         const delta = outcome.moodDelta ?? 0;
         let kind: MemoryKind = "episodic";
         if (["draw_in_atelier", "write_mini_code", "patch_synth"].includes(top.action_type)) kind = "creation";
-        else if (["reply_to_offering", "inspect_shrine", "use_payphone", "help_tik"].includes(top.action_type)) kind = "social";
+        else if (["reply_to_offering", "inspect_shrine", "use_payphone", "help_tik"].includes(top.action_type) || top.action_type.startsWith("help_")) kind = "social";
         else if (["observe_edge", "stare_at_pond", "run_floppy", "read_compass"].includes(top.action_type)) kind = "discovery";
         newMemories.push({
           text: `${this.actionLabel(top.action_type)} bij ${this.locationName(top.target_location ?? "roost")} ${delta > 0.005 ? "deed me goed" : delta < -0.005 ? "viel me zwaar" : "bleef me bij"}.`.slice(0, 240),

@@ -7,12 +7,18 @@ import type {
   CharacterCore,
   CharacterSheetLine,
   CompanionState,
+  HelpActionRecord,
+  HelpEffectRecord,
+  HelpKind,
+  HelpStatus,
   InterestRecord,
   InterestStage,
   LlmCallRecord,
   MemoryRecord,
+  NeedKey,
   OfferingRecord,
   PersistedAgentState,
+  VisitorTaskRecord,
   WaitingRoomTaskRecord,
 } from "@alders-hollow/shared";
 import type {
@@ -37,6 +43,9 @@ export class FakeBrainStore implements WorldStore {
   waitingRoom: WaitingRoomTaskRecord[] = [];
   artifacts: ArtifactRecord[] = [];
   llmCalls: LlmCallRecord[] = [];
+  helpActions: HelpActionRecord[] = [];
+  helpEffects: HelpEffectRecord[] = [];
+  visitorTasks: VisitorTaskRecord[] = [];
   kv = new Map<string, string>();
   companion: CompanionState | null = null;
 
@@ -133,6 +142,7 @@ export class FakeBrainStore implements WorldStore {
       last_recalled_at: null,
       archived: 0,
       archived_at: null,
+      meta_json: input.meta_json ?? null,
     };
     this.memories.push(row);
     return { ...row };
@@ -406,6 +416,157 @@ export class FakeBrainStore implements WorldStore {
       counts.set(log.decision_source, (counts.get(log.decision_source) ?? 0) + 1);
     }
     return [...counts.entries()].map(([source, count]) => ({ source, count }));
+  }
+
+  insertHelpAction(input: {
+    id: string;
+    visitor_id: string;
+    kind: HelpKind;
+    status?: HelpStatus;
+    created_tick: number;
+    target_location: string;
+    payload: Record<string, unknown>;
+    idempotency_key: string;
+    created_at?: string;
+  }): HelpActionRecord {
+    const now = input.created_at ?? this.now();
+    const row: HelpActionRecord = {
+      id: input.id,
+      visitor_id: input.visitor_id,
+      kind: input.kind,
+      status: input.status ?? "queued",
+      created_tick: input.created_tick,
+      start_tick: null,
+      end_tick: null,
+      target_location: input.target_location,
+      payload: { ...(input.payload ?? {}) },
+      applied: false,
+      idempotency_key: input.idempotency_key,
+      result_text: null,
+      created_at: now,
+      updated_at: now,
+    };
+    this.helpActions.push(row);
+    return { ...row, payload: { ...row.payload } };
+  }
+
+  getHelpAction(id: string): HelpActionRecord | null {
+    const row = this.helpActions.find((a) => a.id === id);
+    return row ? { ...row, payload: { ...row.payload } } : null;
+  }
+
+  getHelpActionByIdempotencyKey(key: string): HelpActionRecord | null {
+    const row = this.helpActions.find((a) => a.idempotency_key === key);
+    return row ? { ...row, payload: { ...row.payload } } : null;
+  }
+
+  listHelpActions(opts: { statuses?: HelpStatus[]; kind?: HelpKind; limit?: number } = {}): HelpActionRecord[] {
+    let rows = this.helpActions
+      .map((row, index) => ({ row, index }))
+      .filter(({ row }) => (opts.statuses && opts.statuses.length > 0 ? opts.statuses.includes(row.status) : true))
+      .filter(({ row }) => (opts.kind ? row.kind === opts.kind : true))
+      .sort((a, b) => b.row.created_at.localeCompare(a.row.created_at) || b.index - a.index)
+      .map(({ row }) => ({ ...row, payload: { ...row.payload } }));
+    if (opts.limit !== undefined) rows = rows.slice(0, Math.max(0, opts.limit));
+    return rows;
+  }
+
+  countHelpActions(statuses: HelpStatus[]): number {
+    return this.helpActions.filter((a) => statuses.includes(a.status)).length;
+  }
+
+  updateHelpAction(
+    id: string,
+    patch: Partial<
+      Pick<HelpActionRecord, "status" | "start_tick" | "end_tick" | "target_location" | "applied" | "result_text" | "payload">
+    >,
+  ): HelpActionRecord | null {
+    const row = this.helpActions.find((a) => a.id === id);
+    if (!row) return null;
+    Object.assign(row, patch);
+    if (patch.payload !== undefined) row.payload = { ...patch.payload };
+    row.updated_at = this.now();
+    return { ...row, payload: { ...row.payload } };
+  }
+
+  insertHelpEffect(input: {
+    help_action_id: string;
+    effect_type: string;
+    need_key?: NeedKey | null;
+    delta?: number | null;
+    applied_at?: string;
+  }): { inserted: boolean; effect: HelpEffectRecord } {
+    const existing = this.helpEffects.find(
+      (e) => e.help_action_id === input.help_action_id && e.effect_type === input.effect_type,
+    );
+    if (existing) return { inserted: false, effect: { ...existing } };
+    const row: HelpEffectRecord = {
+      id: this.id(),
+      help_action_id: input.help_action_id,
+      effect_type: input.effect_type,
+      need_key: input.need_key ?? null,
+      delta: input.delta ?? null,
+      applied_at: input.applied_at ?? this.now(),
+    };
+    this.helpEffects.push(row);
+    return { inserted: true, effect: { ...row } };
+  }
+
+  listHelpEffects(helpActionId: string): HelpEffectRecord[] {
+    return this.helpEffects.filter((e) => e.help_action_id === helpActionId).map((e) => ({ ...e }));
+  }
+
+  createVisitorTask(input: {
+    visitor_id: string;
+    kind: VisitorTaskRecord["kind"];
+    title: string;
+    status?: VisitorTaskRecord["status"];
+    progress?: number;
+    payload_json?: string | null;
+    created_at?: string;
+  }): VisitorTaskRecord {
+    const now = input.created_at ?? this.now();
+    const row: VisitorTaskRecord = {
+      id: this.id(),
+      visitor_id: input.visitor_id,
+      kind: input.kind,
+      title: input.title,
+      status: input.status ?? "queued",
+      progress: input.progress ?? 0,
+      payload_json: input.payload_json ?? null,
+      created_at: now,
+      updated_at: now,
+      completed_at: null,
+    };
+    this.visitorTasks.push(row);
+    return { ...row };
+  }
+
+  getVisitorTask(id: number): VisitorTaskRecord | null {
+    const row = this.visitorTasks.find((t) => t.id === id);
+    return row ? { ...row } : null;
+  }
+
+  listVisitorTasks(opts: { kind?: VisitorTaskRecord["kind"]; status?: VisitorTaskRecord["status"]; limit?: number } = {}): VisitorTaskRecord[] {
+    let rows = this.visitorTasks
+      .filter((t) => (opts.kind ? t.kind === opts.kind : true))
+      .filter((t) => (opts.status ? t.status === opts.status : true))
+      .slice()
+      .sort((a, b) => b.id - a.id)
+      .map((t) => ({ ...t }));
+    if (opts.limit !== undefined) rows = rows.slice(0, Math.max(0, opts.limit));
+    return rows;
+  }
+
+  updateVisitorTask(
+    id: number,
+    patch: Partial<Pick<VisitorTaskRecord, "status" | "progress" | "title" | "payload_json" | "completed_at">>,
+  ): VisitorTaskRecord | null {
+    const row = this.visitorTasks.find((t) => t.id === id);
+    if (!row) return null;
+    Object.assign(row, patch);
+    row.updated_at = this.now();
+    return { ...row };
   }
 
   getKv(key: string): string | null {

@@ -32,30 +32,57 @@ export function DayNightBar({ minute, className }: { minute: number; className?:
   );
 }
 
-/** Compacte klok voor de mobiele wereld-overlay. */
-export function DayNightClock({ now }: { now: NowResponse }) {
+/**
+ * Wereldklok in de HUD. De wereldklok is de echte lokale tijd (Europe/Amsterdam, 1:1);
+ * `now.world.clock` is leidend en valt terug op het minutennummer.
+ */
+export function DayNightClock({
+  now,
+  connected,
+  transport,
+  className,
+}: {
+  now: NowResponse;
+  connected?: boolean;
+  transport?: string;
+  className?: string;
+}) {
   const minute = now.world.minute;
   const phase = dayPhase(minute);
   const clock = formatClock(now.world.clock || worldClockFromMinute(minute));
-  const phaseLabelText = now.world.sleeping ? "Slaap" : phase.label;
+  const phaseText = now.world.sleeping ? "Slaap" : phase.label;
+  const pace = Math.abs(now.world.time_scale - 1) < 0.011 ? "1:1" : `×${String(now.world.time_scale).replace(".", ",")}`;
   return (
     <div
-      data-testid="world-clock-mobile"
-      className="panel pointer-events-none w-[116px] rounded-xl px-2.5 py-1.5"
+      data-testid="world-clock"
+      className={cn("panel pointer-events-auto w-[156px] rounded-2xl px-3 py-2 lg:w-full lg:px-4 lg:py-3", className)}
       role="group"
-      aria-label={`Wereldklok: dag ${now.world.day}, ${clock}, ${phaseLabelText}`}
+      aria-label={`Wereldklok: dag ${now.world.day}, ${clock}, ${phaseText}`}
     >
-      <div className="flex items-baseline justify-between gap-1.5">
-        <span className="font-display text-lg leading-none tracking-tight text-hollow-parchment">{clock}</span>
-        <span className="font-mono text-[8px] uppercase tracking-[0.1em] text-white/45">dag {now.world.day}</span>
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="font-display text-2xl leading-none tracking-tight text-hollow-parchment lg:text-4xl">{clock}</span>
+        <span className="font-mono text-[9px] uppercase tracking-[0.12em] text-white/45">Dag {now.world.day}</span>
       </div>
-      <div className="mt-1 flex items-center justify-between gap-1.5">
-        <span className="truncate font-mono text-[8px] uppercase tracking-[0.12em] text-hollow-lantern/80">
-          {phaseLabelText}
+      <div className="mt-1.5 flex items-center justify-between gap-2">
+        <span className="truncate font-mono text-[8px] uppercase tracking-[0.12em] text-hollow-lantern/80 lg:text-[9px]">
+          {phaseText}
         </span>
-        <span className="truncate text-[9px] text-white/40">{now.world.weather || "stil"}</span>
+        <span className="inline-flex shrink-0 items-center gap-1.5 font-mono text-[8px] uppercase tracking-[0.1em] text-white/40">
+          {connected !== undefined ? (
+            <span
+              className={cn("inline-block h-1.5 w-1.5 rounded-full", connected ? "bg-hollow-lantern" : "bg-white/30")}
+              aria-hidden="true"
+            />
+          ) : null}
+          {connected === undefined ? "" : connected ? (transport === "websocket" ? "live" : transport === "sse" ? "live" : "poll") : "…"}
+        </span>
       </div>
-      <DayNightBar minute={minute} className="mt-1.5 h-1.5" />
+      <DayNightBar minute={minute} className="mt-1.5 h-1.5 lg:mt-2 lg:h-2" />
+      <div className="mt-1.5 hidden flex-wrap gap-x-2 font-mono text-[9px] uppercase tracking-[0.1em] text-white/35 lg:flex">
+        <span>Tempo {pace} · 24 u</span>
+        <span aria-hidden="true">·</span>
+        <span className="truncate">Weer: {now.world.weather || "stil"}</span>
+      </div>
     </div>
   );
 }

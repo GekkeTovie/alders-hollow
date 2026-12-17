@@ -10,6 +10,7 @@ import type {
   DecisionMeta,
   DecisionWorkerPort,
   EnginePort,
+  HelpReactionRequest,
   LlmClientPort,
   LlmRuntimeStatus,
   LlmTier,
@@ -61,10 +62,19 @@ export function chooseDecisionTier(context: DecisionContext): LlmTier {
   const creativeAvailable = context.available_actions.some((a) => CREATIVE_ACTIONS.has(a.action));
   if (!creativeAvailable) return "small";
   if (context.trigger === "offering" && context.active_requests.some((r) => CREATIVE_REQUEST.test(r.message))) return "creative";
-  if (context.needs.expression >= 0.6) return "creative";
-  const maxNeed = Math.max(...Object.values(context.needs));
-  if (context.needs.expression >= 0.45 && context.needs.expression >= maxNeed) return "creative";
+  // Behoeften betekenen vervulling (0 = tekort, 1 = vol): een laag expressieniveau is een tekort.
+  const expressionDeficit = 1 - context.needs.expression;
+  if (expressionDeficit >= 0.6) return "creative";
+  const maxDeficit = Math.max(...Object.values(context.needs).map((value) => 1 - value));
+  if (expressionDeficit >= 0.45 && expressionDeficit >= maxDeficit) return "creative";
   return "small";
+}
+
+function cleanReactionText(raw: string, maxLength = 160): string {
+  const firstLine = raw.split(/\r?\n/).map((line) => line.trim()).find(Boolean) ?? "";
+  const unquoted = firstLine.replace(/^["'`\u201c\u2018]+|["'`\u201d\u2019]+$/g, "");
+  const clean = unquoted.replace(/\s+/g, " ").trim();
+  return clean.length > maxLength ? `${clean.slice(0, maxLength - 1).trimEnd()}…` : clean;
 }
 
 /**
@@ -90,6 +100,7 @@ export class DecisionWorker implements DecisionWorkerPort {
   private pendingDecision: DecisionJob | null = null;
   private readonly consolidationQueue: number[] = [];
   private readonly consolidatedDays = new Set<number>();
+  private readonly helpReactionQueue: HelpReactionRequest[] = [];
   private timer: ReturnType<typeof setTimeout> | null = null;
   private lastRoutineStartedAt: number | null = null;
 
@@ -138,6 +149,7 @@ export class DecisionWorker implements DecisionWorkerPort {
     }
     this.pendingDecision = null;
     this.consolidationQueue.length = 0;
+    this.helpReactionQueue.length = 0;
   }
 
   getLlmStatus(): LlmRuntimeStatus {
@@ -149,7 +161,15 @@ export class DecisionWorker implements DecisionWorkerPort {
   }
 
   queueLength(): number {
-    return (this.pendingDecision ? 1 : 0) + this.consolidationQueue.length;
+    return (this.pendingDecision ? 1 : 0) + this.consolidationQueue.length + this.helpReactionQueue.length;
+  }
+
+  /** Non-blocking, event-driven: formuleer later één korte reactiezin op een afgeronde hulpactie. */
+  requestHelpReaction(input: HelpReactionRequest): void {
+    if (!input || !input.help_action_id) return;
+    if (this.helpReactionQueue.length >= 8) this.helpReactionQueue.shift();
+    this.helpReactionQueue.push(input);
+    this.pump();
   }
 
   requestDecision(trigger: TriggerReason): void {
@@ -215,6 +235,84 @@ export class DecisionWorker implements DecisionWorkerPort {
     if (this.consolidationQueue.length > 0) {
       const day = this.consolidationQueue.shift() as number;
       this.startConsolidation(day);
+      return;
+    }
+
+    if (this.helpReactionQueue.length > 0) {
+      const reaction = this.helpReactionQueue.shift() as HelpReactionRequest;
+      this.startHelpReaction(reaction);
+    }
+  }
+
+  private startHelpReaction(input: HelpReactionRequest): void {
+    this.processing = true;
+    void this.runHelpReaction(input)
+      .catch(() => {
+        // Een mislukte reactieformulering mag de worker niet vastzetten; de engine toont de terugvaltekst.
+      })
+      .finally(() => {
+        this.processing = false;
+        this.pump();
+      });
+  }
+
+  private async runHelpReaction(input: HelpReactionRequest): Promise<void> {
+    const started = this.nowMs();
+    const worldDay = (this.engine as unknown as { getWorldDay?: () => number }).getWorldDay?.() ?? 1;
+    const messages = [
+      {
+        role: "system" as const,
+        content: [
+          `Je bent ${this.config.character.name}, een ${this.config.character.species.toLowerCase()} in ${this.config.town.town_name}.`,
+          "Je praat kort, droog en bedachtzaam, in het Nederlands.",
+          "Formuleer precies één zin (max 16 woorden) als reactie op wat de bezoeker net voor je deed.",
+          "Antwoord met alleen de zin: geen JSON, geen aanhalingstekens, geen uitleg.",
+        ].join(" "),
+      },
+      {
+        role: "user" as const,
+        content: JSON.stringify({
+          bezoeker: input.actor,
+          hulp: input.kind,
+          effect: input.effect_summary,
+          nota: input.note ? input.note.slice(0, 200) : null,
+          standaard: input.fallback_text,
+        }),
+      },
+    ];
+    try {
+      const result = await this.llm.chat({ tier: "small", messages, maxTokens: 80, temperature: 0.7 });
+      const text = cleanReactionText(result.content);
+      this.store.insertLlmCall({
+        world_day: worldDay,
+        tier: "small",
+        model_name: result.model,
+        prompt_tokens: result.promptTokens,
+        completion_tokens: result.completionTokens,
+        latency_ms: result.latencyMs,
+        ok: text.length > 0,
+        outcome: text.length > 0 ? "help_reaction" : "help_reaction_empty",
+        created_at: new Date(this.nowMs()).toISOString(),
+      });
+      if (text.length > 0) {
+        this.engine.applyHelpReaction?.(input.help_action_id, text);
+      }
+    } catch {
+      try {
+        this.store.insertLlmCall({
+          world_day: worldDay,
+          tier: "small",
+          model_name: this.config.llm.small.model,
+          prompt_tokens: 0,
+          completion_tokens: 0,
+          latency_ms: Math.max(0, Math.round(this.nowMs() - started)),
+          ok: false,
+          outcome: "help_reaction_failed",
+          created_at: new Date(this.nowMs()).toISOString(),
+        });
+      } catch {
+        // logfout negeren; de terugvaltekst staat al
+      }
     }
   }
 

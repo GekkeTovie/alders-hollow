@@ -5,10 +5,8 @@ import { usePathname } from "next/navigation";
 import { cn } from "./Ui";
 
 const NAV = [
-  { href: "/", label: "De Hollow" },
-  { href: "/brain", label: "Brein" },
-  { href: "/memories", label: "Herinneringen" },
-  { href: "/facts", label: "Feiten" },
+  { href: "/", label: "Wereld" },
+  { href: "/admin", label: "Admin" },
   { href: "/developers", label: "Developers" },
 ];
 
@@ -29,6 +27,9 @@ function OwlMark() {
 
 export function SiteHeader() {
   const pathname = usePathname() || "/";
+
+  // De home is een full-viewport game-scherm met eigen UI-overlay.
+  if (pathname === "/") return null;
 
   return (
     <header className="sticky top-0 z-50 border-b border-white/10 bg-[#090d16]/90 backdrop-blur-xl">

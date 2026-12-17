@@ -21,6 +21,8 @@ interface ArtifactGalleryProps {
   kinds?: ArtifactKind[];
   gridClassName?: string;
   showEmpty?: boolean;
+  /** Toon het gekozen werk inline in het paneel in plaats van in een body-portal modal (voor fullscreen). */
+  inline?: boolean;
 }
 
 function DrawingPreview({ artifact }: { artifact: ArtifactRecord }) {
@@ -123,6 +125,7 @@ export function ArtifactGallery({
   kinds,
   gridClassName = "grid gap-4 sm:grid-cols-2",
   showEmpty = true,
+  inline = false,
 }: ArtifactGalleryProps) {
   const [items, setItems] = useState<ArtifactRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -193,8 +196,35 @@ export function ArtifactGallery({
     );
   }
 
+  const inlineViewer =
+    inline && selected ? (
+      <div className="mb-4 rounded-2xl border border-hollow-lantern/25 bg-[#0a1019]/90 p-3 sm:p-4" data-testid="artifact-inline-viewer">
+        <div className="mb-3 flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="eyebrow">{ARTIFACT_KIND_LABELS[selected.kind]} · dag {selected.world_day}</p>
+            <p className="mt-1 break-words font-display text-lg leading-snug text-hollow-parchment">{selected.title}</p>
+          </div>
+          <button
+            type="button"
+            onClick={closeModal}
+            aria-label="Sluit werk"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.03] text-white/65 transition hover:border-hollow-lantern/45 hover:text-hollow-lantern focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/50"
+          >
+            <svg viewBox="0 0 16 16" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+              <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" strokeLinecap="round" />
+            </svg>
+          </button>
+        </div>
+        <ArtifactViewer artifact={selected} />
+        <p className="mt-3 border-t border-white/10 pt-2 font-mono text-[10px] uppercase tracking-[0.14em] text-white/30">
+          Gemaakt op {formatDateTime(selected.created_at)}
+        </p>
+      </div>
+    ) : null;
+
   return (
     <>
+      {inlineViewer}
       <div className={gridClassName}>
         {items.map((artifact) => (
           <button
@@ -221,22 +251,24 @@ export function ArtifactGallery({
         ))}
       </div>
 
-      <Modal
-        open={selected !== null}
-        onClose={closeModal}
-        title={selected?.title ?? "Voortbrengsel"}
-        eyebrow={selected ? `${ARTIFACT_KIND_LABELS[selected.kind]} · dag ${selected.world_day}` : undefined}
-        maxWidth="max-w-3xl"
-      >
-        {selected ? (
-          <div className="space-y-4">
-            <ArtifactViewer artifact={selected} />
-            <p className="border-t border-white/10 pt-3 font-mono text-[10px] uppercase tracking-[0.14em] text-white/30">
-              Gemaakt op {formatDateTime(selected.created_at)} · {ARTIFACT_KIND_LABELS[selected.kind]}
-            </p>
-          </div>
-        ) : null}
-      </Modal>
+      {inline ? null : (
+        <Modal
+          open={selected !== null}
+          onClose={closeModal}
+          title={selected?.title ?? "Voortbrengsel"}
+          eyebrow={selected ? `${ARTIFACT_KIND_LABELS[selected.kind]} · dag ${selected.world_day}` : undefined}
+          maxWidth="max-w-3xl"
+        >
+          {selected ? (
+            <div className="space-y-4">
+              <ArtifactViewer artifact={selected} />
+              <p className="border-t border-white/10 pt-3 font-mono text-[10px] uppercase tracking-[0.14em] text-white/30">
+                Gemaakt op {formatDateTime(selected.created_at)} · {ARTIFACT_KIND_LABELS[selected.kind]}
+              </p>
+            </div>
+          ) : null}
+        </Modal>
+      )}
     </>
   );
 }

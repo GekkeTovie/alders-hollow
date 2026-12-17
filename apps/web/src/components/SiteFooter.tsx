@@ -1,6 +1,12 @@
+"use client";
+
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 
 export function SiteFooter() {
+  const pathname = usePathname() || "/";
+  if (pathname === "/") return null;
+
   return (
     <footer className="mt-auto border-t border-white/10 bg-[#080c14]/80">
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-5 px-4 py-8 sm:px-6 md:flex-row md:items-end md:justify-between lg:px-8">
@@ -12,9 +18,8 @@ export function SiteFooter() {
         </div>
         <div className="flex flex-col gap-2 text-xs text-white/45 md:items-end">
           <div className="flex flex-wrap gap-x-4 gap-y-1">
-            <Link href="/brain" className="transition hover:text-hollow-lantern">Brein</Link>
-            <Link href="/memories" className="transition hover:text-hollow-lantern">Herinneringen</Link>
-            <Link href="/facts" className="transition hover:text-hollow-lantern">Feiten</Link>
+            <Link href="/" className="transition hover:text-hollow-lantern">Wereld</Link>
+            <Link href="/admin" className="transition hover:text-hollow-lantern">Admin</Link>
             <Link href="/developers" className="transition hover:text-hollow-lantern">API</Link>
           </div>
           <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-white/30">GekkeTovie · 24/7 · 1 Hz</p>

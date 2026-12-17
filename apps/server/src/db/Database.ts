@@ -11,13 +11,19 @@ import type {
   CharacterCore,
   CharacterSheetLine,
   CompanionState,
+  HelpActionRecord,
+  HelpEffectRecord,
+  HelpKind,
+  HelpStatus,
   InterestRecord,
   InterestStage,
   LlmCallRecord,
   MemoryRecord,
+  NeedKey,
   OfferingRecord,
   OfferingStatus,
   PersistedAgentState,
+  VisitorTaskRecord,
   WaitingRoomStatus,
   WaitingRoomTaskRecord,
 } from "@alders-hollow/shared";
@@ -74,6 +80,51 @@ function asActionLog(row: Row): ActionLogRecord {
   };
 }
 
+/** Terugval als het migratiebestand niet naast schema.sql staat (bijv. in een gebouwde bundel). */
+const HELP_MIGRATION_SQL_FALLBACK = `
+CREATE TABLE IF NOT EXISTS help_actions (
+  id TEXT PRIMARY KEY,
+  visitor_id TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('food','gift','message','task','company','project')),
+  status TEXT NOT NULL CHECK (status IN ('queued','active','completed','expired','cancelled')),
+  created_tick INTEGER NOT NULL DEFAULT 0,
+  start_tick INTEGER,
+  end_tick INTEGER,
+  target_location TEXT NOT NULL,
+  payload_json TEXT NOT NULL DEFAULT '{}',
+  idempotency_key TEXT NOT NULL UNIQUE,
+  applied INTEGER NOT NULL DEFAULT 0,
+  result_text TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_help_actions_status ON help_actions(status, created_at);
+CREATE TABLE IF NOT EXISTS help_effects (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  help_action_id TEXT NOT NULL REFERENCES help_actions(id) ON DELETE CASCADE,
+  effect_type TEXT NOT NULL,
+  need_key TEXT,
+  delta REAL,
+  applied_at TEXT NOT NULL,
+  UNIQUE(help_action_id, effect_type)
+);
+CREATE TABLE IF NOT EXISTS visitor_tasks (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  visitor_id TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('task','project','message')),
+  title TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'queued' CHECK (status IN ('queued','active','completed','cancelled')),
+  progress REAL NOT NULL DEFAULT 0,
+  payload_json TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  completed_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_visitor_tasks_kind_status ON visitor_tasks(kind, status, id);
+`;
+
+const NEEDS_SEMANTICS_KV_KEY = "needs_semantics_v2";
+
 /**
  * SQLite-opslag (WAL) die WorldStore volledig implementeert.
  * Kan met een AppConfig of met een los db-pad worden gemaakt.
@@ -107,10 +158,50 @@ export class AppDatabase implements WorldStore {
 
     const schemaPath = findSchemaPath(rootDir, explicitSchema);
     this.raw.exec(fs.readFileSync(schemaPath, "utf8"));
+    this.applyMigrations(schemaPath);
 
     if (isConfig) {
       const config = input as AppConfig;
       this.initLockedSheet(config.character.character_sheet_locked);
+    }
+  }
+
+  /* -------------------------------- Migraties -------------------------------- */
+
+  private ensureColumn(table: string, column: string, definition: string): void {
+    const columns = this.raw.prepare(`PRAGMA table_info(${table})`).all() as { name?: string }[];
+    if (columns.some((c) => String(c.name ?? "").toLowerCase() === column.toLowerCase())) return;
+    this.raw.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+  }
+
+  /**
+   * Upgradet bestaande databases veilig: nieuwe kolommen, nieuwe tabellen en een
+   * eenmalige omkering van de vijf oude needs (0=trek werd 0=tekort, 1=vervuld).
+   */
+  private applyMigrations(schemaPath: string): void {
+    const migrationPath = path.join(path.dirname(schemaPath), "migrations", "20261217_help_and_needs.sql");
+    let sql = HELP_MIGRATION_SQL_FALLBACK;
+    if (fs.existsSync(migrationPath)) sql = fs.readFileSync(migrationPath, "utf8");
+    this.raw.exec(sql);
+
+    this.ensureColumn("agent_state", "speech_expires_at", "TEXT");
+    this.ensureColumn("agent_state", "need_food", "REAL NOT NULL DEFAULT 0.70");
+    this.ensureColumn("agent_state", "need_stimulation", "REAL NOT NULL DEFAULT 0.55");
+    this.ensureColumn("memories", "meta_json", "TEXT");
+
+    if (!this.getKv(NEEDS_SEMANTICS_KV_KEY)) {
+      const existing = this.raw.prepare("SELECT id FROM agent_state WHERE id = 1").get() as Row | undefined;
+      if (existing) {
+        this.raw.exec(
+          `UPDATE agent_state SET
+             need_rest = 1 - need_rest,
+             need_curiosity = 1 - need_curiosity,
+             need_social = 1 - need_social,
+             need_expression = 1 - need_expression,
+             need_quiet = 1 - need_quiet`,
+        );
+      }
+      this.setKv(NEEDS_SEMANTICS_KV_KEY, "1");
     }
   }
 
@@ -132,11 +223,14 @@ export class AppDatabase implements WorldStore {
       action_ends_at: (row.action_ends_at as string | null) ?? null,
       thought: String(row.thought ?? ""),
       speech: (row.speech as string | null) ?? null,
+      speech_expires_at: (row.speech_expires_at as string | null) ?? null,
       need_rest: Number(row.need_rest),
       need_curiosity: Number(row.need_curiosity),
       need_social: Number(row.need_social),
       need_expression: Number(row.need_expression),
       need_quiet: Number(row.need_quiet),
+      need_food: Number(row.need_food ?? 0.7),
+      need_stimulation: Number(row.need_stimulation ?? 0.55),
       mood: Number(row.mood),
       energy: Number(row.energy),
       feeling_words: String(row.feeling_words ?? ""),
@@ -150,13 +244,13 @@ export class AppDatabase implements WorldStore {
       .prepare(
         `INSERT INTO agent_state (
           id, world_day, world_minute, is_sleeping, current_location, pos_x, pos_y, pos_z,
-          current_action, action_started_at, action_ends_at, thought, speech,
-          need_rest, need_curiosity, need_social, need_expression, need_quiet,
+          current_action, action_started_at, action_ends_at, thought, speech, speech_expires_at,
+          need_rest, need_curiosity, need_social, need_expression, need_quiet, need_food, need_stimulation,
           mood, energy, feeling_words, weather_mood_modifier, updated_at
         ) VALUES (
           1, @world_day, @world_minute, @is_sleeping, @current_location, @pos_x, @pos_y, @pos_z,
-          @current_action, @action_started_at, @action_ends_at, @thought, @speech,
-          @need_rest, @need_curiosity, @need_social, @need_expression, @need_quiet,
+          @current_action, @action_started_at, @action_ends_at, @thought, @speech, @speech_expires_at,
+          @need_rest, @need_curiosity, @need_social, @need_expression, @need_quiet, @need_food, @need_stimulation,
           @mood, @energy, @feeling_words, @weather_mood_modifier, @updated_at
         )
         ON CONFLICT(id) DO UPDATE SET
@@ -172,18 +266,21 @@ export class AppDatabase implements WorldStore {
           action_ends_at = excluded.action_ends_at,
           thought = excluded.thought,
           speech = excluded.speech,
+          speech_expires_at = excluded.speech_expires_at,
           need_rest = excluded.need_rest,
           need_curiosity = excluded.need_curiosity,
           need_social = excluded.need_social,
           need_expression = excluded.need_expression,
           need_quiet = excluded.need_quiet,
+          need_food = excluded.need_food,
+          need_stimulation = excluded.need_stimulation,
           mood = excluded.mood,
           energy = excluded.energy,
           feeling_words = excluded.feeling_words,
           weather_mood_modifier = excluded.weather_mood_modifier,
           updated_at = excluded.updated_at`,
       )
-      .run(state);
+      .run({ ...state, speech_expires_at: state.speech_expires_at ?? null });
   }
 
   /* ----------------------------- Character sheet ----------------------------- */
@@ -291,6 +388,7 @@ export class AppDatabase implements WorldStore {
       last_recalled_at: (r.last_recalled_at as string | null) ?? null,
       archived: Number(r.archived ?? 0),
       archived_at: (r.archived_at as string | null) ?? null,
+      meta_json: (r.meta_json as string | null) ?? null,
     };
   }
 
@@ -316,8 +414,8 @@ export class AppDatabase implements WorldStore {
   insertMemory(input: MemoryInput): MemoryRecord {
     const info = this.raw
       .prepare(
-        `INSERT INTO memories (text, kind, strength, recalled, created_day, created_at, last_recalled_at, archived, archived_at)
-         VALUES (?, ?, ?, 0, ?, ?, NULL, 0, NULL)`,
+        `INSERT INTO memories (text, kind, strength, recalled, created_day, created_at, last_recalled_at, archived, archived_at, meta_json)
+         VALUES (?, ?, ?, 0, ?, ?, NULL, 0, NULL, ?)`,
       )
       .run(
         input.text.trim(),
@@ -325,6 +423,7 @@ export class AppDatabase implements WorldStore {
         Math.min(1, Math.max(0, input.strength)),
         input.created_day,
         input.created_at ?? nowIso(),
+        input.meta_json ?? null,
       );
     const row = this.raw.prepare("SELECT * FROM memories WHERE id = ?").get(Number(info.lastInsertRowid)) as Row;
     return this.mapMemory(row);
@@ -838,6 +937,300 @@ export class AppDatabase implements WorldStore {
          ON CONFLICT(id) DO UPDATE SET state_json = excluded.state_json, updated_at = excluded.updated_at`,
       )
       .run(JSON.stringify(state), nowIso());
+  }
+
+  /* -------------------------------- Hulpacties -------------------------------- */
+
+  private mapHelpAction(row: Row): HelpActionRecord {
+    let payload: Record<string, unknown> = {};
+    const rawPayload = row.payload_json;
+    if (typeof rawPayload === "string" && rawPayload.trim()) {
+      try {
+        const parsed: unknown = JSON.parse(rawPayload);
+        if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
+          payload = parsed as Record<string, unknown>;
+        }
+      } catch {
+        payload = {};
+      }
+    }
+    return {
+      id: String(row.id),
+      visitor_id: String(row.visitor_id),
+      kind: row.kind as HelpKind,
+      status: row.status as HelpStatus,
+      created_tick: Number(row.created_tick ?? 0),
+      start_tick: row.start_tick === null || row.start_tick === undefined ? null : Number(row.start_tick),
+      end_tick: row.end_tick === null || row.end_tick === undefined ? null : Number(row.end_tick),
+      target_location: String(row.target_location),
+      payload,
+      applied: Number(row.applied ?? 0) === 1,
+      idempotency_key: String(row.idempotency_key),
+      result_text: (row.result_text as string | null) ?? null,
+      created_at: String(row.created_at),
+      updated_at: String(row.updated_at),
+    };
+  }
+
+  insertHelpAction(input: {
+    id: string;
+    visitor_id: string;
+    kind: HelpKind;
+    status?: HelpStatus;
+    created_tick: number;
+    target_location: string;
+    payload: Record<string, unknown>;
+    idempotency_key: string;
+    created_at?: string;
+  }): HelpActionRecord {
+    const now = input.created_at ?? nowIso();
+    this.raw
+      .prepare(
+        `INSERT INTO help_actions (
+          id, visitor_id, kind, status, created_tick, start_tick, end_tick, target_location,
+          payload_json, idempotency_key, applied, result_text, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, NULL, NULL, ?, ?, ?, 0, NULL, ?, ?)`,
+      )
+      .run(
+        input.id,
+        input.visitor_id,
+        input.kind,
+        input.status ?? "queued",
+        Math.max(0, Math.trunc(input.created_tick)),
+        input.target_location,
+        JSON.stringify(input.payload ?? {}),
+        input.idempotency_key,
+        now,
+        now,
+      );
+    const row = this.raw.prepare("SELECT * FROM help_actions WHERE id = ?").get(input.id) as Row;
+    return this.mapHelpAction(row);
+  }
+
+  getHelpAction(id: string): HelpActionRecord | null {
+    const row = this.raw.prepare("SELECT * FROM help_actions WHERE id = ?").get(id) as Row | undefined;
+    return row ? this.mapHelpAction(row) : null;
+  }
+
+  getHelpActionByIdempotencyKey(key: string): HelpActionRecord | null {
+    const row = this.raw.prepare("SELECT * FROM help_actions WHERE idempotency_key = ?").get(key) as Row | undefined;
+    return row ? this.mapHelpAction(row) : null;
+  }
+
+  listHelpActions(opts: { statuses?: HelpStatus[]; kind?: HelpKind; limit?: number } = {}): HelpActionRecord[] {
+    const clauses: string[] = [];
+    const params: unknown[] = [];
+    if (opts.statuses && opts.statuses.length > 0) {
+      clauses.push(`status IN (${opts.statuses.map(() => "?").join(", ")})`);
+      params.push(...opts.statuses);
+    }
+    if (opts.kind) {
+      clauses.push("kind = ?");
+      params.push(opts.kind);
+    }
+    const where = clauses.length > 0 ? `WHERE ${clauses.join(" AND ")}` : "";
+    const limit = opts.limit !== undefined ? Math.max(0, opts.limit) : -1;
+    const rows = this.raw
+      .prepare(`SELECT * FROM help_actions ${where} ORDER BY created_at DESC, rowid DESC LIMIT ?`)
+      .all(...params, limit) as Row[];
+    return rows.map((r) => this.mapHelpAction(r));
+  }
+
+  countHelpActions(statuses: HelpStatus[]): number {
+    if (statuses.length === 0) return 0;
+    const row = this.raw
+      .prepare(`SELECT COUNT(*) AS c FROM help_actions WHERE status IN (${statuses.map(() => "?").join(", ")})`)
+      .get(...statuses) as Row;
+    return Number(row.c);
+  }
+
+  updateHelpAction(
+    id: string,
+    patch: Partial<Pick<HelpActionRecord, "status" | "start_tick" | "end_tick" | "target_location" | "applied" | "result_text" | "payload">>,
+  ): HelpActionRecord | null {
+    const existing = this.getHelpAction(id);
+    if (!existing) return null;
+    const sets: string[] = [];
+    const values: unknown[] = [];
+    if (patch.status !== undefined) {
+      sets.push("status = ?");
+      values.push(patch.status);
+    }
+    if (patch.start_tick !== undefined) {
+      sets.push("start_tick = ?");
+      values.push(patch.start_tick);
+    }
+    if (patch.end_tick !== undefined) {
+      sets.push("end_tick = ?");
+      values.push(patch.end_tick);
+    }
+    if (patch.target_location !== undefined) {
+      sets.push("target_location = ?");
+      values.push(patch.target_location);
+    }
+    if (patch.applied !== undefined) {
+      sets.push("applied = ?");
+      values.push(patch.applied ? 1 : 0);
+    }
+    if (patch.result_text !== undefined) {
+      sets.push("result_text = ?");
+      values.push(patch.result_text);
+    }
+    if (patch.payload !== undefined) {
+      sets.push("payload_json = ?");
+      values.push(JSON.stringify(patch.payload ?? {}));
+    }
+    sets.push("updated_at = ?");
+    values.push(nowIso());
+    this.raw.prepare(`UPDATE help_actions SET ${sets.join(", ")} WHERE id = ?`).run(...values, id);
+    return this.getHelpAction(id);
+  }
+
+  private mapHelpEffect(row: Row): HelpEffectRecord {
+    return {
+      id: Number(row.id),
+      help_action_id: String(row.help_action_id),
+      effect_type: String(row.effect_type),
+      need_key: (row.need_key as NeedKey | null) ?? null,
+      delta: row.delta === null || row.delta === undefined ? null : Number(row.delta),
+      applied_at: String(row.applied_at),
+    };
+  }
+
+  insertHelpEffect(input: {
+    help_action_id: string;
+    effect_type: string;
+    need_key?: NeedKey | null;
+    delta?: number | null;
+    applied_at?: string;
+  }): { inserted: boolean; effect: HelpEffectRecord } {
+    const info = this.raw
+      .prepare(
+        `INSERT OR IGNORE INTO help_effects (help_action_id, effect_type, need_key, delta, applied_at)
+         VALUES (?, ?, ?, ?, ?)`,
+      )
+      .run(
+        input.help_action_id,
+        input.effect_type,
+        input.need_key ?? null,
+        input.delta ?? null,
+        input.applied_at ?? nowIso(),
+      );
+    const row = this.raw
+      .prepare("SELECT * FROM help_effects WHERE help_action_id = ? AND effect_type = ?")
+      .get(input.help_action_id, input.effect_type) as Row;
+    return { inserted: info.changes > 0, effect: this.mapHelpEffect(row) };
+  }
+
+  listHelpEffects(helpActionId: string): HelpEffectRecord[] {
+    const rows = this.raw
+      .prepare("SELECT * FROM help_effects WHERE help_action_id = ? ORDER BY id ASC")
+      .all(helpActionId) as Row[];
+    return rows.map((r) => this.mapHelpEffect(r));
+  }
+
+  /* ------------------------------ Bezoekerstaken ------------------------------ */
+
+  private mapVisitorTask(row: Row): VisitorTaskRecord {
+    return {
+      id: Number(row.id),
+      visitor_id: String(row.visitor_id),
+      kind: row.kind as VisitorTaskRecord["kind"],
+      title: String(row.title),
+      status: row.status as VisitorTaskRecord["status"],
+      progress: Number(row.progress ?? 0),
+      payload_json: (row.payload_json as string | null) ?? null,
+      created_at: String(row.created_at),
+      updated_at: String(row.updated_at),
+      completed_at: (row.completed_at as string | null) ?? null,
+    };
+  }
+
+  createVisitorTask(input: {
+    visitor_id: string;
+    kind: "task" | "project" | "message";
+    title: string;
+    status?: VisitorTaskRecord["status"];
+    progress?: number;
+    payload_json?: string | null;
+    created_at?: string;
+  }): VisitorTaskRecord {
+    const now = input.created_at ?? nowIso();
+    const info = this.raw
+      .prepare(
+        `INSERT INTO visitor_tasks (visitor_id, kind, title, status, progress, payload_json, created_at, updated_at, completed_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
+      )
+      .run(
+        input.visitor_id.trim(),
+        input.kind,
+        input.title.trim(),
+        input.status ?? "queued",
+        Math.min(1, Math.max(0, input.progress ?? 0)),
+        input.payload_json ?? null,
+        now,
+        now,
+      );
+    const row = this.raw.prepare("SELECT * FROM visitor_tasks WHERE id = ?").get(Number(info.lastInsertRowid)) as Row;
+    return this.mapVisitorTask(row);
+  }
+
+  getVisitorTask(id: number): VisitorTaskRecord | null {
+    const row = this.raw.prepare("SELECT * FROM visitor_tasks WHERE id = ?").get(id) as Row | undefined;
+    return row ? this.mapVisitorTask(row) : null;
+  }
+
+  listVisitorTasks(opts: { kind?: "task" | "project" | "message"; status?: VisitorTaskRecord["status"]; limit?: number } = {}): VisitorTaskRecord[] {
+    const clauses: string[] = [];
+    const params: unknown[] = [];
+    if (opts.kind) {
+      clauses.push("kind = ?");
+      params.push(opts.kind);
+    }
+    if (opts.status) {
+      clauses.push("status = ?");
+      params.push(opts.status);
+    }
+    const where = clauses.length > 0 ? `WHERE ${clauses.join(" AND ")}` : "";
+    const limit = opts.limit !== undefined ? Math.max(0, opts.limit) : -1;
+    const rows = this.raw
+      .prepare(`SELECT * FROM visitor_tasks ${where} ORDER BY id DESC LIMIT ?`)
+      .all(...params, limit) as Row[];
+    return rows.map((r) => this.mapVisitorTask(r));
+  }
+
+  updateVisitorTask(
+    id: number,
+    patch: Partial<Pick<VisitorTaskRecord, "status" | "progress" | "title" | "payload_json" | "completed_at">>,
+  ): VisitorTaskRecord | null {
+    const existing = this.getVisitorTask(id);
+    if (!existing) return null;
+    const sets: string[] = [];
+    const values: unknown[] = [];
+    if (patch.status !== undefined) {
+      sets.push("status = ?");
+      values.push(patch.status);
+    }
+    if (patch.progress !== undefined) {
+      sets.push("progress = ?");
+      values.push(Math.min(1, Math.max(0, patch.progress)));
+    }
+    if (patch.title !== undefined) {
+      sets.push("title = ?");
+      values.push(patch.title);
+    }
+    if (patch.payload_json !== undefined) {
+      sets.push("payload_json = ?");
+      values.push(patch.payload_json);
+    }
+    if (patch.completed_at !== undefined) {
+      sets.push("completed_at = ?");
+      values.push(patch.completed_at);
+    }
+    sets.push("updated_at = ?");
+    values.push(nowIso());
+    this.raw.prepare(`UPDATE visitor_tasks SET ${sets.join(", ")} WHERE id = ?`).run(...values, id);
+    return this.getVisitorTask(id);
   }
 
   close(): void {

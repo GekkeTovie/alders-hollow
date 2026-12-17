@@ -36,11 +36,11 @@ describe("AppDatabase", () => {
   it("opent in WAL-modus en zaait de gelockte character sheet idempotent", () => {
     expect(db.raw.pragma("journal_mode", { simple: true })).toBe("wal");
     const lines = db.getSheetLines();
-    expect(lines.length).toBe(13);
-    expect(lines.filter((l) => l.locked === 1).length).toBe(13);
+    expect(lines.length).toBe(15);
+    expect(lines.filter((l) => l.locked === 1).length).toBe(15);
     expect(lines.find((l) => l.section === "core")?.text).toContain("Alder");
     db.initLockedSheet(config.character.character_sheet_locked);
-    expect(db.getSheetLines().length).toBe(13);
+    expect(db.getSheetLines().length).toBe(15);
     const inserted = db.insertSheetLine({ section: "self_added", text: "Ik vertrouw de vijver.", evidence_nights: 6, last_confirmed_day: 4 });
     expect(inserted.locked).toBe(0);
     expect(inserted.active).toBe(1);
@@ -48,7 +48,7 @@ describe("AppDatabase", () => {
     const updated = db.getSheetLines().find((l) => l.id === inserted.id);
     expect(updated?.evidence_nights).toBe(7);
     expect(updated?.active).toBe(0);
-    expect(db.getSheetLines({ activeOnly: true }).length).toBe(13);
+    expect(db.getSheetLines({ activeOnly: true }).length).toBe(15);
   });
 
   it("bewaart en herstelt agent_state, kv en companion_state", () => {
@@ -66,11 +66,14 @@ describe("AppDatabase", () => {
       action_ends_at: "2026-12-16T10:01:30.000Z",
       thought: "De lijn moet dunner.",
       speech: "Inkt is ook een soort geduld.",
+      speech_expires_at: "2026-12-16T10:00:25.000Z",
       need_rest: 0.4,
       need_curiosity: 0.2,
       need_social: 0.3,
       need_expression: 0.1,
       need_quiet: 0.25,
+      need_food: 0.6,
+      need_stimulation: 0.55,
       mood: 0.42,
       energy: 0.2,
       feeling_words: "rustig en oplettend",
@@ -105,9 +108,17 @@ describe("AppDatabase", () => {
   it("beheert herinneringen, archivering en tellingen", () => {
     expect(db.countActiveMemories()).toBe(0);
     const a = db.insertMemory({ text: "Eerste briefje bij het altaar.", kind: "social", strength: 0.4, created_day: 1 });
-    const b = db.insertMemory({ text: "De vijver weerspiegelde de maan.", kind: "discovery", strength: 0.9, created_day: 2 });
+    const b = db.insertMemory({
+      text: "De vijver weerspiegelde de maan.",
+      kind: "discovery",
+      strength: 0.9,
+      created_day: 2,
+      meta_json: JSON.stringify({ type: "help_completed", actor: "Merlijn" }),
+    });
     expect(db.countActiveMemories()).toBe(2);
     expect(db.getMemories()[0]?.id).toBe(b.id);
+    expect(db.getMemories()[0]?.meta_json).toContain("help_completed");
+    expect(db.getMemories().find((m) => m.id === a.id)?.meta_json).toBeNull();
     expect(db.getMemories({ limit: 1 }).length).toBe(1);
     db.updateMemory(a.id, { recalled: 3, last_recalled_at: "2026-12-16T11:00:00.000Z", strength: 0.6 });
     expect(db.getMemories().find((m) => m.id === a.id)?.recalled).toBe(3);
@@ -214,5 +225,133 @@ describe("AppDatabase", () => {
     expect(db.getLatestArtifact("compass")).toBeNull();
     expect(db.listArtifacts({ kind: "drawing" }).length).toBe(1);
     expect(db.listArtifacts({ limit: 1 })[0]?.id).toBe(diary.id);
+  });
+
+  it("beheert help_actions, help_effects (idempotent) en visitor_tasks", () => {
+    const created = db.insertHelpAction({
+      id: "help_1",
+      visitor_id: "merlijn",
+      kind: "food",
+      created_tick: 12,
+      target_location: "kitchen_garden",
+      payload: { note: "Soep graag" },
+      idempotency_key: "key-12345678",
+      created_at: "2026-12-17T11:00:00.000Z",
+    });
+    expect(created).toMatchObject({
+      id: "help_1",
+      visitor_id: "merlijn",
+      kind: "food",
+      status: "queued",
+      created_tick: 12,
+      start_tick: null,
+      end_tick: null,
+      target_location: "kitchen_garden",
+      payload: { note: "Soep graag" },
+      applied: false,
+      idempotency_key: "key-12345678",
+      result_text: null,
+    });
+    expect(db.getHelpAction("help_1")?.payload).toEqual({ note: "Soep graag" });
+    expect(db.getHelpActionByIdempotencyKey("key-12345678")?.id).toBe("help_1");
+    expect(db.getHelpAction("help_onbekend")).toBeNull();
+
+    db.insertHelpAction({
+      id: "help_2",
+      visitor_id: "noor",
+      kind: "message",
+      status: "active",
+      created_tick: 13,
+      target_location: "shrine",
+      payload: { message: "Hallo" },
+      idempotency_key: "key-87654321",
+      created_at: "2026-12-17T11:01:00.000Z",
+    });
+    expect(db.countHelpActions(["queued", "active"])).toBe(2);
+    expect(db.countHelpActions(["completed"])).toBe(0);
+    expect(db.listHelpActions({ kind: "food" }).map((a) => a.id)).toEqual(["help_1"]);
+    expect(db.listHelpActions({ statuses: ["active"] }).map((a) => a.id)).toEqual(["help_2"]);
+    expect(db.listHelpActions({ limit: 1 })[0]?.id).toBe("help_2");
+    const updated = db.updateHelpAction("help_1", {
+      status: "completed",
+      start_tick: 14,
+      end_tick: 30,
+      applied: true,
+      result_text: "Dank je.",
+    });
+    expect(updated).toMatchObject({ status: "completed", start_tick: 14, end_tick: 30, applied: true, result_text: "Dank je." });
+    expect(db.updateHelpAction("help_onbekend", { status: "completed" })).toBeNull();
+
+    const first = db.insertHelpEffect({ help_action_id: "help_1", effect_type: "need_food", need_key: "food", delta: 0.45 });
+    expect(first.inserted).toBe(true);
+    expect(first.effect).toMatchObject({ help_action_id: "help_1", effect_type: "need_food", need_key: "food", delta: 0.45 });
+    const duplicate = db.insertHelpEffect({ help_action_id: "help_1", effect_type: "need_food", need_key: "food", delta: 0.45 });
+    expect(duplicate.inserted).toBe(false);
+    expect(duplicate.effect.id).toBe(first.effect.id);
+    expect(db.listHelpEffects("help_1")).toHaveLength(1);
+
+    const task = db.createVisitorTask({
+      visitor_id: "merlijn",
+      kind: "task",
+      title: "Planten water geven",
+      payload_json: JSON.stringify({ task_id: "water_plants" }),
+    });
+    expect(task).toMatchObject({ visitor_id: "merlijn", kind: "task", status: "queued", progress: 0, completed_at: null });
+    expect(db.getVisitorTask(task.id)?.title).toBe("Planten water geven");
+    db.createVisitorTask({ visitor_id: "merlijn", kind: "project", title: "Atelierproject", progress: 0.25, status: "active" });
+    expect(db.listVisitorTasks({ kind: "project" })).toHaveLength(1);
+    expect(db.listVisitorTasks({ kind: "task", status: "queued" }).map((t) => t.id)).toEqual([task.id]);
+    const done = db.updateVisitorTask(task.id, { status: "completed", progress: 1, completed_at: "2026-12-17T11:10:00.000Z" });
+    expect(done).toMatchObject({ status: "completed", progress: 1 });
+    expect(done?.completed_at).toBe("2026-12-17T11:10:00.000Z");
+    expect(db.updateVisitorTask(9999, { status: "completed" })).toBeNull();
+  });
+
+  it("flipt oude needs eenmalig via needs_semantics_v2", () => {
+    const state = {
+      world_day: 2,
+      world_minute: 700,
+      is_sleeping: 0,
+      current_location: "roost",
+      pos_x: 0,
+      pos_y: 0,
+      pos_z: -12,
+      current_action: null,
+      action_started_at: null,
+      action_ends_at: null,
+      thought: "Oud.",
+      speech: null,
+      need_rest: 0.15,
+      need_curiosity: 0.45,
+      need_social: 0.3,
+      need_expression: 0.35,
+      need_quiet: 0.2,
+      need_food: 0.5,
+      need_stimulation: 0.5,
+      mood: -0.2,
+      energy: 0.3,
+      feeling_words: "moe",
+      weather_mood_modifier: 0,
+      updated_at: "2026-12-16T10:00:00.000Z",
+    };
+    db.saveAgentState(state);
+    // Doe alsof de vlag ontbreekt (bestaande DB van vóór de uitbreiding).
+    db.raw.prepare("DELETE FROM kv WHERE key = ?").run("needs_semantics_v2");
+    db.close();
+    db = new AppDatabase(config);
+    const flipped = db.getAgentState()!;
+    expect(flipped.need_rest).toBeCloseTo(0.85, 8);
+    expect(flipped.need_curiosity).toBeCloseTo(0.55, 8);
+    expect(flipped.need_social).toBeCloseTo(0.7, 8);
+    expect(flipped.need_expression).toBeCloseTo(0.65, 8);
+    expect(flipped.need_quiet).toBeCloseTo(0.8, 8);
+    expect(flipped.need_food).toBeCloseTo(0.5, 8);
+    expect(flipped.need_stimulation).toBeCloseTo(0.5, 8);
+    expect(db.getKv("needs_semantics_v2")).toBe("1");
+
+    // Een tweede start flipt niet opnieuw.
+    db.close();
+    db = new AppDatabase(config);
+    expect(db.getAgentState()!.need_rest).toBeCloseTo(0.85, 8);
   });
 });

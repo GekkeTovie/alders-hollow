@@ -1,121 +1,133 @@
-# Alder's Hollow - volledige bouwspec (uit de vier aangeleverde bestanden)
+# Alder's Hollow — bouwspec en bijbel
 
-Deze spec is de volledige samenvatting van de vier bronbestanden: Research & Technical Blueprint - Alder's Hollow.md, Research & Technical Blueprint - Pino's World Replicatie.md, Alder Character Core Config.txt (character-core.json) en Alder's Hollow Town Layout Config.txt (town-layout.json). De twee JSON-bestanden staan hiernaast en zijn leidend en data-driven.
+Deze bijbel vat samen hoe Alder's Hollow nu in elkaar zit. Hij is bijgewerkt op 17 december 2026 voor de uitbreiding: grotere wereld met zes nieuwe locaties, zeven behoeften, zes hulpacties voor Merlijn, first person met spel-UI en admin-pagina, en de wereldklok gelijk aan Merlijns lokale tijd (Europe/Amsterdam). De data-configs in `apps/server/config/` zijn leidend en data-driven; het volledige technische plan staat in `docs/UITBREIDING-PLAN.md`, de asset-specificatie in `docs/trellis-assets.md` en de bezoekersuitleg in `docs/HELP-EN-WERELD.md`.
 
-## 1. Doel
-Bouw vanaf scratch een eigen, 24/7 draaiende autonome 3D AI-simulatie: **Alder's Hollow**, geinspireerd op Pino's World (pinos.world van @3eyes.iii). Hoofdpersoon is **Alder**, een kleine low-poly alchemie-uil met een te grote puntmuts, een zacht oplichtende koperen monocle en een leren schoudertas. Hij woont in een stil, gestileerd 3D-stadje aan de rand van het internet, samen met zijn opwindbare koperen kevertje **Tik**. Alder wordt niet door vaste scripts of mensen bestuurd: hij leeft autonoom, ontwikkelt routines, verzamelt herinneringen, leert causale verbanden en schrijft zijn eigen dagboek en kompas.
+## 1. Doel en karakter
 
-Kern van de architectuur is strikte scheiding tussen simulatie en cognitie:
-- Wereldsimulatie draait deterministisch op 1 Hz, zonder LLM-calls, en berekent behoeften, gevoelens, tijd, pathfinding, geldige acties en deterministische fallback.
-- Het LLM op de Raspberry Pi wordt alleen event-driven aangeroepen om 1 tot 3 vervolgacties, gedachten en uitspraken te kiezen wanneer er echt iets verandert.
-- Meer dan 55% van de handelingen vereist nul LLM-calls door multi-step move-wachtrijen, deterministische autopilot en fallback.
-- Alder is een nachtuil: actief 18:00-08:00 in-world (active_time_scale 4.7), slaapt overdag 08:00-18:00 in De Roost met versnelde tijd (sleep_time_scale 30) waarin de slaapconsolidatie een keer per cyclus draait.
+Alder's Hollow is een eigen, 24/7 draaiende autonome 3D AI-simulatie, geïnspireerd op Pino's World. Hoofdpersoon is **Alder**, een kleine low-poly alchemie-uil met een te grote puntmuts, een zacht oplichtende koperen monocle (#FFB84C) en een leren schoudertas. Hij woont in een stil low-poly stadje aan de rand van het internet, samen met zijn opwindbare koperen kevertje **Tik**. Alder wordt niet door vaste scripts bestuurd: hij leeft autonoom, kiest zijn eigen acties, tekent, knutselt aan code en klanken, leest bezoekersbriefjes, houdt een dagboek en kompas bij en leert van patronen.
 
-## 2. Configuratiebestanden (leidend)
-Plaats character-core.json en town-layout.json letterlijk in apps/server/config/.
-- character-core.json: id alder, naam Alder, soort Alchemie-Uil, taal nl, nachtritme (active_start_hour 18, active_end_hour 8, active_time_scale 4.7, sleep_time_scale 30), visuals (compact_round_owl, kleuren #4A3B32, #D49B54, #2C2E43, monocle #FFB84C, accessoires oversized_tilted_wizard_hat, glowing_brass_monocle, small_leather_satchel, mood_animations), companion_npc Tik (opwindbare koperen kever, #C88A3B, zwerft over waypoints, flip_chance_per_minute 0.015), initial_needs (rest 0.15, curiosity 0.45, social 0.30, expression 0.35, quiet 0.20), need_decay_per_world_minute (rest_awake 0.0012, rest_sleeping -0.0085, curiosity 0.0011, social 0.0008, expression 0.0009, quiet 0.0006), character_sheet_locked met core/drives/quirks/fears (Nederlandse teksten leidend overnemen), evolution_rules (min_evidence_cycles_to_add_trait 6, cycles_without_evidence_to_prune 30, max_self_added_traits 15, max_long_term_memories 50).
-- town-layout.json: version 1, town_name "Alder's Hollow", palette (night_sky #0E131F, dusk_sky #2B2438, day_sky #7C8FA6, ground #1E242B, path #353B45, lantern_glow #FFB84C, dither_color_levels 6), spawn_location roost, 8 locaties met id/naam/beschrijving/positie/prop_style/actions/need_deltas en global_actions (help_tik requires_companion_flipped, speak_aloud), en waypoint_graph: roost, atelier, terminal, shrine, payphone, sound_corner, pond, lookout. Locaties: roost (0,0,-12), atelier (-10,0,-4), terminal (10,0,-4), shrine (0,0,2, interactive_for_visitors true), payphone (11,0,7), sound_corner (-11,0,6), pond (-5,0,13), lookout (6,0,14). Acties o.a. rest_at_roost 120s, read_compass 45s, draw_in_atelier 90s (creates drawing), run_floppy 60s, write_mini_code 100s (creates code), inspect_shrine 45s, reply_to_offering (requires_pending_offering) 60s, use_payphone 55s, play_piano 75s, patch_synth 80s (creates music_patch), stare_at_pond 70s, observe_edge 65s.
+Kern van de architectuur blijft de strikte scheiding tussen simulatie en cognitie:
+- De wereldsimulatie draait deterministisch op 1 Hz, zonder LLM-calls in de tick, en berekent tijd, behoeften, gevoelens, beweging, geldige acties, hulpacties en de deterministische fallback.
+- Het breinmodel (lokaal op de desktop-GPU: **Inkling-2-Mini SQ-10 via Strata 0.2.33**, bereikbaar via een reverse SSH-tunnel) wordt alleen event-driven aangeroepen voor beslissingen, slaapconsolidatie en het formuleren van korte reacties.
+- Meer dan de helft van de handelingen vereist nul LLM-calls door meerstaps-wachtrijen, hulpacties, deterministische autopilot en fallback.
+- Alder is een nachtuil: hij is actief van **18:00 tot 08:00** en slaapt overdag (08:00–18:00) in De Roost. De tijd loopt 1:1 (24 echte uren per werelddag) en de klok is gelijk aan de echte lokale tijd van Merlijn (Europe/Amsterdam).
 
-## 3. Hybride beslissingsloop (Observe - Synthesize - Decide - Act)
-1. Trigger: bezoeker laat een briefje achter bij de Shrine, een lopende actie eindigt, Tik rolt op zijn rug in de buurt, of een idle-timer verloopt.
-2. Context assemblage (Mind): waar Alder is, wat er in de buurt is, berekende gevoelens (mood, energy), de 5 needs, relevante herinneringen, zijn character sheet en de strikte lijst met NU geldige acties.
-3. LLM-keuze (Decide): het lokale Pi-model kiest 1 tot 3 opeenvolgende acties uit het aanbod, formuleert in eigen woorden waarom (why) en eventuele korte gesproken tekst (geen voorgeschreven dialoogregels).
-4. Werelduitvoering en validatie (Act): de 1Hz-simulatie voert de acties uit of weigert ongeldige acties en koppelt het resultaat terug aan needs en geheugen.
+## 2. Wereld en assets
 
-### Zelf-evoluerend brein
-- Character sheet: gelockte kern uit character-core.json plus self_added regels. Tijdens slaapconsolidatie mogen nieuwe regels worden toegevoegd op basis van harde herhaling (minimaal 6 cycli statistisch waargenomen, max 15 self-added traits). Een self-added regel die 30 cycli niet bevestigd wordt, wordt gepruned.
-- Causaal wereldmodel ("What he has decided"): tijdens slaap analyseren welke activiteiten consequent positief of negatief effect hadden op mood en energy, met bewijskracht-teller (borne_out_count).
-- Overtuigingen (beliefs) met confidence 0.0-1.0 en evidence-teller, plus een kompas-document dat Alder elke slaapcyclus in eigen woorden herschrijft als open vragen over zijn wereld.
-- Begrensd competitief langetermijngeheugen (max 50, uit config): nieuwe herinneringen verdringen de zwakste op basis van strength, recency en recalled-teller. Velden: text, kind, strength, recalled, created_day, last_recalled_at.
-- Interesse-levenscyclus: interest -> hobby -> mastery -> faded, met momentum en last_touched_day.
+De speelbare wereld is drie keer zo groot als de oorspronkelijke: **44 × 39 = 1716 eenheden²** (2W × 1,5D ten opzichte van 22 × 26), met bounds x −22…22 en z −18,5…20,5. Alle acht oorspronkelijke locaties en coördinaten blijven behouden: De Roost (0, −12), Alchemie-Atelier (−10, −4), Oude Terminal (10, −4), Offer-Altaar (0, 2), Telefooncel (11, 7), Klankhoek (−11, 6), De Vijver (−5, 13) en Het Uitkijkpunt (6, 14). Zes nieuwe locaties kwamen erbij:
 
-## 4. Raspberry Pi als lokaal AI-brein (LAN)
-De Pi is vanaf de pc bereikbaar met hostnaam **aipi** (SSH; gebruiker en pad eerst ontdekken; tijdelijk wachtwoord [GEREDIGEERD]). Verken op de Pi welke inference-server draait (Ollama op :11434/v1/chat/completions of llama.cpp server met GBNF JSON-support, modellen, poort, evt. service) en gebruik dat als standaard LAN-endpoint. Nooit geheimen in de repo of frontend; alleen in .env op de server. Zet in de repo een .env.example.
-- Inference node: OpenAI-compatible HTTP API op de Pi. World/simulation server: Node.js/TypeScript met Fastify, SQLite WAL, asynchrone LLM-worker, REST /api/v1/* en WebSocket/SSE. 3D web frontend: Next.js (App Router) + React + Three.js + Tailwind. De frontend praat nooit direct met de Pi.
-- Non-blocking async worker met single-concurrency queue (max 1 actieve LLM-call tegelijk), timeout LLM_TIMEOUT_MS (bijv. 35s) met naadloze deterministische autopilot-fallback (source: "fallback").
-- Multi-step move batching: elke LLM-aanroep levert 1-3 opeenvolgende acties (moves[]), configureerbare MIN_DECISION_INTERVAL_MS (bijv. 25-45s) voor routine-events; bezoekersberichten bij de Shrine krijgen prioriteit.
-- Prompt-budget: routine-prompts onder 1500-2200 tokens, max_tokens 250-350. Statische instructies en gelockte character sheet altijd bovenaan de system prompt, zonder dynamische timestamps, voor KV-cache hergebruik.
-- Tiered routing via .env: LLM_SMALL_* (standaard lokaal Pi-endpoint) voor dagelijkse beslissingen; LLM_BIG_* (standaard ook Pi, ruimere timeout tijdens slaapconsolidatie) om te schakelen naar zwaardere LAN-GPU of cloud-API. Strikte Zod-validatie van JSON, max 1 repair-retry, anders deterministische fallback.
-- Test de echte verbinding met de Pi (health-check / chat completion) en documenteer het gebruikte endpoint/model in README. Houd timeouts realistisch en test met echte latency.
+| id | Naam | Positie (x, z) | prop_style |
+|---|---|---|---|
+| `night_market` | Nachtmarkt | −15,4 / −5,2 | `night_market_stall_with_canopy` |
+| `old_bridge` | Oude brug | −3,5 / 15,8 | `old_stone_pond_bridge` |
+| `kitchen_garden` | Moestuin en voedselhoek | 14,96 / −5,72 | `vegetable_garden_beds_basket` |
+| `archive` | Nachtarchief | −13,64 / 9,88 | `archive_bookshelf_cabinet` |
+| `watchtower` | Houten uitkijktoren | 14,96 / 10,4 | `wooden_watchtower` |
+| `dark_grove` | Donker bosje | 0 / 16,12 | `dark_grove_gate` |
 
-## 5. Stack en monorepo
-TypeScript strict, pnpm workspaces, Node 22+. Backend Fastify + better-sqlite3 (WAL) + zod. Frontend Next.js App Router + React + Three.js (mag @react-three/fiber/drei of pure three in gecontroleerd canvas) + Tailwind. Shared package met types, Zod-schemas, actie- en API-contracten.
-```
-packages/shared/        types.ts, actions.ts, api-schemas.ts
-apps/server/config/     character-core.json, town-layout.json
-apps/server/src/sim/    WorldEngine.ts, NeedsSystem.ts, TimeSystem.ts, Pathfinder.ts, Autopilot.ts, CompanionNpc.ts
-apps/server/src/brain/  LlmClient.ts, DecisionWorker.ts, PromptBuilder.ts, SleepConsolidator.ts, MemoryManager.ts, CharacterSheetManager.ts
-apps/server/src/db/     schema.sql, Database.ts, repositories/
-apps/server/src/api/    v1Routes.ts, wsHub.ts, shrineRoutes.ts
-apps/web/src/scene/     TownScene.tsx, AlderMesh.tsx, TikMesh.tsx, DitherMaterial.ts, CameraController.tsx, WorldProps.tsx
-apps/web/src/app/       /, /brain, /memories, /facts, /developers
-```
-(Exacte bestandsnamen mogen afwijken waar nodig, maar de scheiding en functionaliteit moeten er zijn.)
+Elke locatie heeft `id`, `name_nl`, `description_nl`, `position`, `prop_style`, `actions[]`, `waypoints[]` en `lanterns[]`. Elke actie heeft `duration_sec`, `need_deltas` (positief = vervulling stijgt) en minstens drie Nederlandse `reactions_nl`. Negen waypoint-nodes (`market_junction`, `archive_steps`, `bridge_south`, `bridge_mid`, `bridge_north`, `tower_base`, `tower_top`, `grove_gate`, `grove_inner`) vormen samen met de locaties één ongerichte waypointgraph. De waypointgraph loopt logisch van en naar de oude acht locaties; `Pathfinder` kent zowel locaties als waypoints. De vijver is een waterellips (`x −5.4, z 15.7, rx 3.6, rz 1.9`); de oude stenen brug (`(−5, 13.5) → (−2.4, 17.8)`, breedte 2,4) is de enige oversteek en de enige plek waar edges het water mogen kruisen.
 
-## 6. SQLite WAL-schema (tabellen)
-1. agent_state singleton id=1: world_day, world_minute (0-1440), is_sleeping, current_location, pos_x, pos_y, pos_z, current_action, action_started_at, action_ends_at, thought, speech, need_rest, need_curiosity, need_social, need_expression, need_quiet, mood, energy, feeling_words, weather_mood_modifier, updated_at.
-2. character_sheet_lines: id, section (core/drives/fears/quirks/self_added), text, locked, evidence_nights, last_confirmed_day, created_at, active.
-3. memories: id, text, kind (episodic/social/creation/discovery), strength, recalled, created_day, created_at, last_recalled_at. Max max_long_term_memories actieve rijen; bij overloop de laagste score (strength * recency_decay + log(recalled+1)) verdringen/archiveren.
-4. beliefs: id, text, confidence (0-1), evidence, updated_at.
-5. causal_learnings: id, action_type, location_id, effect_summary, avg_mood_delta, avg_energy_delta, borne_out_count, updated_at.
-6. interests: id, topic UNIQUE, stage (interest/hobby/mastery/faded), momentum, last_touched_day, history_json.
-7. action_log: id, world_day, world_minute, action_type, target_location, payload_json, reason_why, speech, decision_source (small_model/big_model/queued/autopilot/fallback), model_name, prompt_tokens, completion_tokens, latency_ms, created_at.
-8. shrine_offerings: id, visitor_name, message, attachment_url, status (pending/kept/rejected), agent_reply, created_at, reviewed_at.
-9. waiting_room_tasks: id, offering_id, requester_name, task_summary, status (offered/accepted/completed/faded), created_at, updated_at.
-10. artifacts: id, kind (drawing/code/diary/music_patch/compass), title, content, world_day, created_at.
+De look blijft low-poly met Bayer-4×4-dithering op de palette (`night_sky #0E131F`, `dusk_sky #2B2438`, `day_sky #7C8FA6`, `ground #1E242B`, `path #353B45`, `lantern_glow #FFB84C`, 6 kleurniveaus). Tot de TRELLIS-sessie de GLB's en het manifest in `apps/web/public/assets/trellis/` levert, tonen procedurele placeholders alle nieuwe locaties, de brug, water, paden en lantaarns. De app leest het manifest alleen (nooit schrijven in die map) en valt stil terug op placeholders als het ontbreekt of ongeldig is. Zie `docs/trellis-assets.md` voor de volledige assetlijst, prompts, schaal, oriëntatie, tri-budgetten en het manifest-schema.
 
-## 7. Deterministische simulatieregels (1Hz)
-- Tijdverloop: actieve uren 18:00-08:00 in-world met active_time_scale 4.7 (1 echte seconde = 4,7 in-world seconden); slaapuren 08:00-18:00 of is_sleeping=true met sleep_time_scale 30, waarin SleepConsolidator 1x per cyclus draait. Begin bij spawn roost en initial_needs uit config.
-- Needs: elke behoefte loopt op richting 1.0 volgens need_decay_per_world_minute (rest daalt tijdens slaap), elke voltooide actie past de need_deltas uit town-layout toe en logt voor/na mood en energy.
-- energy = clamp(1 - 2 * need_rest, -1, 1)
-- mood = clamp(1 - 2 * weighted_average(needs) + recent_event_bonus + weather_mood_modifier, -1, 1)
-- Companion Tik: zwerft deterministisch over waypoints uit town-layout; kleine kans per minuut (flip_chance_per_minute) om op zijn rug te rollen (state flipped), wat help_tik ontgrendelt zodra Alder in de buurt is. Na hulp weer rechtop.
-- Action registry & validator: alleen acties die op dit moment geldig zijn aan de LLM geven. Locatie-acties automatisch vooraf laten gaan door walk_to via Pathfinder over waypoint_graph. reply_to_offering alleen bij pending offering, help_tik alleen bij flipped Tik, rest_at_roost tijdens slaap.
+## 3. Behoeften, stemming en energie
 
-## 8. Strikte LLM-contracten
-Beslissing (Zod-gevalideerd):
-```json
-{ "feeling_words": "korte beschrijving van je gevoel nu (max 12 woorden)", "thought": "interne gedachte in eerste persoon (max 25 woorden)", "moves": [ { "action": "walk_to", "target": "atelier", "params": {}, "why": "korte reden in eigen woorden", "speech": "optioneel iets om hardop te zeggen of null" } ] }
-```
-System prompt (statische prefix) bevat de gelockte en actieve regels uit character_sheet_lines en de kerninstructie: "Je bent Alder... Kies 1 tot 3 opeenvolgende acties uitsluitend uit available_actions. Verzin geen acties buiten de lijst. Antwoord UITSLUITEND met geldig JSON volgens het schema." (Taal nl, passend bij de Nederlandse character sheet.)
-User prompt compact: time, location & nearby, state (5 needs, mood, energy), recent_moves (laatste 5), top_memories (5), causal_hints (4), active_requests, available_actions.
-Slaapconsolidatie (1x per nacht, mag 30-90s duren): input daglogboek, patronen met >=6 tellingen, huidige beliefs/compass en kandidaat-herinneringen; output strikte JSON met diary_entry, new_memories[] (1-3 met kind en strength), belief_updates[], optioneel sheet_proposal (alleen bij >=6 bevestigingen) en compass_update. Schrijf ook een artifact diary en een compass artifact.
+Er zijn **zeven behoeften** met één uniforme betekenis: **0 = groot tekort, 1 = volledig vervuld**. De vijf oude needs (`rest`, `curiosity`, `social`, `expression`, `quiet`) zijn qua semantiek omgeklapt (config + eenmalige DB-migratie `needs_semantics_v2`); nieuw zijn **`food` (Voeding)** en **`stimulation` (Prikkels)**.
+
+- Regels staan in `apps/server/config/needs.json`: per need `label_nl`, `short_nl`, `hint_nl`, `decay_per_sec`, `recovery_per_sec_sleeping` (voor rust), `sleep_decay_factor` (0,35 voor de overige), `shortage_threshold`, `recovery_cap`, `initial`, `weight`, `shortage_speech_nl`, `priority`.
+- Alder start met rust 0,85, nieuwsgierigheid 0,55, sociaal 0,70, expressie 0,65, stilte 0,80, voeding 0,70 en prikkels 0,55. Elke seconde awake daalt de vervulling volgens `decay_per_sec`; tijdens slaap herstelt rust en dalen de andere needs zachter.
+- `energy = clamp(2 × rest − 1, −1, 1)`; `mood = clamp(2 × gewogen gemiddelde − 1 + recent_event_bonus + weather_mood_modifier, −1, 1)`. In de API blijven mood en energie tussen −1 en 1; de HUD toont ze als percentage.
+- Voltooide acties passen hun `need_deltas` toe. Een actie kan ook een kleine teruggang kosten (bijv. `rest: −0.08` bij tekenen).
+- **Tekorten zijn expliciet.** `missingNeeds()` sorteert behoeften onder hun drempel op grootste tekort. Bij het overschrijden van een drempel zet de engine de tekort-zin als spraakbubbel ("Ik heb honger.", "Ik verveel me.", "Ik mis bezoek.", "Ik ben moe.", enz.) en de prompt noemt de tekorten. De HUD toont percentages en een sectie "Wat Alder mist".
+
+## 4. Hulpacties voor Merlijn
+
+Merlijn (en elke bezoeker) kan Alder op zes echte manieren helpen. De config staat in `apps/server/config/help-actions.json`.
+
+| Soort | Wereldverloop | Effect bij voltooiing | Cooldown |
+|---|---|---|---|
+| `food` | Eten brengen naar de voedselhoek; Alder loopt erheen en eet. | `food +0.45`, `social +0.05` | 90 s |
+| `gift` | Cadeau aanbieden op Alder's huidige plek; hij bekijkt/gebruikt het. | `stimulation +0.40`, `curiosity +0.10` | 90 s |
+| `message` | Briefje bij het Offer-Altaar (maakt een shrine-offering); Alder leest het. | `social +0.20` | 30 s |
+| `task` | Kies `water_plants` (moestuin, 60 s), `check_lantern` (nachtmarkt, 55 s) of `sort_archives` (archief, 75 s); Alder voert het uit. | `stimulation +0.20`, `expression +0.10` | 90 s |
+| `company` | Tijdgebonden bezoek bij Alder op zijn huidige plek. | `social +0.30` | 120 s |
+| `project` | Helpen bij `atelier_project` ("een koperen sterrenkaart", 4 stappen van 0,25). | `expression +0.25`, `social +0.10` | 120 s |
+
+- Een hulpactie doorloopt `queued → active → completed` (of `expired`/`cancelled`). De engine start een wachtende hulp zodra Alder wakker en idle is, vóór een nieuwe LLM-beslissing; hij wandelt via de waypointgraph naar de doelplek en voert de bijbehorende actie uit. Tijdens slaap (08:00–18:00) blijft hulp `queued` en staat klaar voor de avond. De wachtrij is maximaal 5 (queued + active).
+- Effecten worden eenmalig toegepast en vastgelegd in `help_effects` (uniek op `(help_action_id, effect_type)`). Een replay met dezelfde `idempotency_key` levert het bestaande record terug zonder dubbele werking. Taken en projectvoortgang staan in `visitor_tasks`.
+- Bij voltooiing schrijft de engine een `social`-herinnering met een gestructureerd `help_completed`-event in `memories.meta_json` (actor, helpactie, soort, effecten, tick, werelddag/minuut, locatie).
+- Een LLM mag alleen de Nederlandse reactie formuleren (event-driven via de DecisionWorker, met deterministische `reaction_nl`-terugval). Needs, paden en voortgang komen nooit uit een LLM en er is nooit een LLM-call in de 1 Hz-tick.
+- API: `GET /api/v1/help/actions`, `POST /api/v1/help/actions` (`{ kind, payload, idempotency_key, visitor_id? }`), `GET /api/v1/help/actions/:id`. Validatie via Zod en `validateHelpPayload`; 400 bij ongeldige invoer, 409 bij cooldown/volle wachtrij/ongeldige actie (`HELP_COOLDOWN`, `HELP_QUEUE_FULL`, `HELP_UNAVAILABLE`, met `retry_after_seconds`), 429 bij te veel POSTs per IP (30/min, 300/dag).
+
+## 5. Tijd en dag/nacht
+
+- Wereldtijd loopt 1:1: `active_time_scale = 1`, `sleep_time_scale = 1`, `day_length_sec = 86400`, `timezone = "Europe/Amsterdam"` in `character-core.json`. Eén werelddag duurt 24 echte uren.
+- De wereldklok is de echte lokale tijd van Merlijn: bij 11:55 is het in de wereld 11:55. `TimeSystem` rekent UTC naar Europe/Amsterdam (DST-bewust via `Intl.DateTimeFormat`), met `zonedClock`, `localMinuteOfDay`, `localDateKey`, `daysBetweenDateKeys` en `syncToLocal(epochMs)`.
+- De engine synchroniseert bij de start op de echte klok en houdt de klok in productie gelijk aan de wandklok (driftcorrectie en datumovergang; de dagteller loopt door over middernacht). In tests met een expliciete `nowMs` blijft het gedrag deterministisch.
+- Het nachtritme blijft: Alder is actief 18:00–08:00 en slaapt 08:00–18:00 in De Roost. Overdag ziet een bezoeker dus een slapende Alder; hulpacties staan klaar tot 18:00. De hemel, lantaarns, sterren en zon/maan in de 3D-wereld hangen aan de wereldminuut (`computeSky`).
+
+## 6. Brein en LLM
+
+- **Event-driven brein.** Een beslissing wordt gevraagd bij een nieuw briefje (hoogste prioriteit), wanneer Tik omrolt, bij het voltooien van een actie, of na een idle-periode. Eén antwoord bevat 1–3 opeenvolgende acties (`moves[]`).
+- **Model:** Inkling-2-Mini SQ-10 via Strata 0.2.33 op de desktop-GPU (RX 7900 XT), bereikbaar op `127.0.0.1:11435/v1` via reverse SSH-tunnel; `LLM_REASONING_EFFORT=none` zet het denkblok uit. Zie `docs/MODEL-KEUZE.md` voor het VRAM-budget naast TRELLIS.2, het modelwissel/opruimbeleid en de testbewijzen.
+- **Single-concurrency worker.** De `DecisionWorker` is de enige eigenaar van LLM-calls: prioriteiten `offering > companion_flipped > startup > action_complete > idle`, routine-throttle via `MIN_DECISION_INTERVAL_MS`, time-out/circuit breaker, Zod-validatie met repair-retry en deterministische fallback (`source: "fallback"`). Hulp-reacties en slaapconsolidatie lopen via dezelfde wachtrij.
+- **Prompt.** De statische system-prefix bevat de gelockte en actieve regels uit `character_sheet_lines` (KV-cache-vriendelijk, geen dynamische timestamps). De user-prompt bevat tijd, locatie, zeven needs, tekorten, stemming/energie, recente acties, herinneringen, causale hints, open verzoeken, interesses, recente creaties/motieven en alleen de NU geldige acties. Elke move moet een korte situationele `speech` hebben; herhaling van recente uitspraken en motieven wordt gevraagd te vermijden.
+- **Zelflerend brein.** Slaapconsolidatie (1× per slaapcyclus) schrijft een dagboek en kompas, maakt max 3 herinneringen per nacht (max 50 actief; zwakste archiveren), werkt overtuigingen bij, leert causale effecten en beheert interesses (`interest → hobby → mastery → faded`). Self-added karakterregels verschijnen na 6 bevestigde cycli (max 15) en verdwijnen na 30 zonder bevestiging.
+- **Uitval.** Zonder bereikbaar model of bij time-outs blijft de simulatie draaien op de autopilot; `/api/v1/facts` toont fallbacks, circuit breaker en bronverdeling.
+
+## 7. Spraak en tekeningen
+
+- **Spraak per actie of beslissing.** Het breinmodel levert `moves[].speech` (kort, droog, Nederlands, situationeel). Zonder modelzin pakt de engine een passende zin uit `reactions_nl` van de actie (deterministisch gevarieerd). De oude zin blijft nooit staan: een nieuwe actie zonder spraak wist de oude. Spraak heeft een TTL van `speech_ttl_sec: 25` seconden en `speech_expires_at` in `/api/v1/now`; daarna verdwijnt hij uit de bubbel en het log.
+- **Tekort-spraak.** Bij een nieuwe drempeloverschrijding zet de engine de tekort-zin als spraakbubbel; de prompt vraagt tekorten expliciet te benoemen.
+- **Tekeningen.** De motievenpool bevat 22+ werelden-motieven (vijver, brug, nachtmarkt, moestuin, archief, toren, bosje, Tik, kompas, telefooncel, piano, terminal, altaar, sterren, enz.) en de generator heeft twaalf compositiefamilies; maan en uil zijn niet meer standaard in elke tekening aanwezig. Recente motieven worden vermeden via `avoidMotifs`, recente creaties in de prompt en rotatie in de autopilot.
+
+## 8. First person, spel-UI, admin en fullscreen
+
+- **First person is standaard.** `CameraMode = "first" | "follow" | "orbit"`. De camera staat op ooghoogte (1,72), loopt met WASD/pijltjes/joystick (Shift sneller), kijkt rond met slepen, blijft binnen de rechthoekige bounds en kan niet door water lopen behalve over de brug. `1/2/3` en `C` wisselen van stand; `E` opent het nabije object; rechtsklik opent het contextmenu.
+- **Bubbels en log.** Gedachten en uitspraken van Alder staan boven zijn hoofd (ook in first person) en worden vastgelegd in een log in de viewer met tijd (`HH:MM`) en werelddag (`Dag N`).
+- **Spel-UI als overlay.** De home is een full-viewport game-shell (`100dvh`) met de 3D-wereld eronder en de HUD als overlay: klok met lokale tijd, dag, dag/nachtbalk en `Tempo 1:1 · 24 u per dag`; actie met voortgang in procenten; zeven needs, stemming en energie als percentages; "Wat Alder mist"; compacte hulp-sectie met de zes acties, effecten, beschikbaarheid en cooldown; log; mini-kaart; companion; fullscreen- en UI-knoppen. Op 390 px: twee kolommen voor needs, compacte hulpkaarten, geen horizontale scroll.
+- **Panelen in de wereld.** Wat eerder verspreid stond over De Hollow, Brein, Herinneringen en Feiten is te openen tijdens first person: Gedrag, Stats, Interesses, Tekeningen & creaties, Herinneringen, Overtuigingen, Karakterblad en Feiten. Panelen renderen binnen de wereld-stage zodat ze ook in fullscreen zichtbaar blijven. De oude pagina's `/brain`, `/memories` en `/facts` redirecten naar `/`.
+- **Admin/backend-pagina.** Alleen `/admin` toont de volledige details en ruwe data (volledige API-antwoorden, alle herinneringen, feed, feiten, hulpacties en ruwe JSON). `/developers` blijft voor de API-uitleg. De header/footer staan op die pagina's, niet over de game-shell.
+- **Fullscreen.** Fullscreen blijft het einddoel: de wereld vult het scherm standaard en de Fullscreen API (`F`/Scherm-knop) maakt de stage schermvullend met de spel-UI als overlay. De Shrine-modal verlaat eerst fullscreen (portal naar `document.body` valt anders buiten het fullscreen-element); de in-world panelen en hulpacties blijven binnen de stage.
 
 ## 9. API en realtime
-Alle REST-endpoints read-only (behalve shrine POST), CORS, vorm { "v": 1, "at": "<ISO>" }:
-- GET /api/v1/now (cache 15s): doing, thought, speech, feeling (mood, energy, words), needs, world (dag, klok, weer, slapend), position (x,y,z,location).
-- GET /api/v1/feed?limit=20: laatste acties met text, why, source, world_day, world_minute.
-- GET /api/v1/mind: gedachten, waiting_room, beliefs, compass, interests, causal_learnings.
-- GET /api/v1/memories (cache 300s): beliefs[] en long[].
-- GET /api/v1/who: name, core, sheet_locked[], sheet_self_added[].
-- GET /api/v1/facts: model-calls vandaag, tokens vandaag, verdeling decision sources (24u), geleefde dagen.
-- POST /api/v1/shrine/offerings: bezoeker laat bericht/verzoek achter (rate-limited, validatie; inzending wordt pending offering en triggert Alder met prioriteit).
-- WS /ws/world (of SSE /api/v1/stream): push-updates van positie, actie-events, tekstballonnen, dag/nacht-belichting. Retourneer 503 net als Pino als het brein slaapt/herstart waar passend.
 
-## 10. Three.js wereld en visuele stijl
-- Low-poly 3D-stadje Alder's Hollow met alle 8 locaties op de coördinaten uit town-layout, herkenbare props per prop_style (toren met warm raam, atelier met ezel, CRT-booth met groene gloed, stenen shrine met kaarsjes, koperen telefooncel, piano + mini-synth, reflecterende donkere vijver met riet, houten reling aan de rand), paden volgens waypoint_graph, lantaarns, dag/nacht-hemel en palette uit config.
-- Material-level Bayer 4x4 ordered dithering via onBeforeCompile op MeshStandardMaterial/MeshLambertMaterial, met gl_FragCoord.xy voor kleurkwantisatie naar de kleurniveaus uit de palette. Geen zware post-processing pass; moet 60 FPS halen op desktop en mobiel.
-- Procedurele low-poly Alder (compacte ronde uil, puntmuts, koperen monocle met emissive #FFB84C, schoudertas) en Tik (koperen kever), met eenvoudige statische/procedurele animaties: waggel-loop, denken (head_tilt_slow), slapen, slouched_blinking bij hoge rest, ear_tufts_perk bij hoge curiosity, gentle_flutter_hop bij hoge mood, Tik flip en rechtop.
-- Camera: Follow Alder (standaard), Free Orbit / Walk Town. Klikken op Shrine opent een modal om een briefje/verzoek achter te laten. HUD toont huidige actie, gedachteballon, needs-balken en links naar /brain, /memories, /facts, /developers. Alles responsief, ook 390 px.
-- Extra pagina's: /brain (character sheet, beliefs, causal model, interests), /memories (langetermijngeheugen), /facts (live telemetrie en decision-source-verdeling), /developers (API-docs).
+Alle antwoorden hebben de vorm `{ "v": 1, "at": "<ISO>" }`; fouten krijgen `{ error: { code, message, issues? } }`. CORS beperkt tot `WEB_ORIGIN` (+ localhost), bodylimiet 32 kB, herstartmodus `503 BRAIN_RESTARTING` behalve `/health`. Zie `docs/API.md` voor alle velden en voorbeelden.
 
-## 11. Interactie & creatie
-- Shrine: bezoekers laten berichten/verzoeken achter; Alder inspecteert ze, bewaart of wijst af, schrijft antwoorden en zet concrete verzoeken in de Waiting Room ("What people have asked of him").
-- Atelier: tekenmodule (procedurele SVG/Canvas tekeningen op basis van LLM-instructies) opgeslagen in artifacts (drawing), toonbaar in de UI.
-- Oude Terminal: virtuele floppy's draaien en kleine HTML/JS mini-creaties opslaan/tonen als code artifacts.
-- Klankhoek: piano/synth-acties, music_patch artifact (bijv. compacte synth-parameters).
-- Compass/dagboek: artifacts en zichtbaar op /brain.
-- Externe optionele "omgevingspuls" (weer/homelab/markt) mag eenvoudig via weather_mood_modifier, maar geen externe betaalde diensten of geheimen nodig.
+- `GET /api/v1/health`, `GET /api/v1/now` (alias `GET /api/v1/state`), `GET /api/v1/feed?limit=20`, `GET /api/v1/mind`, `GET /api/v1/memories`, `GET /api/v1/who`, `GET /api/v1/facts`, `GET /api/v1/artifacts` / `/:id`, `GET /api/v1/shrine/offerings`.
+- `GET /api/v1/help/actions`, `POST /api/v1/help/actions`, `GET /api/v1/help/actions/:id` (nieuw).
+- Schrijfacties: `POST /api/v1/shrine/offerings` (5/min, 20/dag per IP) en `POST /api/v1/help/actions` (30/min, 300/dag per IP; plus cooldown en wachtrijlimiet). Alle andere routes zijn read-only.
+- `GET /api/v1/now` bevat `doing` (met `progress` en `progress_percent`), `thought`, `speech`, `speech_expires_at`, `feeling`, `needs` (7 sleutels), `need_meta[]`, `missing[]`, `help_actions[]`, `world` (`day`, `minute`, `clock` = Europe/Amsterdam, `phase`, `weather`, `sleeping`, `time_scale`), `position`, `companion` en `active_offering_count`.
+- Realtime via WebSocket `/ws/world` en SSE `/api/v1/stream`: `hello`, `state`, `action_started`, `action_completed`, `decision`, `speech`, `offering`, `sleep`, `artifact`, `companion`, `help`, `pong`; plus hartslagen en limieten (500 clients/streams, frames max 64 kB).
 
-## 12. Fasen (werk in golven, test en bewijs per fase)
-1. Fase 1 - Core simulatie, SQLite, Pi LLM-koppeling (MVP headless): monorepo, configs laden, schema, WorldEngine 1Hz, NeedsSystem, TimeSystem, Pathfinder, Autopilot, LlmClient, DecisionWorker, /api/v1/now + /api/v1/feed. Test: health-check tegen Pi-endpoint en simulatie draait autonoom zonder dat de 1Hz-loop blokkeert of vastloopt.
-2. Fase 2 - Zelf-evoluerend brein en slaap: MemoryManager, CharacterSheetManager (6/30), causal_learnings, beliefs, interests, SleepConsolidator, /api/v1/mind, /memories, /who, /facts. Test: versnelde simulatie van 10 in-world dagen verifieert slaapreflectie, dagboek, causale effecten en geheugen-evictie.
-3. Fase 3 - 3D Three.js wereld: WS/SSE hub, Alder's Hollow met alle locaties en paden, dag/nacht, DitherMaterial (Bayer 4x4), Alder en Tik procedureel met animaties, live HUD. Test in browser (desktop en 390 px), consolefouten 0.
-4. Fase 4 - Interactie: Shrine+offerings+Waiting Room, Atelier tekenmodule, Terminal mini-code, Klankhoek, inspectorpagina's /brain /memories /facts /developers. Test de volledige flow (briefje plaatsen -> Alder reageert -> artifact zichtbaar).
-5. Fase 5 - Productie: zorg dat de hele app 24/7 kan draaien (bij voorkeur op de Raspberry Pi met systemd/Docker Compose, of aantoonbaar lokaal op de pc), met automatische SQLite-backups. Zet de publieke site live via de bestaande VPS/Caddy als dat veilig en mogelijk is; anders lokaal op de pc/Pi houden en in de app een duidelijke start/README geven. Documenteer hoe Merlijn het start, stopt, waar het draait en welke URL het heeft. Geen geheimen in git. Geen AI-vermelding in commits/PR's/releases; push alleen wat werkt.
+## 10. SQLite-schema (WAL)
 
-## 13. Kwaliteitseisen
-- Alles data-driven uit de twee JSON-configs; teksten van Alder in het Nederlands, kort, droog, bedachtzaam, nooit als een assistent.
-- Schrijf echte tests voor de deterministische simulatie, needs, tijd, pathfinding, autopilot, Zod-validatie, geheugen-evictie en de 6/30-regels. pnpm test en build moeten groen zijn.
-- Gebruik de echte Pi-verbinding en meet latency; bij timeout moet fallback werken zonder dat de simulatie stopt.
-- Respecteer de swarmregels: max 5 subagents tegelijk per golf, meerdere golven mogen; ieder zijn eigen taak en bestanden, integreer daarna zelf en test alles.
+- `agent_state` (singleton): wereldtijd, slaapstatus, locatie/positie, lopende actie, gedachte, spraak + `speech_expires_at`, zeven need-kolommen (`need_rest`, `need_curiosity`, `need_social`, `need_expression`, `need_quiet`, `need_food`, `need_stimulation`), `mood`, `energy`, `feeling_words`, `weather_mood_modifier`, `updated_at`.
+- `character_sheet_lines` (core/drives/quirks/fears/self_added, gelockt + bewijscycli), `memories` (incl. `meta_json` voor gestructureerde events zoals `help_completed`; max 50 actief, archief), `beliefs`, `causal_learnings`, `interests`.
+- `action_log` (met bron `small_model`/`big_model`/`queued`/`autopilot`/`fallback`, tokens, latency, payload met needs voor/na en evt. hulpinfo), `shrine_offerings`, `waiting_room_tasks`, `artifacts` (drawing, code, diary, music_patch, compass), `llm_calls`, `kv`, `companion_state`.
+- Nieuw: `help_actions` (unieke `idempotency_key`, status, ticks, payload_json, toegepast, resultaattekst), `help_effects` (uniek `(help_action_id, effect_type)`), `visitor_tasks` (taak/project/message met voortgang).
+- Migratie: `db/migrations/20261217_help_and_needs.sql` (idempotente tabellen) plus kolomtoevoeging via `PRAGMA table_info` en de eenmalige needs-omklap (`kv.needs_semantics_v2`) in `Database.ts`.
+
+## 11. Stack en projectstructuur
+
+TypeScript strict, pnpm workspaces, Node 22+. Backend Fastify + better-sqlite3 (WAL) + zod. Frontend Next.js App Router + React + Three.js + Tailwind. Shared package met types, Zod-schemas, needs/help/world-helpers en API-contracten.
+
+```
+packages/shared/src/      types.ts, api-schemas.ts, needs.ts, help.ts, world.ts, actions.ts, index.ts
+apps/server/config/       character-core.json, town-layout.json, needs.json, help-actions.json
+apps/server/src/sim/      WorldEngine.ts, NeedsSystem.ts, TimeSystem.ts, Pathfinder.ts, Autopilot.ts, ArtifactGenerator.ts, CompanionNpc.ts
+apps/server/src/help/     HelpService.ts
+apps/server/src/brain/    LlmClient.ts, DecisionWorker.ts, PromptBuilder.ts, SleepConsolidator.ts, MemoryManager.ts, CharacterSheetManager.ts, InterestManager.ts, validation.ts
+apps/server/src/db/       schema.sql, Database.ts, migrations/20261217_help_and_needs.sql
+apps/server/src/api/      app.ts (REST + SSE), wsHub.ts (WebSocket)
+apps/web/src/scene/       TownScene.tsx, TownWorld.tsx, WorldProps.tsx, NewProps.tsx, CameraController.tsx, TrellisAssets.ts, worldMath.ts, AlderMesh.tsx, TikMesh.tsx, DitherMaterial.ts
+apps/web/src/lib/         worldControls.ts, percent.ts, hud.ts, api.ts, useWorldSocket.ts, config.ts, format.ts
+apps/web/src/components/  HomeClient.tsx, HelpPanel.tsx, WorldPanels.tsx, WorldContextMenu.tsx, VoiceLog.tsx, DayNightClock.tsx, MiniMap.tsx, TownViewport.tsx, ShrineModal.tsx, ArtifactGallery.tsx, ...
+apps/web/src/app/         / (game-shell), /admin, /developers, /brain|/memories|/facts (redirect naar /)
+apps/web/public/assets/trellis/   (alleen TRELLIS-sessie: GLB's, previews, manifest)
+```
+
+## 12. Kwaliteit en open punten
+
+- **Tests:** `pnpm -r typecheck`, `pnpm test`, `pnpm -r build`, `pnpm simulate:10d`. Server-tests dekken needs, hulpacties/API, waypointgraph, tijd (Amsterdam/DST), engine, spraak-TTL, tekeningvariatie, brein, db en de 10-daagse simulatie; web-tests dekken percentages/HUD, TRELLIS-manifest/placeholder-terugval, camera/first person, scene en wereldbesturing.
+- **Live:** <https://alder.tovie.it.com> op de VPS (user-systemd, Caddy, SQLite in `data/`), model op de desktop-GPU via de tunnel. Zie `README.md` en `docs/DEPLOYMENT.md`.
+- **Open punten:** de TRELLIS-GLB's en het manifest komen uit de aparte TRELLIS-sessie; tot die tijd placeholders. VRAM-co-existentie met TRELLIS.2 blijft krap (zie `docs/MODEL-KEUZE.md`). NIM is optionele terugval, geen standaard. De Pi is offline. Live-metingen en testcijfers van deze ronde staan in het eindrapport en het addendum in `docs/AUDIT.md` (geen verzonnen resultaten in deze bijbel).

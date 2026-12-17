@@ -46,7 +46,7 @@ function context(overrides: Partial<DecisionContext> = {}): DecisionContext {
     weather: "stil",
     location: "roost",
     nearby: ["roost", "atelier", "terminal", "shrine"],
-    needs: { rest: 0.2, curiosity: 0.7, social: 0.25, expression: 0.4, quiet: 0.2 },
+    needs: { rest: 0.6, curiosity: 0.5, social: 0.45, expression: 0.5, quiet: 0.55, food: 0.6, stimulation: 0.55 },
     mood: 0.1,
     energy: 0.6,
     feeling_words: "Wakker en bedachtzaam",
@@ -88,10 +88,49 @@ describe("Autopilot", () => {
     expect(autopilot.chooseDecision(ctx)).toEqual(decision);
   });
 
-  it("kiest bij hoge nieuwsgierigheid onderzoekende acties", () => {
-    const ctx = context({ needs: { rest: 0.1, curiosity: 0.95, social: 0.1, expression: 0.1, quiet: 0.1 } });
+  it("kiest bij een nieuwsgierigheidstekort onderzoekende acties", () => {
+    const ctx = context({
+      needs: { rest: 0.8, curiosity: 0.1, social: 0.8, expression: 0.8, quiet: 0.8, food: 0.8, stimulation: 0.8 },
+    });
     const decision = new Autopilot(config).chooseDecision(ctx)!;
-    expect(["run_floppy", "observe_edge", "read_compass", "draw_in_atelier", "patch_synth"]).toContain(decision.moves[0]!.action);
+    expect(["run_floppy", "observe_edge", "read_compass", "read_archive", "browse_stall", "explore_grove"]).toContain(
+      decision.moves[0]!.action,
+    );
+  });
+
+  it("kiest bij een voedingstekort of prikkeltekort de bijbehorende actie", () => {
+    const hungry = new Autopilot(config).chooseDecision(
+      context({
+        available_actions: [
+          ...baseActions(),
+          { action: "eat_snack", label: "Eet een snack", target: "kitchen_garden", duration_sec: 20, kind: "location" },
+        ],
+        needs: { rest: 0.8, curiosity: 0.8, social: 0.8, expression: 0.8, quiet: 0.8, food: 0.1, stimulation: 0.8 },
+      }),
+    )!;
+    expect(hungry.moves[0]!.action).toBe("eat_snack");
+    expect(hungry.moves[0]!.speech).toBe("Ik heb honger.");
+
+    const bored = new Autopilot(config).chooseDecision(
+      context({
+        available_actions: [
+          ...baseActions(),
+          { action: "browse_stall", label: "Snuffel aan de kraam", target: "night_market", duration_sec: 45, kind: "location" },
+        ],
+        needs: { rest: 0.8, curiosity: 0.6, social: 0.8, expression: 0.8, quiet: 0.8, food: 0.8, stimulation: 0.1 },
+      }),
+    )!;
+    expect(["browse_stall", "play_piano", "patch_synth", "draw_in_atelier"]).toContain(bored.moves[0]!.action);
+    expect(bored.moves[0]!.speech).toBe("Ik verveel me.");
+  });
+
+  it("geeft elke move een korte, niet-lege uitspraak", () => {
+    const decision = new Autopilot(config).chooseDecision(context())!;
+    for (const move of decision.moves) {
+      expect(typeof move.speech).toBe("string");
+      expect(move.speech!.trim().length).toBeGreaterThan(0);
+      expect(move.speech!.split(/\s+/).length).toBeLessThanOrEqual(18);
+    }
   });
 
   it("laat een open briefje voorgaan en vult offering_id in", () => {
@@ -136,12 +175,37 @@ describe("Autopilot", () => {
       { action_type: "observe_edge", target_location: "lookout", why: "x", world_day: 1, world_minute: 1094 },
       { action_type: "read_compass", target_location: "roost", why: "x", world_day: 1, world_minute: 1098 },
     ];
+    const repeated = [
+      ...recent,
+      { action_type: "run_floppy", target_location: "terminal", why: "x", world_day: 1, world_minute: 1080 },
+      { action_type: "read_compass", target_location: "roost", why: "x", world_day: 1, world_minute: 1088 },
+    ];
     const ctx = context({
-      needs: { rest: 0.1, curiosity: 0.95, social: 0.1, expression: 0.1, quiet: 0.1 },
-      recent_moves: recent,
+      needs: { rest: 0.8, curiosity: 0.1, social: 0.8, expression: 0.8, quiet: 0.8, food: 0.8, stimulation: 0.8 },
+      recent_moves: repeated,
     });
     const decision = new Autopilot(config).chooseDecision(ctx)!;
-    expect(recent.map((r) => r.action_type)).not.toContain(decision.moves[0]!.action);
+    expect(repeated.map((r) => r.action_type)).not.toContain(decision.moves[0]!.action);
+  });
+
+  it("kiest verse motieven die nog niet in recente creaties zitten", () => {
+    const recentTitles = [
+      "Schets: de maan boven de vijver",
+      "Schets: de oude stenen brug",
+      "Schets: de nachtmarkt met lantaarns",
+      "Schets: de moestuin na regen",
+      "Schets: de donkere bosjespoort",
+    ];
+    const ctx = context({
+      needs: { rest: 0.8, curiosity: 0.8, social: 0.8, expression: 0.1, quiet: 0.8, food: 0.8, stimulation: 0.8 },
+      available_actions: baseActions().filter((a) => a.action === "draw_in_atelier" || a.action === "read_compass"),
+      recent_creations: recentTitles.map((title) => ({ kind: "drawing" as const, title })),
+    });
+    const decision = new Autopilot(config).chooseDecision(ctx)!;
+    const draw = decision.moves.find((m) => m.action === "draw_in_atelier")!;
+    expect(draw).toBeDefined();
+    expect(typeof draw.params.motif).toBe("string");
+    expect(recentTitles.some((t) => t.toLowerCase().includes(String(draw.params.motif).toLowerCase()))).toBe(false);
   });
 });
 

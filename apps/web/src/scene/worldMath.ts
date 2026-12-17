@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import type { TownLocation } from "@alders-hollow/shared";
+import type { TownBounds, TownLayout, TownLocation } from "@alders-hollow/shared";
+import { clampToWorldBounds, isWalkable } from "@alders-hollow/shared";
 
 export type WorldPhaseKey = "day" | "dusk" | "night";
 
@@ -128,7 +129,22 @@ export function clampIslandPosition(
   return { x: dx * scale, z: centerZ + dz * scale };
 }
 
+/** Houd een loper binnen de rechthoekige wereldgrenzen (nieuwe 3x-wereld). */
+export function clampWorldPosition(
+  x: number,
+  z: number,
+  bounds: TownBounds,
+  margin = 0.9,
+): { x: number; z: number } {
+  return clampToWorldBounds(bounds, x, z, margin);
+}
+
+/** Mag de bezoeker hier lopen? Binnen de grenzen en niet in het water, behalve op de brug. */
+export function isPointWalkable(town: Pick<TownLayout, "bounds" | "water" | "bridges">, x: number, z: number): boolean {
+  return isWalkable(town, x, z);
+}
+
 /** Zoomgrenzen per cameramodus. */
-export function cameraRadiusLimits(mode: "follow" | "orbit" | "walk"): { min: number; max: number } {
-  return mode === "orbit" ? { min: 8, max: 34 } : { min: 7, max: 24 };
+export function cameraRadiusLimits(mode: "first" | "follow" | "orbit"): { min: number; max: number } {
+  return mode === "orbit" ? { min: 10, max: 52 } : { min: 7, max: 28 };
 }

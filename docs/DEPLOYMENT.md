@@ -331,7 +331,29 @@ powershell -ExecutionPolicy Bypass -File .\scripts\start-local.ps1
 | Restore geweigerd | Server draait nog of `--yes` ontbreekt. Stop eerst de server; de huidige DB wordt apart bewaard. |
 | CORS-fout in de browser | Zet `WEB_ORIGIN` gelijk aan je publieke origin (komma-gescheiden voor meerdere) in `/etc/alders-hollow/alders-hollow.env` (systemd) of `.env` (lokaal) en herstart de server. |
 
-## 8. Beveiligingschecklist vóór publieke livegang
+## 8. Uitbreiding 2026-12-17: deploy en nacontrole
+
+De uitbreiding (grotere wereld, zeven needs, hulpacties, first person/spel-UI, admin-pagina, klok = Europe/Amsterdam) gebruikt **geen nieuwe env-variabelen of services**. De bestaande VPS-services (`alders-hollow-server`, `alders-hollow-web`) volstaan; het model en de tunnel blijven zoals in sectie 4 (Desktop-GPU) en `docs/MODEL-KEUZE.md`.
+
+- **Database-migratie:** bij de eerste start voegt de server automatisch de nieuwe kolommen (`need_food`, `need_stimulation`, `speech_expires_at`, `memories.meta_json`) en tabellen (`help_actions`, `help_effects`, `visitor_tasks`) toe via `apps/server/src/db/migrations/20261217_help_and_needs.sql` en `Database.ts`. De vijf oude need-waarden worden eenmalig omgeklapt (`1 − waarde`) onder de vlag `kv.needs_semantics_v2`; de migratie is idempotent. Maak vóór de deploy een backup (`node scripts/backup-sqlite.mjs` of de bestaande backuptimer).
+- **Klok:** de wereldklok synchroniseert bij start en daarna automatisch op `Europe/Amsterdam` (1:1, `day_length_sec: 86400`). Overdag (08:00–18:00 lokale tijd) slaapt Alder en blijven hulpacties in de wachtrij staan tot 18:00; dat is verwacht gedrag. Controleer na deploy: `GET /api/v1/now` → `world.clock` gelijk aan de Amsterdamse tijd en `world.sleeping` passend bij het tijdstip.
+- **Nieuwe routes:** `/admin` toont de volledige ruwe data; `/brain`, `/memories` en `/facts` redirecten naar `/`; de home is de full-viewport game-shell. De webapp moet dus opnieuw gebouwd en gedeployed worden (`pnpm -r build`), net als de server.
+- **TRELLIS-assets:** `apps/web/public/assets/trellis/` is exclusief eigendom van de TRELLIS-sessie. De app leest daar alleen `manifest.json` en GLB's en valt stil terug op placeholders als ze ontbreken; neem de map niet ongevraagd leeg of overschrijf hem niet bij een deploy.
+- **Nacontrole na herstart:**
+  ```bash
+  BASE=https://alder.tovie.it.com
+  curl -fsS "$BASE/api/v1/health"
+  curl -fsS "$BASE/api/v1/now"        # world.clock = Europe/Amsterdam; 7 needs; need_meta; missing
+  curl -fsS "$BASE/api/v1/help/actions"
+  curl -fsS "$BASE/api/v1/state"       # alias van /now
+  # hulpactie plaatsen (idempotent testen met dezelfde idempotency_key):
+  curl -fsS -X POST "$BASE/api/v1/help/actions" -H 'Content-Type: application/json' \
+    -d '{"kind":"food","payload":{"note":"brood"},"idempotency_key":"deploy-check-20261217","visitor_id":"Merlijn"}'
+  ```
+  Controleer ook `/admin` en de home op desktop en 390 px (geen horizontale scroll; needs in twee kolommen; hulp-sectie bruikbaar; geen consolefouten).
+- **Bij problemen:** bekijk `logs/server.log` en `logs/web.log`; een vastgelopen migratie of verkeerde klok is te herstellen door de server te herstarten (de migratie/klok-sync is idempotent). Voor een volledige rollback: zet de vorige code terug en herstel de backup van vóór de deploy.
+
+## 9. Beveiligingschecklist vóór publieke livegang
 
 - [ ] `.env` staat in `.gitignore` en is nooit gecommit (`git log --all -- .env`).
 - [ ] Geen wachtwoorden, API-sleutels of privé-URL's in README, docs, frontend of `NEXT_PUBLIC_*`.

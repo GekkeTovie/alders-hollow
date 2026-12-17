@@ -7,14 +7,19 @@ import Fastify, {
 } from "fastify";
 import cors from "@fastify/cors";
 import {
+  HelpActionInputSchema,
+  HELP_KINDS,
   OfferingInputSchema,
   type ActionLogRecord,
   type ArtifactKind,
   type ArtifactsResponse,
+  type CreateHelpActionResponse,
   type CreateOfferingResponse,
   type FactsResponse,
   type FeedItem,
   type FeedResponse,
+  type HelpActionStatusResponse,
+  type HelpActionsResponse,
   type MemoriesResponse,
   type MindResponse,
   type NowResponse,
@@ -24,6 +29,7 @@ import {
 } from "@alders-hollow/shared";
 import { endpointHost, type AppConfig } from "../config";
 import type { DecisionWorkerPort, LlmRuntimeStatus, WorldEnginePort, WorldStore } from "../contracts";
+import { HelpService } from "../help/HelpService";
 import type { RealtimeHub } from "./wsHub";
 
 export interface WorkerWithStatus extends DecisionWorkerPort {
@@ -169,6 +175,17 @@ export async function buildServer(deps: BuildServerDeps): Promise<FastifyInstanc
   const nowIso = deps.now ?? (() => new Date().toISOString());
   const rateCfg: RateLimitConfig = { ...DEFAULT_RATE_LIMIT, ...(deps.rateLimit ?? {}) };
   const limiter = new SlidingWindowLimiter(rateCfg);
+  const helpLimiter = new SlidingWindowLimiter({
+    windowMs: 60_000,
+    maxPerWindow: 30,
+    dayMs: 86_400_000,
+    maxPerDay: 300,
+  });
+  const helpService = new HelpService(config, store, () => {
+    const iso = nowIso();
+    const ms = Date.parse(iso);
+    return Number.isFinite(ms) ? ms : Date.now();
+  });
   const maxSseClients = deps.maxSseClients ?? DEFAULT_MAX_SSE_CLIENTS;
   let sseClients = 0;
 
@@ -194,10 +211,14 @@ export async function buildServer(deps: BuildServerDeps): Promise<FastifyInstanc
   const actionLabels = new Map<string, string>();
   const locationNames = new Map<string, string>();
   for (const loc of config.town.locations) {
-    locationNames.set(loc.id, loc.name);
+    locationNames.set(loc.id, loc.name_nl);
     for (const action of loc.actions) actionLabels.set(action.id, action.label);
   }
   for (const action of config.town.global_actions) actionLabels.set(action.id, action.label);
+  for (const kind of HELP_KINDS) {
+    const cfg = config.help.actions[kind];
+    if (cfg) actionLabels.set(cfg.action_id, cfg.action_label_nl);
+  }
   actionLabels.set("walk_to", "Reizen");
 
   const envelope = <T extends Record<string, unknown>>(payload: T): { v: 1; at: string } & T => ({
@@ -299,11 +320,20 @@ export async function buildServer(deps: BuildServerDeps): Promise<FastifyInstanc
 
   /* ---------------------------------- Now ---------------------------------- */
 
-  app.get("/api/v1/now", async (_request, reply) => {
+  const buildNowResponse = (): NowResponse => {
     const now = engine.getNow(nowIso());
-    const response: NowResponse = { ...now, v: 1, at: nowIso() };
+    return { ...now, v: 1, at: nowIso() };
+  };
+
+  app.get("/api/v1/now", async (_request, reply) => {
+    const response = buildNowResponse();
     reply.header("Cache-Control", "public, max-age=15");
     return response;
+  });
+
+  app.get("/api/v1/state", async (_request, reply) => {
+    reply.header("Cache-Control", "no-store");
+    return buildNowResponse();
   });
 
   /* ---------------------------------- Feed --------------------------------- */
@@ -548,6 +578,86 @@ export async function buildServer(deps: BuildServerDeps): Promise<FastifyInstanc
     reply.header("Cache-Control", "no-store");
     const response: CreateOfferingResponse = { v: 1, at, offering, queued: true };
     return reply.code(201).send(response);
+  });
+
+  /* ---------------------------------- Help ---------------------------------- */
+
+  app.get("/api/v1/help/actions", async (_request, reply) => {
+    const now = buildNowResponse();
+    const data = helpService.listAvailable({ sleeping: now.world.sleeping, missing: now.missing });
+    const response: HelpActionsResponse = envelope(data);
+    reply.header("Cache-Control", "no-store");
+    return response;
+  });
+
+  app.post("/api/v1/help/actions", async (request, reply) => {
+    const now = nowIso();
+    const nowMs = Number.isFinite(Date.parse(now)) ? Date.parse(now) : Date.now();
+    const ipKey = request.ip || request.socket.remoteAddress || "onbekend";
+    const limit = helpLimiter.check(ipKey, nowMs);
+    if (!limit.allowed) {
+      reply.header("Retry-After", String(limit.retryAfterSec));
+      return fail(reply, 429, "RATE_LIMITED", "Te veel hulpacties in korte tijd. Wacht even en probeer het opnieuw.", {
+        retry_after_seconds: limit.retryAfterSec,
+      });
+    }
+
+    const parsed = HelpActionInputSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return fail(reply, 400, "VALIDATION_ERROR", "De hulpactie is niet geldig.", {
+        issues: parsed.error.issues.map((issue) => ({
+          path: issue.path.join("."),
+          message: issue.message,
+        })),
+      });
+    }
+
+    const state = engine.getNow(now);
+    const result = helpService.createAction(parsed.data, {
+      alderLocation: state.position.location,
+      sleeping: state.world.sleeping,
+      tick: engine.getTicks(),
+    });
+    if (!result.ok) {
+      if (result.status === 409 && result.retryAfterSeconds) {
+        reply.header("Retry-After", String(result.retryAfterSeconds));
+      }
+      return fail(
+        reply,
+        result.status,
+        result.code,
+        result.message,
+        result.retryAfterSeconds ? { retry_after_seconds: result.retryAfterSeconds } : undefined,
+      );
+    }
+
+    const at = nowIso();
+    hub.broadcast({ type: "help", at, data: { help_action: result.action, created: result.created } });
+    reply.header("Cache-Control", "no-store");
+    const response: CreateHelpActionResponse = {
+      v: 1,
+      at,
+      help_action: result.action,
+      created: result.created,
+    };
+    return reply.code(result.created ? 201 : 200).send(response);
+  });
+
+  app.get("/api/v1/help/actions/:id", async (request, reply) => {
+    const params = request.params as { id?: string };
+    const id = typeof params.id === "string" ? params.id.trim() : "";
+    if (!id || id.length > 100) {
+      return fail(reply, 400, "VALIDATION_ERROR", "Ongeldige hulpactie-id.");
+    }
+    const data = helpService.getStatus(id);
+    if (!data) return fail(reply, 404, "NOT_FOUND", "Hulpactie niet gevonden.");
+    const response: HelpActionStatusResponse = envelope({
+      help_action: data.help_action,
+      effects: data.effects,
+      visitor_task: data.visitor_task,
+    });
+    reply.header("Cache-Control", "no-store");
+    return response;
   });
 
   /* ------------------------------ Realtime: SSE ------------------------------ */

@@ -7,6 +7,15 @@ import { fetchFeed, fetchNow, getSseUrl, getWsUrl } from "./api";
 
 export type Transport = "connecting" | "websocket" | "sse" | "poll" | "offline";
 
+export interface LiveSpeech {
+  text: string;
+  expiresAt: string | null;
+  worldDay: number;
+  worldMinute: number;
+  action: string | null;
+  at: string;
+}
+
 export interface WorldSocketState {
   now: NowResponse | null;
   feed: FeedItem[];
@@ -14,7 +23,12 @@ export interface WorldSocketState {
   transport: Transport;
   error: string | null;
   eventTick: number;
+  /** Telt op bij elk `help`-event zodat hulp-UI kan verversen. */
+  helpTick: number;
+  /** Laatste live uitspraak uit het `speech`-event (met verloop). */
+  liveSpeech: LiveSpeech | null;
   refreshFeed: () => void;
+  refreshNow: () => void;
   retry: () => void;
 }
 
@@ -63,7 +77,45 @@ function normalizeEvent(parsed: unknown): RealtimeEvent | null {
   return null;
 }
 
-const FEED_EVENTS = new Set(["action_completed", "action_started", "decision", "offering", "artifact", "sleep", "companion"]);
+function extractSpeech(event: RealtimeEvent): LiveSpeech | null {
+  const data = event.data && typeof event.data === "object" ? (event.data as Record<string, unknown>) : null;
+  if (!data) return null;
+  const text = typeof data.text === "string" ? data.text.trim() : "";
+  if (!text) return null;
+  return {
+    text,
+    expiresAt: typeof data.expires_at === "string" ? data.expires_at : null,
+    worldDay: typeof data.world_day === "number" && Number.isFinite(data.world_day) ? data.world_day : 1,
+    worldMinute: typeof data.world_minute === "number" && Number.isFinite(data.world_minute) ? data.world_minute : 0,
+    action: typeof data.action === "string" ? data.action : null,
+    at: event.at,
+  };
+}
+
+const FEED_EVENTS = new Set([
+  "action_completed",
+  "action_started",
+  "decision",
+  "offering",
+  "artifact",
+  "sleep",
+  "companion",
+  "help",
+]);
+
+const SSE_EVENTS = [
+  "hello",
+  "state",
+  "action_started",
+  "action_completed",
+  "decision",
+  "speech",
+  "offering",
+  "sleep",
+  "artifact",
+  "companion",
+  "help",
+];
 
 /** Live wereldstate via WebSocket, met SSE- en poll-terugval. */
 export function useWorldSocket(): WorldSocketState {
@@ -73,6 +125,8 @@ export function useWorldSocket(): WorldSocketState {
   const [transport, setTransport] = useState<Transport>("connecting");
   const [error, setError] = useState<string | null>(null);
   const [eventTick, setEventTick] = useState(0);
+  const [helpTick, setHelpTick] = useState(0);
+  const [liveSpeech, setLiveSpeech] = useState<LiveSpeech | null>(null);
   const [retryTick, setRetryTick] = useState(0);
 
   const refreshFeed = useCallback(() => {
@@ -85,6 +139,12 @@ export function useWorldSocket(): WorldSocketState {
       }
     };
     void run();
+  }, []);
+
+  const refreshNow = useCallback(() => {
+    void fetchNow()
+      .then((nextNow) => setNow(nextNow))
+      .catch(() => undefined);
   }, []);
 
   useEffect(() => {
@@ -121,6 +181,14 @@ export function useWorldSocket(): WorldSocketState {
       }, 700);
     };
 
+    const fetchNowSafe = () => {
+      void fetchNow()
+        .then((nextNow) => {
+          if (!stopped) setNow(nextNow);
+        })
+        .catch(() => undefined);
+    };
+
     const handleEvent = (raw: unknown) => {
       const event = normalizeEvent(raw);
       if (!event) return;
@@ -140,12 +208,22 @@ export function useWorldSocket(): WorldSocketState {
         setEventTick((value) => value + 1);
         debounceFeed();
       }
-      if (event.type === "offering" || event.type === "artifact" || event.type === "sleep") {
-        void fetchNow()
-          .then((nextNow) => {
-            if (!stopped) setNow(nextNow);
-          })
-          .catch(() => undefined);
+      if (event.type === "help") {
+        setHelpTick((value) => value + 1);
+        fetchNowSafe();
+      }
+      if (event.type === "speech") {
+        const speech = extractSpeech(event);
+        if (speech) {
+          setLiveSpeech(speech);
+          setNow((previous) =>
+            previous ? { ...previous, speech: speech.text, speech_expires_at: speech.expiresAt } : previous,
+          );
+        }
+        return;
+      }
+      if (event.type === "action_completed" || event.type === "offering" || event.type === "artifact" || event.type === "sleep") {
+        fetchNowSafe();
       }
     };
 
@@ -235,7 +313,7 @@ export function useWorldSocket(): WorldSocketState {
         source.onopen = onOpen;
         source.onmessage = onMessage;
         source.onerror = onError;
-        for (const name of ["hello", "state", "action_started", "action_completed", "decision", "speech", "offering", "sleep", "artifact", "companion"]) {
+        for (const name of SSE_EVENTS) {
           source.addEventListener(name, onMessage as EventListener);
         }
       } catch {
@@ -349,5 +427,17 @@ export function useWorldSocket(): WorldSocketState {
     setRetryTick((value) => value + 1);
   }, []);
 
-  return { now, feed, connected, transport, error, eventTick, refreshFeed, retry };
+  return {
+    now,
+    feed,
+    connected,
+    transport,
+    error,
+    eventTick,
+    helpTick,
+    liveSpeech,
+    refreshFeed,
+    refreshNow,
+    retry,
+  };
 }

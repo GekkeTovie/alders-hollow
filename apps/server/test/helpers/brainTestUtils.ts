@@ -62,7 +62,7 @@ export function makeContext(config: AppConfig, overrides: Partial<DecisionContex
     });
   }
   for (const loc of config.town.locations) {
-    if (loc.id !== "roost") actions.push({ action: "walk_to", label: `Wandel naar ${loc.name}`, target: loc.id, kind: "walk" });
+    if (loc.id !== "roost") actions.push({ action: "walk_to", label: `Wandel naar ${loc.name_nl}`, target: loc.id, kind: "walk" });
   }
   return {
     trigger: "startup",
@@ -73,7 +73,15 @@ export function makeContext(config: AppConfig, overrides: Partial<DecisionContex
     weather: "mist",
     location: "roost",
     nearby: ["atelier", "terminal", "shrine"],
-    needs: { rest: 0.3, curiosity: 0.5, social: 0.4, expression: 0.35, quiet: 0.2 },
+    needs: {
+      rest: 0.7,
+      curiosity: 0.5,
+      social: 0.4,
+      expression: 0.7,
+      quiet: 0.2,
+      food: 0.5,
+      stimulation: 0.45,
+    },
     mood: 0.21,
     energy: 0.4,
     feeling_words: "rustig en oplettend",
@@ -135,6 +143,8 @@ export class FakeEngine implements EnginePort {
   contexts: DecisionContext[] = [];
   applyDecisionCalls: EngineRecord[] = [];
   applyFallbackCalls: { trigger: TriggerReason; meta?: Partial<DecisionMeta> & { error?: string } }[] = [];
+  helpReactions: { helpActionId: string; text: string }[] = [];
+  helpReactionResult = true;
   decisionResult: (decision: Decision) => ApplyDecisionResult = (decision) => ({ accepted: decision.moves.length, rejected: [] });
   contextOverrides: Partial<DecisionContext> = {};
 
@@ -154,6 +164,11 @@ export class FakeEngine implements EnginePort {
   applyFallback(trigger: TriggerReason, meta?: Partial<DecisionMeta> & { error?: string }): ApplyDecisionResult {
     this.applyFallbackCalls.push({ trigger, meta });
     return { accepted: 2, rejected: [] };
+  }
+
+  applyHelpReaction(helpActionId: string, text: string): boolean {
+    this.helpReactions.push({ helpActionId, text });
+    return this.helpReactionResult;
   }
 }
 

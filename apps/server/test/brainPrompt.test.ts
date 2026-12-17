@@ -23,6 +23,11 @@ describe("PromptBuilder", () => {
     expect(system).toContain("feeling_words");
     expect(system).toContain("thought");
     expect(system).toContain("moves");
+    expect(system).toContain("0 (groot tekort)");
+    expect(system).toContain("nooit null");
+    expect(system).toContain("recente_uitspraken");
+    expect(system).toContain("recente_motieven");
+    expect(system).toContain("nachtmarkt");
 
     const user = messages[1]?.content ?? "";
     expect(user).toContain("stare_at_pond");
@@ -33,7 +38,15 @@ describe("PromptBuilder", () => {
     expect(user).toContain("Kun je een tekening van de maan maken?");
     expect(user).toContain("Het water bij de vijver bracht rust.");
     expect(user).toContain("params_hint");
-    expect(builder.estimateTokens(messages)).toBeLessThan(2200);
+    const payload = JSON.parse(user) as { toestand: { needs: Record<string, number>; tekorten: unknown[]; schaal: string }; recente_uitspraken: string[]; recente_motieven: string[] };
+    expect(payload.toestand.needs).toMatchObject({ rest: 0.7, food: 0.5, stimulation: 0.45 });
+    expect(Object.keys(payload.toestand.needs)).toHaveLength(7);
+    expect(payload.toestand.schaal).toContain("0 = groot tekort");
+    expect(Array.isArray(payload.toestand.tekorten)).toBe(true);
+    expect(Array.isArray(payload.recente_uitspraken)).toBe(true);
+    expect(Array.isArray(payload.recente_motieven)).toBe(true);
+    // De uitgebreide prompt (7 needs, spraakregels, variatie, tekorten) blijft binnen een compact budget.
+    expect(builder.estimateTokens(messages)).toBeLessThan(2800);
     expect(builder.estimateTokens(messages)).toBeGreaterThan(500);
   });
 
@@ -48,7 +61,7 @@ describe("PromptBuilder", () => {
       clock: "03:33",
       location: "pond",
       nearby: ["sound_corner", "shrine", "lookout"],
-      needs: { rest: 0.9, curiosity: 0.1, social: 0.05, expression: 0.8, quiet: 0.1 },
+      needs: { rest: 0.9, curiosity: 0.1, social: 0.05, expression: 0.8, quiet: 0.1, food: 0.6, stimulation: 0.5 },
       mood: -0.4,
       energy: -0.8,
       feeling_words: "moe en stil",
@@ -76,6 +89,27 @@ describe("PromptBuilder", () => {
     expect(system).toContain("Ik tel graag kleine herhalingen.");
     expect(system).toContain("## Zelf toegevoegd");
     expect(system).toContain(config.character.character_sheet_locked.core[0]!);
+  });
+
+  it("neemt tekorten, recente uitspraken en recente motieven op in de dynamische prompt", () => {
+    const config = makeConfig();
+    const store = makeStore(config);
+    const builder = new PromptBuilder(config, store);
+    store.insertArtifact({ kind: "drawing", title: "Schets: de oude stenen brug", content: JSON.stringify({ type: "drawing", motif: "de oude stenen brug" }), world_day: 2 });
+    store.insertActionLog({ world_day: 3, world_minute: 1290, action_type: "speak_aloud", speech: "De nacht is stil.", decision_source: "small_model" });
+    const ctx = makeContext(config);
+    ctx.needs = { ...ctx.needs, food: 0.2, social: 0.1, quiet: 0.5 };
+    const user = builder.buildDecisionMessages(ctx)[1]?.content ?? "";
+    const payload = JSON.parse(user) as {
+      toestand: { tekorten: { behoefte: string; zin: string }[] };
+      recente_uitspraken: string[];
+      recente_motieven: string[];
+    };
+    expect(payload.toestand.tekorten.map((t) => t.behoefte)).toEqual(["social", "food"]);
+    expect(payload.toestand.tekorten[0]?.zin).toBe("Ik mis bezoek.");
+    expect(payload.toestand.tekorten[1]?.zin).toBe("Ik heb honger.");
+    expect(payload.recente_uitspraken).toEqual(["De nacht is stil."]);
+    expect(payload.recente_motieven).toContain("de oude stenen brug");
   });
 
   it("bouwt een compacte slaapprompt met alleen patronen van >=6 en een statische prefix", () => {

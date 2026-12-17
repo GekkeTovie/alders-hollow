@@ -2,8 +2,8 @@
 
 import { useMemo } from "react";
 import type { KeyboardEvent } from "react";
-import { locations, locationShortName, town } from "@/lib/config";
-import { cameraModeLabel, minimapBounds, minimapPoint, type CameraMode, type ViewerState } from "@/lib/worldControls";
+import { locations, locationShortName, town, waypoints } from "@/lib/config";
+import { cameraModeLabel, minimapPoint, type CameraMode, type ViewerState } from "@/lib/worldControls";
 import { cn } from "./Ui";
 
 const WIDTH = 220;
@@ -51,8 +51,22 @@ export function MiniMap({
   onOverview,
   onClose,
 }: MiniMapProps) {
-  const bounds = useMemo(() => minimapBounds(locations), []);
-  const point = (x: number, z: number) => minimapPoint(x, z, bounds, WIDTH, HEIGHT, 16);
+  const bounds = useMemo(
+    () => ({
+      minX: town.bounds.minX,
+      maxX: town.bounds.maxX,
+      minZ: town.bounds.minZ,
+      maxZ: town.bounds.maxZ,
+    }),
+    [],
+  );
+  const nodePositions = useMemo(() => {
+    const map = new Map<string, { x: number; z: number }>();
+    for (const wp of waypoints) map.set(wp.id, { x: wp.position.x, z: wp.position.z });
+    for (const loc of locations) map.set(loc.id, { x: loc.position.x, z: loc.position.z });
+    return map;
+  }, []);
+  const point = (x: number, z: number) => minimapPoint(x, z, bounds, WIDTH, HEIGHT, 12);
   const alderPoint = point(alderX, alderZ);
   const rawViewerPoint = viewer ? point(viewer.viewerX, viewer.viewerZ) : null;
   const viewerPoint = rawViewerPoint
@@ -61,6 +75,10 @@ export function MiniMap({
   const viewerForward = viewer
     ? point(viewer.viewerX - Math.sin(viewer.viewerYaw) * 2.2, viewer.viewerZ - Math.cos(viewer.viewerYaw) * 2.2)
     : null;
+
+  const water = town.water?.[0];
+  const waterCenter = water ? point(water.x, water.z) : null;
+  const waterEdge = water ? point(water.x + water.rx, water.z + water.rz) : null;
 
   const handleKey = (event: KeyboardEvent<SVGGElement>, locationId: string) => {
     if (event.key === "Enter" || event.key === " ") {
@@ -72,7 +90,7 @@ export function MiniMap({
   return (
     <div
       data-testid="world-minimap"
-      className="panel w-full rounded-2xl p-3"
+      className="panel pointer-events-auto w-full rounded-2xl p-3"
       role="region"
       aria-label="Mini-kaart van Alder's Hollow"
     >
@@ -102,14 +120,37 @@ export function MiniMap({
         aria-label="Klik op een plek om erheen te gaan"
       >
         <rect x="1" y="1" width={WIDTH - 2} height={HEIGHT - 2} rx="14" fill="#080d16" stroke="rgba(255,255,255,0.1)" />
-        <ellipse cx={WIDTH / 2} cy={HEIGHT / 2} rx={WIDTH / 2 - 24} ry={HEIGHT / 2 - 20} fill="rgba(255,255,255,0.018)" stroke="rgba(232,217,184,0.08)" strokeDasharray="3 4" pointerEvents="none" />
+        <rect
+          x={point(bounds.minX, bounds.minZ).x}
+          y={point(bounds.minX, bounds.minZ).y}
+          width={Math.max(4, point(bounds.maxX, bounds.maxZ).x - point(bounds.minX, bounds.minZ).x)}
+          height={Math.max(4, point(bounds.maxX, bounds.maxZ).y - point(bounds.minX, bounds.minZ).y)}
+          rx="4"
+          fill="rgba(255,255,255,0.02)"
+          stroke="rgba(232,217,184,0.08)"
+          strokeDasharray="3 4"
+          pointerEvents="none"
+        />
+
+        {waterCenter && waterEdge && water ? (
+          <ellipse
+            cx={waterCenter.x}
+            cy={waterCenter.y}
+            rx={Math.max(2, Math.abs(waterEdge.x - waterCenter.x))}
+            ry={Math.max(1.5, Math.abs(waterEdge.y - waterCenter.y))}
+            fill="rgba(94,180,220,0.22)"
+            stroke="rgba(125,211,252,0.4)"
+            strokeWidth="0.8"
+            pointerEvents="none"
+          />
+        ) : null}
 
         {EDGES.map(([from, to]) => {
-          const a = locations.find((loc) => loc.id === from);
-          const b = locations.find((loc) => loc.id === to);
+          const a = nodePositions.get(from);
+          const b = nodePositions.get(to);
           if (!a || !b) return null;
-          const p1 = point(a.position.x, a.position.z);
-          const p2 = point(b.position.x, b.position.z);
+          const p1 = point(a.x, a.z);
+          const p2 = point(b.x, b.z);
           return (
             <line
               key={`${from}|${to}`}
@@ -135,15 +176,15 @@ export function MiniMap({
               data-testid={`minimap-location-${loc.id}`}
               role="button"
               tabIndex={0}
-              aria-label={`Ga naar ${loc.name}`}
+              aria-label={`Ga naar ${loc.name_nl}`}
               onClick={() => onPickLocation(loc.id)}
               onKeyDown={(event) => handleKey(event, loc.id)}
               style={{ cursor: "pointer", outline: "none" }}
             >
               <rect
-                x={labelLeft ? p.x - 66 : p.x - 12}
+                x={labelLeft ? p.x - 68 : p.x - 12}
                 y={p.y - 10}
-                width={78}
+                width={80}
                 height={20}
                 fill="transparent"
               />
@@ -198,7 +239,7 @@ export function MiniMap({
         <span className="inline-flex items-center gap-1">
           <span className="h-1.5 w-1.5 rounded-full bg-teal-300" aria-hidden="true" /> Jij
         </span>
-        <span className="truncate">{cameraMode === "walk" ? "tik om te lopen" : "tik om te kijken"}</span>
+        <span className="truncate">{cameraMode === "first" ? "loop in 1e persoon" : "tik om te kijken"}</span>
       </div>
 
       <div className="mt-2.5 grid grid-cols-2 gap-1.5">

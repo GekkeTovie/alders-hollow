@@ -7,6 +7,7 @@ import type {
   OfferingStatus,
   WaitingRoomStatus,
 } from "@alders-hollow/shared";
+import { NEED_KEYS } from "@alders-hollow/shared";
 
 export type Tone = "amber" | "teal" | "muted" | "rose" | "sky" | "violet";
 
@@ -19,14 +20,17 @@ export const toneClasses: Record<Tone, string> = {
   violet: "border-violet-300/25 bg-violet-300/10 text-violet-200",
 };
 
-export const NEED_ORDER: NeedKey[] = ["rest", "curiosity", "social", "expression", "quiet"];
+/** 7 behoeften in fulfillment-semantiek: 0 = groot tekort, 1 = volledig vervuld. */
+export const NEED_ORDER: NeedKey[] = [...NEED_KEYS];
 
 export const NEED_INFO: Record<NeedKey, { label: string; short: string; hint: string }> = {
-  rest: { label: "Rust", short: "rust", hint: "Slaapdruk; hoog betekent moe." },
-  curiosity: { label: "Nieuwsgierigheid", short: "nieuwsgierig", hint: "Honger naar vragen en snufjes." },
-  social: { label: "Sociaal", short: "sociaal", hint: "Behoefte aan briefjes en stemmen." },
+  rest: { label: "Rust", short: "rust", hint: "Slaap en energie. Laag betekent moe." },
+  curiosity: { label: "Nieuwsgierigheid", short: "nieuwsgierig", hint: "Trek in vragen, snufjes en nieuwe plekken." },
+  social: { label: "Sociaal", short: "sociaal", hint: "Behoefte aan briefjes, stemmen en gezelschap." },
   expression: { label: "Expressie", short: "expressie", hint: "Drang om iets te maken." },
-  quiet: { label: "Stilte", short: "stilte", hint: "Behoefte aan water, sterren en zwijgen." },
+  quiet: { label: "Stilte", short: "stilte", hint: "Rust in je hoofd; laag betekent te veel prikkels." },
+  food: { label: "Voeding", short: "voeding", hint: "Honger; laag betekent dat je moet eten." },
+  stimulation: { label: "Prikkels", short: "prikkels", hint: "Verveling; laag betekent dat je iets wilt doen." },
 };
 
 export const MEMORY_KIND_LABELS: Record<MemoryKind, string> = {

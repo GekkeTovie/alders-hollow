@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import dotenv from "dotenv";
-import type { CharacterCore, TownLayout } from "@alders-hollow/shared";
+import type { CharacterCore, HelpActionsConfig, NeedsConfig, TownLayout } from "@alders-hollow/shared";
 import type { LlmTier } from "./contracts";
 
 export interface LlmEndpointConfig {
@@ -40,6 +40,8 @@ export interface AppConfig {
   };
   character: CharacterCore;
   town: TownLayout;
+  needs: NeedsConfig;
+  help: HelpActionsConfig;
 }
 
 /** Zoek de monorepo-root vanaf de huidige werkmap of een expliciete startmap. */
@@ -98,6 +100,8 @@ export function loadConfig(options: { env?: NodeJS.ProcessEnv; rootDir?: string;
   const configDir = path.join(rootDir, "apps", "server", "config");
   const character = readJson<CharacterCore>(path.join(configDir, "character-core.json"));
   const town = readJson<TownLayout>(path.join(configDir, "town-layout.json"));
+  const needs = readJson<NeedsConfig>(path.join(configDir, "needs.json"));
+  const help = readJson<HelpActionsConfig>(path.join(configDir, "help-actions.json"));
 
   const dataDir = resolveFrom(rootDir, env.DATA_DIR || "./data");
   const dbPath = resolveFrom(rootDir, env.DB_PATH || path.join(dataDir, "alders-hollow.db"));
@@ -178,6 +182,8 @@ export function loadConfig(options: { env?: NodeJS.ProcessEnv; rootDir?: string;
     },
     character,
     town,
+    needs,
+    help,
   };
 }
 

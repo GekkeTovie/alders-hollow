@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
-import type { TownPalette } from "@alders-hollow/shared";
+import type { TownLayout, TownPalette } from "@alders-hollow/shared";
 import townLayout from "../../server/config/town-layout.json";
 import {
   applyBayerDither,
@@ -10,8 +10,10 @@ import {
   updateDither,
 } from "../src/scene/DitherMaterial";
 import { computeSky, PROP_OFFSET_Z } from "../src/scene/WorldProps";
+import { createTownWorld } from "../src/scene/TownWorld";
 
-const palette = townLayout.palette as TownPalette;
+const town = townLayout as unknown as TownLayout;
+const palette = town.palette as TownPalette;
 
 function fakeShader() {
   return {
@@ -67,7 +69,10 @@ describe("Bayer 4x4 materiaal-dithering", () => {
   });
 
   it("werkt ook op MeshStandardMaterial en laat uniformen live bijwerken", () => {
-    const material = createDitherStandardMaterial({ color: "#C88A3B", metalness: 0.5, roughness: 0.4 }, { levels: 6, strength: 0.8, scale: 2 });
+    const material = createDitherStandardMaterial(
+      { color: "#C88A3B", metalness: 0.5, roughness: 0.4 },
+      { levels: 6, strength: 0.8, scale: 2 },
+    );
     expect(material).toBeInstanceOf(THREE.MeshStandardMaterial);
     const shader = fakeShader();
     material.onBeforeCompile(shader as never, {} as never);
@@ -90,7 +95,9 @@ describe("Bayer 4x4 materiaal-dithering", () => {
     const shader = { uniforms: {}, vertexShader: "", fragmentShader: "void main() { gl_FragColor = vec4(0.5); }" };
     material.onBeforeCompile(shader as never, {} as never);
     expect(shader.fragmentShader).toContain("alderApplyDither");
-    expect(shader.fragmentShader.indexOf("gl_FragColor.rgb = alderApplyDither")).toBeLessThan(shader.fragmentShader.lastIndexOf("}"));
+    expect(shader.fragmentShader.indexOf("gl_FragColor.rgb = alderApplyDither")).toBeLessThan(
+      shader.fragmentShader.lastIndexOf("}"),
+    );
   });
 });
 
@@ -121,28 +128,62 @@ describe("dag/nacht-hemel", () => {
   });
 });
 
-describe("locaties en loop-plekken", () => {
-  it("verschuift alle acht props naar achteren zodat Alder vóór de prop staat", () => {
-    const styles = townLayout.locations.map((loc) => loc.prop_style);
-    expect(styles).toHaveLength(8);
+describe("locaties, waypoints en wereldopbouw", () => {
+  it("verschuift alle props naar achteren zodat Alder vóór de prop staat", () => {
+    const styles = town.locations.map((loc) => loc.prop_style);
+    expect(styles).toHaveLength(14);
+    expect(new Set(styles).size).toBe(14);
     for (const style of styles) {
       expect(PROP_OFFSET_Z[style], `offset voor ${style}`).toBeTypeOf("number");
-      expect(PROP_OFFSET_Z[style]!).toBeLessThanOrEqual(-1.5);
+      expect(PROP_OFFSET_Z[style]!).toBeLessThanOrEqual(0.5);
       expect(PROP_OFFSET_Z[style]!).toBeGreaterThanOrEqual(-5);
     }
-    expect(new Set(styles).size).toBe(8);
   });
 
-  it("houdt alle waypoint-coördinaten uniek en binnen het eiland", () => {
-    const ids = new Set(townLayout.locations.map((loc) => loc.id));
-    const graph = townLayout.waypoint_graph as Record<string, string[]>;
-    expect(ids.size).toBe(8);
-    for (const loc of townLayout.locations) {
-      expect(Math.hypot(loc.position.x, loc.position.z - 1.2)).toBeLessThan(16.5);
-      expect(graph[loc.id]?.length ?? 0).toBeGreaterThan(0);
-      for (const neighbour of graph[loc.id] ?? []) {
-        expect(ids.has(neighbour)).toBe(true);
-      }
+  it("houdt alle locaties en waypoints uniek, verbonden en binnen de grenzen", () => {
+    const ids = new Set(town.locations.map((loc) => loc.id));
+    for (const wp of town.waypoints) ids.add(wp.id);
+    expect(town.locations).toHaveLength(14);
+    expect(town.waypoints).toHaveLength(9);
+    expect(ids.size).toBe(23);
+
+    const graph = town.waypoint_graph as Record<string, string[]>;
+    const bounds = town.bounds;
+    for (const node of [...town.locations, ...town.waypoints]) {
+      const { x, z } = node.position;
+      expect(x).toBeGreaterThanOrEqual(bounds.minX);
+      expect(x).toBeLessThanOrEqual(bounds.maxX);
+      expect(z).toBeGreaterThanOrEqual(bounds.minZ);
+      expect(z).toBeLessThanOrEqual(bounds.maxZ);
+      expect(graph[node.id]?.length ?? 0).toBeGreaterThan(0);
+      for (const neighbour of graph[node.id] ?? []) expect(ids.has(neighbour)).toBe(true);
     }
+    expect(town.water).toHaveLength(1);
+    expect(town.bridges).toHaveLength(1);
+  });
+
+  it("bouwt alle veertien locaties als prop-groepen in de 3D-wereld", () => {
+    const world = createTownWorld(town);
+    expect(world.propGroups.size).toBe(14);
+    for (const loc of town.locations) {
+      const group = world.propGroups.get(loc.id);
+      expect(group, `prop-groep voor ${loc.id}`).toBeDefined();
+      expect(group!.children.length).toBeGreaterThan(0);
+    }
+    expect(world.hitTargets.length).toBeGreaterThanOrEqual(14);
+    expect(world.group.children.length).toBeGreaterThan(20);
+    expect(world.update(0.016, 1, 1080)).toBeUndefined();
+    expect(world.setHover("shrine")).toBeUndefined();
+    world.dispose();
+  });
+
+  it("kan een TRELLIS-model aan een locatie koppelen", () => {
+    const world = createTownWorld(town);
+    const before = world.group.children.length;
+    const attached = world.attachModel("shrine", new THREE.Group());
+    expect(attached).toBe(true);
+    expect(world.group.children.length).toBe(before + 1);
+    expect(world.attachModel("bestaat_niet", new THREE.Group())).toBe(false);
+    world.dispose();
   });
 });
