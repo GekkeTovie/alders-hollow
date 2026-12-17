@@ -1,0 +1,208 @@
+{
+  "building_id": "roost",
+  "location_id": "roost",
+  "name_nl": "De Roost",
+  "has_interior": true,
+  "room_bounds": { "minX": -5, "maxX": 5, "minZ": -4.5, "maxZ": 4.5 },
+  "wall_height": 3.2,
+  "entry_point": { "x": 0, "y": 0, "z": 3.4 },
+  "exit_point": { "x": 0, "y": 0, "z": 4.0 },
+  "exit_trigger": { "x": 0, "z": 4.15, "radius": 0.85 },
+  "outside_door": { "x": 0, "y": 0, "z": -12.4 },
+  "door": { "x": 0, "z": 4.5, "width": 1.7 },
+  "ambience": {
+    "floor_color": "#3A3028",
+    "wall_color": "#2E2A3A",
+    "trim_color": "#5C4333",
+    "ceiling_color": "#17151F",
+    "light_color": "#FFB84C",
+    "fog_color": "#120F18"
+  },
+  "lights": [
+    { "x": 0, "y": 2.6, "z": 0.5, "color": "#FFB84C", "intensity": 16, "distance": 10 },
+    { "x": -3.8, "y": 1.8, "z": 2.6, "color": "#FFC66B", "intensity": 8, "distance": 7 }
+  ],
+  "props": [
+    {
+      "id": "roost_desk",
+      "name": "Schrijftafel",
+      "name_nl": "Schrijftafel",
+      "model": "assets/models/interiors/roost/roost_desk.glb",
+      "position": [-2.6, 0, -3.8],
+      "rotation": [0, 0, 0],
+      "scale": [1, 1, 1],
+      "collider": { "type": "box", "width": 2.0, "depth": 0.8, "height": 0.95, "padding": 0.06 },
+      "interact_point": [-2.6, 0, -2.9],
+      "placeholder": "desk",
+      "interactions": [
+        {
+          "action": "inspect_notes",
+          "label": "Lees je oude aantekeningen",
+          "duration_sec": 10,
+          "mood_effect": "focused",
+          "need_deltas": { "quiet": 0.08, "curiosity": 0.06 },
+          "reactions_nl": [
+            "Mijn eigen krabbels lezen vreemd terug.",
+            "Eén zin blijft hangen. Ik denk erover na.",
+            "De inkt is oud. De vraag niet."
+          ]
+        },
+        {
+          "action": "write_note",
+          "label": "Schrijf een korte notitie",
+          "duration_sec": 14,
+          "mood_effect": "calm",
+          "need_deltas": { "expression": 0.12, "quiet": 0.05 },
+          "reactions_nl": [
+            "Drie regels, en toch klopt het.",
+            "Eerst de datum. De rest volgt.",
+            "Schrijven maakt de gedachte smaller."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "roost_chair",
+      "name": "Houten stoel",
+      "name_nl": "Houten stoel",
+      "model": "assets/models/interiors/roost/roost_chair.glb",
+      "position": [-0.8, 0, -3.6],
+      "rotation": [0, 0.35, 0],
+      "scale": [1, 1, 1],
+      "collider": { "type": "box", "width": 0.6, "depth": 0.6, "height": 0.9, "padding": 0.05 },
+      "interact_point": [-0.8, 0, -2.8],
+      "placeholder": "chair",
+      "interactions": [
+        {
+          "action": "sit_at_desk",
+          "label": "Ga even aan je bureau zitten",
+          "duration_sec": 12,
+          "mood_effect": "calm",
+          "need_deltas": { "rest": 0.1, "quiet": 0.06 },
+          "reactions_nl": [
+            "Even zitten. De kamer wordt stil.",
+            "De stoel kraakt op dezelfde plek als altijd.",
+            "Vanaf hier ziet de kamer er kleiner uit."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "roost_bookshelf",
+      "name": "Boekenkast met perkament",
+      "name_nl": "Boekenkast met perkament",
+      "model": "assets/models/interiors/roost/roost_bookshelf.glb",
+      "position": [1.4, 0, -4.0],
+      "rotation": [0, 0, 0],
+      "scale": [1, 1, 1],
+      "collider": { "type": "box", "width": 1.9, "depth": 0.5, "height": 2.4, "padding": 0.05 },
+      "interact_point": [1.4, 0, -3.2],
+      "placeholder": "bookshelf",
+      "interactions": [
+        {
+          "action": "browse_parchment",
+          "label": "Blader door je perkament",
+          "duration_sec": 12,
+          "mood_effect": "curious",
+          "need_deltas": { "curiosity": 0.1, "quiet": 0.04 },
+          "reactions_nl": [
+            "Een rol die ik vergeten was.",
+            "De rand is gekruld. De woorden nog niet.",
+            "Elke keer staat er iets anders."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "roost_nest",
+      "name": "Slaapnest",
+      "name_nl": "Slaapnest",
+      "model": "assets/models/interiors/roost/roost_nest.glb",
+      "position": [3.4, 0, 1.6],
+      "rotation": [0, -0.4, 0],
+      "scale": [1, 1, 1],
+      "collider": { "type": "box", "width": 1.8, "depth": 1.5, "height": 0.65, "padding": 0.06 },
+      "interact_point": [1.8, 0, 1.0],
+      "placeholder": "nest",
+      "interactions": [
+        {
+          "action": "rest_in_nest",
+          "label": "Rust even in je nest",
+          "duration_sec": 30,
+          "mood_effect": "rested",
+          "need_deltas": { "rest": 0.2, "quiet": 0.1 },
+          "reactions_nl": [
+            "Zachte takken. Mijn ogen worden zwaar.",
+            "Even liggen. De nacht wacht wel.",
+            "Mijn nest is warm. Ik laat de stilte binnen."
+          ]
+        },
+        {
+          "action": "tidy_nest",
+          "label": "Leg het nest netjes",
+          "duration_sec": 14,
+          "mood_effect": "calm",
+          "need_deltas": { "quiet": 0.07, "expression": 0.04 },
+          "reactions_nl": [
+            "Elk takje op zijn plek.",
+            "Een opgeruimd nest, een rustiger hoofd.",
+            "Ik schik de bladeren tot het klopt."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "roost_lantern",
+      "name": "Staande lantaarn",
+      "name_nl": "Staande lantaarn",
+      "model": "assets/models/interiors/roost/roost_lantern.glb",
+      "position": [-4.2, 0, 2.8],
+      "rotation": [0, 0, 0],
+      "scale": [1, 1, 1],
+      "collider": { "type": "cylinder", "radius": 0.2, "height": 1.7, "padding": 0.04 },
+      "interact_point": [-3.6, 0, 2.6],
+      "placeholder": "lantern",
+      "interactions": [
+        {
+          "action": "check_lantern",
+          "label": "Controleer de lantaarn",
+          "duration_sec": 8,
+          "mood_effect": "calm",
+          "need_deltas": { "quiet": 0.05, "curiosity": 0.03 },
+          "reactions_nl": [
+            "De vlam staat recht. Goed.",
+            "Het koper is warm aan mijn vleugel.",
+            "Nog genoeg olie voor de nacht."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "roost_rug",
+      "name": "Vloerkleed",
+      "name_nl": "Vloerkleed",
+      "model": "assets/models/interiors/roost/roost_rug.glb",
+      "position": [-0.6, 0, 0.4],
+      "rotation": [0, 0, 0],
+      "scale": [1, 1, 1],
+      "walkable": true,
+      "collider": { "type": "box", "width": 2.4, "depth": 1.6, "height": 0.04 },
+      "interact_point": [-0.6, 0, 0.4],
+      "placeholder": "rug",
+      "interactions": [
+        {
+          "action": "straighten_rug",
+          "label": "Trek het vloerkleed recht",
+          "duration_sec": 8,
+          "mood_effect": "calm",
+          "need_deltas": { "quiet": 0.04, "expression": 0.02 },
+          "reactions_nl": [
+            "Recht is beter dan bijna recht.",
+            "De franje ligt weer in een rij.",
+            "Kleine dingen, kleine orde."
+          ]
+        }
+      ]
+    }
+  ]
+}

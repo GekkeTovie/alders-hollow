@@ -1,0 +1,183 @@
+{
+  "building_id": "watchtower",
+  "location_id": "watchtower",
+  "name_nl": "Houten uitkijktoren",
+  "has_interior": true,
+  "room_bounds": { "minX": -4, "maxX": 4, "minZ": -4, "maxZ": 4 },
+  "wall_height": 3.0,
+  "entry_point": { "x": 0, "y": 0, "z": 3.0 },
+  "exit_point": { "x": 0, "y": 0, "z": 3.5 },
+  "exit_trigger": { "x": 0, "z": 3.65, "radius": 0.85 },
+  "outside_door": { "x": 14.96, "y": 0, "z": 10.55 },
+  "door": { "x": 0, "z": 4.0, "width": 1.6 },
+  "ambience": {
+    "floor_color": "#3A2E24",
+    "wall_color": "#2B2A33",
+    "trim_color": "#5A4130",
+    "ceiling_color": "#14141C",
+    "light_color": "#FFB84C",
+    "fog_color": "#10121A"
+  },
+  "lights": [
+    { "x": 0, "y": 2.5, "z": 0, "color": "#FFB84C", "intensity": 12, "distance": 8 },
+    { "x": -2.9, "y": 1.5, "z": 2.2, "color": "#FFC66B", "intensity": 6, "distance": 6 }
+  ],
+  "props": [
+    {
+      "id": "watchtower_telescope",
+      "name": "Telescoop op driepoot",
+      "name_nl": "Telescoop op driepoot",
+      "model": "assets/models/interiors/watchtower/watchtower_telescope.glb",
+      "position": [0.6, 0, -0.4],
+      "rotation": [0, 0.4, 0],
+      "scale": [1, 1, 1],
+      "collider": { "type": "cylinder", "radius": 0.42, "height": 1.9, "padding": 0.05 },
+      "interact_point": [-0.5, 0, -0.4],
+      "placeholder": "telescope",
+      "interactions": [
+        {
+          "action": "look_through_telescope",
+          "label": "Kijk door de telescoop naar de hemel",
+          "duration_sec": 15,
+          "mood_effect": "curious",
+          "need_deltas": { "curiosity": 0.14, "quiet": 0.06 },
+          "reactions_nl": [
+            "De sterren staan anders dan gisteren.",
+            "De lens vangt een stipje dat beweegt.",
+            "Even scherpstellen. Daar."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "watchtower_star_table",
+      "name": "Sterrenkaart-tafel",
+      "name_nl": "Sterrenkaart-tafel",
+      "model": "assets/models/interiors/watchtower/watchtower_star_table.glb",
+      "position": [-2.6, 0, -2.9],
+      "rotation": [0, 0, 0],
+      "scale": [1, 1, 1],
+      "collider": { "type": "box", "width": 1.6, "depth": 0.85, "height": 0.9, "padding": 0.06 },
+      "interact_point": [-2.4, 0, -2.0],
+      "placeholder": "star_table",
+      "interactions": [
+        {
+          "action": "study_star_chart",
+          "label": "Bestudeer de sterrenkaart",
+          "duration_sec": 12,
+          "mood_effect": "focused",
+          "need_deltas": { "curiosity": 0.1, "expression": 0.05 },
+          "reactions_nl": [
+            "De zevende ster van links ontbreekt.",
+            "Lijnen tussen lichtjes vormen een dier.",
+            "Mijn kaart is niet wetenschappelijk, maar klopt."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "watchtower_chest",
+      "name": "Opbergkist",
+      "name_nl": "Opbergkist",
+      "model": "assets/models/interiors/watchtower/watchtower_chest.glb",
+      "position": [2.8, 0, -2.9],
+      "rotation": [0, -0.2, 0],
+      "scale": [1, 1, 1],
+      "collider": { "type": "box", "width": 0.95, "depth": 0.55, "height": 0.7, "padding": 0.05 },
+      "interact_point": [2.6, 0, -2.1],
+      "placeholder": "chest",
+      "interactions": [
+        {
+          "action": "open_chest",
+          "label": "Open de opbergkist",
+          "duration_sec": 9,
+          "mood_effect": "curious",
+          "need_deltas": { "curiosity": 0.07, "stimulation": 0.04 },
+          "reactions_nl": [
+            "Een oude lensdoek en drie spijkers.",
+            "De kist ruikt naar hout en olie.",
+            "Alles ligt nog waar ik het liet."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "watchtower_stool",
+      "name": "Vouwkruk",
+      "name_nl": "Vouwkruk",
+      "model": "assets/models/interiors/watchtower/watchtower_stool.glb",
+      "position": [2.9, 0, 1.6],
+      "rotation": [0, 0.5, 0],
+      "scale": [1, 1, 1],
+      "collider": { "type": "cylinder", "radius": 0.27, "height": 0.65, "padding": 0.04 },
+      "interact_point": [2.9, 0, 2.5],
+      "placeholder": "stool",
+      "interactions": [
+        {
+          "action": "sit_and_listen",
+          "label": "Ga zitten en luister naar de wind",
+          "duration_sec": 14,
+          "mood_effect": "calm",
+          "need_deltas": { "quiet": 0.09, "rest": 0.05 },
+          "reactions_nl": [
+            "De toren kraakt zachtjes in de wind.",
+            "Vanaf hier klinkt de Hollow kleiner.",
+            "Mijn vleugels hangen rustig naast de kruk."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "watchtower_lantern",
+      "name": "Stormlantaarn",
+      "name_nl": "Stormlantaarn",
+      "model": "assets/models/interiors/watchtower/watchtower_lantern.glb",
+      "position": [-2.9, 0, 2.2],
+      "rotation": [0, 0, 0],
+      "scale": [1, 1, 1],
+      "collider": { "type": "cylinder", "radius": 0.2, "height": 0.9, "padding": 0.04 },
+      "interact_point": [-2.2, 0, 2.0],
+      "placeholder": "lantern",
+      "interactions": [
+        {
+          "action": "light_storm_lantern",
+          "label": "Draai de stormlantaarn wat hoger",
+          "duration_sec": 7,
+          "mood_effect": "calm",
+          "need_deltas": { "quiet": 0.05, "curiosity": 0.03 },
+          "reactions_nl": [
+            "De vlam houdt stand tegen de tocht.",
+            "Het glas is koud. De vlam niet.",
+            "Een klein licht voor een hoge plek."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "watchtower_chart_shelf",
+      "name": "Kaartrek",
+      "name_nl": "Kaartrek",
+      "model": "assets/models/interiors/watchtower/watchtower_chart_shelf.glb",
+      "position": [-3.55, 0, -0.4],
+      "rotation": [0, 1.5708, 0],
+      "scale": [1, 1, 1],
+      "collider": { "type": "box", "width": 1.2, "depth": 0.45, "height": 1.5, "padding": 0.05 },
+      "interact_point": [-2.6, 0, -0.4],
+      "placeholder": "chart_shelf",
+      "interactions": [
+        {
+          "action": "roll_charts",
+          "label": "Rol de kaarten netjes op",
+          "duration_sec": 10,
+          "mood_effect": "calm",
+          "need_deltas": { "quiet": 0.06, "expression": 0.04 },
+          "reactions_nl": [
+            "Elke kaart krijgt zijn eigen lus.",
+            "Opgerold past de hemel in een rek.",
+            "De rand krult terug. Ik rol nog eens."
+          ]
+        }
+      ]
+    }
+  ]
+}

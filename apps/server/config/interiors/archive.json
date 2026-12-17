@@ -1,0 +1,195 @@
+{
+  "building_id": "archive",
+  "location_id": "archive",
+  "name_nl": "Nachtarchief",
+  "has_interior": true,
+  "room_bounds": { "minX": -5, "maxX": 5, "minZ": -4.5, "maxZ": 4.5 },
+  "wall_height": 3.3,
+  "entry_point": { "x": 0, "y": 0, "z": 3.4 },
+  "exit_point": { "x": 0, "y": 0, "z": 4.0 },
+  "exit_trigger": { "x": 0, "z": 4.15, "radius": 0.85 },
+  "outside_door": { "x": -13.64, "y": 0, "z": 8.65 },
+  "door": { "x": 0, "z": 4.5, "width": 1.7 },
+  "ambience": {
+    "floor_color": "#33291F",
+    "wall_color": "#2A2631",
+    "trim_color": "#5C4333",
+    "ceiling_color": "#15131A",
+    "light_color": "#FFC66B",
+    "fog_color": "#121017"
+  },
+  "lights": [
+    { "x": -2.4, "y": 2.4, "z": -0.6, "color": "#FFC66B", "intensity": 13, "distance": 9 },
+    { "x": 2.4, "y": 2.3, "z": 2.2, "color": "#FFB84C", "intensity": 8, "distance": 8 }
+  ],
+  "props": [
+    {
+      "id": "archive_shelf",
+      "name": "Hoge archiefkast",
+      "name_nl": "Hoge archiefkast",
+      "model": "assets/models/interiors/archive/archive_shelf.glb",
+      "position": [0, 0, -4.0],
+      "rotation": [0, 0, 0],
+      "scale": [1, 1, 1],
+      "collider": { "type": "box", "width": 2.6, "depth": 0.55, "height": 3.0, "padding": 0.05 },
+      "interact_point": [0, 0, -3.2],
+      "placeholder": "archive_shelf",
+      "interactions": [
+        {
+          "action": "browse_shelf",
+          "label": "Blader door een plank vol papieren",
+          "duration_sec": 12,
+          "mood_effect": "curious",
+          "need_deltas": { "curiosity": 0.12, "quiet": 0.04 },
+          "reactions_nl": [
+            "Het archief bewaart wat de nacht vergat.",
+            "Oude papieren ruiken naar stof en geduld.",
+            "Ik lees langzaam. Elke regel is een laag."
+          ]
+        },
+        {
+          "action": "sort_shelf",
+          "label": "Sorteer een plank op onderwerp",
+          "duration_sec": 16,
+          "mood_effect": "calm",
+          "need_deltas": { "quiet": 0.07, "stimulation": 0.05 },
+          "reactions_nl": [
+            "Alles over sterren naar links.",
+            "De plank krijgt een nieuwe ordening.",
+            "Sommige boeken protesteren zachtjes."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "archive_reading_table",
+      "name": "Leestafel",
+      "name_nl": "Leestafel",
+      "model": "assets/models/interiors/archive/archive_reading_table.glb",
+      "position": [-2.4, 0, -0.6],
+      "rotation": [0, 0, 0],
+      "scale": [1, 1, 1],
+      "collider": { "type": "box", "width": 1.9, "depth": 1.0, "height": 0.9, "padding": 0.06 },
+      "interact_point": [-2.4, 0, 0.5],
+      "placeholder": "table",
+      "interactions": [
+        {
+          "action": "read_table",
+          "label": "Lees een passage bij de leestafel",
+          "duration_sec": 14,
+          "mood_effect": "focused",
+          "need_deltas": { "curiosity": 0.12, "quiet": 0.07 },
+          "reactions_nl": [
+            "Patronen in de kantlijn. Ik tel ze nog eens.",
+            "Tussen twee regels staat meer dan er staat.",
+            "Dit patroon komt terug. Ik noteer het."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "archive_book_cart",
+      "name": "Boekenkar",
+      "name_nl": "Boekenkar",
+      "model": "assets/models/interiors/archive/archive_book_cart.glb",
+      "position": [2.6, 0, -2.8],
+      "rotation": [0, -0.25, 0],
+      "scale": [1, 1, 1],
+      "collider": { "type": "box", "width": 0.95, "depth": 0.6, "height": 1.1, "padding": 0.05 },
+      "interact_point": [2.6, 0, -2.0],
+      "placeholder": "book_cart",
+      "interactions": [
+        {
+          "action": "sort_cart",
+          "label": "Zet de boekenkar op volgorde",
+          "duration_sec": 11,
+          "mood_effect": "calm",
+          "need_deltas": { "quiet": 0.06, "stimulation": 0.04 },
+          "reactions_nl": [
+            "De wieltjes piepen op dezelfde tegel.",
+            "Zwaar bovenaan, licht onderaan.",
+            "De kar rijdt weer recht."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "archive_globe",
+      "name": "Sterrenbol",
+      "name_nl": "Sterrenbol",
+      "model": "assets/models/interiors/archive/archive_globe.glb",
+      "position": [4.2, 0, 0.4],
+      "rotation": [0, 0, 0],
+      "scale": [1, 1, 1],
+      "collider": { "type": "cylinder", "radius": 0.33, "height": 1.3, "padding": 0.05 },
+      "interact_point": [3.3, 0, 0.4],
+      "placeholder": "globe",
+      "interactions": [
+        {
+          "action": "spin_globe",
+          "label": "Laat de sterrenbol draaien",
+          "duration_sec": 9,
+          "mood_effect": "curious",
+          "need_deltas": { "curiosity": 0.08, "stimulation": 0.04 },
+          "reactions_nl": [
+            "De sterren draaien langzaam rond.",
+            "Hier staat een lijn die ik niet ken.",
+            "De bol wijst naar het noorden. Denk ik."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "archive_armchair",
+      "name": "Leunstoel",
+      "name_nl": "Leunstoel",
+      "model": "assets/models/interiors/archive/archive_armchair.glb",
+      "position": [2.6, 0, 2.2],
+      "rotation": [0, -0.6, 0],
+      "scale": [1, 1, 1],
+      "collider": { "type": "box", "width": 0.95, "depth": 0.9, "height": 1.0, "padding": 0.06 },
+      "interact_point": [1.4, 0, 1.4],
+      "placeholder": "armchair",
+      "interactions": [
+        {
+          "action": "rest_in_armchair",
+          "label": "Rust even in de leunstoel",
+          "duration_sec": 20,
+          "mood_effect": "calm",
+          "need_deltas": { "rest": 0.14, "quiet": 0.08 },
+          "reactions_nl": [
+            "De stoel is zachter dan hij lijkt.",
+            "Even zitten. De papieren kunnen wachten.",
+            "Mijn ogen vallen bijna dicht. Bijna."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "archive_floor_lamp",
+      "name": "Staande leeslamp",
+      "name_nl": "Staande leeslamp",
+      "model": "assets/models/interiors/archive/archive_floor_lamp.glb",
+      "position": [-4.3, 0, 2.6],
+      "rotation": [0, 0, 0],
+      "scale": [1, 1, 1],
+      "collider": { "type": "cylinder", "radius": 0.22, "height": 1.7, "padding": 0.04 },
+      "interact_point": [-3.6, 0, 2.4],
+      "placeholder": "floor_lamp",
+      "interactions": [
+        {
+          "action": "light_reading_lamp",
+          "label": "Zet de leeslamp wat hoger",
+          "duration_sec": 7,
+          "mood_effect": "calm",
+          "need_deltas": { "quiet": 0.05, "curiosity": 0.03 },
+          "reactions_nl": [
+            "Het licht valt precies op de tafel.",
+            "De lamp knikkert een tikje naar voren.",
+            "Zachter licht, scherpere letters."
+          ]
+        }
+      ]
+    }
+  ]
+}

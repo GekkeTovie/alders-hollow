@@ -3,6 +3,10 @@ import type { ActionDef, TownLayout } from "./types.js";
 /** Actie-ids uit town-layout.json plus de synthetische verplaatsactie. */
 export const WALK_TO = "walk_to" as const;
 
+/** Acties voor binnen lopen, naar een prop lopen, interacteren en weer naar buiten. */
+export const INTERIOR_ACTION_IDS = ["enter_building", "walk_to_prop", "interact_with_prop", "exit_building"] as const;
+export type InteriorActionId = (typeof INTERIOR_ACTION_IDS)[number];
+
 export const CORE_ACTION_IDS = [
   "rest_at_roost",
   "read_compass",
@@ -36,6 +40,10 @@ export const CORE_ACTION_IDS = [
   "help_task",
   "help_company",
   "help_project",
+  "enter_building",
+  "walk_to_prop",
+  "interact_with_prop",
+  "exit_building",
 ] as const;
 
 export type CoreActionId = (typeof CORE_ACTION_IDS)[number];
@@ -90,4 +98,8 @@ export const ACTION_TOPIC: Record<string, string> = {
   help_task: "bezoekers",
   help_company: "bezoekers",
   help_project: "bezoekers",
+  enter_building: "de kamers",
+  walk_to_prop: "de kamers",
+  interact_with_prop: "de kamers",
+  exit_building: "de kamers",
 };

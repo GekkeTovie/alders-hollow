@@ -5,3 +5,5 @@ export * from "./needs.js";
 export * from "./help.js";
 export * from "./world.js";
 export * from "./maker.js";
+export * from "./collision.js";
+export * from "./interiors.js";

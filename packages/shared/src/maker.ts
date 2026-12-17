@@ -3,7 +3,7 @@ import type { CharacterCore } from "./types.js";
 
 /** Verzoeken van Alder aan de Maker (Offer-Altaar / Telefooncel). */
 
-export const MAKER_REQUEST_TYPES = ["tool", "building", "api_ingredient"] as const;
+export const MAKER_REQUEST_TYPES = ["tool", "building", "api_ingredient", "interior_prop"] as const;
 export type MakerRequestType = (typeof MAKER_REQUEST_TYPES)[number];
 
 export const MAKER_REQUEST_STATUSES = ["pending", "granted", "declined"] as const;
@@ -16,6 +16,7 @@ export const MAKER_REQUEST_TYPE_LABELS: Record<MakerRequestType, string> = {
   tool: "Gereedschap",
   building: "Gebouw",
   api_ingredient: "API-ingrediënt",
+  interior_prop: "Interieur-prop",
 };
 
 export const MAKER_REQUEST_STATUS_LABELS: Record<MakerRequestStatus, string> = {

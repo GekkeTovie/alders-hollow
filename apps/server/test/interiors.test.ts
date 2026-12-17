@@ -1,0 +1,279 @@
+import fs from "node:fs";
+import { describe, expect, it } from "vitest";
+import {
+  MakerRequestDraftSchema,
+  buildExteriorColliders,
+  collectLanternSpots,
+  isCircleFree,
+  moveCircle,
+  type ExteriorCollisionConfig,
+} from "@alders-hollow/shared";
+import { loadConfig } from "../src/config";
+import { InteriorSystem } from "../src/sim/InteriorSystem";
+import { WorldEngine } from "../src/sim/WorldEngine";
+import { FakeBrainStore } from "./helpers/brainFakeStore";
+
+const config = loadConfig({ env: { LLM_ENABLED: "false" }, doNotLoadEnvFile: true });
+const interiors = new InteriorSystem(config);
+const T0 = Date.UTC(2026, 11, 16, 19, 0, 0);
+const BUILDINGS = ["roost", "atelier", "terminal", "archive", "watchtower"];
+
+function tickUntil(engine: WorldEngine, done: () => boolean, maxTicks = 90): boolean {
+  for (let i = 0; i < maxTicks; i += 1) {
+    if (done()) return true;
+    engine.tick();
+  }
+  return done();
+}
+
+describe("interieurdefinities", () => {
+  it("laadt de vijf gebouwen met interieur en geldige schema's", () => {
+    const rooms = interiors.listRooms();
+    expect(rooms.map((room) => room.building_id).sort()).toEqual([...BUILDINGS].sort());
+    for (const room of rooms) {
+      expect(room.has_interior).toBe(true);
+      expect(room.props.length).toBeGreaterThanOrEqual(5);
+      expect(room.exit_trigger.radius).toBeGreaterThan(0.4);
+      expect(room.entry_point.y).toBe(0);
+      for (const prop of room.props) {
+        expect(prop.model).toBe(`assets/models/interiors/${room.building_id}/${prop.id}.glb`);
+        expect(prop.position[1]).toBeGreaterThanOrEqual(0);
+        if (prop.position[1] > 0) expect(prop.walkable).toBe(true);
+        expect(prop.interactions.length).toBeGreaterThanOrEqual(1);
+        expect(prop.interactions[0]!.reactions_nl?.length ?? 0).toBeGreaterThanOrEqual(1);
+      }
+    }
+  });
+
+  it("houdt entreepunten, deuren en alle prop-interactiepunten bereikbaar voor Alder", () => {
+    for (const room of interiors.listRooms()) {
+      expect(
+        interiors.isReachable(room.building_id, room.entry_point.x, room.entry_point.z),
+        `${room.building_id} entry`,
+      ).toBe(true);
+      expect(
+        interiors.isReachable(room.building_id, room.exit_trigger.x, room.exit_trigger.z),
+        `${room.building_id} exit`,
+      ).toBe(true);
+      for (const prop of room.props) {
+        const ix = prop.interact_point[0];
+        const iz = prop.interact_point[2];
+        expect(
+          interiors.isReachable(room.building_id, ix, iz),
+          `${room.building_id}:${prop.id} interact_point (${ix}, ${iz})`,
+        ).toBe(true);
+        const path = interiors.roomPath(room, { x: room.entry_point.x, z: room.entry_point.z }, { x: ix, z: iz });
+        expect(path.length, `${room.building_id}:${prop.id} pad`).toBeGreaterThanOrEqual(2);
+      }
+    }
+  });
+
+  it("laat de speler via de deuropening naar binnen en buiten, maar niet door de muur", () => {
+    for (const room of interiors.listRooms()) {
+      const colliders = interiors.roomColliders(room.building_id);
+      const radius = 0.34;
+      const door = room.door ?? { x: room.exit_trigger.x, z: room.room_bounds.maxZ, width: 1.7 };
+      const through = moveCircle(colliders, door.x, door.z - 0.9, 0, 2.0, radius);
+      expect(through.z, `${room.building_id} deurgat`).toBeGreaterThan(room.room_bounds.maxZ + 0.2);
+      const wallX = door.x + door.width / 2 + 0.8;
+      const blocked = moveCircle(colliders, wallX, room.room_bounds.maxZ - 0.9, 0, 2.0, radius);
+      expect(blocked.z, `${room.building_id} muur`).toBeLessThan(room.room_bounds.maxZ - 0.4);
+      expect(isCircleFree(colliders, room.entry_point.x, room.entry_point.z, radius)).toBe(true);
+    }
+  });
+
+  it("blokkeert de speler op props en laat hem erlangs glijden", () => {
+    const room = interiors.getRoom("roost")!;
+    const colliders = interiors.roomColliders("roost");
+    const desk = room.props.find((prop) => prop.id === "roost_desk")!;
+    const startZ = desk.position[2] + 1.4;
+    const hit = moveCircle(colliders, desk.position[0], startZ, 0, -3.0, 0.34);
+    // De cirkel komt niet in de tafel terecht: hij stopt ervoor of glijdt opzij.
+    expect(hit.z).toBeGreaterThan(desk.position[2] + 0.4 + 0.34 - 0.05);
+    expect(hit.x !== desk.position[0] || hit.z < startZ).toBe(true);
+  });
+});
+
+describe("wereldwijde buitenwereld-collision", () => {
+  it("geeft elk interieurgebouw een vrije deuropening en blokkeert de muren", () => {
+    for (const room of interiors.listRooms()) {
+      const door = interiors.exteriorDoorFor(room.building_id);
+      expect(door, `deurtrigger ${room.building_id}`).not.toBeNull();
+      expect(door!.inside).toBe(false);
+      const colliders = interiors.exteriorCollidersFor();
+      expect(isCircleFree(colliders, door!.x, door!.z, 0.3), `${room.building_id} deur vrij`).toBe(true);
+      expect(
+        isCircleFree(colliders, room.outside_door.x, room.outside_door.z, 0.34),
+        `${room.building_id} buiten_door`,
+      ).toBe(true);
+      const approach = moveCircle(
+        colliders,
+        room.outside_door.x,
+        room.outside_door.z,
+        door!.x - room.outside_door.x,
+        door!.z - room.outside_door.z,
+        0.34,
+        {
+          bounds: config.town.bounds,
+          water: config.town.water,
+          bridges: config.town.bridges,
+          useTerrain: true,
+        },
+      );
+      expect(
+        Math.hypot(approach.x - door!.x, approach.z - door!.z),
+        `${room.building_id} nadert deur`,
+      ).toBeLessThan(door!.radius);
+    }
+  });
+
+  it("blokkeert open buitenlocaties en bevat alle lantaarns en obstakels", () => {
+    const colliders = interiors.exteriorCollidersFor();
+    const debug = interiors.debugData();
+    const lanterns = debug.exterior.colliders.filter((c) => c.tag === "lantern");
+    expect(lanterns.length).toBe(collectLanternSpots(config.town).length);
+    expect(isCircleFree(colliders, 0, -1.5, 0.34)).toBe(false);
+    expect(isCircleFree(colliders, 11, 5, 0.34)).toBe(false);
+    expect(isCircleFree(colliders, -11, 3.6, 0.34)).toBe(false);
+    expect(isCircleFree(colliders, -15.4, -7.5, 0.34)).toBe(false);
+    expect(isCircleFree(colliders, 14.96, -8.5, 0.34)).toBe(false);
+  });
+
+  it("laat water dicht en de brug open in het gedeelde bewegingssysteem", () => {
+    const colliders = interiors.exteriorCollidersFor();
+    const world = {
+      bounds: config.town.bounds,
+      water: config.town.water,
+      bridges: config.town.bridges,
+      useTerrain: true,
+    };
+    const pond = config.town.water[0]!;
+    const wet = moveCircle(colliders, pond.x, pond.z - pond.rz - 1.5, 0, 4, 0.34, world);
+    expect(wet.z).toBeLessThan(pond.z - pond.rz);
+    const bridge = config.town.bridges[0]!;
+    // Alleen terreinregels (de bruglantaarns staan als colliders op de brug en
+    // worden door de NavGrid omzeild; hier gaat het om water vs. brugvlak).
+    const onBridge = moveCircle(
+      [],
+      bridge.x1,
+      bridge.z1,
+      bridge.x2 - bridge.x1,
+      bridge.z2 - bridge.z1,
+      0.34,
+      world,
+    );
+    expect(Math.hypot(onBridge.x - bridge.x2, onBridge.z - bridge.z2)).toBeLessThan(0.6);
+  });
+
+  it("bouwt dezelfde buitenwereld-collision uit de gedeelde config", () => {
+    const raw = JSON.parse(
+      fs.readFileSync(`${config.rootDir}/apps/server/config/collision-world.json`, "utf8"),
+    ) as ExteriorCollisionConfig;
+    const built = buildExteriorColliders(config.town, raw);
+    expect(built.triggers.filter((t) => !t.inside).length).toBeGreaterThanOrEqual(5);
+    expect(built.colliders.length).toBe(interiors.exteriorCollidersFor().length);
+  });
+
+  it("geeft debugdata voor buiten en alle kamers", () => {
+    const debug = interiors.debugData();
+    expect(debug.exterior.colliders.length).toBeGreaterThan(20);
+    expect(Object.keys(debug.rooms).sort()).toEqual([...BUILDINGS].sort());
+    for (const room of Object.values(debug.rooms)) {
+      expect(room.colliders.length).toBeGreaterThan(4);
+      expect(room.exit?.inside).toBe(true);
+    }
+  });
+});
+
+describe("Alder in en om gebouwen", () => {
+  it("loopt naar binnen, interageert met een prop en gaat weer naar buiten", () => {
+    const store = new FakeBrainStore();
+    const engine = new WorldEngine(config, store, { nowMs: T0, seed: 11 });
+    expect(engine.getNow().interior ?? null).toBeNull();
+    const outsideActions = engine.getAvailableActions();
+    expect(outsideActions.some((a) => a.action === "enter_building" && a.target === "roost")).toBe(true);
+
+    const applied = engine.applyDecision(
+      {
+        feeling_words: "kalm en nieuwsgierig",
+        thought: "Ik kijk even naar mijn schrijftafel.",
+        moves: [
+          {
+            action: "interact_with_prop",
+            target: "roost_desk",
+            params: { interaction: "inspect_notes" },
+            why: "Mijn aantekeningen liggen er nog.",
+            speech: "Even zien wat ik gisteren schreef.",
+          },
+        ],
+      },
+      { source: "small_model" },
+    );
+    expect(applied.accepted).toBe(1);
+
+    const entered = tickUntil(engine, () => engine.getNow().interior?.building_id === "roost", 40);
+    expect(entered).toBe(true);
+    const insideActions = engine.getAvailableActions();
+    expect(insideActions.some((a) => a.action === "interact_with_prop" && a.target === "roost_desk")).toBe(true);
+    expect(insideActions.some((a) => a.action === "exit_building" && a.target === "roost")).toBe(true);
+    const context = engine.getDecisionContext("action_complete");
+    expect(context.interiors?.length).toBe(5);
+    expect(context.interior?.building_id).toBe("roost");
+
+    const done = tickUntil(
+      engine,
+      () => store.listActionLogs({ limit: 10 }).some((log) => log.action_type === "interact_with_prop"),
+      40,
+    );
+    expect(done).toBe(true);
+    const log = store.listActionLogs({ limit: 10 }).find((entry) => entry.action_type === "interact_with_prop")!;
+    expect(log.payload_json).toContain("roost_desk");
+    expect(engine.getNow().interior?.building_id).toBe("roost");
+
+    const exitDecision = engine.applyDecision(
+      {
+        feeling_words: "rustig",
+        thought: "Genoeg voor nu.",
+        moves: [
+          {
+            action: "exit_building",
+            target: "roost",
+            params: {},
+            why: "Ik wil weer naar buiten.",
+            speech: "Ik ga naar buiten.",
+          },
+        ],
+      },
+      { source: "small_model" },
+    );
+    expect(exitDecision.accepted).toBe(1);
+    const exited = tickUntil(engine, () => (engine.getNow().interior ?? null) === null, 30);
+    const afterExit = engine.getNow();
+    expect(
+      exited,
+      JSON.stringify({ doing: afterExit.doing, position: afterExit.position, interior: afterExit.interior ?? null }),
+    ).toBe(true);
+    expect(afterExit.position.z).toBeCloseTo(interiors.getRoom("roost")!.outside_door.z, 2);
+  });
+
+  it("accepteert interior_prop als Maker-verzoektype", () => {
+    const draft = MakerRequestDraftSchema.parse({
+      type: "interior_prop",
+      title: "Koperen telescoopstandaard",
+      channel: "offer_altaar",
+      reason_boredom: "De telescoop staat los op de vloer.",
+      first_experiment: "Ik richt hem op de zevende ster.",
+      world_fit: "In de Uitkijktoren bij watchtower_telescope.",
+    });
+    expect(draft.type).toBe("interior_prop");
+    expect(interiors.getRoom("watchtower")!.props.some((prop) => prop.id === "watchtower_telescope")).toBe(true);
+  });
+
+  it("valt terug op de autopilot met geldige binnen-acties", () => {
+    const store = new FakeBrainStore();
+    const engine = new WorldEngine(config, store, { nowMs: T0, seed: 23 });
+    engine.applyFallback("startup");
+    for (let i = 0; i < 30; i += 1) engine.tick();
+    expect(typeof engine.getNow().thought).toBe("string");
+  });
+});

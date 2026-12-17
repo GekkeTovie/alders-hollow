@@ -33,6 +33,7 @@ export {
   weightedNeedAverage,
 } from "./NeedsSystem";
 export { Pathfinder, type PathNode } from "./Pathfinder";
+export { InteriorSystem, type InteriorState, type RoomRuntime } from "./InteriorSystem";
 export { CompanionNpc } from "./CompanionNpc";
 export { Autopilot, chooseFallbackDecision } from "./Autopilot";
 export {

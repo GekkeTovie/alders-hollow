@@ -26,6 +26,8 @@ export interface ViewerState {
   mode: CameraMode;
   nearbyLocationId: string | null;
   hoveredLocationId?: string | null;
+  /** Actieve binnenruimte van de speler (null als hij buiten staat). */
+  interior?: { building_id: string; name_nl: string; prop_id: string | null } | null;
 }
 
 export interface WorldContextMenuInfo {

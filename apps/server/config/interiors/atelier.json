@@ -1,0 +1,195 @@
+{
+  "building_id": "atelier",
+  "location_id": "atelier",
+  "name_nl": "Alchemie-Atelier",
+  "has_interior": true,
+  "room_bounds": { "minX": -5.5, "maxX": 5.5, "minZ": -4.5, "maxZ": 4.5 },
+  "wall_height": 3.2,
+  "entry_point": { "x": 0, "y": 0, "z": 3.4 },
+  "exit_point": { "x": 0, "y": 0, "z": 4.0 },
+  "exit_trigger": { "x": 0, "z": 4.15, "radius": 0.85 },
+  "outside_door": { "x": -8.85, "y": 0, "z": -4.45 },
+  "door": { "x": 0, "z": 4.5, "width": 1.7 },
+  "ambience": {
+    "floor_color": "#352D27",
+    "wall_color": "#2B2A33",
+    "trim_color": "#5A4130",
+    "ceiling_color": "#15141B",
+    "light_color": "#FFB84C",
+    "fog_color": "#141018"
+  },
+  "lights": [
+    { "x": 0, "y": 2.6, "z": 0.2, "color": "#FFB84C", "intensity": 15, "distance": 10 },
+    { "x": 3.1, "y": 1.5, "z": -3.0, "color": "#7FD6C0", "intensity": 7, "distance": 6 }
+  ],
+  "props": [
+    {
+      "id": "atelier_workbench",
+      "name": "Alchemie-werkbank",
+      "name_nl": "Alchemie-werkbank",
+      "model": "assets/models/interiors/atelier/atelier_workbench.glb",
+      "position": [0, 0, -3.7],
+      "rotation": [0, 0, 0],
+      "scale": [1, 1, 1],
+      "collider": { "type": "box", "width": 2.4, "depth": 0.9, "height": 1.0, "padding": 0.06 },
+      "interact_point": [0, 0, -2.7],
+      "placeholder": "workbench",
+      "interactions": [
+        {
+          "action": "mix_flasks",
+          "label": "Meng een paar gloeiende flasks",
+          "duration_sec": 12,
+          "mood_effect": "curious",
+          "need_deltas": { "expression": 0.14, "curiosity": 0.1 },
+          "reactions_nl": [
+            "Diep blauw met een vleugje koper.",
+            "De inkt ruikt naar een nieuw begin.",
+            "Roeren tot de kleur klopt."
+          ]
+        },
+        {
+          "action": "inspect_notes",
+          "label": "Bestudeer oude alchemie-aantekeningen",
+          "duration_sec": 10,
+          "mood_effect": "focused",
+          "need_deltas": { "curiosity": 0.12, "quiet": 0.04 },
+          "reactions_nl": [
+            "Elk teken heeft een rand die ik mis.",
+            "Deze cirkel lijkt op iets van gisteren.",
+            "Ik teken het na in mijn hoofd."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "atelier_flask_rack",
+      "name": "Rek met glazen flacons",
+      "name_nl": "Rek met glazen flacons",
+      "model": "assets/models/interiors/atelier/atelier_flask_rack.glb",
+      "position": [-4.4, 0, -3.6],
+      "rotation": [0, 0.35, 0],
+      "scale": [1, 1, 1],
+      "collider": { "type": "box", "width": 1.6, "depth": 0.5, "height": 1.8, "padding": 0.05 },
+      "interact_point": [-3.3, 0, -2.8],
+      "placeholder": "flask_rack",
+      "interactions": [
+        {
+          "action": "inspect_flasks",
+          "label": "Bekijk de flacons tegen het licht",
+          "duration_sec": 9,
+          "mood_effect": "curious",
+          "need_deltas": { "curiosity": 0.08, "quiet": 0.03 },
+          "reactions_nl": [
+            "Deze is bijna leeg. Of bijna vol.",
+            "Groen, amber, en één kleur zonder naam.",
+            "Het glas houdt het licht vast."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "atelier_alembic",
+      "name": "Destilleerkolf",
+      "name_nl": "Destilleerkolf",
+      "model": "assets/models/interiors/atelier/atelier_alembic.glb",
+      "position": [3.9, 0, -3.4],
+      "rotation": [0, 0, 0],
+      "scale": [1, 1, 1],
+      "collider": { "type": "cylinder", "radius": 0.42, "height": 1.6, "padding": 0.05 },
+      "interact_point": [3.0, 0, -3.0],
+      "placeholder": "alembic",
+      "interactions": [
+        {
+          "action": "distill_essence",
+          "label": "Laat een druppel essence vallen",
+          "duration_sec": 14,
+          "mood_effect": "focused",
+          "need_deltas": { "curiosity": 0.1, "quiet": 0.05 },
+          "reactions_nl": [
+            "Eén druppel. Het duurt een eeuwigheid.",
+            "De kolf zingt zachtjes als hij warm wordt.",
+            "Rustig nu. Eerst de volgende druppel."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "atelier_crystal_stand",
+      "name": "Kristallen op standaard",
+      "name_nl": "Kristallen op standaard",
+      "model": "assets/models/interiors/atelier/atelier_crystal_stand.glb",
+      "position": [4.2, 0, -0.6],
+      "rotation": [0, 0, 0],
+      "scale": [1, 1, 1],
+      "collider": { "type": "cylinder", "radius": 0.36, "height": 1.4, "padding": 0.05 },
+      "interact_point": [3.35, 0, -0.6],
+      "placeholder": "crystal",
+      "interactions": [
+        {
+          "action": "examine_crystals",
+          "label": "Bekijk de kristallen",
+          "duration_sec": 8,
+          "mood_effect": "curious",
+          "need_deltas": { "curiosity": 0.07, "stimulation": 0.04 },
+          "reactions_nl": [
+            "De kristallen kaatsen de vlam in drie kleuren.",
+            "Koud, en toch lijkt het te ademen.",
+            "Ik tel zes vlakken. Er zijn er meer."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "atelier_cauldron",
+      "name": "Borrelende ketel",
+      "name_nl": "Borrelende ketel",
+      "model": "assets/models/interiors/atelier/atelier_cauldron.glb",
+      "position": [-4.0, 0, -0.4],
+      "rotation": [0, 0, 0],
+      "scale": [1, 1, 1],
+      "collider": { "type": "cylinder", "radius": 0.62, "height": 0.9, "padding": 0.06 },
+      "interact_point": [-2.7, 0, -0.4],
+      "placeholder": "cauldron",
+      "interactions": [
+        {
+          "action": "stir_cauldron",
+          "label": "Roer in de borrelende ketel",
+          "duration_sec": 11,
+          "mood_effect": "curious",
+          "need_deltas": { "curiosity": 0.07, "expression": 0.05 },
+          "reactions_nl": [
+            "De ketel borrelt op zijn eigen tempo.",
+            "Groene damp, en een geur van regen.",
+            "Nog even roeren. Dan wachten."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "atelier_stool",
+      "name": "Houten kruk",
+      "name_nl": "Houten kruk",
+      "model": "assets/models/interiors/atelier/atelier_stool.glb",
+      "position": [1.5, 0, -2.2],
+      "rotation": [0, 0.2, 0],
+      "scale": [1, 1, 1],
+      "collider": { "type": "cylinder", "radius": 0.27, "height": 0.7, "padding": 0.04 },
+      "interact_point": [1.5, 0, -1.4],
+      "placeholder": "stool",
+      "interactions": [
+        {
+          "action": "sit_on_stool",
+          "label": "Ga op de kruk zitten",
+          "duration_sec": 10,
+          "mood_effect": "calm",
+          "need_deltas": { "rest": 0.08, "quiet": 0.04 },
+          "reactions_nl": [
+            "Vanaf de kruk lijken de flessen groter.",
+            "Even zitten. De werkbank wacht.",
+            "De kruk wiebelt een beetje. Net als ik."
+          ]
+        }
+      ]
+    }
+  ]
+}
