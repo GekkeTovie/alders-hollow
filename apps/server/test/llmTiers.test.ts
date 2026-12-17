@@ -133,6 +133,25 @@ describe("LLM-configuratie en tiers", () => {
     expect(client.getStatus().creative_configured).toBe(false);
   });
 
+  it("stuurt reasoning_effort alleen mee als LLM_REASONING_EFFORT is ingesteld", async () => {
+    const bodies: Record<string, unknown>[] = [];
+    const fetchImpl = vi.fn(async (_input: string | URL | Request, init?: RequestInit) => {
+      bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+      return completion("OK");
+    });
+    const without = new LlmClient(makeConfig({ LLM_ENABLED: "true", LLM_REASONING_EFFORT: "" }), {
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+    await without.chat({ tier: "small", messages: [{ role: "user", content: "x" }] });
+    expect(bodies[0].reasoning_effort).toBeUndefined();
+
+    const withNone = new LlmClient(makeConfig({ LLM_ENABLED: "true", LLM_REASONING_EFFORT: "none" }), {
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+    await withNone.chat({ tier: "small", messages: [{ role: "user", content: "x" }] });
+    expect(bodies[1].reasoning_effort).toBe("none");
+  });
+
   it("houdt de circuit breaker per tier geïsoleerd: dode creative host blokkeert de Pi niet", async () => {
     const config = makeConfig({
       LLM_ENABLED: "true",

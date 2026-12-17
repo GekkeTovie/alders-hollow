@@ -30,6 +30,8 @@ export interface AppConfig {
     big: LlmEndpointConfig;
     creative: LlmEndpointConfig;
     jsonMode: boolean;
+    /** Optionele OpenAI-compatibele reasoning_effort (bijv. "none" voor Strata/Inkling). Leeg = niet meesturen. */
+    reasoningEffort: string;
     maxTokens: number;
     temperature: number;
     minDecisionIntervalMs: number;
@@ -167,6 +169,7 @@ export function loadConfig(options: { env?: NodeJS.ProcessEnv; rootDir?: string;
         configured: creativeConfigured,
       },
       jsonMode: bool(env.LLM_JSON_MODE, true),
+      reasoningEffort: (env.LLM_REASONING_EFFORT || "").trim(),
       maxTokens: num(env.LLM_MAX_TOKENS, 300),
       temperature: num(env.LLM_TEMPERATURE, 0.7),
       minDecisionIntervalMs: num(env.MIN_DECISION_INTERVAL_MS, 35000),

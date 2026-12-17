@@ -47,6 +47,8 @@ export class TimeSystem {
    * Schuift de klok vooruit met `tickMs` echte milliseconden.
    * Actief: 1 echte seconde = active_time_scale wereldseconden.
    * Slapen: 1 echte seconde = sleep_time_scale wereldseconden.
+   * Met de standaardwaarden 1.0/1.0 duurt een volledige werelddag 24 echte uren
+   * (1 wereldminuut = 1 echte minuut), met 14 uur nachtwake en 10 uur slaap.
    */
   advance(day: number, minute: number, tickMs: number, sleeping: boolean): ClockState {
     const scale = this.timeScaleFor(sleeping);

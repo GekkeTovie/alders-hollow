@@ -20,29 +20,34 @@ describe("TimeSystem", () => {
     expect(time.isActiveMinute(8 * 60)).toBe(false);
   });
 
-  it("schaalt actief met 4.7 en slapend met 30", () => {
-    expect(time.timeScaleFor(false)).toBe(4.7);
-    expect(time.timeScaleFor(true)).toBe(30);
+  it("loopt 1:1 met de echte tijd: 24 uur per werelddag, ook tijdens slaap", () => {
+    expect(time.timeScaleFor(false)).toBe(1);
+    expect(time.timeScaleFor(true)).toBe(1);
 
     const awake = time.advance(1, 1080, 1000, false);
     expect(awake.day).toBe(1);
-    expect(awake.minute).toBeCloseTo(1080 + 4.7 / 60, 8);
+    expect(awake.minute).toBeCloseTo(1080 + 1 / 60, 8);
 
     const asleep = time.advance(2, 480, 1000, true);
     expect(asleep.day).toBe(2);
-    expect(asleep.minute).toBeCloseTo(480.5, 8);
+    expect(asleep.minute).toBeCloseTo(480 + 1 / 60, 8);
 
     const oneMinuteLater = time.advance(1, 1080, 60000, false);
-    expect(oneMinuteLater.minute).toBeCloseTo(1084.7, 8);
+    expect(oneMinuteLater.minute).toBeCloseTo(1081, 8);
+
+    // Een volledige dag: 14 uur nachtwake (18:00-08:00) + 10 uur slaap (08:00-18:00) = 24 echte uren.
+    const afterFullDay = time.advance(1, 1080, 24 * 3600 * 1000, false);
+    expect(afterFullDay.day).toBe(2);
+    expect(afterFullDay.minute).toBeCloseTo(1080, 8);
   });
 
   it("telt dagen over middernacht goed door", () => {
-    const wrapped = time.advance(1, 1439.9, 1000, true);
+    const wrapped = time.advance(1, 1439.9, 60 * 1000, false);
     expect(wrapped.day).toBe(2);
-    expect(wrapped.minute).toBeCloseTo(0.4, 8);
+    expect(wrapped.minute).toBeCloseTo(0.9, 8);
     const newDay = time.advance(2, 0, 1000, true);
     expect(newDay.day).toBe(2);
-    expect(newDay.minute).toBeCloseTo(0.5, 8);
+    expect(newDay.minute).toBeCloseTo(1 / 60, 8);
   });
 
   it("formatteert klok en normaliseert minuten", () => {

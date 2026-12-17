@@ -137,6 +137,7 @@ export class LlmClient implements LlmClientPort {
       stream: false,
     };
     if (this.config.llm.jsonMode) body.response_format = { type: "json_object" };
+    if (this.config.llm.reasoningEffort) body.reasoning_effort = this.config.llm.reasoningEffort;
 
     try {
       if (controller.signal.aborted) {

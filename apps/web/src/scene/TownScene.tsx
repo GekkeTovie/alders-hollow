@@ -89,7 +89,7 @@ const FALLBACK_NOW: NowResponse = {
     phase: "active",
     weather: "schemer",
     sleeping: false,
-    time_scale: 4.7,
+    time_scale: 1,
   },
   position: { x: 0, y: 0, z: -12, location: "roost" },
   companion: FALLBACK_COMPANION,

@@ -436,7 +436,7 @@ describe("WorldEngine", () => {
     expect(now.world.clock).toBe("18:00");
     expect(now.world.sleeping).toBe(false);
     expect(now.world.phase).toBe("active");
-    expect(now.world.time_scale).toBe(4.7);
+    expect(now.world.time_scale).toBe(1);
     expect(now.position).toMatchObject({ x: 0, z: -12, location: "roost" });
     expect(now.needs).toEqual({ rest: 0.15, curiosity: 0.45, social: 0.3, expression: 0.35, quiet: 0.2 });
     expect(now.doing.action).toBeNull();
@@ -448,15 +448,15 @@ describe("WorldEngine", () => {
     expect(store.getAgentState()).not.toBeNull();
   });
 
-  it("laat de wereldklok met 1Hz en tijdsschaal 4.7 lopen zonder te blokkeren", () => {
+  it("laat de wereldklok met 1Hz en tijdsschaal 1 lopen zonder te blokkeren", () => {
     const store = new FakeStore();
     const engine = makeEngine(store);
     const triggers: TriggerReason[] = [];
     engine.setCallbacks({ onDecisionNeeded: (t) => triggers.push(t) });
     engine.advance(60);
     const now = engine.getNow();
-    expect(now.world.minute).toBeCloseTo(1080 + 4.7, 8);
-    expect(now.world.clock).toBe("18:04");
+    expect(now.world.minute).toBeCloseTo(1080 + 1, 8);
+    expect(now.world.clock).toBe("18:01");
     expect(engine.getTicks()).toBe(60);
     expect(triggers).toContain("idle");
     expect(store.logs.length).toBe(0);
@@ -686,7 +686,15 @@ describe("WorldEngine", () => {
 
   it("gaat om 08:00 slapen, roept onSleepBegan eenmalig per cyclus en wordt om 18:00 wakker", () => {
     const store = new FakeStore();
-    const engine = makeEngine(store);
+    // Versnelde testklok (4.7/30) zodat de cyclus in tienduizenden ticks past; productie draait op 1:1 (zie sim.time.test.ts).
+    const fastConfig = {
+      ...config,
+      character: {
+        ...config.character,
+        rhythm: { ...config.character.rhythm, active_time_scale: 4.7, sleep_time_scale: 30 },
+      },
+    };
+    const engine = new WorldEngine(fastConfig, store, { nowMs: T0, tickMs: 1000, seed: 42 });
     const sleepCycles: number[] = [];
     engine.setCallbacks({
       onSleepBegan: (day) => sleepCycles.push(day),

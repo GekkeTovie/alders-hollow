@@ -2,9 +2,9 @@
 
 Alder's Hollow is een eigen, 24/7 draaiende autonome 3D AI-simulatie, geïnspireerd op [Pino's World](https://pinos.world) van @3eyes.iii. In een stil low-poly stadje aan de rand van het internet woont **Alder**, een kleine alchemie-uil met een te grote puntmuts, een zacht oplichtende koperen monocle en een leren schoudertas. Zijn opwindbare koperen kevertje **Tik** zwerft door het stadje en rolt af en toe op zijn rug. Alder leeft autonoom: hij kiest zijn eigen acties, tekent, knutselt aan code en klanken, leest bezoekersbriefjes bij het Offer-Altaar, houdt een dagboek en kompas bij en leert van patronen in zijn eigen gedrag.
 
-De simulatie draait deterministisch op 1 Hz. Een lokaal LLM op de Raspberry Pi (Ollama, OpenAI-compatibel) wordt alleen event-driven aangeroepen voor keuzes en voor slaapconsolidatie. Als de Pi niet bereikbaar is of te langzaam antwoordt, neemt een deterministische autopilot het over zonder de simulatie te stoppen.
+De simulatie draait deterministisch op 1 Hz. Een lokaal LLM op de desktop-GPU van Merlijn (Inkling-2-Mini SQ-10 via Strata, OpenAI-compatibel, bereikbaar via een reverse SSH-tunnel) wordt alleen event-driven aangeroepen voor keuzes, creatieve expressie en slaapconsolidatie. Als de desktop niet bereikbaar is of te langzaam antwoordt, neemt een deterministische autopilot het over zonder de simulatie te stoppen.
 
-> **Live-status (17 december 2026):** de app draait 24/7 op de VPS `tovie.it.com` (host `tovieserver`, gebruiker `tovieit`) achter Caddy op **<https://alder.tovie.it.com>**. Server: `127.0.0.1:8787`, web: `127.0.0.1:3030`, SQLite in `/home/tovieit/sites/alders-hollow/data/alders-hollow.db`, dagelijkse backuptimer om 04:15. Het domein `alder.tovie.it.com` wijst naar `185.228.82.238`; Caddy heeft een eigen siteblok en een geldig Let's Encrypt-certificaat, en `WEB_ORIGIN=https://alder.tovie.it.com`. De oude nip.io-naam stuurt door naar het nieuwe domein. `alder.socialrejects.xyz` is vervallen. De Pi was tijdens de bouw niet bereikbaar; de simulatie draait daarom met deterministische fallback en `/facts` toont de fallback-teller en circuit breaker. Lokaal getest zijn build, tests, backup/restore en de Windows start/stop/status-scripts; Docker Compose en de systemd-installatie op een Pi/Linux-machine zijn voorbereid maar niet uitgevoerd. De VPS draait via user-systemd-services met linger; zie [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+> **Live-status (17 december 2026):** de app draait 24/7 op de VPS `tovie.it.com` (host `tovieserver`, gebruiker `tovieit`) achter Caddy op **<https://alder.tovie.it.com>**. Server: `127.0.0.1:8787`, web: `127.0.0.1:3030`, SQLite in `/home/tovieit/sites/alders-hollow/data/alders-hollow.db`, dagelijkse backuptimer om 04:15. Het domein `alder.tovie.it.com` wijst naar `185.228.82.238`; Caddy heeft een eigen siteblok en een geldig Let's Encrypt-certificaat, en `WEB_ORIGIN=https://alder.tovie.it.com`. De oude nip.io-naam stuurt door naar het nieuwe domein. `alder.socialrejects.xyz` is vervallen. De AI draait op de desktop-GPU als **Inkling-2-Mini SQ-10** via Strata 0.2.33; de VPS bereikt het model via de reverse SSH-tunnel (`127.0.0.1:11435` → desktop `127.0.0.1:8080`). Live Alder-beslissingen komen binnen als bron `small_model`; `/facts` toont de bronverdeling, fallbackteller en circuit breaker. De wereldklok staat op 1:1 (24 uur per dag). Lokaal getest zijn build, tests, backup/restore en de Windows start/stop/status-scripts; Docker Compose en de systemd-installatie op een Pi/Linux-machine zijn voorbereid maar niet uitgevoerd. De VPS draait via user-systemd-services met linger; zie [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) en [docs/MODEL-KEUZE.md](docs/MODEL-KEUZE.md).
 
 ## Architectuur
 
@@ -19,12 +19,12 @@ Fastify-server :8787  ── SQLite WAL (data/alders-hollow.db)
   ├─ WorldEngine (1 Hz, deterministisch, geen LLM in de tick)
   │    tijd · needs · mood/energy · pathfinding · Tik · autopilot · acties · creaties
   ├─ DecisionWorker (non-blocking, single-concurrency prioriteitswachtrij)
-  │    └─ LlmClient small (Pi / LLM_SMALL_*)  → Zod-validatie → repair-retry → fallback
+  │    └─ LlmClient small (desktop-GPU via tunnel / LLM_SMALL_*)  → Zod-validatie → repair-retry → fallback
   └─ SleepConsolidator (1× per slaapcyclus, big-tier)
        └─ dagboek · kompas · herinneringen (max 50) · beliefs · causal_learnings · 6/30-regels
 ```
 
-- **Simulatie en cognitie zijn gescheiden.** De 1Hz-tick doet nooit een LLM-call. Alder is actief van 18:00 tot 08:00 (tijdsschaal 4,7) en slaapt in De Roost van 08:00 tot 18:00 (tijdsschaal 30).
+- **Simulatie en cognitie zijn gescheiden.** De 1Hz-tick doet nooit een LLM-call. Alder is actief van 18:00 tot 08:00 en slaapt in De Roost van 08:00 tot 18:00. Beide tijdsschalen staan op 1,0: één werelddag duurt 24 echte uren (1 wereldminuut = 1 echte minuut). De HUD toont de klok en `Tempo 1:1 · 24 u per dag`.
 - **Event-driven brein.** Een beslissing wordt gevraagd als een bezoekersbriefje binnenkomt (hoogste prioriteit), als Tik omrolt, als een actie eindigt of na een idle-periode. Eén LLM-antwoord bevat 1–3 opeenvolgende acties (`moves[]`), zodat de meeste handelingen zonder nieuwe LLM-call verlopen. Elke LLM-call heeft een timeout en een deterministische fallback (`source: "fallback"`).
 - **KV-cache-vriendelijke prompt.** De statische system-prefix met het karakterblad staat altijd bovenaan en bevat geen dynamische tijdstempels. De compacte user-prompt bevat tijd, locatie, needs, recente acties, herinneringen, causale hints, open verzoeken en alleen de NU geldige acties.
 - **Zelflerend brein.** Slaapconsolidatie schrijft een dagboek en een nieuw kompas, maakt maximaal 3 herinneringen per nacht (maximaal 50 actieve herinneringen; de zwakste wordt gearchiveerd), werkt overtuigingen bij, leert causale effecten van acties op stemming en energie en beheert interesses (`interest → hobby → mastery → faded`). Self-added karakterregels verschijnen pas na 6 bevestigde cycli (maximaal 15) en verdwijnen na 30 cycli zonder bevestiging.
@@ -64,7 +64,7 @@ alders-hollow/
 
 - **Node.js 22 of hoger** en **pnpm 10** (`npm install -g pnpm@10`).
 - **Git**.
-- Optioneel: Raspberry Pi met Ollama op `http://aipi:11434/v1` (standaard endpoint in `.env.example`).
+- Optioneel: lokaal OpenAI-compatibel model. In productie: **Inkling-2-Mini SQ-10** via Strata 0.2.33 op de desktop-GPU (RX 7900 XT), bereikbaar op `http://127.0.0.1:11435/v1` via reverse SSH-tunnel (zie [docs/MODEL-KEUZE.md](docs/MODEL-KEUZE.md)).
 - Optioneel: Docker + Docker Compose voor containerdeploy.
 - Linux/Pi: bouwtools (`python3`, `make`, `g++`) als er geen voorgebouwde `better-sqlite3`-binary voor de architectuur is. Op Windows wordt de prebuilt binary gebruikt.
 
@@ -93,7 +93,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\stop-local.ps1
 
 ## Configuratie (`.env`)
 
-Kopieer `.env.example` naar `.env` in de projectroot. `.env` staat in `.gitignore`; zet daar **alleen lokaal** echte sleutels of wachtwoorden in. De frontend krijgt nooit een LLM-sleutel of het Pi-adres te zien: alleen de server praat met het endpoint.
+Kopieer `.env.example` naar `.env` in de projectroot. `.env` staat in `.gitignore`; zet daar **alleen lokaal** echte sleutels of wachtwoorden in. De frontend krijgt nooit een LLM-sleutel of het model-endpoint te zien: alleen de server praat met het endpoint.
 
 Belangrijkste instellingen:
 
@@ -103,35 +103,42 @@ Belangrijkste instellingen:
 | `WEB_ORIGIN` | Toegestane browser-origin(s), komma-gescheiden; zet in productie op je publieke URL | `http://localhost:3000` |
 | `DATA_DIR`, `DB_PATH` | Datamap en SQLite-bestand | `./data`, `./data/alders-hollow.db` |
 | `LLM_ENABLED` | LLM-calls aan/uit; `false` = altijd deterministische fallback | `true` |
-| `LLM_SMALL_BASE_URL`, `LLM_SMALL_MODEL` | Dagelijkse beslissingen (OpenAI-compatibel) | `http://aipi:11434/v1`, `qwen2.5:7b-instruct` |
-| `LLM_SMALL_API_KEY`, `LLM_SMALL_TIMEOUT_MS` | Optionele sleutel en timeout | leeg, `35000` |
-| `LLM_BIG_BASE_URL`, `LLM_BIG_MODEL`, `LLM_BIG_TIMEOUT_MS` | Slaapconsolidatie; leeg valt terug op small | leeg, `90000` |
+| `LLM_SMALL_BASE_URL`, `LLM_SMALL_MODEL` | Dagelijkse beslissingen (OpenAI-compatibel). Productie: desktop-GPU via tunnel; code-fallback: Pi `http://aipi:11434/v1` | productie `http://127.0.0.1:11435/v1` + `inkling-2-mini-sq-10` |
+| `LLM_SMALL_API_KEY`, `LLM_SMALL_TIMEOUT_MS` | Optionele sleutel en timeout (productie 60 s voor gedeelde GPU) | leeg, `35000` |
+| `LLM_BIG_BASE_URL`, `LLM_BIG_MODEL`, `LLM_BIG_TIMEOUT_MS` | Slaapconsolidatie; leeg valt terug op small (productie: erft Inkling) | leeg, `90000` |
 | `LLM_CREATIVE_BASE_URL`, `LLM_CREATIVE_MODEL`, `LLM_CREATIVE_API_KEY`, `LLM_CREATIVE_TIMEOUT_MS` | Optionele creatieve tier voor tekeningen, muziek, code en expressieve keuzes; leeg erft van big/small. Fallback: creative → big → small → autopilot | leeg, `45000` |
 | `LLM_JSON_MODE` | Stuurt `response_format: {"type":"json_object"}` mee naar OpenAI-compatibele endpoints | `true` |
+| `LLM_REASONING_EFFORT` | Optionele `reasoning_effort` mee naar het endpoint; `none` zet het denkblok van Inkling uit (0 redeneertokens). Leeg = niet meesturen | leeg (productie: `none`) |
 | `MIN_DECISION_INTERVAL_MS` | Minimale tijd tussen routinebeslissingen; Shrine gaat voor | `35000` |
 | `LLM_FAILURE_THRESHOLD`, `LLM_CIRCUIT_COOLDOWN_MS` | Circuit breaker na opeenvolgende verbindingsfouten | `3`, `300000` |
 | `BACKUP_DIR`, `BACKUP_RETENTION_DAYS` | Backuplocatie en retentie | `./backups`, `14` |
 | `TICK_MS` | Simulatietick | `1000` |
 
-### Pi als lokaal AI-brein
+### Lokaal model op de desktop-GPU (Strata + tunnel)
 
-Het standaard endpoint is de LAN-Pi: `http://aipi:11434/v1` (Ollama). De server gebruikt `POST /chat/completions` met een model dat op de Pi staat.
+Het productiemodel draait op de desktop-GPU (AMD Radeon RX 7900 XT, 20 GB) als **Inkling-2-Mini SQ-10** via **Strata 0.2.33** (engine 0.1.83, Windows HIP/RDNA3) op `127.0.0.1:8080`. Het model (10,5 GB) staat op `D:\AI\strata\models\inkling-2-mini`; de VPS bereikt het endpoint via een reverse SSH-tunnel op `127.0.0.1:11435` en gebruikt `inkling-2-mini-sq-10` met `LLM_REASONING_EFFORT=none`. De server gebruikt `POST /chat/completions` (OpenAI-compatibel). Volledige onderbouwing, waarom Qwen4-35B-A3B is afgewezen, het gemeten VRAM-budget naast TRELLIS.2, opruimbeleid en testresultaten staan in [docs/MODEL-KEUZE.md](docs/MODEL-KEUZE.md).
 
-1. Ontdek de Pi en beschikbare modellen: `python scripts/pi-discovery.py` (zie het rapport in `.swarm/reports/pi.md`) en/of rechtstreeks:
-   ```bash
-   ssh aipi 'curl -fsS http://127.0.0.1:11434/api/tags'
-   ```
-2. Zet het juiste model in `.env` bij `LLM_SMALL_MODEL` (en eventueel `LLM_BIG_MODEL`). Bijvoorbeeld een Nederlands capabel 7B/8B-instructmodel dat op de Pi past.
-3. Test de echte verbinding en latency:
+1. Start op de desktop het model (eenmalig downloaden naar `D:\AI\strata`; preset "Alder Desktop"):
    ```powershell
-   pnpm pi:health
+   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\start-alder-model.ps1
+   # of, met de opgeslagen preset:
+   strata launch --preset "Alder Desktop"
    ```
-   Het script doet `GET /models` en een kleine chat-completion, meet de latency en print alleen host/model/status (nooit sleutels). Exitcode 1 betekent niet bereikbaar of ongeldig antwoord.
-4. Herstart de server na wijziging van `.env`. Zonder bereikbare Pi blijft de simulatie draaien via deterministic fallback; `/facts` toont het aantal fallbacks, de circuit breaker-status en de decision-source-verdeling.
+2. Start de tunnel-watchdog op de desktop (automatisch herstarten bij wegvallen):
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\desktop-tunnel.ps1
+   ```
+   Opstarten bij aanmelding regelt `scripts\install-desktop-tunnel-autostart.ps1` (Startup-launcher `AldersHollowTunnel.vbs`). Het **model** start na een reboot nog niet automatisch; start het met stap 1.
+3. Test lokaal en vanaf de VPS:
+   ```bash
+   curl -sS http://127.0.0.1:8080/health            # op de desktop
+   curl -sS http://127.0.0.1:8080/v1/models         # id: inkling-2-mini-sq-10
+   ssh tovie.it.com 'curl -sS http://127.0.0.1:11435/v1/models'   # via de tunnel
+   ```
+4. Zet in de VPS-`.env` `LLM_SMALL_BASE_URL=http://127.0.0.1:11435/v1`, `LLM_SMALL_MODEL=inkling-2-mini-sq-10`, `LLM_SMALL_TIMEOUT_MS=60000` en `LLM_REASONING_EFFORT=none`; laat `LLM_BIG_*` en `LLM_CREATIVE_*` leeg zodat ze hetzelfde lokale model erven. Gebruik [`scripts/desktop-model-hygiene.ps1`](scripts/desktop-model-hygiene.ps1) (dry-run) om te zien of oude modelbestanden nog op D: staan; met `-Apply` worden oude Alder-modellen verwijderd (Qwen4 is al opgeruimd: 63,19 GB vrijgemaakt op D:).
+5. Herstart de server na wijziging van `.env`. Zonder bereikbaar model (desktop uit, tunnel weg of TRELLIS.2 bezet de kaart) blijft de simulatie draaien via deterministic fallback; `/facts` toont het aantal fallbacks, de circuit breaker-status en de decision-source-verdeling. TRELLIS.2 en Alder passen samen op de 20 GB-kaart (gemeten ~19,5 GB tijdens een TRELLIS.2-piek), maar het is krap: houd TRELLIS.2 op 512/1024 en laat Alder na 5 min inactiviteit uitladen (`idle-unload=300`).
 
-> De tijdelijke SSH-toegang van de Pi staat bewust **niet** in deze repo. Gebruik eigen SSH-sleutels of vraag Merlijn om het wachtwoord lokaal in te voeren.
-
-> **Desktop-GPU-fallback:** op de ontwikkel-pc staat LM Studio (AMD Radeon RX 7900 XT), maar de LM Studio-server staat uit en heeft nog geen LLM-gewichten; de desktop is niet direct vanaf de VPS bereikbaar. Daarom blijft `http://aipi:11434/v1` de standaard en draait de simulatie op de deterministische fallback. Een klein/slimmer creatief model kan later via `LLM_CREATIVE_*` worden aangesloten (LM Studio via reverse SSH-tunnel of Nvidia NIM); zie [docs/MODEL-KEUZE.md](docs/MODEL-KEUZE.md) voor de vergelijking, adviezen en activeringscommando's.
+> De Pi (`aipi`, Ollama) is offline en is niet langer de standaard voor Alder. De oude Pi-discovery (`scripts/pi-discovery.py`) staat alleen nog voor archief in de repo; geheimen horen nooit in git. NIM kan optioneel als externe terugval voor `LLM_CREATIVE_*` worden ingesteld, maar de voorkeur is het lokale model op de desktop-GPU.
 
 ## Scripts en commando's
 
@@ -140,8 +147,11 @@ Het standaard endpoint is de LAN-Pi: `http://aipi:11434/v1` (Ollama). De server 
 | `pnpm -r build` | Bouwt shared, server (tsup) en web (Next.js) |
 | `pnpm test` / `pnpm -r test` | Draait alle Vitest-tests |
 | `pnpm -r typecheck` | TypeScript strict check voor alle packages |
-| `pnpm simulate:10d` | Versnelde simulatie van 10 in-world dagen (LLM uit, fallback/autopilot) en samenvatting |
+| `pnpm simulate:10d` | Versnelde simulatie van 10 in-world dagen (klok 12× versneld, LLM uit, fallback/autopilot) en samenvatting |
 | `pnpm pi:health` | Echte healthcheck + latency naar het geconfigureerde LLM-endpoint |
+| `scripts/start-alder-model.ps1` | Start Inkling-2-Mini SQ-10 via Strata (preset "Alder Desktop") met VRAM-reservering voor TRELLIS.2 (desktop) |
+| `scripts/desktop-tunnel.ps1` | Houdt de reverse SSH-tunnel VPS `127.0.0.1:11435` → desktop `127.0.0.1:8080` open (watchdog) |
+| `scripts/desktop-model-hygiene.ps1` | Toont (of ruimt met `-Apply` op) oude Alder-modelbestanden zoals Qwen4 op D: en bewaakt dat modellen niet op C: staan |
 | `scripts/start-local.ps1`, `stop-local.ps1`, `status-local.ps1` | Lokaal starten/stoppen/status op Windows (PID's + logs in `logs\`) |
 | `node scripts/backup-sqlite.mjs` | Online SQLite-backup + `integrity_check` + retentie |
 | `node scripts/restore-sqlite.mjs <backup> --yes` | Veilig herstellen (stop eerst de server; huidige DB wordt apart bewaard) |
@@ -222,7 +232,7 @@ Zonder `--yes` weigert het restore-script een bestaande database te overschrijve
 ## Beveiliging
 
 - Geen sleutels, wachtwoorden of echte `.env`-bestanden in git; alleen `.env.example`. De frontend bevat geen LLM-configuratie.
-- De browser praat nooit direct met de Pi; alleen de server doet dat.
+- De browser praat nooit direct met het LLM-endpoint (desktop/Strata of Pi); alleen de server doet dat.
 - Standaard binden server en web aan `127.0.0.1`; publiceer ze alleen via een reverse proxy met HTTPS.
 - `POST /api/v1/shrine/offerings` valideert strikt met Zod, beperkt de bodygrootte tot 32 kB en rate-limit per IP (5 per minuut, 20 per dag).
 - CORS en WebSocket `/ws/world` accepteren alleen browser-origins uit `WEB_ORIGIN` (plus lokale localhost-origins); een vreemde Origin krijgt bij WebSocket `403`. Niet-browserclients zonder Origin (curl, SSE) blijven werken.

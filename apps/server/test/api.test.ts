@@ -43,7 +43,7 @@ class FakeEngine implements WorldEnginePort {
       speech: "Inkt is ook een soort geduld.",
       feeling: { mood: 0.35, energy: 0.55, words: "rustig en oplettend" },
       needs: { rest: 0.3, curiosity: 0.2, social: 0.4, expression: 0.15, quiet: 0.25 },
-      world: { day: 3, minute: 1110, clock: "18:30", phase: "active", weather: "heldere nacht", sleeping: false, time_scale: 4.7 },
+      world: { day: 3, minute: 1110, clock: "18:30", phase: "active", weather: "heldere nacht", sleeping: false, time_scale: 1 },
       position: { x: -10, y: 0, z: -4, location: "atelier" },
       companion: {
         id: "tik",

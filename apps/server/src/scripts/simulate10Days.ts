@@ -26,6 +26,10 @@ async function main(): Promise<void> {
     },
   });
 
+  // Deze versnelde simulatie draait de klok gelijkmatig 12× sneller dan productie (1:1 = 24 echte uren per dag).
+  config.character.rhythm.active_time_scale = 12;
+  config.character.rhythm.sleep_time_scale = 12;
+
   const store = new AppDatabase(config);
   store.initLockedSheet(config.character.character_sheet_locked);
   const engine = new WorldEngine(config, store);

@@ -37,6 +37,11 @@ describe("10 in-world dagen (versnelde integratietest)", () => {
         },
       });
 
+      // Versnel de testklok gelijkmatig 12× zodat 10 dagen in enkele seconden lopen.
+      // Productie draait op 1:1 (24 echte uren per werelddag); sim.time.test.ts bewaakt die waarden.
+      config.character.rhythm.active_time_scale = 12;
+      config.character.rhythm.sleep_time_scale = 12;
+
       const store = new AppDatabase(config);
       store.initLockedSheet(config.character.character_sheet_locked);
 

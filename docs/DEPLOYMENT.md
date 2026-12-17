@@ -4,7 +4,7 @@ Deze gids beschrijft hoe je Alder's Hollow lokaal op Windows, op een Raspberry P
 
 ## 0. Stand van de AI-node (Pi)
 
-Het standaard LLM-endpoint is de LAN-Pi `http://aipi:11434/v1` (Ollama, OpenAI-compatibel). Tijdens de bouwronde op 16–17 december 2026 was `aipi` vanaf de ontwikkel-pc niet bereikbaar: geen DNS-resolutie, geen SSH-poort op de LAN-hosts en in Tailscale stond `aipi` al lang offline. De app blijft daarom werken met de deterministische fallback; `/facts` toont `fallback`-aantallen en de circuit breaker.
+In productie draait Alder's model op de **desktop-GPU** (RX 7900 XT, 20 GB) als **Inkling-2-Mini SQ-10** via **Strata 0.2.33** (engine 0.1.83, HIP/RDNA3) op `http://127.0.0.1:8080`. De VPS bereikt het model via een reverse SSH-tunnel op `http://127.0.0.1:11435/v1`; .env gebruikt `LLM_SMALL_MODEL=inkling-2-mini-sq-10`, `LLM_SMALL_TIMEOUT_MS=60000`, `LLM_REASONING_EFFORT=none` en laat `LLM_BIG_*`/`LLM_CREATIVE_*` leeg (die erven hetzelfde model). De tunnel-watchdog (`scripts\desktop-tunnel.ps1`, autostart via `scripts\install-desktop-tunnel-autostart.ps1`) houdt de verbinding open; het Strata-model start na een reboot nog handmatig (`strata launch --preset "Alder Desktop"` of `scripts\start-alder-model.ps1`). Zie [MODEL-KEUZE.md](MODEL-KEUZE.md) voor het VRAM-budget naast TRELLIS.2 en de Qwen4-afweging. De Pi (`http://aipi:11434/v1`) is offline en alleen nog een oude code-fallback; zonder bereikbaar model werkt de app verder met de deterministische autopilot en toont `/facts` de fallbackteller en circuit breaker.
 
 Zodra de Pi weer aan en bereikbaar is:
 
@@ -184,7 +184,7 @@ Alder's Hollow draait 24/7 op de VPS `tovie.it.com` (host `tovieserver`, gebruik
 | Backups | `/home/tovieit/sites/alders-hollow/backups`; timer dagelijks 04:15 (`RandomizedDelaySec=15m`) |
 | Services | user-systemd in `/home/tovieit/.config/systemd/user/`: `alders-hollow-server`, `alders-hollow-web`, `alders-hollow-backup.timer`; `Linger=yes`, dus ze starten ook na herstart zonder login |
 | Caddy | actieve config `/home/tovieit/apps/caddy/Caddyfile` (niet `/etc/caddy/Caddyfile`); reload via admin-API op `127.0.0.1:2019` |
-| LLM | `http://aipi:11434/v1`, model-placeholder `qwen2.5:7b-instruct`; de Pi is niet bereikbaar vanaf de VPS, dus deterministische fallback |
+| LLM | Desktop-GPU via reverse SSH-tunnel: VPS `http://127.0.0.1:11435/v1` → desktop `127.0.0.1:8080`; model `inkling-2-mini-sq-10` (Inkling-2-Mini SQ-10 via Strata 0.2.33), `LLM_REASONING_EFFORT=none`, timeout 60 s; live bron `small_model` in `/facts` en `/feed` |
 
 ### Domeinwissel naar `alder.tovie.it.com` (afgerond 17 december 2026)
 
@@ -199,9 +199,9 @@ Op 17 december 2026 is de livegang verhuisd van de tijdelijke nip.io-naam naar `
 
 Voor een nieuwe host of omgeving: neem het siteblok uit `deploy/Caddyfile.example` over (domein `alder.tovie.it.com`) en zet `WEB_ORIGIN=https://alder.tovie.it.com` in `.env`.
 
-### Desktop-GPU-fallback
+### Desktop-GPU (Inkling-2-Mini SQ-10 via Strata + tunnel)
 
-LM Studio staat op de ontwikkel-pc (AMD Radeon RX 7900 XT), maar de LM Studio-server staat uit en de desktop is niet vanaf de VPS bereikbaar (geen Tailscale op de desktop). De Pi (`http://aipi:11434/v1`) blijft daarom de standaard en de simulatie draait op de deterministische fallback. Voor een latere GPU-fallback kan `LLM_SMALL_BASE_URL` naar een bereikbaar OpenAI-compatibel endpoint wijzen; de Pi-configuratie blijft dan de standaard tot die tijd.
+De desktop (Windows 11, RX 7900 XT) draait het model op `127.0.0.1:8080` via Strata 0.2.33 (preset "Alder Desktop"). De VPS bereikt het via de reverse SSH-tunnel: `ssh -N -T -o BatchMode=yes -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -R 127.0.0.1:11435:127.0.0.1:8080 tovie.it.com` (watchdog `scripts/desktop-tunnel.ps1`, autostart `AldersHollowTunnel.vbs` in de Startup-map). Op de VPS staat `.env` met `LLM_SMALL_BASE_URL=http://127.0.0.1:11435/v1`, `LLM_SMALL_MODEL=inkling-2-mini-sq-10`, `LLM_SMALL_TIMEOUT_MS=60000`, `LLM_REASONING_EFFORT=none`, `LLM_JSON_MODE=true`, `LLM_MAX_TOKENS=300`; back-up `.env.bak-20261217-inkling`. Test: `ssh tovie.it.com 'curl -sS http://127.0.0.1:11435/health'` en `/api/v1/facts` (`endpoint_host: 127.0.0.1:11435`, `small_model: inkling-2-mini-sq-10`). Zonder model of tunnel valt de server terug op de deterministische autopilot. TRELLIS.2 draait tegelijk op dezelfde 20 GB-kaart (gemeten ~11,1 GB + Alder ~9,6 GB = ~19,5 van 20,5 GB tijdens een TRELLIS.2-piek): houd TRELLIS.2 op 512/1024 en let op de pagefile op C: (groeide naar 42,5 GB tijdens gelijktijdig draaien; geen modelbestanden op C:). Details en hygiëne: [MODEL-KEUZE.md](MODEL-KEUZE.md).
 
 Beheren op de VPS (zonder root):
 
@@ -310,7 +310,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\start-local.ps1
 - **Procesbewaking:** systemd `Restart=always` of Docker `restart: unless-stopped`; beide herstarten na crash of reboot (systemd na `enable`, Docker bij herstart van de daemon).
 - **Healthcheck:** `curl -fsS http://127.0.0.1:8787/api/v1/health` (lokaal) of `https://<domein>/api/v1/health` (publiek). Gebruik dit ook in een externe uptime-monitor.
 - **Schijfruimte:** SQLite WAL groeit beperkt; backups hebben retentie. Controleer af en toe `df -h` en de map `backups/`.
-- **LLM-capaciteit:** draai op de Pi één model dat past bij het geheugen; gebruik `LLM_SMALL_TIMEOUT_MS` realistisch (standaard 35 s) en test met `pnpm pi:health`. De single-concurrency wachtrij voorkomt dat meerdere LLM-calls tegelijk de Pi belasten.
+- **LLM-capaciteit:** in productie draait Inkling-2-Mini SQ-10 op de desktop-GPU naast TRELLIS.2; gebruik `LLM_SMALL_TIMEOUT_MS=60000` (live beslissingen 9–12 s, piek 31 s onder TRELLIS.2-druk) en test met `pnpm pi:health`. De single-concurrency wachtrij voorkomt meerdere gelijktijdige LLM-calls. Houd TRELLIS.2 op 512/1024 en stop Alder tijdelijk bij een zware 1536-run; zie [MODEL-KEUZE.md](MODEL-KEUZE.md).
 - **Logs:** systemd → `journalctl -u ...`; Docker → `docker compose logs` (json-file met rotatie 10 MB × 3); lokaal → `logs\*.log`.
 - **Tijdzone:** wereldtijd is onafhankelijk van de systeemklok; timestamps in de API zijn UTC. De backuptimer gebruikt de lokale systeemtijd van de server.
 - **Updates:** eerst lokaal `pnpm test` en `pnpm -r build` groen, daarna deployen; geen geheimen of `.env` meenemen in rsync/git.
@@ -320,8 +320,8 @@ powershell -ExecutionPolicy Bypass -File .\scripts\start-local.ps1
 | Symptoom | Oorzaak / oplossing |
 |---|---|
 | `/api/v1/*` geeft `503 BRAIN_RESTARTING` | Server start nog op of herstart. Wacht 2 s; controleer `journalctl -u alders-hollow-server` of `logs\server.err.log`. `/health` blijft bereikbaar. |
-| Veel `fallback` in `/facts`, geen LLM-calls | Pi/LLM niet bereikbaar of model onbekend. Test `pnpm pi:health`, controleer `LLM_SMALL_BASE_URL`/`LLM_SMALL_MODEL`; de simulatie blijft draaien. |
-| `aipi` lost niet op | De Pi is uit of niet op het netwerk. Gebruik het LAN-IP of Tailscale-naam en zet die tijdelijk in `.env` (`LLM_SMALL_BASE_URL=http://<ip>:11434/v1`), of herstel DNS/mDNS. |
+| Veel `fallback` in `/facts`, geen LLM-calls | Desktop-model of tunnel niet bereikbaar, of model onbekend. Test `curl http://127.0.0.1:8080/health` (desktop) en `ssh tovie.it.com 'curl -sS http://127.0.0.1:11435/health'`; controleer `LLM_SMALL_BASE_URL`/`LLM_SMALL_MODEL` en de Strata-preset; `pnpm pi:health` test het ingestelde endpoint. De simulatie blijft draaien. |
+| `aipi` lost niet op | De Pi is uit of niet op het netwerk. In productie is de desktop-tunnel het endpoint (`127.0.0.1:11435`); controleer of het Strata-model en `desktop-tunnel.ps1` lopen. Voor de oude Pi-route: gebruik het LAN-IP of Tailscale-naam en zet die tijdelijk in `.env` (`LLM_SMALL_BASE_URL=http://<ip>:11434/v1`), of herstel DNS/mDNS. |
 | WebSocket verbindt niet achter Caddy | Controleer dat `handle /ws/*` naar de server wijst en dat de site via HTTPS/WSS wordt geopend. SSE `/api/v1/stream` is de terugval van de frontend. |
 | Poort 3000 of 8787 bezet | `status-local.ps1`; stop het andere proces. Voor structureel andere poorten pas je `PORT`, de build-time `API_PROXY_TARGET` van de webapp en Caddy aan. `-ServerPort`/`-WebPort` zijn alleen voor geïsoleerde tests. |
 | `better-sqlite3` laadt niet | Op Linux bouwtools installeren (`python3 make g++`) en `pnpm rebuild better-sqlite3`; op Windows `pnpm install` opnieuw en controleer of de prebuilt binary is uitgepakt. |

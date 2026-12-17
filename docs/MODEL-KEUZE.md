@@ -1,144 +1,150 @@
 # Modelkeuze voor Alder's Hollow
 
-Stand: 17 december 2026. Dit document kiest een kleiner, nieuwer model voor creatieve diepte (muziek, tekeningen, keuzes en interesses) en beschrijft hoe je het via configuratie aansluit en weer terugschakelt.
+Stand: 17 december 2026 (vervolgronde). Deze versie vervangt het eerdere advies (Gemma 4 12B via LM Studio, de Pi als standaard en de tussenversie met Qwen4-35B-A3B). **Alder's AI-laag draait op de desktop-GPU van Merlijn, niet op de VPS of de Pi.**
 
-> **Status nu:** er is nog **geen** nieuw model actief. De Pi (`http://aipi:11434/v1`) is offline en blijft de standaard voor `LLM_SMALL_*` en `LLM_BIG_*`; Alder draait op de deterministische fallback. LM Studio op de desktop staat uit en heeft geen LLM-gewichten; er is nog geen NIM-sleutel. De AI-laag heeft een aparte creatieve tier: `LLM_CREATIVE_BASE_URL`, `LLM_CREATIVE_MODEL`, `LLM_CREATIVE_API_KEY` en `LLM_CREATIVE_TIMEOUT_MS`. Laat je die leeg, dan erft de creatieve tier `LLM_BIG_*` (en anders `LLM_SMALL_*`). Bij een expliciet andere creative-host probeert de client na een fout eenmaal de eerstvolgende echt andere laag (`big`, dan `small`) en valt daarna terug op de deterministische autopilot. `LLM_JSON_MODE=true` (standaard) stuurt `response_format: {type:"json_object"}` mee; zet hem op `false` als een provider dat weigert.
+> **Status nu (live):** gekozen en draaiend model is **Inkling-2-Mini SQ-10** via **Strata 0.2.33** (engine 0.1.83, Windows HIP/RDNA3) op `http://127.0.0.1:8080` van de desktop. Het model staat op `D:\AI\strata\models\inkling-2-mini\Inkling-2-Mini-SQ-10.strata` (10,5 GB). De VPS bereikt het model via een reverse SSH-tunnel: VPS `127.0.0.1:11435` → desktop `127.0.0.1:8080`. De VPS-`.env` gebruikt `inkling-2-mini-sq-10` met `LLM_REASONING_EFFORT=none`; live Alder-beslissingen komen als bron `small_model` binnen.
 
-## 1. Gemeten uitgangssituatie
+## 1. Uitgangspunt en besluit
 
-| Plek | Wat er is (alleen-lezen gecontroleerd op 17 dec 2026) | Beperking |
+Merlijn gaf vier kaders mee:
+
+1. Het model draait op zijn desktop (RX 7900 XT, 20 GB VRAM, Ryzen 7 5800XT, 48 GB RAM, Windows 11), niet op de VPS of de Pi.
+2. Het model moet **niet te slim** zijn voor zijn eigen project: een klein, snel model zoals Inkling 2 is genoeg. Eerder akkoord: Strata als Windows-engine (en Radiance voor Linux RDNA3), met lagere quants of FP als dat past.
+3. TRELLIS.2 (image-to-3D) moet tegelijk op dezelfde 20 GB-kaart kunnen draaien.
+4. Bij een modelwissel verdwijnt het oude model echt en komen grote bestanden op D:, niet op C:.
+
+**Besluit:** **Inkling-2-Mini SQ-10** via Strata 0.2.33, 32K context, drafting/beeldlezer uit, 1 slot, `reasoning_effort: none` (denken uit), `vram-reserve-mib=8000` en `idle-unload=300`. Qwen4-35B-A3B Compact is op deze desktop getest en afgewezen omdat het te traag was naast TRELLIS.2.
+
+## 2. Waarom Inkling-2-Mini SQ-10 (en waarom niet Qwen4 of iets anders)
+
+| Optie | Beoordeling | Waarom niet / wel |
 |---|---|---|
-| Pi `aipi` | Offline, niet bereikbaar vanaf pc en VPS; geen internet | Geen modellen of latency te meten; `qwen2.5:7b-instruct` in `.env` is een placeholder |
-| VPS `tovie.it.com` | 23 GiB RAM (13 GiB gebruikt, 9,5 GiB vrij), 20 GiB swap (12 GiB gebruikt), 6 vCPU AMD Ryzen 9 9950X, schijf 18 GB vrij (91% vol); Ollama 0.20.7 actief op `127.0.0.1:11434` | Alleen cloud/stub-modellen in Ollama (geen lokale gewichten, `~/.ollama` 16K); drie Java-processen gebruiken samen ~8 GiB RSS; ruimte voor een lokaal model is krap |
-| Desktop-pc | AMD Radeon RX 7900 XT (20 GB VRAM), 48 GB RAM, 107 GB schijf vrij; LM Studio CLI `lms.exe` aanwezig, server **OFF**; `~/.ssh/config` heeft `Host tovie.it.com` met sleutel; VPS kan desktop niet direct bereiken | Geen GGUF-LLM-gewichten in `C:\AI\LMStudio\models` (0 bestanden; alleen lege mappen); `lms server start` nodig; tunnel moet vanaf de desktop naar de VPS worden opgezet |
-| Externe API | Nog geen key | NIM gratis proeftier is alleen voor prototypen en legt prompts/antwoorden vast |
+| **Inkling-2-Mini SQ-10 via Strata** (gekozen) | 26B totaal, **3B actief** per token (MoE); SQ-10-pack **10,47 GB**; past volgens Strata volledig op de GPU bij 12 GB-kaarten en is in de praktijk met alle 3.072 experts (8,01 GiB) in de elastic pool geladen | Precies "niet te slim, wel capabel": korte, karaktervolle keuzes zonder lange redeneringen. Kleinste download van de kansrijke Strata-modellen; laat naast TRELLIS.2 nog ruimte over. Inkling 2 was Merlijns eigen voorbeeld. |
+| **Qwen4-35B-A3B Compact via Strata** (afgewezen na test) | 35B totaal/3B actief, maar Compact 15,3 GB + PLE Q4 11,5 GB; op deze desktop meetbaar onbruikbaar naast TRELLIS.2: prefill **0,1–0,7 tok/s** (24 tokens in 35–186 s), decode **1,8 tok/s**, expertcache-hitrate **0%**, 0 cache-slots door HDD-streaming en gedeelde VRAM | De PLE-tabel en experts moeten van de langzame WDC WD10EZEX-HDD komen; met TRELLIS.2 ernaast blijft er te weinig VRAM over. Een Alder-beslissing zou minuten duren of steeds op de autopilot terugvallen. |
+| **Inkling-2-Mini SQ-15** (~14,4 GB) | Zelfde familie, groter pack | Meer VRAM en tragere download; SQ-10 is snel genoeg en laat meer ruimte voor TRELLIS.2. Niet nodig. |
+| Gemma 4 12B / Qwen3.5 9B via LM Studio | Vervallen advies uit de vorige ronde | LM Studio-server stond uit en had geen LLM-gewichten; Merlijn koos voor Strata. Oude LM Studio-modellen op D: horen niet bij Alder. |
+| Groter model (bijv. 27B dense) of cloud-reasoner | Te zwaar (VRAM) en "te slim" voor deze rol | Neemt te veel van de 20 GB af en maakt TRELLIS.2-co-existentie onmogelijk; Alder heeft korte, snelle keuzes nodig. |
+| NIM (Merlijn heeft providers beschikbaar) | Alleen optionele terugval | Voorkeur blijft lokaal (privacy, geen quota, geen data naar derden). Later eventueel als `LLM_BIG_*` of `LLM_CREATIVE_*`; de lokale standaard blijft `LLM_SMALL_*`. |
 
-## 2. Opties vergeleken
+**"Niet te slim":** Inkling-2-Mini activeert per token maar ~3B parameters. Strata's engine zet standaard een denkblok in `reasoning_content` (166 redeneertokens voor een simpele keuze, 17,4 s); met `reasoning_effort: "none"` gaat dat naar **0 redeneertokens** (13 tokens in 0,6–0,9 s). De server stuurt dit via `LLM_REASONING_EFFORT=none` en begrenst antwoorden op `LLM_MAX_TOKENS=300`. De creatieve tier erft hetzelfde model (geen tweede zwaarder model).
 
-| Optie | Model(leuk) | Kosten | Aansluiting | Opbrengst voor muziek, tekeningen, keuzes/interesses | Risico's |
-|---|---|---|---|---|---|
-| **A. Desktop-GPU via LM Studio + reverse SSH-tunnel** | Gemma 4 12B (Q4_K_M, ~7-8 GB) of zwaarder Gemma 4 26B-A4B (~16-19 GB) / Qwen3.5 9B (~6,6-7,6 GB) | €0 extra (hardware is er al; stroom ~300 W onder belasting) | `lms server start --port 1234` op desktop; vanaf desktop `ssh -N -R 127.0.0.1:11435:127.0.0.1:1234 tovie.it.com`; VPS wijst `LLM_CREATIVE_*` naar `http://127.0.0.1:11435/v1` | **Best:** sterkere Nederlandse zinnen, rijkere motieven/ideeën, betere `why` en slaapconsolidatie; 12B is duidelijk dieper dan 4B | Desktop en tunnel moeten aan staan; SSH-tunnel kan wegvallen (valt netjes terug); geen extra geheugen op VPS |
-| **B. Externe OpenAI-compatibele API (NVIDIA NIM)** | `z-ai/glm-5.3-flash` (sterk Nederlands), `google/gemma-4-31b-it`, `nvidia/nemotron-3.5-lightning-30b-a3b`; catalogus wisselt | Gratis proeftier: 40 req/min, 10.000 req/dag per account, geen creditcard maar telefoonverificatie; productie vraagt betaalde/Enterprise-licentie | API-key van `build.nvidia.com`; `LLM_CREATIVE_BASE_URL=https://integrate.api.nvidia.com/v1`, `LLM_CREATIVE_MODEL=...`, `LLM_CREATIVE_API_KEY=nvapi-...` in VPS `.env` (mode 600) | **Hoogste kwaliteit** voor diepe keuzes, dagboek/kompas en creatieve ideeën zonder eigen hardware | Proeftier is niet voor productie; NVIDIA legt input/output vast ("to improve NVIDIA products"); internet/privacy en quota-afhankelijkheid; modellen kunnen verdwijnen |
-| **C. Klein lokaal model op de VPS (Ollama)** | `qwen3.5:4b` (3,3-4,0 GB download, ~4,2 GiB piek bij 8K context) of lichter `qwen3.5:2b` (2-3 GB); `qwen3.5:9b` (6,6 GB, ~7,3 GiB piek) is te krap | €0 extra; kost ~3-4 GB schijf en RAM/swap op een al volle VPS | `ollama pull qwen3.5:4b`; `LLM_CREATIVE_BASE_URL=http://127.0.0.1:11434/v1`, `LLM_CREATIVE_MODEL=qwen3.5:4b` | Matig: bruikbaar voor korte motieven, maar 4B is vlakker en herhaalt sneller; benchmarks noemen herhalingslussen bij Nederlands; 9B past niet veilig | Dicht bij 91% schijf en 12 GiB gebruikte swap; kan andere sites op de VPS vertragen of OOM geven; traag op CPU (orde 4-13 tok/s, afhankelijk van vCPU/context) |
-| **D. Pi (wanneer weer online)** | `qwen3.5:4b`, Gemma 4 E4B of Llama 3.2 3B; pas na `scripts/pi-discovery.py` het echte model kiezen | €0 extra; stroom van de Pi | `http://aipi:11434/v1`; blijft standaard voor `LLM_SMALL_*` en `LLM_BIG_*` | Goed voor dagelijkse keuzes en korte reacties; voor creatieve diepte minder dan 12B/30B | Pi is nu offline; kwaliteit/snelheid afhankelijk van Pi-hardware en RAM |
+## 3. Waarom Qwen4-35B-A3B Compact is afgewezen (testbewijs)
 
-## 3. Modellen per plek (praktisch)
+Qwen4 is via Strata gedownload en met de engine 0.1.83 (hip-rdna3) getest. Wat we zagen:
 
-### Desktop (20 GB VRAM, 48 GB RAM)
-- **Aanbevolen startmodel:** **Gemma 4 12B** (Q4_K_M, ~7-8 GB). Sterke Nederlandstalige schrijfkwaliteit in de familie, creatieve Elo ~1.290, Apache 2.0, ruim binnen 20 GB VRAM met ruimte voor context. In LM Studio zoeken naar "Gemma 4 12B GGUF Q4_K_M" en de exacte model-ID uit `GET /v1/models` gebruiken.
-- **Alternatief voor strikte JSON/meertaligheid:** **Qwen3.5 9B** (Q4_K_M, ~6,6-7,6 GB, 256K context, Apache 2.0). Goede instructie-opvolging, maar creatief iets minder sterk dan Gemma 4 12B.
-- **Zwaarder (als 20 GB het toelaat):** **Gemma 4 26B-A4B** (~16-19 GB, MoE met 4B actief) of **Qwen3.8 27B** (Q4, ~18 GB, krap). Alleen kiezen na een test met korte context; laat anders ruimte voor de desktop-GPU.
-- **Niet aanbevolen voor Nederlandse creatieve tekst:** `gpt-oss-20b` (creatieve rang lager in 2026-vergelijkingen).
+- `--ple-io direct` op de HDD is rampzalig: de engine meldde `WARNING: --ple-io direct measures slow here (179 rows/s ...)` en adviseerde `mmap` (40–100× sneller). Met `mmap` bleef het te traag.
+- `--ple q4` scheelt veel RAM (PLE-Q8 is ~23 GB), maar de eerste conversie faalde al met `Unable to allocate 64.0 MiB` door volle Windows-commit (TRELLIS.2 + Qwen4).
+- `--set min-free-vram-mib=12000` wordt door de CLI geaccepteerd, maar de engine kent die vlag niet (`unknown argument: --min-free-vram-mib`).
+- Met `--tune skip` en `vram-reserve-mib=12000` koos de engine **0 expertcache-slots**: prefill 24 tokens in **35–186 s** (0,1–0,7 tok/s), decode **1,8 tok/s**, hitrate **0%**. Tijdens de test groeide de pagefile op C: naar 43,5 GB.
+- Oorzaak: het 15,3 GB-model plus 11,5 GB PLE-tabel moeten naast TRELLIS.2 (7–11 GB VRAM) en binnen 20 GB VRAM werken; de rest moet van de HDD komen. Voor een 24/7-simulatie die elke ~35 s een beslissing wil, is dat onbruikbaar.
 
-### VPS (alleen als lichte terugvaloptie)
-- `qwen3.5:4b` is het enige model dat qua schijf (3,4 GB) en RAM (4,2 GiB piek) misschien past, maar de VPS heeft 9,5 GiB vrij en 12 GiB swap in gebruik. Test eerst met `free -h` en `ollama ps`; gebruik `OLLAMA_MAX_LOADED_MODELS=1`, korte context (4K) en `OLLAMA_KEEP_ALIVE=5m`.
-- `gemma4:e4b` (6,6-9,5 GB) en `qwen3.5:9b` (6,6 GB / ~7,3 GiB piek) zijn te zwaar voor de huidige vrije ruimte.
+Na de keuze voor Inkling zijn alle Qwen4- en oude llama.cpp-bestanden verwijderd (zie sectie 6).
 
-### Pi (standaard, zodra online)
-- Houd `LLM_SMALL_*`/`LLM_BIG_*` op `http://aipi:11434/v1` en zet na `python scripts/pi-discovery.py` + `pnpm pi:health` het echte model in `.env`. Kandidaten: `qwen3.5:4b`, `gemma4:e4b`, `llama3.2:3b`, afhankelijk van het RAM van de Pi.
+## 4. Engine, opstelling en instellingen
 
-### NVIDIA NIM (alleen met key van Merlijn)
-- **Eerste keuze:** `z-ai/glm-5.3-flash` — in de NL-LLM-test 2026 als beste lokale/middelgrote model voor Nederlands genoemd (1,2 fouten per 100 woorden) en gratis endpoint in de catalogus van december 2026.
-- **Terugvalopties:** `google/gemma-4-31b-it` (sterk Nederlands, 262K context), `nvidia/nemotron-3.5-lightning-30b-a3b` (30B MoE, 3B actief, snel) of `openai/gpt-oss-20b`.
-- **Niet vastpinnen:** `mistralai/mistral-large-4-1t-a52b` stond in de catalogus met een deprecatie-waarschuwing. Controleer vóór activeren `/v1/models` en het "Free Endpoint"-label; gratis modellen kunnen maandelijks wijzigen.
+- **Strata 0.2.33** (Terminal-build, engine 0.1.83 `windows-x86_64-hip-rdna3`) op de desktop, geïnstalleerd onder `C:\Users\TovieIT\AppData\Local\Strata\terminal\current\bin\strata.cmd`. Alleen de programma's staan op C: (klein); alle gewichten staan op D:.
+- **Modelbestand:** `D:\AI\strata\models\inkling-2-mini\Inkling-2-Mini-SQ-10.strata` (9,75 GiB = 10,47 GB) + `tokenizer.json` (25 MB). Geen tweede kopie.
+- **Linux/RDNA3 (toekomst):** op Linux RDNA3 is **Radiance** de engine voor RDNA3 (gfx11-generic, poort 8000, `.rad`-containers). Deze desktop is Windows, dus daar draait Strata's eigen HIP-motor. Bij verhuizing naar Linux: Radiance gebruiken en `LLM_SMALL_BASE_URL` daarop richten; de OpenAI-compatibele API aan de VPS-kant blijft gelijk.
+- **Strata-instellingen waarmee Alder start** (preset **"Alder Desktop"**, ook in `scripts/start-alder-model.ps1`):
+  - `--model sq-10 --family inkling-2-mini --data-dir D:\AI\strata`
+  - `--context 32k --vision off --drafting off --parallel 1 --tune skip`
+  - `--access local --port 8080`
+  - `--set vram-reserve-mib=8000` (8.000 MiB VRAM reserveren voor TRELLIS.2/Windows)
+  - `--set idle-unload=300` (na 5 minuten zonder verzoek laadt het model uit en geeft de VRAM vrij)
+  - Opgeslagen als preset met `--save-preset "Alder Desktop"`.
+- **Waarom geen `--thinking off`:** die vlag is voor Ling-3.2-Air; Strata negeert hem voor Inkling. Denken uitzetten gebeurt per verzoek met `reasoning_effort: "none"` (of `chat_template_kwargs.enable_thinking=false`). Let op: `"thinking": false` en `"reasoning_effort": "low"` werken niet (bleven 116 redeneertokens geven).
+- **Let op bij preset-naam:** de oude `alder-desktop.json` hoorde bij Qwen4. Na het verwijderen daarvan is de preset opnieuw voor Inkling opgeslagen. Bij een toekomstige modelwissel: eerst oude preset verwijderen of een nieuwe runnaam gebruiken.
+- **Starten:** `strata launch --preset "Alder Desktop"` of `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\start-alder-model.ps1`. Stoppen: `strata launch --stop --preset "Alder Desktop"`.
+- **Eerste start:** het laden van 10,5 GB van de HDD duurde ongeveer 3 minuten; daarna is het model geladen en antwoordt het snel.
 
-## 4. Wat het oplevert voor Alder
+## 5. TRELLIS.2 en het VRAM-budget op de gedeelde 20 GB-kaart
 
-- **Muziek (`music_patch`):** de LLM kiest nu vooral de naam/het idee en de reden; de synthpatch zelf komt deterministisch uit `ArtifactGenerator`. Een sterker creatieve tier geeft rijkere namen, sfeerbeelden en muzikale bedoelingen in `why`/`speech` en koppelt muziek aan interesses en herinneringen. De noten, het tempo en de golfvorm blijven procedureel; echte muzikale compositie vraagt later een uitbreiding van het artifact-contract.
-- **Tekeningen ("foto's"):** Alder maakt momenteel procedurele SVG-schetsen (`drawing`), geen rasterfoto's. De LLM levert het motief en de gedachte; een groter model zorgt voor gevarieerdere, betekenisvollere motieven en minder herhaling. Een echte fotogenerator zou een aparte beeld-API zijn en valt buiten deze ronde.
-- **Keuzes en interesses:** dit is waar een groter model het meest oplevert. Betere `why`-teksten, meer samenhang tussen herinneringen, overtuigingen en karakterblad, minder herhaling en rijkere dagboek-, kompas- en interesseteksten tijdens de slaapconsolidatie. De 4B VPS-optie levert hier duidelijk minder dan 12B+ of NIM.
+TRELLIS.2 staat op dezelfde desktop: `D:\trellis2` (ComfyUI 0.49.0, PyTorch 2.13 + ROCm 10.0, custom node `ComfyUI-Trellis2-AMD`), API op `127.0.0.1:8188`, op de RX 7900 XT (20.464 MiB). Het is een image-to-3D-generator met langdurige jobs; tijdens deze ronde liep er continu een 512-resolutie-job (wizard-dog). De eerdere aanname dat TRELLIS.2 rond 7,2 GB VRAM bleef, klopt alleen voor lichte tussenfasen: **tijdens een actieve job zag Windows 11.132 MiB dedicated GPU-geheugen voor het ComfyUI-proces (`python`)**.
 
-## 5. Aanbeveling
+**Gemeten tijdens gelijktijdig gebruik (Inkling geladen + actieve TRELLIS.2-job):**
 
-1. **Kies A (desktop-GPU via LM Studio + reverse SSH-tunnel) als creatieve tier.** Beste balans tussen kwaliteit, privacy en kosten: de RX 7900 XT (20 GB) is al aanwezig, de VPS houdt zijn schaarse RAM vrij, en de Pi blijft de standaard voor dagelijkse beslissingen. Merlijn hoeft alleen een model in LM Studio te downloaden, de server te starten en de tunnel aan te zetten.
-2. **Runner-up: B (NIM met eigen key).** Eenvoudigst om te proberen en mogelijk de sterkste teksten, maar alleen als Merlijn akkoord gaat met de proeftiervoorwaarden (NVIDIA legt prompts/antwoorden vast) en de key lokaal in de VPS-`.env` zet.
-3. **C (klein lokaal model op de VPS)** alleen als noodterugval wanneer de desktop uit staat en er geen key is. Niet als hoofdkeuze door de krappe schijf/RAM en de beperkte Nederlandse creatieve kwaliteit van 4B.
-4. **D (Pi)** blijft de standaard voor `LLM_SMALL_*` en `LLM_BIG_*` zodra hij weer online is.
+| Gebruiker | Gemeten | Toelichting |
+|---|---|---|
+| **TRELLIS.2 (ComfyUI/ROCm)** | **~11,1 GB** dedicated | `python` (pid 8080) 11.132 MiB tijdens de zware fase; lichte fase eerder ~3,6–7,2 GB |
+| **Alder (Inkling SQ-10 via Strata)** | **~9,6–10,5 GB** | `strata-inkling` 9.646 MiB onder druk; engine koos bij start 8,01 GiB experts + dense deel + K/V |
+| **Windows/desktop** | ~0,4–1 GB | display en achtergrond |
+| **Totaal adapter** | **19.529 van 20.464 MiB** | ~0,9 GB vrij tijdens de piek; beide processen bleven werken |
 
-## 6. Activeren en testen
+Wat de engine zelf logde tijdens die periode: herhaald `VRAM pressure (headroom 0 MiB): 0 MiB of experts / idle chunks went back to the OS (448 MiB shed in all)` en later `memory is free again (headroom 5097 MiB): 192 MiB of experts are back on the card (0 MiB still shed)`. De elastic expert pool van Strata schuift dus automatisch experts weg wanneer TRELLIS.2 ruimte nodig heeft en haalt ze terug als er ruimte vrijkomt. De TRELLIS.2-wrapper liep in dezelfde periode door (`RUN_EXIT=0` in `D:\trellis2\logs\run-wizard-dog.log` om 10:34) en de queue had daarna weer een volgende job.
 
-### A. Desktop-GPU via tunnel (aanbevolen)
+**Conclusie voor co-existentie:** het past, maar het is **krap** (ongeveer 0,9 GB marge op de kaart tijdens de TRELLIS.2-piek). Daarom:
 
-Op de desktop (eenmalig):
-1. Download in LM Studio een GGUF-model, bijvoorbeeld **Gemma 4 12B Q4_K_M** (~7-8 GB), en noteer de model-ID.
-2. Start de server alleen op localhost: `lms server start --port 1234` (standaard `127.0.0.1:1234`; gebruik **niet** `--bind 0.0.0.0`). Zet desgewenst "Require Authentication" aan en maak een token.
-3. Test lokaal: `curl -sS http://127.0.0.1:1234/v1/models` (met token: `-H "Authorization: Bearer <token>"`).
-4. Start de tunnel vanuit de desktop (PowerShell; `tovie.it.com` staat al in `~/.ssh/config`):
+- Houd TRELLIS.2 op **512 of 1024 resolutie** zolang Alder actief is; vermijd 1536-runs terwijl Alder beslist.
+- Is Alder 5 minuten inactief (`idle-unload=300`), dan laadt Strata het model uit en krijgt TRELLIS.2 de volle kaart. Het volgende Alder-verzoek laadt het model opnieuw vanaf D: (eerste keer ~3 min; de beslissing valt zolang terug op de autopilot) en de engine kiest de expertruimte op basis van wat dan vrij is.
+- Wil je TRELLIS.2 meer ruimte geven terwijl Alder geladen blijft, dan kan Alder met een hogere reservering opnieuw starten (bijv. `--set vram-reserve-mib=12000`, expertbudget ~6 GB). Dat is **niet als standaard getest**: de verwachting is dat meer experts via RAM/HDD moeten komen en de beslissingstijd toeneemt. Stop Alder liever tijdelijk met `strata launch --stop --preset "Alder Desktop"` bij een zware TRELLIS.2-run.
+- **RAM:** 48 GB totaal. ComfyUI had tijdens de job ~17,9 GB werkgeheugen nodig (later ~11,6 GB); `strata-inkling` maar ~1,3 GB. De vrije fysieke RAM zakte naar 3–9 GB. Omdat Windows 11 (WDDM) GPU-allocaties ook als commit-charge meetelt, liep de commit-limit op tot 90,1 van 90,5 GB en groeide de pagefile op C: naar **42,5 GB** (huidig gebruik 5,7 GB, piek 6,8 GB). Daardoor zakte C: vrije ruimte van ~99,8 GB naar **63,7 GB** zolang beide modellen draaien. Dit is geen modelkopie op C:, maar wel een schijf-effect om in de gaten te houden. Na uitladen van Alder/afsluiten van TRELLIS.2 kan Windows de pagefile weer verkleinen; wie C: structureel wil sparen kan de pagefile naar D: verplaatsen via Systeemeigenschappen (admin + herstart) — dat is een aparte systeemkeuze en niet automatisch gedaan.
+- **Alder-kant:** `LLM_SMALL_TIMEOUT_MS=60000` op de VPS. Onder TRELLIS.2-druk duurde een live Alder-beslissing 9–12 s, met een uitschieter naar 31 s; binnen 60 s dus gehaald. Bij een time-out of 503 valt Alder terug op de deterministische autopilot; de circuit breaker (`LLM_FAILURE_THRESHOLD=3`, `LLM_CIRCUIT_COOLDOWN_MS=300000`) vangt herhaalde fouten op.
+
+## 6. Modelwissel, schijfruimte en hygiëne
+
+- **C: sparen:** Strata Terminal staat klein op C: (`%LOCALAPPDATA%\Strata\terminal`), maar downloads en gewichten staan op D: via `--data-dir D:\AI\strata`. `scripts\desktop-model-hygiene.ps1` controleert dat er geen grote modelbestanden (>500 MB, `.gguf/.strata/.safetensors/.bin`) in de Strata-installatie op C: staan. C: had geen modelgewichten; de pagefile is de enige grote tijdelijke gebruiker (zie sectie 5).
+- **Oud model echt weg (uitgevoerd):** met `scripts\desktop-model-hygiene.ps1 -Apply` is **63,19 GB** verwijderd:
+  - `D:\AI\strata\models\qwen4-35b-a3b` (30,84 GB: Qwen4 Compact, PLE-Q4 en tussenbestanden)
+  - `D:\AI\qwen4-35b-a3b\models` (30,67 GB: oude llama.cpp UD-IQ4_XS-shards + mmproj)
+  - `D:\AI\qwen4-35b-a3b\strata\packs`, `engine`, `engine-0.1.74` (samen 1,68 GB oude proeven)
+  - D: ging daardoor van 289,1 GB naar **352,3 GB vrij**. Alleen `inkling-2-mini` (9,78 GB) staat nog in `D:\AI\strata\models`.
+  - De oude Qwen4-presetbestanden (`alder-desktop.json`, `.choices.json`, logs) zijn verwijderd; de preset "Alder Desktop" is opnieuw voor Inkling opgeslagen. De oude kleine restbestanden in `D:\AI\qwen4-35b-a3b` (notities/startbatjes, <1 MB per stuk) zijn geen modelgewichten.
+- **Niet aangeraakt:** `D:\AI\lmstudio-models` (~27 GB oude Qwen3.8/Qwen3.5-modellen van andere projecten) en de rest van D:. Die horen niet bij Alder; Merlijn kan ze zelf opruimen als hij ze niet meer nodig heeft.
+- **Bij een volgende modelwissel:** 1) nieuw model op D: downloaden/valideren, 2) pas daarna oude Alder-gewichten met `desktop-model-hygiene.ps1 -Apply` verwijderen (of het oude modelpad daar toevoegen), 3) geen extra kopieën op C: of in een andere map bewaren. Houd op D: minimaal ~100 GB vrij voor een nieuw model.
+
+## 7. Activeren, tunnel en VPS-configuratie
+
+### Desktop (eenmalig / na reboot)
+
+1. **Model starten** (preset "Alder Desktop" of het helperscript met dezelfde vlaggen):
    ```powershell
-   ssh -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -N -R 127.0.0.1:11435:127.0.0.1:1234 tovie.it.com
+   strata launch --preset "Alder Desktop"
+   # of:
+   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\start-alder-model.ps1
    ```
-   Op de VPS staat `GatewayPorts no` (standaard), dus de tunnel luistert alleen op `127.0.0.1:11435`. Houd het venster open of start dit via Taakplanner; `autossh` is niet geïnstalleerd. Tailscale op de desktop is een alternatief, maar vereist een extra installatie.
-
-Op de VPS (zonder root):
-```bash
-ssh tovie.it.com
-curl -sS http://127.0.0.1:11435/v1/models | head -c 400   # tunnel + LM Studio bereikbaar?
-# Zet in /home/tovieit/sites/alders-hollow/.env (mode 600):
-# LLM_CREATIVE_BASE_URL=http://127.0.0.1:11435/v1
-# LLM_CREATIVE_MODEL=<exacte model-ID uit /v1/models>
-# LLM_CREATIVE_API_KEY=<LM Studio-token of leeg>
-# LLM_CREATIVE_TIMEOUT_MS=45000
-export XDG_RUNTIME_DIR=/run/user/$(id -u)
-export DBUS_SESSION_BUS_ADDRESS=unix:path=$XDG_RUNTIME_DIR/bus
-systemctl --user restart alders-hollow-server
-curl -fsS https://alder.tovie.it.com/api/v1/facts | head -c 600
-```
-Controleer daarna in `/api/v1/feed` en `/api/v1/artifacts` of creatieve acties rijker worden; in `/api/v1/facts` zie je welk endpoint/model de server gebruikt.
-
-### B. NVIDIA NIM met key
-
-1. Maak een key op <https://build.nvidia.com> (gratis Developer Program; telefoonverificatie).
-2. Zet in de VPS-`.env` (nooit in git of chat):
+   Controleer lokaal: `curl http://127.0.0.1:8080/health` en `curl http://127.0.0.1:8080/v1/models`. Het model-ID is `inkling-2-mini-sq-10`; `/health` toont `status: ok`, `loaded: true`, `images: false`, `api_key: false`, `max_context: 32768`.
+2. **Tunnel starten** (watchdog; herstart automatisch bij wegvallen):
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\desktop-tunnel.ps1
    ```
-   LLM_CREATIVE_BASE_URL=https://integrate.api.nvidia.com/v1
-   LLM_CREATIVE_MODEL=z-ai/glm-5.3-flash
-   LLM_CREATIVE_API_KEY=nvapi-...
-   LLM_CREATIVE_TIMEOUT_MS=45000
-   ```
-3. Test vanaf de VPS zonder de sleutel te printen:
+   Opstarten bij aanmelding: `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install-desktop-tunnel-autostart.ps1` (zet een verborgen launcher in de Startup-map; geen adminrechten nodig; `-Remove` haalt hem weg). De tunnel gebruikt de bestaande SSH-config (`Host tovie.it.com`) en draait `ssh -N -T -o BatchMode=yes -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -R 127.0.0.1:11435:127.0.0.1:8080 tovie.it.com`. De VPS heeft `GatewayPorts no`, dus poort 11435 luistert alleen op `127.0.0.1` van de VPS. De autostart-launcher `AldersHollowTunnel.vbs` staat in de Startup-map van TovieIT.
+3. **Test vanaf de VPS:**
    ```bash
-   curl -fsS https://integrate.api.nvidia.com/v1/chat/completions \
-     -H "Authorization: Bearer $LLM_CREATIVE_API_KEY" -H 'Content-Type: application/json' \
-     -d '{"model":"z-ai/glm-5.3-flash","messages":[{"role":"user","content":"Antwoord met OK."}],"max_tokens":8}'
+   ssh tovie.it.com 'curl -sS http://127.0.0.1:11435/health'
+   ssh tovie.it.com 'curl -sS http://127.0.0.1:11435/v1/models'
    ```
-4. Herstart `alders-hollow-server` en controleer `/api/v1/facts` en `/api/v1/feed`. Bij 429/5xx/time-out schakelt de circuit breaker de tier uit en valt Alder terug op de Pi/automatische piloot.
 
-### C. Klein lokaal model op de VPS (alleen terugval)
+### VPS (`/home/tovieit/sites/alders-hollow/.env`, mode 600)
 
-```bash
-ollama pull qwen3.5:4b
-curl -sS http://127.0.0.1:11434/v1/chat/completions -H 'Content-Type: application/json' \
-  -d '{"model":"qwen3.5:4b","messages":[{"role":"user","content":"Antwoord met OK."}],"max_tokens":8,"stream":false}'
-# Daarna in .env:
-# LLM_CREATIVE_BASE_URL=http://127.0.0.1:11434/v1
-# LLM_CREATIVE_MODEL=qwen3.5:4b
-# LLM_CREATIVE_API_KEY=
-# LLM_CREATIVE_TIMEOUT_MS=45000
+```dotenv
+LLM_ENABLED=true
+LLM_SMALL_BASE_URL=http://127.0.0.1:11435/v1
+LLM_SMALL_MODEL=inkling-2-mini-sq-10
+LLM_SMALL_API_KEY=
+LLM_SMALL_TIMEOUT_MS=60000
+LLM_JSON_MODE=true
+LLM_REASONING_EFFORT=none
+LLM_MAX_TOKENS=300
+# LLM_BIG_BASE_URL/MODEL en LLM_CREATIVE_* leeg: die erven van LLM_SMALL_* en gebruiken hetzelfde lokale model.
 ```
-Stop/verwijder bij problemen met `ollama rm qwen3.5:4b` en haal de `LLM_CREATIVE_*`-regels weg.
 
-### Terug naar de Pi als standaard / noodval
+Back-up van de vorige `.env`: `.env.bak-20261217-inkling` (mode 600). Na een wijziging: `XDG_RUNTIME_DIR=/run/user/$(id -u) DBUS_SESSION_BUS_ADDRESS=unix:path=$XDG_RUNTIME_DIR/bus systemctl --user restart alders-hollow-server alders-hollow-web`. Controleer daarna `https://alder.tovie.it.com/api/v1/facts` (`llm.endpoint_host` = `127.0.0.1:11435`, `small_model` = `inkling-2-mini-sq-10`, `circuit_open: false`, `last_success_at` gevuld, bron `small_model` in `/api/v1/feed`) en `/api/v1/now` (`world.time_scale: 1`).
 
-- Laat `LLM_SMALL_*` en `LLM_BIG_*` altijd naar de Pi wijzen (`http://aipi:11434/v1`).
-- Maak `LLM_CREATIVE_*` leeg om de creatieve tier automatisch op `LLM_BIG_*`/`LLM_SMALL_*` te laten terugvallen, of zet `LLM_ENABLED=false` om direct de deterministische autopilot te gebruiken. Herstart daarna `alders-hollow-server`.
-- Instellingen staan uitsluitend in de server-`.env`; de frontend en git bevatten geen sleutels of endpoint-URL's.
+## 8. Testbewijs en wat Merlijn nog moet doen
 
-## 7. Wat is getest en wat niet
+**Lokaal op de desktop gemeten (17 december 2026):**
 
-- **Getest (in deze golf):** configuratie en fallback van de AI-laag in de servertests (`apps/server/test/brainLlm.test.ts` en `apps/server/test/llmTiers.test.ts` met 8 tests); bestaande tests en simulatie blijven groen. De creatieve timeout staat standaard op 45 s, zodat een dode tunnel de beslissingswachtrij niet 90 s blokkeert; verhoog dit alleen als het model aantoonbaar snel genoeg antwoordt.
-- **Niet live getest:** LM Studio-tunnel (server stond uit en er zijn geen gewichten), NIM-call (geen key) en een lokaal VPS-model (niet gepulld wegens schijf-/RAMdruk en alleen-lezen opdracht). De commando's hierboven zijn het concrete, controleerbare activeringsplan.
+- `/health` en `/v1/models`: `inkling-2-mini-sq-10`, 32K context, geladen; via de tunnel op de VPS geven beide hetzelfde antwoord.
+- Directe chat via Strata: korte JSON-keuze met `reasoning_effort: "none"` → 0 redeneertokens, 13 tokens, **0,6–0,9 s**. Zonder die instelling: 166 redeneertokens, 17,4 s. Warme langere tekst (64 tokens): **2,13 s** (~30 tok/s). Twee korte verzoeken tegelijk: samen 1,1 s (engine verwerkt ze na elkaar op 1 slot).
+- Naast een actieve TRELLIS.2-job: Alder antwoordde in **~2 s** op een korte observatievraag; live Alder-beslissingen via de tunnel duurden **9–12 s**, met één piek van **31 s** tijdens een zware TRELLIS.2-fase. Alle binnen de 60 s-timeout; geen nieuwe fallbacks na de herstart (fallbackteller bleef 19).
+- Live Alder via de VPS: `/api/v1/facts` toonde `endpoint_host: 127.0.0.1:11435`, `small_model: inkling-2-mini-sq-10`, `last_success_at: 2026-12-17T09:45:34Z`, `circuit_open: false`; `/api/v1/feed` toonde acties met bron `small_model` (o.a. `patch_synth`: "Nieuwe klank, anders dan de laatste patch." en `walk_to`: "Stil bij het water om energie te krijgen."). De openbare site `https://alder.tovie.it.com/` gaf HTTP 200.
+- Spelerstests: `pnpm -r typecheck` groen; `pnpm test` groen (server **126 tests** in 19 bestanden, web **27 tests** in 3 bestanden); `pnpm -r build` groen; `pnpm simulate:10d` groen (0 LLM-calls, autopilot).
+- Opruiming: hygiëne-script dry-run en `-Apply` groen; 63,19 GB oud modelmateriaal verwijderd; D: 352,3 GB vrij; geen grote modelbestanden op C:.
 
-## 8. Wat Merlijn moet leveren
+**Wat Merlijn zelf nog moet doen / weten:**
 
-Kies één van deze twee voor creatieve diepte:
-- **Voorkeur:** zet LM Studio aan met een model (bijv. Gemma 4 12B Q4_K_M), start de reverse SSH-tunnel en geef de exacte model-ID door; dan zet ik de VPS-`LLM_CREATIVE_*` goed en test ik het live.
-- **Alternatief:** maak een NVIDIA NIM-key en zet hem zelf in de VPS-`.env` (of geef toestemming om hem lokaal in te voeren zonder hem in chat/commit te tonen).
-Optioneel: geef toestemming om `qwen3.5:4b` op de VPS te pullen als lichte terugval (kost ~3,4 GB schijf en ~4,2 GiB RAM).
-
-## Bronnen
-
-- NIM API en models: <https://build.nvidia.com/llms.txt>, <https://docs.api.nvidia.com/nim/reference/llm-apis>, <https://docs.api.nvidia.com/nim/docs/run-anywhere>
-- NIM gratis proeftier, limieten en datatermijn: <https://mvalentsev.github.io/awesome-free-ai-coding/providers/nvidia-nim/> (gecontroleerd 7-10 december 2026), <https://byoklist.com/guides/nvidia-api-key>
-- Modelgroottes/snelheden 2026: <https://computingforgeeks.com/ollama-models-cheat-sheet>, <https://www.arct.cloud/blog/best-ollama-models-cpu>, <https://vdf.ai/blog/best-local-llm-for-writing/> (7 nov 2026)
-- Nederlands en meertalig: <https://www.allsubjectsmatter.nl/which-ai-model-writes-the-best-dutch>, <https://huggingface.co/Qwen/Qwen3.5-9B>, <https://aclanthology.org/2026.aacl-long.203.pdf>
-- LM Studio server/tunnel: <https://lmstudio.ai/docs/cli/serve/server-start>, <https://lmstudio.ai/docs/developer/core/authentication>, <https://lmstudio.ai/docs/cli/server-start>
+1. **Na een reboot:** de tunnel start automatisch (Startup-launcher), maar **het Strata-model start nog niet automatisch**. Start het met `strata launch --preset "Alder Desktop"` of `scripts\start-alder-model.ps1` (of maak daar zelf een Taakplanner-item/Startup-snelkoppeling voor). Zonder model blijft de simulatie draaien op de autopilot.
+2. **TRELLIS.2 + Alder:** het werkt gelijktijdig, maar de kaart is met ~19,5 van 20,5 GB vrijwel vol tijdens TRELLIS.2-pieken. Houd TRELLIS.2 op 512/1024, of stop Alder tijdelijk bij een zware 1536-run. Wil je meer marge, start Alder dan met `--set vram-reserve-mib=12000` (nog niet getest op snelheid).
+3. **C:-ruimte:** tijdens gelijktijdig draaien groeide de Windows-pagefile op C: naar 42,5 GB (huidig gebruik 5,7 GB; C: nog 63,7 GB vrij). Geen modelbestanden op C:. Wil je C: structureel sparen, verplaats de pagefile naar D: via Systeemeigenschappen (admin, herstart); anders is 63,7 GB de krappe maar werkbare marge tijdens zware TRELLIS.2-jobs.
+4. **NIM (optioneel):** als terugval of creatieve tier kun je in de VPS-`.env` `LLM_BIG_*` of `LLM_CREATIVE_*` naar NIM zetten met je eigen sleutel en model-ID; de lokale desktop blijft de standaard. Zet nooit een sleutel in git.
+5. **Rapporteer een trage beslissing (>30 s) of fallbackpiek** tijdens TRELLIS.2-runs; dan kan de timeout/reservering worden bijgesteld of TRELLIS.2 worden gescheiden.

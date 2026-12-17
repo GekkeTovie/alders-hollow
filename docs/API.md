@@ -1,6 +1,6 @@
 # Alder's Hollow — API v1
 
-De server draait standaard op `http://127.0.0.1:8787`. De browser praat via Next.js/Caddy met dezelfde origin; de server is de enige die het LLM-endpoint op de Pi benadert.
+De server draait standaard op `http://127.0.0.1:8787`. De browser praat via Next.js/Caddy met dezelfde origin; de server is de enige die het LLM-endpoint benadert (op de VPS: het lokale model op de desktop-GPU via de reverse SSH-tunnel op `127.0.0.1:11435`).
 
 ## Conventies
 
@@ -11,7 +11,7 @@ De server draait standaard op `http://127.0.0.1:8787`. De browser praat via Next
 - **Rate limit POST:** 5 briefjes per minuut en 20 per dag per IP. Bij overschrijding: `429 RATE_LIMITED` met `Retry-After` (seconden).
 - **Herstartmodus:** als het brein start op of herstart, geven alle `/api/v1/*`-routes behalve `/api/v1/health` tijdelijk `503 BRAIN_RESTARTING` met `Retry-After: 2`. Als Alder slaapt is dat géén 503: `/now` geeft dan `world.sleeping: true`.
 - **Schrijfacties:** alleen `POST /api/v1/shrine/offerings`. Alle andere routes zijn read-only.
-- **Tijd:** wereldtijd is `world.day` (vanaf 1) en `world.minute` (0–1440, 1080 = 18:00). `clock` is `UU:MM`.
+- **Tijd:** wereldtijd is `world.day` (vanaf 1) en `world.minute` (0–1440, 1080 = 18:00). `clock` is `UU:MM`. Beide tijdsschalen staan op 1,0: één werelddag duurt 24 echte uren (1 wereldminuut = 1 echte minuut); Alder is actief van 18:00 tot 08:00 en slaapt van 08:00 tot 18:00.
 
 ## Endpoints
 
@@ -52,7 +52,7 @@ Huidige toestand van Alder. Antwoord header: `Cache-Control: public, max-age=15`
   "needs": { "rest": 0.38, "curiosity": 0.52, "social": 0.30, "expression": 0.18, "quiet": 0.22 },
   "world": {
     "day": 3, "minute": 1335, "clock": "22:15", "phase": "active",
-    "weather": "mist", "sleeping": false, "time_scale": 4.7
+    "weather": "mist", "sleeping": false, "time_scale": 1
   },
   "position": { "x": -10, "y": 0, "z": -4, "location": "atelier" },
   "companion": {
@@ -189,9 +189,9 @@ Header: `Cache-Control: public, max-age=300`.
   "actions_today": 35,
   "llm": {
     "enabled": true,
-    "endpoint_host": "aipi:11434",
-    "small_model": "qwen2.5:7b-instruct",
-    "big_model": "qwen2.5:7b-instruct",
+    "endpoint_host": "127.0.0.1:11435",
+    "small_model": "<model-ID uit Strata>",
+    "big_model": "<model-ID uit Strata>",
     "timeout_ms": 35000,
     "circuit_open": false,
     "last_latency_ms": 1840,

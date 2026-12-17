@@ -314,7 +314,11 @@ function WorldStatus({
       <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-white/45">
         <span>Weer: {now.world.weather || "stil"}</span>
         <span aria-hidden="true">·</span>
-        <span>Tijd ×{String(now.world.time_scale).replace(".", ",")}</span>
+        <span>
+          {Math.abs(now.world.time_scale - 1) < 0.011
+            ? "Tempo 1:1 · 24 u per dag"
+            : `Tijd ×${String(now.world.time_scale).replace(".", ",")}`}
+        </span>
       </div>
       <div className="mt-4">
         <CameraSwitch mode={cameraMode} onChange={onCameraModeChange} className="w-full justify-between sm:w-auto" />
