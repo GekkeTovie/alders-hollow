@@ -5,6 +5,7 @@ import { makeConfig, makeContext, makeStore } from "./helpers/brainTestUtils";
 
 interface PromptPayload {
   locatie: string;
+  ritme: { fase: string; label: string; activiteit: number; venster: string; uitleg: string };
   kaart: {
     huidige_locatie: string;
     positie: { x: number; z: number } | null;
@@ -72,12 +73,18 @@ describe("PromptBuilder", () => {
     expect(system).toContain("recente_uitspraken");
     expect(system).toContain("recente_motieven");
     expect(system).toContain("nachtmarkt");
+    expect(system).toContain("Ritme: je wordt rond 15:00 wakker");
+    expect(system).toContain("schemering en nacht steeds actiever");
     expect(system).toContain("[motif]");
     expect(system).toContain("[idea,name]");
 
     const user = messages[1]?.content ?? "";
     const payload = JSON.parse(user) as PromptPayload;
     expect(payload.locatie).toBe("roost");
+    expect(payload.ritme.venster).toBe("wakker 15:00–08:00");
+    expect(payload.ritme.fase).toBe("nacht");
+    expect(payload.ritme.activiteit).toBeGreaterThan(0.9);
+    expect(payload.ritme.uitleg).toContain("actiever");
     expect(payload.beschikbare_acties).toBeUndefined();
     expect(payload.kaart).toBeDefined();
     expect(payload.kaart.huidige_locatie).toBe("roost");
@@ -144,6 +151,31 @@ describe("PromptBuilder", () => {
     // De volledige kaart met 86 acties blijft binnen een begrensd budget.
     expect(builder.estimateTokens(messages)).toBeLessThan(5000);
     expect(builder.estimateTokens(messages)).toBeGreaterThan(500);
+  });
+
+  it("geeft in de context een compact ritme mee dat van ontwaken naar nacht actiever wordt", () => {
+    const config = makeConfig();
+    const builder = new PromptBuilder(config, makeStore(config));
+    const wake = JSON.parse(
+      builder.buildDecisionMessages(makeContext(config, { world_minute: 15 * 60 + 30, clock: "15:30" }))[1]?.content ?? "",
+    ) as PromptPayload;
+    const dusk = JSON.parse(
+      builder.buildDecisionMessages(makeContext(config, { world_minute: 18 * 60, clock: "18:00" }))[1]?.content ?? "",
+    ) as PromptPayload;
+    const night = JSON.parse(
+      builder.buildDecisionMessages(makeContext(config, { world_minute: 21 * 60 + 14, clock: "21:14" }))[1]?.content ?? "",
+    ) as PromptPayload;
+    const sleep = JSON.parse(
+      builder.buildDecisionMessages(makeContext(config, { world_minute: 12 * 60, clock: "12:00" }))[1]?.content ?? "",
+    ) as PromptPayload;
+    expect(wake.ritme).toMatchObject({ fase: "laatste_daglicht", venster: "wakker 15:00–08:00" });
+    expect(dusk.ritme.fase).toBe("schemering");
+    expect(night.ritme.fase).toBe("nacht");
+    expect(wake.ritme.activiteit).toBeLessThan(dusk.ritme.activiteit);
+    expect(dusk.ritme.activiteit).toBeLessThan(night.ritme.activiteit);
+    expect(night.ritme.activiteit).toBeGreaterThan(0.9);
+    expect(sleep.ritme).toMatchObject({ fase: "slaap", activiteit: 0 });
+    expect(sleep.ritme.uitleg).toContain("15:00");
   });
 
   it("houdt de system-prefix identiek tussen verschillende dynamische contexten en bevat geen klok/tijdstempel", () => {

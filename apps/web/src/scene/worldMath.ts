@@ -146,5 +146,5 @@ export function isPointWalkable(town: Pick<TownLayout, "bounds" | "water" | "bri
 
 /** Zoomgrenzen per cameramodus. */
 export function cameraRadiusLimits(mode: "first" | "follow" | "orbit"): { min: number; max: number } {
-  return mode === "orbit" ? { min: 10, max: 52 } : { min: 7, max: 28 };
+  return mode === "orbit" ? { min: 10, max: 120 } : { min: 7, max: 45 };
 }

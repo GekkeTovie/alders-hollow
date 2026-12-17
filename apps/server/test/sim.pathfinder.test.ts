@@ -7,11 +7,11 @@ const config = loadConfig({ env: { LLM_ENABLED: "false" }, doNotLoadEnvFile: tru
 const pathfinder = new Pathfinder(config.town);
 
 describe("Pathfinder", () => {
-  it("vindt de kortste route roost -> pond via shrine", () => {
+  it("vindt de kortste open route roost -> pond", () => {
     const path = pathfinder.findPath("roost", "pond");
-    expect(path).toEqual(["roost", "shrine", "pond"]);
-    const alt = ["roost", "atelier", "sound_corner", "pond"];
-    expect(pathfinder.pathDistance(path)).toBeLessThan(pathfinder.pathDistance(alt));
+    expect(path).toEqual(["roost", "pond"]);
+    const viaShrine = ["roost", "shrine", "pond"];
+    expect(pathfinder.pathDistance(path)).toBeLessThan(pathfinder.pathDistance(viaShrine));
   });
 
   it("geeft [from] bij dezelfde locatie", () => {
@@ -33,19 +33,15 @@ describe("Pathfinder", () => {
   });
 
   it("berekent afstanden en dichtstbijzijnde waypoints", () => {
-    expect(pathfinder.distanceBetween("roost", "shrine")).toBeCloseTo(14, 8);
-    expect(pathfinder.distanceBetween("roost", "atelier")).toBeCloseTo(Math.hypot(10, 8), 8);
+    expect(pathfinder.distanceBetween("roost", "shrine")).toBeCloseTo(35, 8);
+    expect(pathfinder.distanceBetween("roost", "atelier")).toBeCloseTo(Math.hypot(25, 20), 8);
     expect(pathfinder.closestWaypoint({ x: 0.5, y: 0, z: 2.4 })).toBe("shrine");
-    expect(pathfinder.closestWaypoint({ x: -5, y: 0, z: 12.1 })).toBe("pond");
+    expect(pathfinder.closestWaypoint({ x: -12.5, y: 0, z: 32 })).toBe("pond");
     expect(pathfinder.neighbors("shrine").sort()).toEqual([
       "atelier",
-      "grove_inner",
-      "lookout",
       "night_market",
       "payphone",
       "pond",
-      "roost",
-      "sound_corner",
       "terminal",
     ]);
     // Waypoints zijn ook knopen met een positie en naam.
@@ -80,7 +76,7 @@ describe("Pathfinder", () => {
     expect(pathfinder.isNodeOpen("onbekend")).toBe(false);
 
     // Dichtstbijzijnde waypoint slaat afgesloten zones standaard over.
-    const nearGate = { x: -32, y: 0, z: -20 };
+    const nearGate = { x: -80, y: 0, z: -50 };
     expect(pathfinder.closestWaypoint(nearGate, true)).not.toBe("orchard_gate");
     expect(pathfinder.closestWaypoint(nearGate, false)).toBe("orchard_gate");
 

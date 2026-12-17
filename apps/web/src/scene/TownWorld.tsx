@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { TownLayout, TownLocation, TownWaypoint, Vec3 } from "@alders-hollow/shared";
-import { distanceToSegment, isZoneOpen, pointInWater } from "@alders-hollow/shared";
+import { FIXED_LANTERN_SPOTS, distanceToSegment, isZoneOpen, pointInWater } from "@alders-hollow/shared";
+import { createLocationLights } from "./LocationLights";
 import {
   BUILDERS,
   PROP_OFFSET_Z,
@@ -22,7 +23,7 @@ export interface TownWorldRig {
   hitTargets: THREE.Object3D[];
   propGroups: Map<string, THREE.Group>;
   attachModel(locationId: string, model: THREE.Object3D): boolean;
-  update(dt: number, elapsed: number, minute: number): void;
+  update(dt: number, elapsed: number, minute: number, cameraPosition?: Vec3): void;
   setHover(locationId: string | null): void;
   dispose(): void;
 }
@@ -46,7 +47,7 @@ function edgeTouchesWater(town: TownLayout, a: Vec3, b: Vec3): boolean {
   return false;
 }
 
-/** Bouwt de volledige low-poly wereld (3x oppervlakte) uit town-layout.json. */
+/** Bouwt de volledige low-poly wereld (200 x 145, 2,5x grotere afstanden) uit town-layout.json. */
 export function createTownWorld(town: TownLayout, levels = town.palette.dither_color_levels || 6): TownWorldRig {
   const palette = town.palette;
   const glowTex = makeGlowTexture();
@@ -272,7 +273,14 @@ export function createTownWorld(town: TownLayout, levels = town.palette.dither_c
 
     // Onzichtbare, royale hitbox voor klik/tap (ook op mobiel).
     const hitMat = ctx.basic(0x000000, { transparent: true, opacity: 0, depthWrite: false, colorWrite: false });
-    const hitRadius = 4.2;
+    const isInteriorBuilding = [
+      "small_stone_tower_with_warm_window",
+      "timber_workshop_with_easel",
+      "retro_crt_booth_with_green_glow",
+      "archive_bookshelf_cabinet",
+      "wooden_watchtower",
+    ].includes(loc.prop_style);
+    const hitRadius = isInteriorBuilding ? 7.2 : 4.2;
     const isTall = loc.prop_style === "wooden_watchtower";
     const hitbox = new THREE.Mesh(new THREE.CylinderGeometry(hitRadius, hitRadius, isTall ? 10.5 : 7.2, 8), hitMat);
     hitbox.position.set(loc.position.x, isTall ? 4.6 : 3.0, loc.position.z);
@@ -283,16 +291,11 @@ export function createTownWorld(town: TownLayout, levels = town.palette.dither_c
   }
 
   /* ------------------------------- Lantaarns ------------------------------- */
-  const lanternSpots: { x: number; z: number; height: number }[] = [
-    { x: -1.9, z: -8.2, height: 2.9 },
-    { x: 2.1, z: -8.2, height: 2.9 },
-    { x: -5.4, z: -8.0, height: 2.8 },
-    { x: 5.4, z: -8.0, height: 2.85 },
-    { x: -3.3, z: 3.8, height: 2.7 },
-    { x: 3.5, z: 3.2, height: 2.8 },
-    { x: -8.4, z: 8.1, height: 2.75 },
-    { x: 8.3, z: 8.8, height: 2.8 },
-  ];
+  const lanternSpots: { x: number; z: number; height: number }[] = FIXED_LANTERN_SPOTS.map((spot) => ({
+    x: spot.x,
+    z: spot.z,
+    height: spot.height ?? 2.8,
+  }));
   const seenLantern = new Set<string>();
   const addSpot = (x: number, z: number, height = 2.8): void => {
     const key = `${Math.round(x * 10)}|${Math.round(z * 10)}`;
@@ -306,10 +309,19 @@ export function createTownWorld(town: TownLayout, levels = town.palette.dither_c
   for (const loc of town.locations) {
     for (const spot of loc.lanterns ?? []) addSpot(spot.x, spot.z, spot.height ?? 2.8);
   }
-  const MAX_LIT_LANTERNS = 12;
   lanternSpots.forEach((spot, index) => {
     if (index > 46) return;
-    addLantern(ctx, group, spot.x, spot.z, spot.height, { light: index < MAX_LIT_LANTERNS });
+    addLantern(ctx, group, spot.x, spot.z, spot.height);
+  });
+
+  // Goedkope sfeerlichten overal; maximaal drie echte PointLights bij de camera.
+  const locationLights = createLocationLights(town, ctx);
+  group.add(locationLights.group);
+  const nearbyLights = Array.from({ length: 3 }, () => {
+    const light = new THREE.PointLight("#FFB84C", 0, 18, 2);
+    light.visible = false;
+    group.add(light);
+    return light;
   });
 
   /* -------------------------- Bomen, rotsen en details -------------------------- */
@@ -331,8 +343,9 @@ export function createTownWorld(town: TownLayout, levels = town.palette.dither_c
   };
   // Donker bosje: dicht bij de poort extra bomen.
   for (let attempt = 0; attempt < 120 && trees.length < 12; attempt += 1) {
-    const x = -3.5 + rng() * 7.5;
-    const z = 14.6 + rng() * 5.2;
+    const grove = locationsById.get("dark_grove")?.position ?? { x: 0, y: 0, z: 40.3 };
+    const x = grove.x - 3.5 + rng() * 7.5;
+    const z = grove.z - 1.52 + rng() * 5.2;
     if (!treeOk(x, z, 3.4)) continue;
     trees.push({ x, z, s: 0.9 + rng() * 0.6 });
   }
@@ -395,7 +408,7 @@ export function createTownWorld(town: TownLayout, levels = town.palette.dither_c
   // Gloeiende paddenstoelen bij het bosje en de vijver.
   const shroomMat = ctx.basic("#7FD6C0");
   const shroomSpots: [number, number][] = [
-    [-6.5, 16.6], [0.9, 17.3], [2.1, 18.1], [5.4, 15.9], [-2.9, 18.3], [3.2, 19.2],
+    [-16.25, 41.5], [2.25, 43.25], [5.25, 45.25], [13.5, 39.75], [-7.25, 45.75], [8, 48],
   ];
   for (const [sx, sz] of shroomSpots) {
     addCyl(group, 0.03, 0.04, 0.16, 5, ctx.lam("#D8CFB8"), sx, 0.1, sz);
@@ -409,7 +422,7 @@ export function createTownWorld(town: TownLayout, levels = town.palette.dither_c
   for (let i = 0; i < starCount; i += 1) {
     const theta = rng() * Math.PI * 2;
     const y = 0.1 + rng() * 0.88;
-    const radius = 72 + rng() * 28;
+    const radius = 180 + rng() * 70;
     const horizontal = Math.sqrt(Math.max(0, 1 - y * y)) * radius;
     starPositions[i * 3] = Math.cos(theta) * horizontal;
     starPositions[i * 3 + 1] = y * radius + 3;
@@ -433,7 +446,7 @@ export function createTownWorld(town: TownLayout, levels = town.palette.dither_c
 
   const moonMat = new THREE.MeshBasicMaterial({ color: "#EFE4C6", fog: false, transparent: true, opacity: 1 });
   const moon = new THREE.Mesh(new THREE.SphereGeometry(3.2, 16, 12), moonMat);
-  moon.position.set(-34, 36, -46);
+  moon.position.set(-85, 36, -115);
   group.add(moon);
   const moonGlowMat = new THREE.SpriteMaterial({
     map: glowTex ?? undefined,
@@ -451,7 +464,7 @@ export function createTownWorld(town: TownLayout, levels = town.palette.dither_c
 
   const sunMat = new THREE.MeshBasicMaterial({ color: "#FFE2AD", fog: false, transparent: true, opacity: 0 });
   const sun = new THREE.Mesh(new THREE.SphereGeometry(3.4, 16, 12), sunMat);
-  sun.position.set(31, 34, -50);
+  sun.position.set(77.5, 34, -125);
   sun.visible = false;
   group.add(sun);
   const sunGlowMat = new THREE.SpriteMaterial({
@@ -471,10 +484,10 @@ export function createTownWorld(town: TownLayout, levels = town.palette.dither_c
   // Zwevende eilandjes aan de rand van de grote wereld.
   const floating: { group: THREE.Group; baseY: number; phase: number }[] = [];
   for (const [fx, fy, fz, fs, phase] of [
-    [-36, 9, -23, 1.45, 0.4],
-    [37, 12, -9, 1.15, 2.1],
-    [28, 7, 30, 1.05, 4.2],
-    [-31, 6, 27, 0.95, 5.4],
+    [-90, 9, -57.5, 1.45, 0.4],
+    [92.5, 12, -22.5, 1.15, 2.1],
+    [70, 7, 75, 1.05, 4.2],
+    [-77.5, 6, 67.5, 0.95, 5.4],
   ] as const) {
     const island = new THREE.Group();
     const rock = new THREE.Mesh(new THREE.ConeGeometry(2.2 * fs, 2.4 * fs, 6), ctx.lam("#1B2029"));
@@ -504,7 +517,7 @@ export function createTownWorld(town: TownLayout, levels = town.palette.dither_c
       fireflyBase[i * 3 + 2] = waterZone.z + Math.sin(a) * waterZone.rz * r;
     } else {
       const a = rng() * Math.PI * 2;
-      const r = 2 + rng() * 8;
+      const r = 5 + rng() * 20;
       fireflyBase[i * 3] = centerX + Math.cos(a) * r;
       fireflyBase[i * 3 + 2] = centerZ + Math.sin(a) * r;
     }
@@ -572,8 +585,28 @@ export function createTownWorld(town: TownLayout, levels = town.palette.dither_c
 
   const fireflyPositions = fireflyGeometry.getAttribute("position") as THREE.BufferAttribute;
 
-  const update = (dt: number, elapsed: number, minute: number): void => {
+  const update = (dt: number, elapsed: number, minute: number, cameraPosition?: Vec3): void => {
     const sky = computeSky(palette, minute);
+    locationLights.update(sky.lanternFactor, sky.nightFactor, elapsed);
+
+    const focus = cameraPosition ?? { x: 0, y: 0, z: 0 };
+    const lightStrength = THREE.MathUtils.clamp((sky.lanternFactor - 0.22) / 0.78, 0, 1);
+    const nearest = [...locationLights.anchors]
+      .sort(
+        (a, b) =>
+          (a.x - focus.x) ** 2 + (a.z - focus.z) ** 2 - ((b.x - focus.x) ** 2 + (b.z - focus.z) ** 2),
+      )
+      .slice(0, nearbyLights.length);
+    nearbyLights.forEach((light, index) => {
+      const anchor = nearest[index];
+      light.visible = Boolean(anchor) && lightStrength > 0.02;
+      light.intensity = anchor ? anchor.intensity * lightStrength : 0;
+      if (anchor) {
+        light.position.set(anchor.x, anchor.y, anchor.z);
+        light.color.set(anchor.color);
+        light.distance = anchor.distance;
+      }
+    });
 
     for (const entry of ctx.glowEntries) {
       entry.material.opacity = entry.baseOpacity * (1 - entry.nightWeight + entry.nightWeight * sky.lanternFactor);
@@ -631,6 +664,8 @@ export function createTownWorld(town: TownLayout, levels = town.palette.dither_c
   };
 
   const dispose = (): void => {
+    locationLights.dispose();
+    for (const light of nearbyLights) light.dispose();
     group.traverse((obj) => {
       const mesh = obj as THREE.Mesh;
       if (mesh.geometry) mesh.geometry.dispose();

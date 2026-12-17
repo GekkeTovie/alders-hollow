@@ -12,32 +12,32 @@
   },
   "spawn_location": "roost",
   "bounds": {
-    "minX": -40,
-    "maxX": 40,
-    "minZ": -28,
-    "maxZ": 30,
-    "width": 80,
-    "depth": 58,
-    "previous_width": 44,
-    "previous_depth": 39
+    "minX": -100,
+    "maxX": 100,
+    "minZ": -70,
+    "maxZ": 75,
+    "width": 200,
+    "depth": 145,
+    "previous_width": 80,
+    "previous_depth": 58
   },
   "water": [
     {
       "id": "pond",
-      "x": -5.4,
-      "z": 15.7,
-      "rx": 3.6,
-      "rz": 1.9
+      "x": -13.5,
+      "z": 39.25,
+      "rx": 9,
+      "rz": 4.75
     }
   ],
   "bridges": [
     {
       "id": "old_bridge",
-      "x1": -5,
-      "z1": 13.5,
-      "x2": -2.4,
-      "z2": 17.8,
-      "width": 2.4
+      "x1": -12.5,
+      "z1": 33.75,
+      "x2": -6,
+      "z2": 44.5,
+      "width": 6
     }
   ],
   "locations": [
@@ -48,7 +48,7 @@
       "position": {
         "x": 0,
         "y": 0,
-        "z": -12
+        "z": -30
       },
       "prop_style": "small_stone_tower_with_warm_window",
       "waypoints": [
@@ -56,13 +56,13 @@
       ],
       "lanterns": [
         {
-          "x": -2.2,
-          "z": -12.8,
+          "x": -1.7,
+          "z": -30.65,
           "height": 2.9
         },
         {
-          "x": 2.2,
-          "z": -11.2,
+          "x": 1.7,
+          "z": -30.65,
           "height": 2.8
         }
       ],
@@ -159,9 +159,9 @@
       "name_nl": "Alchemie-Atelier",
       "description_nl": "Een knusse werkplaats vol inktpotjes, papier, symbolen en schetsen.",
       "position": {
-        "x": -10,
+        "x": -25,
         "y": 0,
-        "z": -4
+        "z": -10
       },
       "prop_style": "timber_workshop_with_easel",
       "waypoints": [
@@ -169,13 +169,13 @@
       ],
       "lanterns": [
         {
-          "x": -12.2,
-          "z": -5.2,
+          "x": -26.7,
+          "z": -10.65,
           "height": 2.8
         },
         {
-          "x": -8.4,
-          "z": -2.8,
+          "x": -23.3,
+          "z": -10.65,
           "height": 2.7
         }
       ],
@@ -275,9 +275,9 @@
       "name_nl": "Oude Terminal (Internet Café)",
       "description_nl": "Een hoekje met een zoemende CRT-monitor, stapels floppy disks en een klikkend toetsenbord.",
       "position": {
-        "x": 10,
+        "x": 25,
         "y": 0,
-        "z": -4
+        "z": -10
       },
       "prop_style": "retro_crt_booth_with_green_glow",
       "waypoints": [
@@ -285,13 +285,13 @@
       ],
       "lanterns": [
         {
-          "x": 12.2,
-          "z": -5,
+          "x": 23.3,
+          "z": -10.65,
           "height": 2.8
         },
         {
-          "x": 8.2,
-          "z": -2.6,
+          "x": 26.7,
+          "z": -10.65,
           "height": 2.7
         }
       ],
@@ -393,7 +393,7 @@
       "position": {
         "x": 0,
         "y": 0,
-        "z": 2
+        "z": 5
       },
       "prop_style": "stone_shrine_with_candles",
       "interactive_for_visitors": true,
@@ -402,13 +402,13 @@
       ],
       "lanterns": [
         {
-          "x": -2.4,
-          "z": 2.6,
+          "x": -6,
+          "z": 6.5,
           "height": 2.7
         },
         {
-          "x": 2.4,
-          "z": 1.4,
+          "x": 6,
+          "z": 3.5,
           "height": 2.7
         }
       ],
@@ -494,9 +494,9 @@
       "name_nl": "De Telefooncel",
       "description_nl": "Een verweerde koperkleurige telefooncel die af en toe zacht kraakt met signalen van buiten.",
       "position": {
-        "x": 11,
+        "x": 27.5,
         "y": 0,
-        "z": 7
+        "z": 17.5
       },
       "prop_style": "brass_payphone_booth",
       "waypoints": [
@@ -504,13 +504,13 @@
       ],
       "lanterns": [
         {
-          "x": 12.6,
-          "z": 7.8,
+          "x": 31.5,
+          "z": 19.5,
           "height": 2.7
         },
         {
-          "x": 9.4,
-          "z": 5.6,
+          "x": 23.5,
+          "z": 14,
           "height": 2.7
         }
       ],
@@ -593,9 +593,9 @@
       "name_nl": "Klankhoek (Synth & Piano)",
       "description_nl": "Een oude staande piano naast een kleine modulaire synth onder een lantaarnpaal.",
       "position": {
-        "x": -11,
+        "x": -27.5,
         "y": 0,
-        "z": 6
+        "z": 15
       },
       "prop_style": "upright_piano_and_mini_synth",
       "waypoints": [
@@ -603,13 +603,13 @@
       ],
       "lanterns": [
         {
-          "x": -12.6,
-          "z": 6.8,
+          "x": -24.2,
+          "z": 17,
           "height": 2.7
         },
         {
-          "x": -9.4,
-          "z": 5,
+          "x": -23.5,
+          "z": 12.5,
           "height": 2.7
         }
       ],
@@ -708,9 +708,9 @@
       "name_nl": "De Vijver",
       "description_nl": "Stil donker water dat de maan en lantaarns weerspiegelt.",
       "position": {
-        "x": -5,
+        "x": -12.5,
         "y": 0,
-        "z": 13
+        "z": 32.5
       },
       "prop_style": "reflective_dark_pond_with_reeds",
       "waypoints": [
@@ -718,13 +718,13 @@
       ],
       "lanterns": [
         {
-          "x": -8.8,
-          "z": 13.4,
+          "x": -22,
+          "z": 33.5,
           "height": 2.7
         },
         {
-          "x": -1.4,
-          "z": 13,
+          "x": -3.5,
+          "z": 32.5,
           "height": 2.7
         }
       ],
@@ -807,9 +807,9 @@
       "name_nl": "Het Uitkijkpunt (De Rand)",
       "description_nl": "Een houten reling aan het uiterste puntje van het stadje, uitkijkend over de leegte.",
       "position": {
-        "x": 6,
+        "x": 15,
         "y": 0,
-        "z": 14
+        "z": 35
       },
       "prop_style": "wooden_railing_at_world_edge",
       "waypoints": [
@@ -817,13 +817,13 @@
       ],
       "lanterns": [
         {
-          "x": 7.8,
-          "z": 14.6,
+          "x": 19.5,
+          "z": 36.5,
           "height": 2.7
         },
         {
-          "x": 4.2,
-          "z": 13.4,
+          "x": 10.5,
+          "z": 33.5,
           "height": 2.7
         }
       ],
@@ -906,9 +906,9 @@
       "name_nl": "Nachtmarkt",
       "description_nl": "Een kleine markt met linnen zeilen, kramen vol kruiden en overal zacht brandende lantaarns.",
       "position": {
-        "x": -15.4,
+        "x": -38.5,
         "y": 0,
-        "z": -5.2
+        "z": -13
       },
       "prop_style": "night_market_stall_with_canopy",
       "waypoints": [
@@ -916,13 +916,13 @@
       ],
       "lanterns": [
         {
-          "x": -17.4,
-          "z": -6.6,
+          "x": -43.5,
+          "z": -16.5,
           "height": 2.9
         },
         {
-          "x": -13.4,
-          "z": -3.8,
+          "x": -33.5,
+          "z": -9.5,
           "height": 2.9
         }
       ],
@@ -1021,9 +1021,9 @@
       "name_nl": "Oude brug",
       "description_nl": "Een oude stenen brug over de vijver, met mos tussen de voegen en uitzicht op het donkere water.",
       "position": {
-        "x": -3.5,
+        "x": -8.75,
         "y": 0,
-        "z": 15.8
+        "z": 39.5
       },
       "prop_style": "old_stone_pond_bridge",
       "waypoints": [
@@ -1032,13 +1032,13 @@
       ],
       "lanterns": [
         {
-          "x": -4.8,
-          "z": 13.6,
+          "x": -12,
+          "z": 34,
           "height": 2.7
         },
         {
-          "x": -2.6,
-          "z": 17.7,
+          "x": -6.5,
+          "z": 44.25,
           "height": 2.7
         }
       ],
@@ -1136,9 +1136,9 @@
       "name_nl": "Moestuin en voedselhoek",
       "description_nl": "Kruidentuinen, groentebedden en een mand met brood bij de rand van de Hollow.",
       "position": {
-        "x": 14.96,
+        "x": 37.4,
         "y": 0,
-        "z": -5.72
+        "z": -14.3
       },
       "prop_style": "vegetable_garden_beds_basket",
       "waypoints": [
@@ -1146,13 +1146,13 @@
       ],
       "lanterns": [
         {
-          "x": 13,
-          "z": -6.8,
+          "x": 32.5,
+          "z": -17,
           "height": 2.7
         },
         {
-          "x": 16.8,
-          "z": -4.6,
+          "x": 42,
+          "z": -11.5,
           "height": 2.7
         }
       ],
@@ -1251,9 +1251,9 @@
       "name_nl": "Nachtarchief",
       "description_nl": "Een stille kamer vol boekenplanken, archiefkasten en stapels papieren die naar stof en geduld ruiken.",
       "position": {
-        "x": -13.64,
+        "x": -34.1,
         "y": 0,
-        "z": 9.88
+        "z": 24.7
       },
       "prop_style": "archive_bookshelf_cabinet",
       "waypoints": [
@@ -1261,13 +1261,13 @@
       ],
       "lanterns": [
         {
-          "x": -15.4,
-          "z": 9.6,
+          "x": -35.8,
+          "z": 24.05,
           "height": 2.8
         },
         {
-          "x": -12,
-          "z": 10.6,
+          "x": -32.4,
+          "z": 24.05,
           "height": 2.8
         }
       ],
@@ -1365,9 +1365,9 @@
       "name_nl": "Houten uitkijktoren",
       "description_nl": "Een hoge houten uitkijktoren met uitzicht over de paden, de vijver en de sterren daarboven.",
       "position": {
-        "x": 14.96,
+        "x": 37.4,
         "y": 0,
-        "z": 10.4
+        "z": 26
       },
       "prop_style": "wooden_watchtower",
       "waypoints": [
@@ -1376,13 +1376,13 @@
       ],
       "lanterns": [
         {
-          "x": 13,
-          "z": 10.8,
+          "x": 35.7,
+          "z": 25.35,
           "height": 3
         },
         {
-          "x": 16.8,
-          "z": 10,
+          "x": 39.1,
+          "z": 25.35,
           "height": 2.8
         }
       ],
@@ -1485,7 +1485,7 @@
       "position": {
         "x": 0,
         "y": 0,
-        "z": 16.12
+        "z": 40.3
       },
       "prop_style": "dark_grove_gate",
       "waypoints": [
@@ -1493,13 +1493,13 @@
       ],
       "lanterns": [
         {
-          "x": -1.8,
-          "z": 16.6,
+          "x": -4.5,
+          "z": 41.5,
           "height": 2.7
         },
         {
-          "x": 2,
-          "z": 17.4,
+          "x": 5,
+          "z": 43.5,
           "height": 2.7
         }
       ],
@@ -1597,9 +1597,9 @@
       "id": "market_junction",
       "name_nl": "Marktkruising",
       "position": {
-        "x": -7.5,
+        "x": -18.75,
         "y": 0,
-        "z": -9
+        "z": -22.5
       },
       "kind": "junction",
       "lantern": true,
@@ -1609,9 +1609,9 @@
       "id": "archive_steps",
       "name_nl": "Archieftrap",
       "position": {
-        "x": -14.6,
+        "x": -36.5,
         "y": 0,
-        "z": 2.2
+        "z": 5.5
       },
       "kind": "steps",
       "lantern": true,
@@ -1621,9 +1621,9 @@
       "id": "bridge_south",
       "name_nl": "Brug zuid",
       "position": {
-        "x": -5,
+        "x": -12.5,
         "y": 0,
-        "z": 13.5
+        "z": 33.75
       },
       "kind": "bridge",
       "lantern": true,
@@ -1633,9 +1633,9 @@
       "id": "bridge_mid",
       "name_nl": "Brug midden",
       "position": {
-        "x": -3.8,
+        "x": -9.5,
         "y": 0,
-        "z": 15.6
+        "z": 39
       },
       "kind": "bridge",
       "lantern": true,
@@ -1645,9 +1645,9 @@
       "id": "bridge_north",
       "name_nl": "Brug noord",
       "position": {
-        "x": -2.4,
+        "x": -6,
         "y": 0,
-        "z": 17.8
+        "z": 44.5
       },
       "kind": "bridge",
       "lantern": true,
@@ -1657,9 +1657,9 @@
       "id": "tower_base",
       "name_nl": "Voet van de toren",
       "position": {
-        "x": 12.2,
+        "x": 30.5,
         "y": 0,
-        "z": 12.6
+        "z": 31.5
       },
       "kind": "base",
       "lantern": true,
@@ -1669,9 +1669,9 @@
       "id": "tower_top",
       "name_nl": "Torenpad",
       "position": {
-        "x": 14,
+        "x": 35,
         "y": 0,
-        "z": 11.3
+        "z": 28.25
       },
       "kind": "top",
       "lantern": true,
@@ -1681,9 +1681,9 @@
       "id": "grove_gate",
       "name_nl": "Bosjespoort",
       "position": {
-        "x": 5.5,
+        "x": 13.75,
         "y": 0,
-        "z": 16.4
+        "z": 41
       },
       "kind": "gate",
       "lantern": true,
@@ -1693,9 +1693,9 @@
       "id": "grove_inner",
       "name_nl": "Hart van het bosje",
       "position": {
-        "x": 1.5,
+        "x": 3.75,
         "y": 0,
-        "z": 16.6
+        "z": 41.5
       },
       "kind": "inner",
       "lantern": false,
@@ -1705,7 +1705,7 @@
       "id": "west_meadow",
       "name_nl": "Westweide",
       "position": {
-        "x": -27,
+        "x": -67.5,
         "y": 0,
         "z": 0
       },
@@ -1719,7 +1719,7 @@
       "position": {
         "x": 0,
         "y": 0,
-        "z": -23
+        "z": -57.5
       },
       "kind": "crossing",
       "lantern": true,
@@ -1729,9 +1729,9 @@
       "id": "north_east_turn",
       "name_nl": "Noordoostbocht",
       "position": {
-        "x": 22,
+        "x": 55,
         "y": 0,
-        "z": -17
+        "z": -42.5
       },
       "kind": "crossing",
       "lantern": true,
@@ -1741,9 +1741,9 @@
       "id": "east_fields",
       "name_nl": "Oostvelden",
       "position": {
-        "x": 27,
+        "x": 67.5,
         "y": 0,
-        "z": 2
+        "z": 5
       },
       "kind": "crossing",
       "lantern": true,
@@ -1753,9 +1753,9 @@
       "id": "south_shore",
       "name_nl": "Zuidelijke Oever",
       "position": {
-        "x": 8,
+        "x": 20,
         "y": 0,
-        "z": 24
+        "z": 60
       },
       "kind": "crossing",
       "lantern": true,
@@ -1765,9 +1765,9 @@
       "id": "southwest_turn",
       "name_nl": "Zuidwestbocht",
       "position": {
-        "x": -24,
+        "x": -60,
         "y": 0,
-        "z": 18
+        "z": 45
       },
       "kind": "crossing",
       "lantern": true,
@@ -1777,9 +1777,9 @@
       "id": "orchard_gate",
       "name_nl": "Toegang tot de Boomgaard",
       "position": {
-        "x": -32,
+        "x": -80,
         "y": 0,
-        "z": -20
+        "z": -50
       },
       "kind": "zone_gate",
       "lantern": false,
@@ -1789,9 +1789,9 @@
       "id": "clock_yard",
       "name_nl": "Poort van het Klokkenmakerserf",
       "position": {
-        "x": 32,
+        "x": 80,
         "y": 0,
-        "z": -20
+        "z": -50
       },
       "kind": "zone_gate",
       "lantern": false,
@@ -1801,9 +1801,9 @@
       "id": "marsh_edge",
       "name_nl": "Rand van het Rietmoeras",
       "position": {
-        "x": -32,
+        "x": -80,
         "y": 0,
-        "z": 22
+        "z": 55
       },
       "kind": "zone_gate",
       "lantern": false,
@@ -1813,9 +1813,9 @@
       "id": "ridge_path",
       "name_nl": "Pad naar de Sterrenkam",
       "position": {
-        "x": 32,
+        "x": 80,
         "y": 0,
-        "z": 22
+        "z": 55
       },
       "kind": "zone_gate",
       "lantern": false,
@@ -1910,65 +1910,50 @@
   ],
   "waypoint_graph": {
     "roost": [
-      "atelier",
-      "terminal",
-      "shrine",
       "market_junction",
-      "north_fields"
+      "pond"
     ],
     "atelier": [
-      "roost",
       "shrine",
-      "sound_corner",
-      "kitchen_garden"
+      "west_meadow"
     ],
     "terminal": [
-      "roost",
       "shrine",
-      "payphone",
-      "archive",
-      "north_east_turn",
       "east_fields"
     ],
     "shrine": [
-      "roost",
       "atelier",
       "terminal",
-      "sound_corner",
       "payphone",
       "pond",
-      "lookout",
-      "night_market",
-      "grove_inner"
+      "night_market"
     ],
     "payphone": [
-      "terminal",
       "shrine",
       "lookout",
       "night_market"
     ],
     "sound_corner": [
-      "atelier",
-      "shrine",
-      "pond"
+      "pond",
+      "bridge_south"
     ],
     "pond": [
-      "sound_corner",
       "shrine",
+      "sound_corner",
       "lookout",
-      "bridge_south"
+      "bridge_south",
+      "archive",
+      "roost"
     ],
     "lookout": [
       "payphone",
-      "shrine",
       "pond",
       "tower_base",
       "south_shore"
     ],
     "night_market": [
-      "market_junction",
-      "payphone",
       "shrine",
+      "payphone",
       "archive_steps",
       "west_meadow"
     ],
@@ -1977,52 +1962,51 @@
     ],
     "kitchen_garden": [
       "bridge_north",
-      "atelier",
-      "dark_grove"
+      "dark_grove",
+      "east_fields"
     ],
     "archive": [
-      "archive_steps",
-      "terminal",
-      "southwest_turn"
+      "southwest_turn",
+      "pond"
     ],
     "watchtower": [
       "tower_top"
     ],
     "dark_grove": [
-      "kitchen_garden"
+      "kitchen_garden",
+      "grove_inner"
     ],
     "market_junction": [
       "roost",
-      "night_market",
       "north_fields"
     ],
     "archive_steps": [
       "night_market",
-      "archive",
       "west_meadow"
     ],
     "bridge_south": [
       "pond",
-      "bridge_mid"
+      "bridge_mid",
+      "sound_corner"
     ],
     "bridge_mid": [
+      "old_bridge",
       "bridge_south",
-      "bridge_north",
-      "old_bridge"
+      "bridge_north"
     ],
     "bridge_north": [
+      "kitchen_garden",
       "bridge_mid",
-      "kitchen_garden"
+      "grove_inner"
     ],
     "tower_base": [
       "lookout",
       "tower_top",
-      "grove_gate",
-      "east_fields"
+      "grove_gate"
     ],
     "tower_top": [
-      "tower_base",
-      "watchtower"
+      "watchtower",
+      "tower_base"
     ],
     "grove_gate": [
       "tower_base",
@@ -2030,48 +2014,48 @@
     ],
     "grove_inner": [
       "grove_gate",
-      "shrine",
-      "south_shore"
+      "south_shore",
+      "dark_grove",
+      "bridge_north"
     ],
     "west_meadow": [
-      "archive_steps",
       "night_market",
+      "archive_steps",
       "southwest_turn",
-      "orchard_gate"
+      "orchard_gate",
+      "atelier"
     ],
     "north_fields": [
       "market_junction",
-      "roost",
       "north_east_turn"
     ],
     "north_east_turn": [
       "north_fields",
-      "terminal",
       "clock_yard"
     ],
     "east_fields": [
       "terminal",
-      "tower_base",
       "south_shore",
-      "clock_yard"
+      "clock_yard",
+      "kitchen_garden"
     ],
     "south_shore": [
-      "east_fields",
       "lookout",
       "grove_inner",
+      "east_fields",
       "ridge_path"
     ],
     "southwest_turn": [
-      "west_meadow",
       "archive",
+      "west_meadow",
       "marsh_edge"
     ],
     "orchard_gate": [
       "west_meadow"
     ],
     "clock_yard": [
-      "east_fields",
-      "north_east_turn"
+      "north_east_turn",
+      "east_fields"
     ],
     "marsh_edge": [
       "southwest_turn"
@@ -2090,9 +2074,9 @@
       "center": {
         "x": 0,
         "y": 0,
-        "z": 1
+        "z": 2.5
       },
-      "radius": 26
+      "radius": 65
     },
     {
       "id": "sunken_orchard",
@@ -2101,11 +2085,11 @@
       "unlocked": false,
       "future_interest": "tuinieren en planten",
       "center": {
-        "x": -32,
+        "x": -80,
         "y": 0,
-        "z": -20
+        "z": -50
       },
-      "radius": 9
+      "radius": 22.5
     },
     {
       "id": "clockmaker_yard",
@@ -2114,11 +2098,11 @@
       "unlocked": false,
       "future_interest": "uurwerken en mechanica",
       "center": {
-        "x": 32,
+        "x": 80,
         "y": 0,
-        "z": -20
+        "z": -50
       },
-      "radius": 9
+      "radius": 22.5
     },
     {
       "id": "reed_marsh",
@@ -2127,11 +2111,11 @@
       "unlocked": false,
       "future_interest": "water, vogels en muziek",
       "center": {
-        "x": -32,
+        "x": -80,
         "y": 0,
-        "z": 22
+        "z": 55
       },
-      "radius": 9
+      "radius": 22.5
     },
     {
       "id": "observatory_ridge",
@@ -2140,11 +2124,11 @@
       "unlocked": false,
       "future_interest": "sterrenkunde en navigatie",
       "center": {
-        "x": 32,
+        "x": 80,
         "y": 0,
-        "z": 22
+        "z": 55
       },
-      "radius": 9
+      "radius": 22.5
     }
   ]
 }

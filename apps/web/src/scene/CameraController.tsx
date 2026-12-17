@@ -29,16 +29,16 @@ export interface CameraWorldBounds {
 const PLAYER_RADIUS = 0.34;
 
 const DEFAULT_BOUNDS: TownBounds = {
-  minX: -40,
-  maxX: 40,
-  minZ: -28,
-  maxZ: 30,
-  width: 80,
-  depth: 58,
-  previous_width: 44,
-  previous_depth: 39,
+  minX: -100,
+  maxX: 100,
+  minZ: -70,
+  maxZ: 75,
+  width: 200,
+  depth: 145,
+  previous_width: 80,
+  previous_depth: 58,
 };
-const DEFAULT_ORBIT_CENTER = new THREE.Vector3(0, 1.0, 1.2);
+const DEFAULT_ORBIT_CENTER = new THREE.Vector3(0, 1.0, 3);
 const EYE_HEIGHT = 1.72;
 
 const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value));
@@ -80,12 +80,12 @@ export class TownCameraController {
   private elevation = 0.5;
   private radius = 15.5;
 
-  private readonly smoothCenter = new THREE.Vector3(0, 1.3, -12);
-  private readonly smoothLook = new THREE.Vector3(0, 1.1, -12);
+  private readonly smoothCenter = new THREE.Vector3(0, 1.3, -30);
+  private readonly smoothLook = new THREE.Vector3(0, 1.1, -30);
   private readonly orbitCenter = DEFAULT_ORBIT_CENTER.clone();
   private readonly desiredPos = new THREE.Vector3();
   private readonly lookTarget = new THREE.Vector3();
-  private readonly firstPos = new THREE.Vector3(0, 0, -8);
+  private readonly firstPos = new THREE.Vector3(0, 0, -27);
   private firstYaw = 0.62;
   private firstPitch = 0.02;
   private readonly forwardVec = new THREE.Vector3();
@@ -240,13 +240,13 @@ export class TownCameraController {
       this.orbitCenter.copy(DEFAULT_ORBIT_CENTER);
       this.smoothCenter.copy(this.orbitCenter);
       this.smoothLook.copy(this.orbitCenter);
-      this.radius = clamp(Math.max(this.radius, 36), 10, 52);
+      this.radius = clamp(Math.max(this.radius, 70), 10, 120);
       this.elevation = clamp(Math.max(this.elevation, 0.62), 0.12, 1.2);
       this.snapCameraAround(this.orbitCenter);
     } else if (mode === "follow") {
       this.smoothCenter.set(alder.x, Math.max(0.2, alder.y) + 1.3, alder.z);
       this.smoothLook.copy(this.smoothCenter);
-      this.radius = clamp(this.radius, 10, 28);
+      this.radius = clamp(this.radius, 10, 45);
       this.snapCameraAround(this.smoothCenter);
     } else {
       this.placeFirstNearAlder(alder);
@@ -268,7 +268,7 @@ export class TownCameraController {
     const alder = alderPosition ?? this.smoothCenter.clone().setY(0);
     this.smoothCenter.set(alder.x, Math.max(0.2, alder.y) + 1.3, alder.z);
     this.smoothLook.copy(this.smoothCenter);
-    this.radius = clamp(this.radius, 10, 28);
+    this.radius = clamp(this.radius, 10, 45);
     this.snapCameraAround(this.smoothCenter);
   }
 
@@ -279,7 +279,7 @@ export class TownCameraController {
     this.orbitCenter.copy(DEFAULT_ORBIT_CENTER);
     this.smoothCenter.copy(this.orbitCenter);
     this.smoothLook.copy(this.orbitCenter);
-    this.radius = clamp(Math.max(this.radius, 38), 10, 52);
+    this.radius = clamp(Math.max(this.radius, 70), 10, 120);
     this.elevation = clamp(Math.max(this.elevation, 0.64), 0.12, 1.2);
     this.snapCameraAround(this.orbitCenter);
   }
@@ -298,7 +298,7 @@ export class TownCameraController {
     this.orbitCenter.set(x, 1.0, z);
     this.smoothCenter.copy(this.orbitCenter);
     this.smoothLook.copy(this.orbitCenter);
-    this.radius = 22;
+    this.radius = 28;
     this.elevation = clamp(Math.max(this.elevation, 0.54), 0.12, 1.2);
     this.snapCameraAround(this.orbitCenter);
   }

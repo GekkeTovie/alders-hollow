@@ -20,6 +20,10 @@ Elke kamerdefinitie bevat `room_bounds`, `wall_height`, `entry_point`, `exit_poi
 `model` (`assets/models/interiors/<building_id>/<prop_id>.glb`), `position` (origin y=0),
 `collider`, `interact_point` en `interactions` met korte Nederlandse reacties.
 
+## Schaalafspraak derde ronde
+
+De buitenwereld meet nu 200 × 145. Alle locatieafstanden zijn 2,5× groter; de graph heeft 44 paden die geen gebouwfootprint of ongeoorloofd water kruisen. De vijf interieurgebouwen gebruiken exact de breedte en diepte van `room_bounds` ook buiten: Roost 10 × 9, Atelier 11 × 9, Terminal 10 × 9, Archief 10 × 9 en Uitkijktoren 8 × 8. De zuidgevel staat op `locatie.z - 1,35`; de deur heeft `room.door.width` en hoogte 2,25. `outside_door` staat 0,95 voor de deur. `DoorGap.height` en de binnenlatei gebruiken dezelfde waarde. Buiten- en binnentrigger hebben dezelfde positie en straal 0,85. De placeholders gebruiken de breedte/diepte/hoogte van hun collider.
+
 ## Gedeeld collisionsysteem (`packages/shared/src/collision.ts`)
 
 - Cirkels en boxen (ook gedraaid); `moveCircle` met substappen en wall-sliding via
@@ -81,6 +85,8 @@ een passende placeholder in dezelfde schaal.
 ## Open punten
 
 - Interieur-GLB's worden pas gegenereerd nadat de lopende hoofdbatch klaar is; de
-  webscene gebruikt tot die tijd placeholders.
+  webscene gebruikt tot die tijd placeholders op de collidermaat.
+- De nieuwe buitenschillen hebben een echte deursparing; latere TRELLIS-modellen voor deze
+  gebouwen moeten dezelfde footprint en deuropening behouden.
 - Afstemming met de andere sessies op deze worktree verloopt via session-relay; hun
   uncommitted werk blijft buiten deze commits.

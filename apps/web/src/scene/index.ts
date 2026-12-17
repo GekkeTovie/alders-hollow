@@ -8,6 +8,8 @@ export { createTikMesh } from "./TikMesh";
 export type { TikRig } from "./TikMesh";
 export { createTownWorld } from "./TownWorld";
 export type { TownWorldRig } from "./TownWorld";
+export { collectLightAnchors, createLocationLights } from "./LocationLights";
+export type { ThematicLightDef, ResolvedLightAnchor, LocationLightsRig } from "./LocationLights";
 export { computeSky, PROP_OFFSET_Z } from "./WorldProps";
 export type { SkyState } from "./WorldProps";
 export {

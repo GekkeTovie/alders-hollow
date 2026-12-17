@@ -359,8 +359,16 @@ Deze ronde (80 × 58-wereld, 19 waypoints, 5 zones, 80 + 6 acties, vrije loop, `
 
 - **Database:** `AppDatabase` maakt bij de eerste start automatisch de FTS5-tabel `knowledge_fts` aan (in `schema.sql` en `migrations/20261217_retrieval_fts.sql`) en vult die eenmalig vanuit bestaande herinneringen, karakterregels, overtuigingen en causale lessen (vlag `kv.knowledge_fts_version`). Daarna blijft de index synchroon bij mutaties; gearchiveerde herinneringen verdwijnen eruit. Geen handmatige stap nodig. Maak vóór de deploy een backup van `data/*.db*`.
 - **Deploy:** dezelfde tar-over-ssh-methode als sectie 8, maar sluit nu ook `apps/web/public/assets/trellis` uit als de TRELLIS-sessie die map beheert (of laat de bestaande map op de VPS ongemoeid). De voorbeeldcommando's in sectie 8 bouwen remote met `npx --yes pnpm@10.34.10 -r build` en herstarten daarna `systemctl --user restart alders-hollow-server alders-hollow-web`.
-- **Nacontrole:** `GET /api/v1/now` → `world.clock` gelijk aan `Europe/Amsterdam`, `world.sleeping` passend bij 08:00–18:00, 7 needs, `help_actions`; `GET /api/v1/help/actions` → 6 acties; home + `/admin` 200; `journalctl --user -u alders-hollow-server -n 80` zonder migratie- of FTS-fouten. Op de home toont de scèneklok dezelfde tijd als `/now` (niet de oude terugval `Dag 1 · 18:00`). Zones zijn dicht (4 afgesloten zones, 29 open knopen van de 33).
+- **Nacontrole:** `GET /api/v1/now` → `world.clock` gelijk aan `Europe/Amsterdam`, `world.sleeping` passend bij 08:00–15:00, 7 needs, `help_actions`; `GET /api/v1/help/actions` → 6 acties; home + `/admin` 200; `journalctl --user -u alders-hollow-server -n 80` zonder migratie- of FTS-fouten. Op de home toont de scèneklok dezelfde tijd als `/now` (niet de oude terugval `Dag 1 · 18:00`). Zones zijn dicht (4 afgesloten zones, 29 open knopen van de 33).
 - **Terugrollen:** zet de vorige code terug en herstel de backup. De FTS5-tabel is additief en onschadelijk voor oudere code.
+
+## 11. Derde uitbreiding 2026-12-17: ritme, licht en interieurschaal
+
+Deze ronde gebruikt geen nieuwe env-variabelen, poorten of services en verandert de modelconfiguratie of het Strata-endpoint niet. Deploy met `git archive --format=tar.gz <commit>` uit een schone commit; de TRELLIS-map van de andere sessie hoort niet in dat archief. Maak vóór uitpakken opnieuw een backup van `data/*.db*`.
+
+- **Nieuwe controle:** de wereld is 200 × 145, met 14 locaties, 19 waypoints, 44 paden en dezelfde zones. `/api/v1/now` moet wakker zijn vanaf ongeveer 15:00 en slapen 08:00–15:00, met de klok exact gelijk aan Europe/Amsterdam.
+- **Interieurs:** de vijf footprints volgen exact `room_bounds`. Deurhoogte is 2,25; de buiten- en binnentrigger hebben straal 0,85. Oude opgeslagen posities worden bij de herstart op de nieuwe Roost-positie (0, −30) gezet; hulp/needs blijven behouden.
+- **Licht en prestaties:** de scène gebruikt emissive markers en poelen; er zijn maximaal 3 echte point lights dicht bij de camera. De procedurele terugval blijft werken wanneer TRELLIS-assets nog ontbreken.
 
 ## 9. Beveiligingschecklist vóór publieke livegang
 

@@ -92,11 +92,11 @@ describe("dichtstbijzijnde locatie en lopen", () => {
     expect(findNearbyLocation(locations, 0, 4.2, 5)).toBe("shrine");
     const nightMarket = town.locations.find((loc) => loc.id === "night_market")!;
     expect(findNearbyLocation(locations, nightMarket.position.x, nightMarket.position.z, 4)).toBe("night_market");
-    expect(findNearbyLocation(locations, 0, 5, 1)).toBeNull();
+    expect(findNearbyLocation(locations, 0, 20, 1)).toBeNull();
   });
 
   it("geeft null als er geen locatie dichtbij is", () => {
-    expect(findNearbyLocation(locations, 0, -30, 5)).toBeNull();
+    expect(findNearbyLocation(locations, 0, -10, 5)).toBeNull();
   });
 
   it("begrenst de joystick tot een eenheidsvector met deadzone", () => {
@@ -116,14 +116,15 @@ describe("dichtstbijzijnde locatie en lopen", () => {
   it("blokkeert water maar staat de brug toe", () => {
     const pond = town.water[0]!;
     expect(isWalkable(world, pond.x, pond.z)).toBe(false);
-    expect(isWalkable(world, -3.8, 15.6)).toBe(true);
-    expect(isWalkable(world, 0, -12)).toBe(true);
+    const bridge = town.bridges[0]!;
+    expect(isWalkable(world, (bridge.x1 + bridge.x2) / 2, (bridge.z1 + bridge.z2) / 2)).toBe(true);
+    expect(isWalkable(world, 0, -30)).toBe(true);
   });
 
   it("gebruikt passende zoomgrenzen per cameramodus", () => {
-    expect(cameraRadiusLimits("orbit")).toEqual({ min: 10, max: 52 });
-    expect(cameraRadiusLimits("follow")).toEqual({ min: 7, max: 28 });
-    expect(cameraRadiusLimits("first")).toEqual({ min: 7, max: 28 });
+    expect(cameraRadiusLimits("orbit")).toEqual({ min: 10, max: 120 });
+    expect(cameraRadiusLimits("follow")).toEqual({ min: 7, max: 45 });
+    expect(cameraRadiusLimits("first")).toEqual({ min: 7, max: 45 });
   });
 });
 
@@ -132,8 +133,8 @@ describe("camera-aansturing", () => {
     const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 190);
     const controller = new TownCameraController(camera, {} as HTMLCanvasElement, world);
     expect(controller.getMode()).toBe("first");
-    controller.placeFirst(new THREE.Vector3(0, 0, -12));
-    controller.update(0.016, new THREE.Vector3(0, 0, -12));
+    controller.placeFirst(new THREE.Vector3(0, 0, -30));
+    controller.update(0.016, new THREE.Vector3(0, 0, -30));
     expect(camera.position.y).toBeCloseTo(1.72, 2);
     controller.dispose();
   });
@@ -158,9 +159,9 @@ describe("camera-aansturing", () => {
   it("blijft uit het water en kan wel over de brug staan", () => {
     const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 190);
     const controller = new TownCameraController(camera, {} as HTMLCanvasElement, world);
-    controller.placeFirst(new THREE.Vector3(-3.8, 0, 15.6));
+    controller.placeFirst(new THREE.Vector3(-9.5, 0, 39));
     const before = controller.getFirstPosition();
-    for (let i = 0; i < 60; i += 1) controller.update(0.05, new THREE.Vector3(-3.8, 0, 15.6));
+    for (let i = 0; i < 60; i += 1) controller.update(0.05, new THREE.Vector3(-9.5, 0, 39));
     const after = controller.getFirstPosition();
     expect(isWalkable(world, after.x, after.z)).toBe(true);
     expect(Math.hypot(after.x - before.x, after.z - before.z)).toBeGreaterThanOrEqual(0);
@@ -171,11 +172,11 @@ describe("camera-aansturing", () => {
     const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 190);
     const controller = new TownCameraController(camera, {} as HTMLCanvasElement, world);
     controller.placeFirst(new THREE.Vector3(0, 0, -2));
-    controller.focusLocation(0, 2);
+    controller.focusLocation(0, 5);
     controller.update(0.016, new THREE.Vector3(0, 0, -2));
     const nearShrine = controller.getFirstPosition();
     expect(controller.getMode()).toBe("first");
-    expect(Math.hypot(nearShrine.x, nearShrine.z - 2)).toBeLessThan(6);
+    expect(Math.hypot(nearShrine.x, nearShrine.z - 5)).toBeLessThan(6);
 
     controller.focusAlder(new THREE.Vector3(0, 0, -2));
     expect(controller.getMode()).toBe("follow");
@@ -183,10 +184,10 @@ describe("camera-aansturing", () => {
     controller.focusOrbit();
     expect(controller.getMode()).toBe("orbit");
 
-    controller.focusLocation(-10, -4);
+    controller.focusLocation(-25, -10);
     expect(controller.getMode()).toBe("orbit");
     controller.update(0.016, new THREE.Vector3(0, 0, -2));
-    expect(Math.hypot(camera.position.x + 10, camera.position.z + 4)).toBeLessThan(40);
+    expect(Math.hypot(camera.position.x + 25, camera.position.z + 10)).toBeLessThan(40);
     controller.dispose();
   });
 

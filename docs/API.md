@@ -11,7 +11,7 @@ De server draait standaard op `http://127.0.0.1:8787`. De browser praat via Next
 - **Rate limit POST:** briefjes 5 per minuut en 20 per dag per IP; hulpacties 30 per minuut en 300 per dag per IP (plus per-soort cooldown en een wachtrijlimiet van 5). Bij overschrijding: `429 RATE_LIMITED` met `Retry-After` (seconden).
 - **Herstartmodus:** als het brein start op of herstart, geven alle `/api/v1/*`-routes behalve `/api/v1/health` tijdelijk `503 BRAIN_RESTARTING` met `Retry-After: 2`. Als Alder slaapt is dat géén 503: `/now` geeft dan `world.sleeping: true`.
 - **Schrijfacties:** `POST /api/v1/shrine/offerings` en `POST /api/v1/help/actions`. Alle andere routes zijn read-only.
-- **Tijd:** wereldtijd is `world.day` (vanaf 1) en `world.minute` (0–1440, 1080 = 18:00). `clock` is `UU:MM` in **Europe/Amsterdam** (de echte lokale tijd van Merlijn, DST-bewust): bij 11:55 is het in de wereld 11:55. Beide tijdsschalen staan op 1,0 (`day_length_sec: 86400`): één werelddag duurt 24 echte uren. Alder is actief van 18:00 tot 08:00 en slaapt van 08:00 tot 18:00; overdag is `world.sleeping` dus `true` en blijven hulpacties in de wachtrij staan.
+- **Tijd:** wereldtijd is `world.day` (vanaf 1) en `world.minute` (0–1440, 1080 = 18:00). `clock` is `UU:MM` in **Europe/Amsterdam** (de echte lokale tijd van Merlijn, DST-bewust): bij 11:55 is het in de wereld 11:55. Beide tijdsschalen staan op 1,0 (`day_length_sec: 86400`): één werelddag duurt 24 echte uren. Alder wordt rond 15:00 wakker, wordt in de schemering en nacht actiever en slaapt van 08:00 tot 15:00; overdag is `world.sleeping` dus `true` en blijven hulpacties in de wachtrij staan.
 
 ## Endpoints
 
@@ -482,7 +482,8 @@ curl -fsS -N "$BASE/api/v1/stream"      # SSE; Ctrl+C om te stoppen
 Er zijn **geen nieuwe endpoints** en geen wijzigingen aan de request/response-contracten van `/now`, `/state`, `/help/actions` of de realtime-kanalen. De tweede uitbreiding is intern:
 
 - `/api/v1/now` (en alias `/state`) blijft de bron voor de klok (`world.clock`, `Europe/Amsterdam`), `world.sleeping`, `phase`, de zeven needs met `need_meta` en `missing`, `help_actions` en `doing.progress_percent`.
-- De wereldconfig (`town-layout.json`) bevat nu 80 × 58 bounds, 19 waypoints, 52 paden en 5 zones. Afgesloten zones leveren geen acties of `walk_to`-doelen; de engine weigert ze met `Afgesloten zone: <id>`.
+- De wereldconfig (`town-layout.json`) bevat nu 200 × 145 bounds, 19 waypoints, 44 paden en 5 zones. Afgesloten zones leveren geen acties of `walk_to`-doelen; de engine weigert ze met `Afgesloten zone: <id>`.
+- In de derde uitbreiding verandert het publieke API-contract niet. Het ritmeverschil (wakker rond 15:00, actiever in de nacht) komt uit `config` en `world.sleeping`; de prompt bevat intern `ritme` met fase/activiteit. De vijf interieurdeuren gebruiken dezelfde buiten-/binnenmaten in de configuratie, maar er komt geen nieuw interieur-endpoint.
 - Het brein gebruikt intern `lookup` (max 3 refs) in het beslisschema; dit is geen publiek API-veld. Retrieval loopt via de lokale SQLite FTS5-index `knowledge_fts` (migratie `20261217_retrieval_fts.sql`, automatisch en idempotent). Er komen geen extra services of poorten bij.
 
 ## Configuratie en beveiliging

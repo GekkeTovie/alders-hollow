@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { TownLocation, TownPalette } from "@alders-hollow/shared";
 import { createDitherMaterial, createDitherStandardMaterial } from "./DitherMaterial";
+import { INTERIORS_BY_BUILDING } from "../lib/interiorsConfig";
 
 /* ------------------------------- Sky / tijd ------------------------------- */
 
@@ -315,27 +316,6 @@ export function addShadow(parent: THREE.Object3D, ctx: WorldCtx, x: number, z: n
   addDisc(parent, 1, 14, ctx.basic(0x04060a, { transparent: true, opacity, depthWrite: false }), x, 0.04, z, sx, sz);
 }
 
-function addGable(
-  parent: THREE.Object3D,
-  width: number,
-  height: number,
-  material: THREE.Material,
-  y: number,
-  z: number,
-): THREE.Mesh {
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute(
-    "position",
-    new THREE.Float32BufferAttribute([-width / 2, 0, 0, width / 2, 0, 0, 0, height, 0], 3),
-  );
-  geometry.setIndex([0, 1, 2]);
-  geometry.computeVertexNormals();
-  const mesh = new THREE.Mesh(geometry, material);
-  mesh.position.set(0, y, z);
-  parent.add(mesh);
-  return mesh;
-}
-
 export function addCandle(
   ctx: WorldCtx,
   parent: THREE.Object3D,
@@ -403,290 +383,131 @@ export function addLantern(
 
 export type LocationBuilder = (ctx: WorldCtx, loc: TownLocation) => THREE.Group;
 
-const buildRoost: LocationBuilder = (ctx) => {
+export interface ExteriorShellStyle {
+  buildingId: "roost" | "atelier" | "terminal" | "archive" | "watchtower";
+  wall: string;
+  trim: string;
+  roof: string;
+  glow: string;
+  roofStyle?: "hip" | "gable" | "flat";
+  woodFrame?: boolean;
+  chimney?: boolean;
+}
+
+/** Buitenschil met room_bounds-maat en een echte deuropening in de zuidgevel. */
+export function buildInteriorExterior(ctx: WorldCtx, style: ExteriorShellStyle): THREE.Group {
+  const room = INTERIORS_BY_BUILDING[style.buildingId];
+  if (!room) throw new Error(`Onbekend interieurgebouw: ${style.buildingId}`);
+  const width = room.room_bounds.maxX - room.room_bounds.minX;
+  const depth = room.room_bounds.maxZ - room.room_bounds.minZ;
+  const wallHeight = room.wall_height ?? 3.2;
+  const doorWidth = room.door?.width ?? 1.7;
+  const doorHeight = room.door?.height ?? 2.25;
+  const southZ = depth / 2;
   const g = new THREE.Group();
-  const stone = ctx.lam("#4B4D53");
-  const stoneDark = ctx.lam("#33363C");
-  const stoneLight = ctx.lam("#5F6168");
-  const roof = ctx.lam("#2C2E43");
-  const wood = ctx.lam("#4A3428");
-  const woodDark = ctx.lam("#2C201A");
-  const metal = ctx.lam("#25272E");
-  const brass = ctx.lam("#C8934A");
-  const warm = ctx.basic("#FFC66B");
+  g.name = `exterior:${style.buildingId}`;
+  g.userData.exterior = {
+    buildingId: style.buildingId,
+    width,
+    depth,
+    door: { x: 0, z: southZ, width: doorWidth, height: doorHeight },
+  };
 
-  addShadow(g, ctx, 0, 0.2, 3.4, 2.8, 0.34);
-  addCyl(g, 2.55, 2.95, 0.42, 8, stoneDark, 0, 0.21, 0);
-  addCyl(g, 1.55, 1.92, 6.2, 7, stone, 0, 3.52, 0);
-  addCyl(g, 1.66, 1.77, 0.3, 7, stoneLight, 0, 4.9, 0);
-  addCyl(g, 1.7, 1.9, 0.34, 7, stoneDark, 0, 6.34, 0);
-  addCyl(g, 1.98, 2.02, 0.26, 8, stoneDark, 0, 6.62, 0);
-  addCone(g, 2.55, 2.5, 7, roof, 0, 7.98, 0);
-  addCyl(g, 0.045, 0.06, 1.5, 5, metal, 0, 9.0, 0);
-  addIco(g, 0.12, 0, brass, 0, 9.78, 0);
-  addBox(g, 0.75, 0.05, 0.05, metal, 0.3, 9.5, 0);
-  addBox(g, 0.2, 0.2, 0.05, metal, 0.66, 9.5, 0);
+  const wall = ctx.lam(style.wall);
+  const trim = ctx.lam(style.trim);
+  const roof = ctx.lam(style.roof);
+  const glow = ctx.basic(style.glow);
+  const floor = ctx.lam("#24262C");
+  addShadow(g, ctx, 0, 0.25, width / 2 + 0.8, depth / 2 + 0.8, 0.3);
+  addBox(g, width, 0.12, depth, floor, 0, 0.06, 0);
+  addBox(g, width, wallHeight, 0.3, wall, 0, wallHeight / 2, -depth / 2);
+  addBox(g, 0.3, wallHeight, depth, wall, -width / 2, wallHeight / 2, 0);
+  addBox(g, 0.3, wallHeight, depth, wall, width / 2, wallHeight / 2, 0);
 
-  // Deur met omlijsting en drempel.
-  addBox(g, 1.25, 2.15, 0.1, woodDark, 0, 1.3, 1.74);
-  addBox(g, 1.04, 1.95, 0.16, wood, 0, 1.25, 1.83);
-  addIco(g, 0.07, 0, brass, 0.33, 1.25, 1.94);
-  addBox(g, 1.55, 0.2, 0.5, stoneLight, 0, 0.36, 2.05);
-  for (let i = 0; i < 4; i += 1) {
-    addBox(g, 0.1, 0.1, 0.06, metal, -0.28 + i * 0.19, 1.72 - i * 0.012, 1.93);
-  }
-
-  // Warm verlicht venster aan de voorzijde.
-  addBox(g, 1.08, 1.38, 0.12, woodDark, 0, 4.35, 1.68);
-  addBox(g, 0.8, 1.08, 0.08, warm, 0, 4.35, 1.75);
-  addBox(g, 0.06, 1.1, 0.1, woodDark, 0, 4.35, 1.8);
-  addBox(g, 0.84, 0.06, 0.1, woodDark, 0, 4.35, 1.8);
-  addBox(g, 1.28, 0.12, 0.3, stoneLight, 0, 3.58, 1.82);
-  ctx.addGlow(g, "#FFC66B", 2.9, 0, 4.35, 2.05, 0.5, 1);
-
-  // Klein zijvenster.
-  addBox(g, 0.12, 0.95, 0.72, woodDark, 1.54, 3.25, 0.25);
-  addBox(g, 0.08, 0.7, 0.5, warm, 1.6, 3.25, 0.25);
-  ctx.addGlow(g, "#FFC66B", 1.8, 1.72, 3.25, 0.25, 0.36, 1);
-
-  // Nestbalkon aan de zijkant.
-  addBox(g, 1.7, 0.16, 1.4, wood, 1.6, 3.1, 1.15);
-  addBox(g, 1.76, 0.1, 0.12, woodDark, 1.6, 3.72, 1.82);
-  for (const bx of [0.78, 1.6, 2.42]) {
-    addBox(g, 0.09, 0.55, 0.09, woodDark, bx, 3.42, 1.84);
-  }
-  addCyl(g, 0.52, 0.4, 0.25, 8, ctx.lam("#6B4E2E"), 1.6, 3.32, 1.15);
-  for (const [ex, ez] of [
-    [-0.16, 0.08],
-    [0.1, -0.1],
-    [0.2, 0.16],
-  ] as const) {
-    addIco(g, 0.105, 1, ctx.lam("#E7D6B4"), 1.6 + ex, 3.5, 1.15 + ez, 0.9, 1.15, 0.9);
-  }
-  addCyl(g, 0.05, 0.06, 0.4, 5, woodDark, 2.32, 3.95, 1.78);
-  addBox(g, 0.2, 0.24, 0.2, warm, 2.32, 4.25, 1.78);
-  addCone(g, 0.2, 0.14, 4, metal, 2.32, 4.43, 1.78, { ry: Math.PI / 4 });
-  ctx.addGlow(g, ctx.palette.lantern_glow, 1.6, 2.32, 4.25, 1.78, 0.45, 1);
-
-  // Ladder naar de deur.
-  addBox(g, 0.07, 2.1, 0.07, wood, 1.34, 1.15, 2.06);
-  addBox(g, 0.07, 2.1, 0.07, wood, 1.96, 1.15, 2.06);
-  for (let i = 0; i < 5; i += 1) {
-    addBox(g, 0.64, 0.06, 0.06, wood, 1.65, 0.5 + i * 0.38, 2.08);
-  }
-
-  // Regenton en houtstapel.
-  addCyl(g, 0.3, 0.34, 0.62, 8, wood, -1.72, 0.72, 1.42);
-  addCyl(g, 0.36, 0.36, 0.07, 8, metal, -1.72, 0.9, 1.42);
-  addCyl(g, 0.36, 0.36, 0.07, 8, metal, -1.72, 0.56, 1.42);
-  for (let i = 0; i < 3; i += 1) {
-    addCyl(g, 0.13, 0.13, 0.7, 6, woodDark, -2.05, 0.2 + i * 0.22, 0.85, { rz: Math.PI / 2 });
-  }
-
-  const light = new THREE.PointLight(0xffb84c, 24, 10, 2);
-  light.position.set(0.2, 4.6, 2.4);
-  g.add(light);
-  return g;
-};
-
-const buildAtelier: LocationBuilder = (ctx) => {
-  const g = new THREE.Group();
-  const plaster = ctx.lam("#887966", { side: THREE.DoubleSide });
-  const plasterFront = ctx.lam("#96846E");
-  const wood = ctx.lam("#4C3528");
-  const woodDark = ctx.lam("#2D211B");
-  const woodLight = ctx.lam("#6B4D34");
-  const roof = ctx.lam("#353640");
-  const stone = ctx.lam("#5A5550");
-  const warm = ctx.basic("#FFD28A");
-  const parchment = ctx.lam("#D9C39A", { side: THREE.DoubleSide });
-
-  addShadow(g, ctx, 0, 0.3, 3.7, 2.9, 0.34);
-  addBox(g, 4.5, 3.0, 3.3, plaster, 0, 1.52, -0.1);
-  addBox(g, 4.66, 0.24, 3.46, stone, 0, 0.2, -0.1);
-
-  // Vakwerkbalken.
-  for (const bx of [-2.2, 2.2]) {
-    for (const bz of [-1.66, 1.54]) {
-      addBox(g, 0.18, 3.05, 0.18, wood, bx, 1.63, bz);
-    }
-  }
-  addBox(g, 4.66, 0.2, 0.18, wood, 0, 3.02, 1.55);
-  addBox(g, 4.66, 0.18, 0.18, wood, 0, 1.45, 1.55);
-  addBox(g, 4.66, 0.2, 0.18, wood, 0, 3.02, -1.72);
+  const sideWidth = (width - doorWidth) / 2;
+  addBox(g, sideWidth, wallHeight, 0.3, wall, -doorWidth / 2 - sideWidth / 2, wallHeight / 2, southZ);
+  addBox(g, sideWidth, wallHeight, 0.3, wall, doorWidth / 2 + sideWidth / 2, wallHeight / 2, southZ);
+  const lintelHeight = Math.max(0.1, wallHeight - doorHeight);
+  addBox(g, doorWidth, lintelHeight, 0.3, wall, 0, doorHeight + lintelHeight / 2, southZ);
   for (const side of [-1, 1]) {
-    addBox(g, 0.16, 1.8, 0.12, wood, side * 2.14, 2.15, 1.6, { rz: side * 0.5 });
-    addBox(g, 0.12, 0.18, 3.25, wood, side * 2.28, 1.45, -0.1);
+    addBox(g, 0.14, doorHeight + 0.06, 0.42, trim, side * (doorWidth / 2 + 0.07), doorHeight / 2, southZ + 0.04);
   }
+  addBox(g, doorWidth + 0.28, 0.14, 0.42, trim, 0, doorHeight + 0.04, southZ + 0.04);
+  addBox(g, doorWidth + 0.5, 0.12, 0.85, trim, 0, 0.08, southZ + 0.35);
 
-  // Geveltoppen en dak.
-  addGable(g, 4.5, 1.5, plasterFront, 3.02, 1.56);
-  addGable(g, 4.5, 1.5, plaster, 3.02, -1.76);
-  addBox(g, 5.1, 0.16, 2.45, roof, 0, 3.78, 0.92, { rx: 0.62 });
-  addBox(g, 5.1, 0.16, 2.45, roof, 0, 3.78, -1.0, { rx: -0.62 });
-  addBox(g, 5.22, 0.16, 0.2, ctx.lam("#25262E"), 0, 4.5, -0.04);
-
-  // Schoorsteen.
-  addBox(g, 0.55, 1.65, 0.55, ctx.lam("#5A4339"), 1.38, 4.55, -0.85);
-  addBox(g, 0.68, 0.14, 0.68, stone, 1.38, 5.42, -0.85);
-  ctx.addGlow(g, "#9AA0A8", 1.15, 1.55, 5.85, -0.9, 0.1, 0);
-
-  // Deur.
-  addBox(g, 1.25, 2.18, 0.12, woodDark, 1.15, 1.28, 1.62);
-  addBox(g, 0.98, 1.92, 0.16, wood, 1.15, 1.2, 1.69);
-  addIco(g, 0.06, 0, ctx.lam("#C8934A"), 1.46, 1.22, 1.8);
-  addBox(g, 1.45, 0.16, 0.6, stone, 1.15, 0.22, 1.94);
-  addCyl(g, 0.06, 0.07, 0.65, 5, woodLight, 0.5, 1.85, 1.62, { rz: Math.PI / 2 });
-
-  // Groot atelierraam.
-  addBox(g, 1.62, 1.3, 0.12, woodDark, -1.05, 2.02, 1.62);
-  addBox(g, 1.3, 0.98, 0.08, warm, -1.05, 2.02, 1.69);
-  addBox(g, 0.07, 1.0, 0.1, woodDark, -1.05, 2.02, 1.74);
-  addBox(g, 1.32, 0.07, 0.1, woodDark, -1.05, 2.02, 1.74);
-  addBox(g, 1.85, 0.14, 0.32, stone, -1.05, 1.3, 1.78);
-  ctx.addGlow(g, "#FFC66B", 2.5, -1.05, 2.02, 2.0, 0.48, 1);
-
-  // Ezel buiten, schuin naar het plein.
-  const easel = new THREE.Group();
-  easel.position.set(2.95, 0, 2.05);
-  easel.rotation.y = -0.42;
-  g.add(easel);
-  addCyl(easel, 0.045, 0.055, 2.15, 5, woodDark, -0.42, 1.05, 0.2, { rx: -0.13 });
-  addCyl(easel, 0.045, 0.055, 2.15, 5, woodDark, 0.42, 1.05, 0.2, { rx: -0.13 });
-  addCyl(easel, 0.045, 0.055, 2.2, 5, woodDark, 0, 1.05, -0.36, { rx: 0.4 });
-  addBox(easel, 1.02, 0.08, 0.12, wood, 0, 0.86, 0.24);
-  addBox(easel, 1.22, 0.09, 0.1, wood, 0, 2.08, 0.02);
-  addBox(easel, 1.18, 1.38, 0.07, woodDark, 0, 1.55, 0.1, { rx: -0.13 });
-  addBox(easel, 1.08, 1.28, 0.05, parchment, 0, 1.55, 0.15, { rx: -0.13 });
-  // Alchemistische schets op het doek: zon, maan en driehoeken.
-  addDisc(easel, 0.2, 12, ctx.basic("#D49B54"), -0.2, 1.82, 0.19, 1, 1).rotation.set(-0.13, 0, 0);
-  addDisc(easel, 0.21, 10, ctx.basic("#6E8E9E"), 0.24, 1.92, 0.185, 1, 1).rotation.set(-0.13, 0, 0);
-  addDisc(easel, 0.165, 10, ctx.basic("#D9C39A"), 0.24, 1.92, 0.192, 1, 1).rotation.set(-0.13, 0, 0);
-  addBox(easel, 0.04, 0.45, 0.02, ctx.basic("#3E5C57"), -0.12, 1.32, 0.18, { rz: 0.28 });
-  addBox(easel, 0.45, 0.04, 0.02, ctx.basic("#3E5C57"), -0.05, 1.24, 0.18, { rz: 0.15 });
-  addBox(easel, 0.3, 0.04, 0.02, ctx.basic("#8A4B3F"), 0.25, 1.44, 0.3);
-  // Verfpotjes en kwasten.
-  addCyl(easel, 0.1, 0.085, 0.22, 7, ctx.lam("#8A4B3F"), 0.78, 0.15, 0.45);
-  addCyl(easel, 0.09, 0.08, 0.2, 7, ctx.lam("#D49B54"), 0.98, 0.14, 0.3);
-  addCyl(easel, 0.085, 0.075, 0.19, 7, ctx.lam("#4E7A78"), 0.72, 0.14, 0.15);
-  addCyl(easel, 0.02, 0.025, 0.62, 5, woodLight, 0.86, 0.38, 0.52, { rz: 0.65 });
-
-  // Opgeslagen doeken en een ton.
-  addBox(g, 0.95, 1.15, 0.12, woodDark, -2.3, 0.72, 1.76, { rx: -0.12, ry: 0.2 });
-  addBox(g, 0.82, 1.0, 0.08, ctx.lam("#C4B18E"), -2.32, 0.72, 1.82, { rx: -0.12, ry: 0.2 });
-  addCyl(g, 0.3, 0.34, 0.64, 8, wood, 2.0, 0.52, 1.35);
-  addBox(g, 1.0, 0.14, 1.05, woodDark, 2.0, 0.85, 1.35);
-  return g;
-};
-
-const buildTerminal: LocationBuilder = (ctx) => {
-  const g = new THREE.Group();
-  const wall = ctx.lam("#3B3C46");
-  const wallDark = ctx.lam("#2A2B34");
-  const beige = ctx.lam("#9B9484");
-  const deskWood = ctx.lam("#3A2B23");
-  const deskTop = ctx.lam("#594335");
-  const darkMetal = ctx.lam("#24262C");
-  const green = ctx.basic("#5CE28D");
-  const greenSoft = ctx.basic("#9BFFC0");
-  const screenDark = ctx.basic("#1F4F36");
-
-  addShadow(g, ctx, 0, 0.3, 3.3, 2.7, 0.34);
-  addBox(g, 3.75, 2.9, 0.28, wall, 0, 1.47, -1.45);
-  addBox(g, 0.28, 2.9, 2.75, wallDark, -1.74, 1.47, -0.18);
-  addBox(g, 0.28, 2.9, 2.75, wallDark, 1.74, 1.47, -0.18);
-  addBox(g, 4.12, 0.22, 3.35, wallDark, 0, 2.98, -0.14);
-
-  // Gestreepte luifel.
-  for (let i = 0; i < 6; i += 1) {
-    addBox(g, 0.64, 0.08, 0.98, i % 2 === 0 ? ctx.lam("#8B6438") : ctx.lam("#2E303A"), -1.6 + i * 0.64, 2.82, 1.48, {
-      rx: 0.3,
-    });
-  }
-
-  // Balie.
-  addBox(g, 3.5, 0.86, 0.95, deskWood, 0, 0.46, 0.88);
-  addBox(g, 3.62, 0.11, 1.08, deskTop, 0, 0.94, 0.88);
-  addBox(g, 3.3, 0.5, 0.08, ctx.lam("#2B201B"), 0, 0.45, 1.38);
-  for (let i = 0; i < 3; i += 1) {
-    addBox(g, 0.95, 0.3, 0.06, ctx.lam("#4A372C"), -1.05 + i * 1.05, 0.45, 1.41);
-  }
-
-  // CRT-monitor.
-  const crt = new THREE.Group();
-  crt.position.set(0, 1.68, 0.4);
-  g.add(crt);
-  addBox(crt, 1.32, 1.06, 0.82, beige, 0, 0, 0);
-  addBox(crt, 1.0, 0.7, 0.52, ctx.lam("#7F796A"), 0, 0.24, -0.5);
-  addBox(crt, 1.12, 0.88, 0.09, darkMetal, 0, 0, 0.43);
-  addBox(crt, 0.95, 0.71, 0.04, green, 0, 0, 0.485);
-  for (let i = 0; i < 5; i += 1) {
-    addBox(crt, 0.78 - (i % 3) * 0.14, 0.035, 0.015, i % 2 === 0 ? greenSoft : screenDark, -0.04, 0.24 - i * 0.105, 0.51);
-  }
-  addBox(crt, 0.2, 0.04, 0.02, screenDark, 0.26, -0.25, 0.515);
-  addBox(crt, 0.1, 0.07, 0.06, ctx.basic("#FFB84C"), 0.48, -0.4, 0.47);
-  addBox(crt, 0.1, 0.03, 0.04, darkMetal, 0.37, -0.4, 0.475);
-  ctx.addGlow(g, "#5CE28D", 3.3, 0, 1.7, 1.08, 0.48, 1.15);
-  ctx.addGlow(g, "#5CE28D", 1.7, 0, 2.15, -1.25, 0.25, 1);
-
-  // Toetsenbord.
-  addBox(g, 1.42, 0.07, 0.44, darkMetal, 0, 1.02, 1.32, { rx: -0.08 });
-  for (let row = 0; row < 2; row += 1) {
-    for (let col = 0; col < 8; col += 1) {
-      addBox(g, 0.12, 0.035, 0.11, ctx.lam("#B7AC98"), -0.54 + col * 0.155, 1.075, 1.24 + row * 0.14);
+  if (style.woodFrame) {
+    for (const x of [-width / 2, width / 2]) {
+      for (const z of [-depth / 2, depth / 2]) addBox(g, 0.2, wallHeight + 0.12, 0.2, trim, x, wallHeight / 2, z);
+    }
+    for (const z of [-depth / 2 - 0.02, depth / 2 + 0.02]) {
+      addBox(g, width + 0.12, 0.18, 0.16, trim, 0, wallHeight - 0.12, z);
+      addBox(g, width + 0.12, 0.15, 0.16, trim, 0, 1.45, z);
     }
   }
 
-  // Floppy's en stapeltjes.
-  const floppyColors = ["#3F6C8A", "#8A4B3F", "#C8934A", "#31353C", "#57756D"];
-  for (let i = 0; i < 6; i += 1) {
-    addBox(g, 0.46, 0.055, 0.5, ctx.lam(floppyColors[i % floppyColors.length]!), -1.22, 1.02 + i * 0.052, 0.98, {
-      ry: 0.18 + i * 0.05,
-    });
-  }
-  for (let i = 0; i < 3; i += 1) {
-    addBox(g, 0.44, 0.05, 0.48, ctx.lam(floppyColors[(i + 2) % floppyColors.length]!), 1.25, 1.02 + i * 0.052, 0.9, {
-      ry: -0.25 + i * 0.12,
-    });
-  }
-  // Floppy-standaard bij de muur.
-  addBox(g, 1.1, 0.12, 0.32, darkMetal, 1.18, 1.35, -1.1, { rx: -0.2 });
-  for (let i = 0; i < 4; i += 1) {
-    addBox(g, 0.18, 0.42, 0.34, ctx.lam(floppyColors[i % floppyColors.length]!), 0.84 + i * 0.22, 1.6, -1.14, {
-      rx: -0.2,
-      rz: 0.05 * (i - 1.5),
-    });
+  for (const side of [-1, 1]) {
+    const wx = side * width * 0.29;
+    addBox(g, 1.32, 1.06, 0.14, trim, wx, 1.85, southZ + 0.12);
+    addBox(g, 1.06, 0.8, 0.08, glow, wx, 1.85, southZ + 0.22);
+    addBox(g, 0.07, 0.84, 0.1, trim, wx, 1.85, southZ + 0.27);
+    addBox(g, 1.1, 0.07, 0.1, trim, wx, 1.85, southZ + 0.27);
+    ctx.addGlow(g, style.glow, 2.3, wx, 1.85, southZ + 0.36, 0.38, 1);
   }
 
-  // Kabel van monitor naar de vloer.
-  const cableCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0.3, 1.15, 0.55),
-    new THREE.Vector3(0.65, 0.92, 0.75),
-    new THREE.Vector3(0.5, 0.2, 1.1),
-    new THREE.Vector3(1.2, 0.08, 1.4),
-  ]);
-  g.add(new THREE.Mesh(new THREE.TubeGeometry(cableCurve, 14, 0.035, 5, false), ctx.lam("#111216")));
-
-  // Aanplakbriefje op de muur en een kruk.
-  addBox(g, 0.55, 0.7, 0.03, ctx.lam("#D7C8A8"), -1.34, 2.05, -1.275, { rz: 0.05 });
-  for (let i = 0; i < 4; i += 1) {
-    addBox(g, 0.36, 0.025, 0.02, ctx.lam("#6D6558"), -1.34, 2.25 - i * 0.11, -1.255, { rz: 0.05 });
-  }
-  addBox(g, 0.58, 0.1, 0.58, deskTop, 1.3, 0.55, 1.7);
-  for (const [lx, lz] of [
-    [-0.22, -0.22],
-    [0.22, -0.22],
-    [-0.22, 0.22],
-    [0.22, 0.22],
-  ] as const) {
-    addBox(g, 0.07, 0.55, 0.07, darkMetal, 1.3 + lx, 0.28, 1.7 + lz);
+  const roofStyle = style.roofStyle ?? "hip";
+  if (roofStyle === "flat") {
+    addBox(g, width + 0.5, 0.25, depth + 0.5, roof, 0, wallHeight + 0.13, 0);
+  } else if (roofStyle === "gable") {
+    for (const side of [-1, 1]) {
+      addBox(g, width + 0.65, 0.18, depth * 0.64, roof, 0, wallHeight + 0.68, side * depth * 0.23, { rx: side * 0.55 });
+    }
+    addBox(g, width + 0.75, 0.18, 0.2, trim, 0, wallHeight + 1.35, 0);
+  } else {
+    addCone(g, Math.max(width, depth) * 0.72, 1.85, 4, roof, 0, wallHeight + 0.95, 0, { ry: Math.PI / 4 });
   }
 
-  const greenLight = new THREE.PointLight(0x62e39a, 20, 9, 2);
-  greenLight.position.set(0, 1.75, 1.55);
-  g.add(greenLight);
+  if (style.chimney) {
+    const cx = width * 0.28;
+    const cz = -depth * 0.18;
+    addBox(g, 0.58, 1.25, 0.58, trim, cx, wallHeight + 1.05, cz);
+    addBox(g, 0.72, 0.14, 0.72, roof, cx, wallHeight + 1.72, cz);
+    ctx.addGlow(g, style.glow, 1.15, cx, wallHeight + 1.95, cz, 0.08, 0);
+  }
   return g;
-};
+}
+
+const buildRoost: LocationBuilder = (ctx) =>
+  buildInteriorExterior(ctx, {
+    buildingId: "roost",
+    wall: "#4B4D53",
+    trim: "#5F6168",
+    roof: "#2C2E43",
+    glow: "#FFC66B",
+    roofStyle: "hip",
+    chimney: true,
+  });
+
+const buildAtelier: LocationBuilder = (ctx) =>
+  buildInteriorExterior(ctx, {
+    buildingId: "atelier",
+    wall: "#887966",
+    trim: "#4C3528",
+    roof: "#353640",
+    glow: "#7FD6C0",
+    roofStyle: "gable",
+    woodFrame: true,
+    chimney: true,
+  });
+
+const buildTerminal: LocationBuilder = (ctx) =>
+  buildInteriorExterior(ctx, {
+    buildingId: "terminal",
+    wall: "#3B3C46",
+    trim: "#24262C",
+    roof: "#2A2B34",
+    glow: "#5CE28D",
+    roofStyle: "flat",
+  });
 
 const buildShrine: LocationBuilder = (ctx) => {
   const g = new THREE.Group();
@@ -759,9 +580,6 @@ const buildShrine: LocationBuilder = (ctx) => {
   addCandle(ctx, g, 2.1, 0.22, 0.28, 0.46, 0.062, 1.8);
   addCandle(ctx, g, 1.84, -1.0, 0.28, 0.3, 0.055, 2.7);
 
-  const light = new THREE.PointLight(0xffb84c, 28, 11, 2);
-  light.position.set(0, 2.35, 1.15);
-  g.add(light);
   return g;
 };
 
@@ -1045,10 +863,8 @@ const buildPond: LocationBuilder = (ctx) => {
   addCyl(g, 0.055, 0.065, 1.0, 5, ctx.lam("#392A21"), 3.12, 0.4, 1.85);
   addCyl(g, 0.055, 0.065, 1.0, 5, ctx.lam("#392A21"), 2.55, 0.4, 3.15);
 
-  const light = new THREE.PointLight(0x86b6d8, 9, 9, 2);
-  light.position.set(0, 2.1, 0.2);
-  g.add(light);
   water.userData.baseY = 0.14;
+  g.scale.setScalar(2.5);
   return g;
 };
 
@@ -1167,9 +983,9 @@ function distToSegment(px: number, pz: number, ax: number, az: number, bx: numbe
  * of het altaar staat en niet in de prop verdwijnt.
  */
 export const PROP_OFFSET_Z: Record<string, number> = {
-  small_stone_tower_with_warm_window: -3.5,
-  timber_workshop_with_easel: -3.0,
-  retro_crt_booth_with_green_glow: -2.8,
+  small_stone_tower_with_warm_window: -5.85,
+  timber_workshop_with_easel: -5.85,
+  retro_crt_booth_with_green_glow: -5.85,
   stone_shrine_with_candles: -3.5,
   brass_payphone_booth: -2.0,
   upright_piano_and_mini_synth: -2.4,
@@ -1178,7 +994,7 @@ export const PROP_OFFSET_Z: Record<string, number> = {
   night_market_stall_with_canopy: -2.6,
   old_stone_pond_bridge: 0,
   vegetable_garden_beds_basket: -2.8,
-  archive_bookshelf_cabinet: -3.0,
-  wooden_watchtower: -2.2,
+  archive_bookshelf_cabinet: -5.85,
+  wooden_watchtower: -5.35,
   dark_grove_gate: -2.2,
 };

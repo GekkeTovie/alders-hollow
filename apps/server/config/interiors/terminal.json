@@ -3,13 +3,39 @@
   "location_id": "terminal",
   "name_nl": "Oude Terminal",
   "has_interior": true,
-  "room_bounds": { "minX": -5, "maxX": 5, "minZ": -4.5, "maxZ": 4.5 },
+  "room_bounds": {
+    "minX": -5,
+    "maxX": 5,
+    "minZ": -4.5,
+    "maxZ": 4.5
+  },
   "wall_height": 3.1,
-  "entry_point": { "x": 0, "y": 0, "z": 3.4 },
-  "exit_point": { "x": 0, "y": 0, "z": 4.0 },
-  "exit_trigger": { "x": 0, "z": 4.15, "radius": 0.85 },
-  "outside_door": { "x": 10, "y": 0, "z": -4.45 },
-  "door": { "x": 0, "z": 4.5, "width": 1.8 },
+  "entry_point": {
+    "x": 0,
+    "y": 0,
+    "z": 3.4
+  },
+  "exit_point": {
+    "x": 0,
+    "y": 0,
+    "z": 4
+  },
+  "exit_trigger": {
+    "x": 0,
+    "z": 4.15,
+    "radius": 0.85
+  },
+  "outside_door": {
+    "x": 25,
+    "y": 0,
+    "z": -10.4
+  },
+  "door": {
+    "x": 0,
+    "z": 4.5,
+    "width": 1.8,
+    "height": 2.25
+  },
   "ambience": {
     "floor_color": "#2F3138",
     "wall_color": "#33343E",
@@ -19,8 +45,22 @@
     "fog_color": "#0F1414"
   },
   "lights": [
-    { "x": 0, "y": 2.5, "z": -0.3, "color": "#5CE28D", "intensity": 12, "distance": 9 },
-    { "x": 0, "y": 2.2, "z": 2.6, "color": "#FFB84C", "intensity": 8, "distance": 8 }
+    {
+      "x": 0,
+      "y": 2.5,
+      "z": -0.3,
+      "color": "#5CE28D",
+      "intensity": 12,
+      "distance": 9
+    },
+    {
+      "x": 0,
+      "y": 2.2,
+      "z": 2.6,
+      "color": "#FFB84C",
+      "intensity": 8,
+      "distance": 8
+    }
   ],
   "props": [
     {
@@ -28,11 +68,33 @@
       "name": "Retro computerdesk",
       "name_nl": "Retro computerdesk",
       "model": "assets/models/interiors/terminal/terminal_computer_desk.glb",
-      "position": [0, 0, -3.7],
-      "rotation": [0, 0, 0],
-      "scale": [1, 1, 1],
-      "collider": { "type": "box", "width": 2.2, "depth": 0.9, "height": 0.95, "padding": 0.06 },
-      "interact_point": [0, 0, -2.7],
+      "position": [
+        0,
+        0,
+        -3.7
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "collider": {
+        "type": "box",
+        "width": 2.2,
+        "depth": 0.9,
+        "height": 0.95,
+        "padding": 0.06
+      },
+      "interact_point": [
+        0,
+        0,
+        -2.7
+      ],
       "placeholder": "computer_desk",
       "interactions": [
         {
@@ -40,7 +102,10 @@
           "label": "Start een oude floppy",
           "duration_sec": 12,
           "mood_effect": "curious",
-          "need_deltas": { "curiosity": 0.12, "stimulation": 0.05 },
+          "need_deltas": {
+            "curiosity": 0.12,
+            "stimulation": 0.05
+          },
           "reactions_nl": [
             "De floppy draait. Iets ouds zingt zachtjes mee.",
             "Groene letters op een zwart scherm. Vertrouwd.",
@@ -52,7 +117,10 @@
           "label": "Controleer het signaal",
           "duration_sec": 8,
           "mood_effect": "curious",
-          "need_deltas": { "curiosity": 0.06, "stimulation": 0.04 },
+          "need_deltas": {
+            "curiosity": 0.06,
+            "stimulation": 0.04
+          },
           "reactions_nl": [
             "Het lampje knippert ongeduldig.",
             "Er is ruis, maar ook iets anders.",
@@ -66,12 +134,33 @@
       "name": "CRT-monitor",
       "name_nl": "CRT-monitor",
       "model": "assets/models/interiors/terminal/terminal_crt_monitor.glb",
-      "position": [0.15, 0.97, -3.85],
-      "rotation": [0, 0, 0],
-      "scale": [1, 1, 1],
+      "position": [
+        0.15,
+        0.97,
+        -3.85
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
       "walkable": true,
-      "collider": { "type": "box", "width": 0.8, "depth": 0.65, "height": 0.55 },
-      "interact_point": [0.15, 0, -2.75],
+      "collider": {
+        "type": "box",
+        "width": 0.8,
+        "depth": 0.65,
+        "height": 0.55
+      },
+      "interact_point": [
+        0.15,
+        0,
+        -2.75
+      ],
       "placeholder": "crt",
       "interactions": [
         {
@@ -79,7 +168,10 @@
           "label": "Lees de groene regels op het scherm",
           "duration_sec": 10,
           "mood_effect": "focused",
-          "need_deltas": { "curiosity": 0.1, "quiet": 0.04 },
+          "need_deltas": {
+            "curiosity": 0.1,
+            "quiet": 0.04
+          },
           "reactions_nl": [
             "Iemand schreef hier ooit iets kleins.",
             "De datum zegt weinig, de toon des te meer.",
@@ -93,11 +185,32 @@
       "name": "Bureaustoel",
       "name_nl": "Bureaustoel",
       "model": "assets/models/interiors/terminal/terminal_chair.glb",
-      "position": [1.5, 0, -2.2],
-      "rotation": [0, 0.3, 0],
-      "scale": [1, 1, 1],
-      "collider": { "type": "cylinder", "radius": 0.34, "height": 0.95, "padding": 0.04 },
-      "interact_point": [1.5, 0, -1.4],
+      "position": [
+        1.5,
+        0,
+        -2.2
+      ],
+      "rotation": [
+        0,
+        0.3,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "collider": {
+        "type": "cylinder",
+        "radius": 0.34,
+        "height": 0.95,
+        "padding": 0.04
+      },
+      "interact_point": [
+        1.5,
+        0,
+        -1.4
+      ],
       "placeholder": "office_chair",
       "interactions": [
         {
@@ -105,7 +218,10 @@
           "label": "Ga achter de terminal zitten",
           "duration_sec": 14,
           "mood_effect": "focused",
-          "need_deltas": { "curiosity": 0.1, "rest": 0.05 },
+          "need_deltas": {
+            "curiosity": 0.1,
+            "rest": 0.05
+          },
           "reactions_nl": [
             "De stoel draait een tikje als ik ga zitten.",
             "Vanaf hier zoemt het scherm harder.",
@@ -119,12 +235,33 @@
       "name": "Koffiemok en theepot",
       "name_nl": "Koffiemok en theepot",
       "model": "assets/models/interiors/terminal/terminal_mug.glb",
-      "position": [1.65, 0.97, -3.78],
-      "rotation": [0, 0, 0],
-      "scale": [1, 1, 1],
+      "position": [
+        1.65,
+        0.97,
+        -3.78
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
       "walkable": true,
-      "collider": { "type": "box", "width": 0.4, "depth": 0.35, "height": 0.25 },
-      "interact_point": [0.8, 0, -2.55],
+      "collider": {
+        "type": "box",
+        "width": 0.4,
+        "depth": 0.35,
+        "height": 0.25
+      },
+      "interact_point": [
+        0.8,
+        0,
+        -2.55
+      ],
       "placeholder": "mug",
       "interactions": [
         {
@@ -132,7 +269,10 @@
           "label": "Neem een slok uit de mok",
           "duration_sec": 7,
           "mood_effect": "calm",
-          "need_deltas": { "food": 0.12, "quiet": 0.04 },
+          "need_deltas": {
+            "food": 0.12,
+            "quiet": 0.04
+          },
           "reactions_nl": [
             "Lauw, maar het telt.",
             "De mok is nog warm aan de rand.",
@@ -146,12 +286,33 @@
       "name": "Prikbord met kabels",
       "name_nl": "Prikbord met kabels",
       "model": "assets/models/interiors/terminal/terminal_pinboard.glb",
-      "position": [4.72, 1.55, -1.6],
-      "rotation": [0, -1.5708, 0],
-      "scale": [1, 1, 1],
+      "position": [
+        4.72,
+        1.55,
+        -1.6
+      ],
+      "rotation": [
+        0,
+        -1.5708,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
       "walkable": true,
-      "collider": { "type": "box", "width": 1.5, "depth": 0.12, "height": 1.1 },
-      "interact_point": [4.0, 0, -1.6],
+      "collider": {
+        "type": "box",
+        "width": 1.5,
+        "depth": 0.12,
+        "height": 1.1
+      },
+      "interact_point": [
+        4,
+        0,
+        -1.6
+      ],
       "placeholder": "pinboard",
       "interactions": [
         {
@@ -159,7 +320,10 @@
           "label": "Bekijk het prikbord met kabels",
           "duration_sec": 9,
           "mood_effect": "curious",
-          "need_deltas": { "curiosity": 0.08, "stimulation": 0.04 },
+          "need_deltas": {
+            "curiosity": 0.08,
+            "stimulation": 0.04
+          },
           "reactions_nl": [
             "Elke kabel eindigt ergens anders.",
             "Een kaartje met een pijl. Geen woorden.",
@@ -173,11 +337,32 @@
       "name": "Kleine plant",
       "name_nl": "Kleine plant",
       "model": "assets/models/interiors/terminal/terminal_plant.glb",
-      "position": [-4.2, 0, 2.8],
-      "rotation": [0, 0, 0],
-      "scale": [1, 1, 1],
-      "collider": { "type": "cylinder", "radius": 0.3, "height": 0.9, "padding": 0.04 },
-      "interact_point": [-3.5, 0, 2.6],
+      "position": [
+        -4.2,
+        0,
+        2.8
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "collider": {
+        "type": "cylinder",
+        "radius": 0.3,
+        "height": 0.9,
+        "padding": 0.04
+      },
+      "interact_point": [
+        -3.5,
+        0,
+        2.6
+      ],
       "placeholder": "plant",
       "interactions": [
         {
@@ -185,7 +370,10 @@
           "label": "Geef de plant een beetje water",
           "duration_sec": 8,
           "mood_effect": "calm",
-          "need_deltas": { "quiet": 0.05, "expression": 0.03 },
+          "need_deltas": {
+            "quiet": 0.05,
+            "expression": 0.03
+          },
           "reactions_nl": [
             "De blaadjes drinken langzaam.",
             "Groen tussen al het grijs.",

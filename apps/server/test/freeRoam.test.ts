@@ -126,7 +126,7 @@ describe("vrij lopen en zones in WorldEngine", () => {
   it("geeft positie, open knooppunten en open buren in de besliscontext", () => {
     const { engine } = makeEngine();
     const ctx = engine.getDecisionContext("startup");
-    expect(ctx.position).toEqual({ x: 0, z: -12 });
+    expect(ctx.position).toEqual({ x: 0, z: -30 });
     expect(ctx.reachable_nodes).toHaveLength(29);
     expect(ctx.reachable_nodes).toContain("roost");
     expect(ctx.reachable_nodes).toContain("west_meadow");

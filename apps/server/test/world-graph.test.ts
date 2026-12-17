@@ -9,7 +9,9 @@ import {
   pointOnBridge,
   segmentCrossesWater,
   type TownLayout,
+  type ExteriorCollisionConfig,
 } from "@alders-hollow/shared";
+import collisionWorldJson from "../config/collision-world.json";
 import { loadConfig } from "../src/config";
 import { Pathfinder } from "../src/sim/Pathfinder";
 import { MOTIF_POOL, createArtifactDraft, generateDrawingContent } from "../src/sim/ArtifactGenerator";
@@ -21,6 +23,21 @@ const pathfinder = new Pathfinder(town);
 const nodeIds = () => [...town.locations.map((l) => l.id), ...town.waypoints.map((w) => w.id)];
 const positionOf = (id: string) => pathfinder.getNode(id).position;
 const edgeKey = (a: string, b: string) => [a, b].sort().join("|");
+const collisionWorld = collisionWorldJson as unknown as ExteriorCollisionConfig;
+
+function buildingCrossedByEdge(a: ReturnType<typeof positionOf>, b: ReturnType<typeof positionOf>): string | null {
+  for (const [id, building] of Object.entries(collisionWorld.buildings)) {
+    const f = building.footprint;
+    for (let step = 0; step <= 60; step += 1) {
+      const t = step / 60;
+      const x = a.x + (b.x - a.x) * t;
+      const z = a.z + (b.z - a.z) * t;
+      if (x >= f.minX && x <= f.maxX && z >= f.minZ && z <= f.maxZ) return id;
+    }
+  }
+  return null;
+}
+
 const BRIDGE_EDGES = new Set(
   [
     edgeKey("bridge_south", "bridge_mid"),
@@ -29,16 +46,15 @@ const BRIDGE_EDGES = new Set(
   ],
 );
 
-describe("wereldconfig: 2,7x oppervlakte, 14 locaties, 19 waypoints, zones en veilige brugpaden", () => {
-  it("heeft de nieuwe bounds (2-3x de vorige oppervlakte), water en een brug", () => {
-    expect(town.bounds).toMatchObject({ minX: -40, maxX: 40, minZ: -28, maxZ: 30, width: 80, depth: 58 });
-    expect(town.bounds.previous_width).toBe(44);
-    expect(town.bounds.previous_depth).toBe(39);
+describe("wereldconfig: 2,5x afstand, 14 locaties, 19 waypoints, zones en veilige brugpaden", () => {
+  it("heeft de nieuwe bounds (6,25x de vorige oppervlakte), water en een brug", () => {
+    expect(town.bounds).toMatchObject({ minX: -100, maxX: 100, minZ: -70, maxZ: 75, width: 200, depth: 145 });
+    expect(town.bounds.previous_width).toBe(80);
+    expect(town.bounds.previous_depth).toBe(58);
     const previousArea = town.bounds.previous_width * town.bounds.previous_depth;
     const ratio = (town.bounds.width * town.bounds.depth) / previousArea;
-    expect(ratio).toBeGreaterThan(2);
-    expect(ratio).toBeLessThanOrEqual(3);
-    expect(ratio).toBeCloseTo(4640 / 1716, 3);
+    expect(ratio).toBeCloseTo(6.25, 8);
+    expect(ratio).toBeCloseTo(29000 / 4640, 8);
     expect(town.water.length).toBeGreaterThanOrEqual(1);
     expect(town.water[0]).toMatchObject({ id: "pond" });
     expect(town.bridges.length).toBeGreaterThanOrEqual(1);
@@ -78,10 +94,10 @@ describe("wereldconfig: 2,7x oppervlakte, 14 locaties, 19 waypoints, zones en ve
       expect(loc.zone).toBe("hearth_ring");
       expect(isWalkable(town, loc.position.x, loc.position.z)).toBe(true);
     }
-    // De oude 8 locaties houden hun coördinaten.
-    expect(town.locations.find((l) => l.id === "roost")!.position).toMatchObject({ x: 0, z: -12 });
-    expect(town.locations.find((l) => l.id === "pond")!.position).toMatchObject({ x: -5, z: 13 });
-    expect(town.locations.find((l) => l.id === "shrine")!.position).toMatchObject({ x: 0, z: 2 });
+    // Alle locatie-afstanden zijn 2,5x zo groot geworden.
+    expect(town.locations.find((l) => l.id === "roost")!.position).toMatchObject({ x: 0, z: -30 });
+    expect(town.locations.find((l) => l.id === "pond")!.position).toMatchObject({ x: -12.5, z: 32.5 });
+    expect(town.locations.find((l) => l.id === "shrine")!.position).toMatchObject({ x: 0, z: 5 });
   });
 
   it("heeft 19 waypoints binnen de grenzen en unieke namen", () => {
@@ -149,8 +165,8 @@ describe("wereldconfig: 2,7x oppervlakte, 14 locaties, 19 waypoints, zones en ve
         degreeSum += 1;
       }
     }
-    expect(degreeSum).toBe(104);
-    expect(edges.size).toBe(52);
+    expect(degreeSum).toBe(88);
+    expect(edges.size).toBe(44);
 
     for (const edge of edges) {
       const [a, b] = edge.split("|") as [string, string];
@@ -158,6 +174,7 @@ describe("wereldconfig: 2,7x oppervlakte, 14 locaties, 19 waypoints, zones en ve
       const pb = positionOf(b);
       const crosses = segmentCrossesWater(town, pa.x, pa.z, pb.x, pb.z);
       if (crosses) expect(BRIDGE_EDGES.has(edge)).toBe(true);
+      expect(buildingCrossedByEdge(pa, pb), `pad ${edge} kruist geen gebouw`).toBeNull();
     }
     for (const edge of BRIDGE_EDGES) expect(edges.has(edge)).toBe(true);
 

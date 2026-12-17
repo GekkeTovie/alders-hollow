@@ -7,7 +7,7 @@ Korte gids voor de uitgebreide wereld (17 december 2026). De site staat live op 
 - De home opent direct in **eerste persoon**: je staat zelf op ooghoogte bij Alder in de wereld. Bewegen gaat met **WASD of de pijltjestoetsen** (Shift is sneller) of met de **touch-joystick** op mobiel. Slepen met muis of vinger laat je rondkijken.
 - **E** opent het object of de locatie waar je dichtbij staat. Klikken op een locatie werkt ook. **Rechtsklik** (of de **Menuknop** op mobiel) opent het contextmenu met de panelen.
 - Camera wisselen: **C** of `1` (eerste persoon), `2` (volg Alder), `3` (overzicht). **F** of de knop **Scherm** opent volledig scherm; **H** verbergt de UI; **M** opent de mini-kaart. De spel-UI blijft als overlay over de wereld staan, ook in volledig scherm.
-- Je kunt niet door het water van de vijver lopen; de **oude brug** is de enige oversteek. De wereld is drie keer zo groot als eerst, met zes nieuwe plekken:
+- Je kunt niet door het water van de vijver lopen; de **oude brug** is de enige oversteek. De wereld meet nu **200 × 145**; de afstanden tussen de gebouwen en waypoints zijn 2,5× groter dan in de vorige ronde. De 14 locaties bestaan uit de acht oude en deze zes nieuwere plekken:
   - **Nachtmarkt** (noordwest): kraampjes, lantaarns, zeil.
   - **Oude brug** (over de vijver): uitzicht op het water.
   - **Moestuin en voedselhoek** (noordoost): hier eet Alder en kun je eten brengen.
@@ -18,7 +18,12 @@ Korte gids voor de uitgebreide wereld (17 december 2026). De site staat live op 
 ## Klok: jouw tijd
 
 - De wereldklok loopt gelijk met **jouw lokale tijd (Europe/Amsterdam)**. Is het bij jou 11:55, dan is het in de wereld 11:55. Eén werelddag duurt 24 echte uren (tempo 1:1).
-- Alder houdt zijn nachtritme: hij is **wakker van 18:00 tot 08:00** en **slaapt overdag** in De Roost (08:00–18:00). Overdag zie je hem dus slapen; je hulpacties blijven dan netjes in de wachtrij staan en worden vanaf 18:00 opgepakt. 's Avonds en 's nachts zie je hem lopen, werken en reageren.
+- Alder wordt rond **15:00** wakker in de laatste lichturen. Hij begint dan actief te bewegen en wordt in de schemering en nacht steeds actiever. Van **08:00 tot 15:00** slaapt hij in De Roost. Hulpacties blijven tijdens de slaap in de wachtrij staan en worden vanaf 15:00 opgepakt.
+
+## Sfeerlicht en gebouwen
+
+- Elke locatie heeft eigen sfeerlicht: warme lantaarns bij de markt, groen en vuurlicht bij het atelier, CRT-groen bij de terminal, zachte kaarsen bij altaar en telefooncel, schemerlicht bij vijver en brug en kleine lichtpunten langs de randen. De effecten zijn vooral emissive markers en grondpoelen; alleen de drie dichtstbijzijnde echte lichten volgen je camera en gaan overdag uit.
+- De vijf gebouwen met een binnenkamer hebben nu een buitenmaat die bij hun kamer hoort. De deuropening is 2,25 hoog en gebruikt dezelfde breedte en trigger als het interieur. De placeholders van meubels gebruiken de collidermaten totdat de 30 interieur-GLB's klaar zijn.
 
 ## Behoeften in procenten en wat Alder mist
 
@@ -52,7 +57,7 @@ In de hulp-sectie van de HUD kun je Alder echt helpen. Elke hulp is een wereldac
 
 - De hulp-sectie laat per actie zien of hij nu kan, hoe lang de cooldown nog duurt en wat hij oplevert. Forceren kan niet: bij cooldown of een volle wachtrij krijg je een nette melding. Tweemaal op dezelfde knop drukken levert nooit dubbele hulp op.
 - Voor een **boodschap** geldt max 300 tekens; bij een **cadeau** geef je een kort voorwerp mee (bijv. "een koperen sleutel"); notities zijn kort (max 120–160 tekens).
-- Tijdens slaap staat je hulp klaar in de wachtrij (max 5) en wordt hij bij het wakker worden (18:00) uitgevoerd.
+- Tijdens slaap staat je hulp klaar in de wachtrij (max 5) en wordt hij bij het wakker worden (rond 15:00) uitgevoerd.
 
 ## Gedachten, uitspraken en het log
 
@@ -99,7 +104,7 @@ Alder krijgt niet elke keer al zijn herinneringen en feiten volledig mee. De ser
 ## Als er iets niet klopt
 
 - **Klok wijkt af:** herstart de server; de klok synchroniseert bij de start op Europe/Amsterdam en corrigeert daarna drift automatisch. Controleer `/api/v1/now` → `world.clock`.
-- **Hulp komt niet door:** kijk in het hulp-paneel naar de cooldown of "wachtrij vol", of in `/admin`/`GET /api/v1/help/actions`. Overdag (08:00–18:00) staat de hulp in de wachtrij tot Alder wakker wordt.
+- **Hulp komt niet door:** kijk in het hulp-paneel naar de cooldown of "wachtrij vol", of in `/admin`/`GET /api/v1/help/actions`. Overdag (08:00–15:00) staat de hulp in de wachtrij tot Alder wakker wordt.
 - **Alder reageert traag of valt terug:** controleer `/api/v1/facts` (bron `fallback`, circuit breaker) en of het Strata-model en de tunnel op de desktop lopen (zie `docs/MODEL-KEUZE.md`). De simulatie blijft altijd draaien.
 - **Geen 3D of vreemde wereld:** herlaad de pagina; bij WebGL-problemen toont de app een nette melding en blijft de rest van de HUD werken.
 - **Meer technische details:** `docs/UITBREIDING-PLAN.md` (plan), `docs/API.md` (API), `docs/DEPLOYMENT.md` (beheer), `README.md` (overzicht en scripts).

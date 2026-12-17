@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { LocationBuilder, WorldCtx } from "./WorldProps";
-import { addBox, addCone, addCyl, addDisc, addIco, addShadow } from "./WorldProps";
+import { addBox, addCone, addCyl, addDisc, addIco, addShadow, buildInteriorExterior } from "./WorldProps";
 
 /**
  * Placeholder-low-poly voor de zes nieuwe locaties plus de vijverbank.
@@ -114,6 +114,7 @@ const buildOldBridge: LocationBuilder = (ctx: WorldCtx) => {
     addCone(g, 0.22, 0.16, 4, stoneDark, lx, 3.72, lz, { ry: Math.PI / 4 });
     ctx.addGlow(g, ctx.palette.lantern_glow, 2.4, lx, 3.48, lz, 0.5, 1);
   }
+  g.scale.setScalar(2.5);
   return g;
 };
 
@@ -185,123 +186,27 @@ const buildKitchenGarden: LocationBuilder = (ctx: WorldCtx) => {
   return g;
 };
 
-const buildArchive: LocationBuilder = (ctx: WorldCtx) => {
-  const g = new THREE.Group();
-  const wood = ctx.lam("#3A2B23");
-  const woodDark = ctx.lam("#261C17");
-  const woodLight = ctx.lam("#5C4333");
-  const page = ctx.lam("#D9C9A8");
-  const brass = ctx.lam("#C8934A");
-  const bookColors = ["#6E4A3A", "#40586B", "#77705C", "#4F6B5C", "#7A5B45", "#5A4A6E", "#8A6A3E", "#3E4A58"];
-  const rng = (() => {
-    let s = 0x5eed;
-    return () => {
-      s = (s * 1664525 + 1013904223) >>> 0;
-      return s / 4294967296;
-    };
-  })();
+const buildArchive: LocationBuilder = (ctx) =>
+  buildInteriorExterior(ctx, {
+    buildingId: "archive",
+    wall: "#3A2B23",
+    trim: "#5C4333",
+    roof: "#2C2E43",
+    glow: "#FFC66B",
+    roofStyle: "gable",
+    woodFrame: true,
+  });
 
-  addShadow(g, ctx, 0, 0.5, 3.6, 2.6, 0.34);
-  // Grote boekenkast tegen de achterwand.
-  addBox(g, 4.3, 4.1, 0.75, woodDark, 0, 2.05, -1.3);
-  addBox(g, 4.06, 3.86, 0.12, wood, 0, 2.05, -0.9);
-  const shelves = 5;
-  for (let s = 0; s < shelves; s += 1) {
-    const sy = 0.42 + s * 0.78;
-    addBox(g, 4.06, 0.1, 0.62, woodLight, 0, sy, -1.1);
-    let bx = -1.88;
-    while (bx < 1.82) {
-      const bw = 0.09 + rng() * 0.11;
-      const bh = 0.42 + rng() * 0.22;
-      if (rng() < 0.86) {
-        addBox(g, bw, bh, 0.42, ctx.lam(bookColors[Math.floor(rng() * bookColors.length)]!), bx + bw / 2, sy + 0.05 + bh / 2, -0.98);
-      }
-      bx += bw + 0.025;
-    }
-  }
-  // Kroonlijst.
-  addBox(g, 4.6, 0.24, 0.95, woodDark, 0, 4.24, -1.28);
-  addBox(g, 4.5, 0.1, 0.8, brass, 0, 4.38, -1.28);
-  // Leeslessenaar voor de kast.
-  addBox(g, 1.5, 0.14, 0.85, wood, -0.3, 1.18, 0.75, { rx: -0.25 });
-  addBox(g, 1.22, 0.05, 0.62, page, -0.3, 1.25, 0.72, { rx: -0.25 });
-  for (const lx of [-0.92, 0.32]) {
-    addBox(g, 0.12, 1.15, 0.12, woodDark, lx, 0.58, 0.78);
-  }
-  // Losse boekstapel en ladder.
-  for (let i = 0; i < 4; i += 1) {
-    addBox(g, 0.9 - i * 0.06, 0.11, 0.62, ctx.lam(bookColors[i + 1]!), 1.85, 0.1 + i * 0.115, 1.1, { ry: 0.1 * i - 0.1 });
-  }
-  addBox(g, 0.09, 3.9, 0.09, woodLight, -2.42, 1.95, -0.35, { rz: -0.16 });
-  addBox(g, 0.09, 3.9, 0.09, woodLight, -1.94, 1.95, -0.35, { rz: -0.16 });
-  for (let i = 0; i < 8; i += 1) {
-    addBox(g, 0.5, 0.07, 0.07, woodLight, -2.18 + (i - 3.5) * 0.03, 0.36 + i * 0.47, -0.35, { rz: -0.16 });
-  }
-  // Leeslampje.
-  addCyl(g, 0.04, 0.05, 0.48, 5, brass, 0.42, 1.55, 0.6);
-  addCone(g, 0.22, 0.22, 8, ctx.lam("#C8934A"), 0.42, 1.88, 0.6, { rx: Math.PI });
-  ctx.addGlow(g, "#FFC66B", 2.4, 0.42, 1.78, 0.7, 0.48, 1);
-  return g;
-};
-
-const buildWatchtower: LocationBuilder = (ctx: WorldCtx) => {
-  const g = new THREE.Group();
-  const wood = ctx.lam("#5A4130");
-  const woodDark = ctx.lam("#3A2A20");
-  const woodLight = ctx.lam("#73553A");
-  const roof = ctx.lam("#2C2E43");
-  const metal = ctx.lam("#25272E");
-  const brass = ctx.lam("#C8934A");
-
-  addShadow(g, ctx, 0, 0.3, 3.0, 2.8, 0.34);
-  const h = 5.0;
-  // Vier poten met schoren.
-  for (const [lx, lz] of [
-    [-1.15, -1.15], [1.15, -1.15], [-1.15, 1.15], [1.15, 1.15],
-  ] as const) {
-    addBox(g, 0.28, h, 0.28, woodDark, lx, h / 2, lz);
-    addBox(g, 0.4, 0.2, 0.4, wood, lx, 0.12, lz);
-  }
-  for (let level = 0; level < 2; level += 1) {
-    const y = 1.4 + level * 1.9;
-    for (const side of [-1, 1]) {
-      addBox(g, 2.5, 0.13, 0.13, wood, 0, y, side * 1.15);
-      addBox(g, 0.13, 0.13, 2.5, wood, side * 1.15, y, 0);
-      addBox(g, 0.12, 2.25, 0.1, woodLight, 0, y + 0.5, side * 1.15, { rz: side * 0.72 });
-      addBox(g, 0.1, 2.25, 0.12, woodLight, side * 1.15, y + 0.5, 0, { rx: -side * 0.72 });
-    }
-  }
-  // Platform op 5.0 met vloer en balustrade.
-  addBox(g, 3.3, 0.26, 3.3, wood, 0, h + 0.1, 0);
-  for (const side of [-1, 1]) {
-    addBox(g, 3.3, 0.12, 0.12, woodDark, 0, h + 1.0, side * 1.58);
-    addBox(g, 0.12, 0.12, 3.3, woodDark, side * 1.58, h + 1.0, 0);
-    for (const bx of [-1.5, -0.5, 0.5, 1.5]) {
-      addBox(g, 0.1, 0.95, 0.1, woodDark, bx, h + 0.58, side * 1.58);
-      addBox(g, 0.1, 0.95, 0.1, woodDark, side * 1.58, h + 0.58, bx);
-    }
-  }
-  // Dak op vier dunne palen.
-  for (const [lx, lz] of [
-    [-1.35, -1.35], [1.35, -1.35], [-1.35, 1.35], [1.35, 1.35],
-  ] as const) {
-    addBox(g, 0.13, 1.55, 0.13, woodDark, lx, h + 1.1, lz);
-  }
-  addCone(g, 2.55, 1.55, 4, roof, 0, h + 2.62, 0, { ry: Math.PI / 4 });
-  addCyl(g, 0.035, 0.045, 0.9, 5, metal, 0, h + 3.7, 0);
-  addIco(g, 0.1, 0, brass, 0, h + 4.18, 0);
-  // Ladder aan de voorzijde.
-  addBox(g, 0.08, h + 0.4, 0.08, woodLight, -0.36, (h + 0.4) / 2, 1.62, { rx: -0.08 });
-  addBox(g, 0.08, h + 0.4, 0.08, woodLight, 0.36, (h + 0.4) / 2, 1.62, { rx: -0.08 });
-  for (let i = 0; i < 9; i += 1) {
-    addBox(g, 0.78, 0.07, 0.07, wood, 0, 0.45 + i * 0.55, 1.66 - i * 0.02);
-  }
-  // Toplantaarn.
-  addBox(g, 0.3, 0.34, 0.3, ctx.basic("#FFD489"), 0.9, h + 1.55, 0.4);
-  addCone(g, 0.24, 0.18, 4, metal, 0.9, h + 1.82, 0.4, { ry: Math.PI / 4 });
-  ctx.addGlow(g, ctx.palette.lantern_glow, 3.0, 0.9, h + 1.55, 0.4, 0.55, 1);
-  return g;
-};
+const buildWatchtower: LocationBuilder = (ctx) =>
+  buildInteriorExterior(ctx, {
+    buildingId: "watchtower",
+    wall: "#5A4130",
+    trim: "#73553A",
+    roof: "#2C2E43",
+    glow: "#FFD489",
+    roofStyle: "hip",
+    woodFrame: true,
+  });
 
 const buildDarkGroveGate: LocationBuilder = (ctx: WorldCtx) => {
   const g = new THREE.Group();
@@ -416,6 +321,7 @@ const buildPondBank: LocationBuilder = (ctx: WorldCtx) => {
     addDisc(g, ls, 10, lilyMat, lx, 0.115, lz, 1, 0.82);
     if (ls > 0.42) addIco(g, 0.075, 0, ctx.lam("#E7D8BF"), lx + 0.1, 0.18, lz, 1.1, 0.6, 1.1);
   }
+  g.scale.setScalar(2.5);
   return g;
 };
 

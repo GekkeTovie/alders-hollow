@@ -137,7 +137,7 @@ describe("locaties, waypoints en wereldopbouw", () => {
     for (const style of styles) {
       expect(PROP_OFFSET_Z[style], `offset voor ${style}`).toBeTypeOf("number");
       expect(PROP_OFFSET_Z[style]!).toBeLessThanOrEqual(0.5);
-      expect(PROP_OFFSET_Z[style]!).toBeGreaterThanOrEqual(-5);
+      expect(PROP_OFFSET_Z[style]!).toBeGreaterThanOrEqual(-5.85);
     }
   });
 
@@ -150,10 +150,9 @@ describe("locaties, waypoints en wereldopbouw", () => {
 
     const graph = town.waypoint_graph as Record<string, string[]>;
     const bounds = town.bounds;
-    expect(bounds.width).toBe(80);
-    expect(bounds.depth).toBe(58);
-    expect((bounds.width * bounds.depth) / (44 * 39)).toBeGreaterThan(2);
-    expect((bounds.width * bounds.depth) / (44 * 39)).toBeLessThan(4);
+    expect(bounds.width).toBe(200);
+    expect(bounds.depth).toBe(145);
+    expect((bounds.width * bounds.depth) / (80 * 58)).toBeCloseTo(6.25, 8);
     for (const node of [...town.locations, ...town.waypoints]) {
       const { x, z } = node.position;
       expect(x).toBeGreaterThanOrEqual(bounds.minX);

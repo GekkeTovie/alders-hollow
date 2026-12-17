@@ -469,8 +469,8 @@ describe("WorldEngine hulpacties", () => {
     expect(projectLogs().every((l) => l.target_location === "atelier")).toBe(true);
   });
 
-  it("houdt hulp tijdens slaap in de wachtrij en start pas na 18:00 (Europe/Amsterdam)", () => {
-    // 09:00 CET = 08:00 UTC; tickMs 60s zodat 9 uur in 540 ticks past.
+  it("houdt hulp tijdens slaap in de wachtrij en start pas na 15:00 (Europe/Amsterdam)", () => {
+    // 09:00 CET = 08:00 UTC; tickMs 60s zodat 6 uur in 360 ticks past.
     const h = makeEngineHarness({ nowMs: Date.UTC(2026, 11, 17, 8, 0, 0), tickMs: 60_000 });
     expect(h.engine.isSleeping()).toBe(true);
     expect(h.engine.getNow().world.clock).toBe("09:00");
@@ -490,7 +490,7 @@ describe("WorldEngine hulpacties", () => {
       guard += 1;
     }
     expect(h.engine.isSleeping()).toBe(false);
-    expect(h.engine.getNow().world.clock).toBe("18:00");
+    expect(h.engine.getNow().world.clock).toBe("15:00");
     expect(h.store.getHelpAction(action.id)!.status).toBe("active");
     expect(["walk_to", "help_food"]).toContain(h.engine.getNow().doing.action);
   });

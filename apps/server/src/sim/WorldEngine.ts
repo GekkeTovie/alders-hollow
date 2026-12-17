@@ -58,7 +58,8 @@ import { SeededRng } from "./rng";
 import { daysBetweenDateKeys, formatClock, normalizeMinute, worldMinuteAbsolute, TimeSystem } from "./TimeSystem";
 
 const WALK_SPEED_UNITS_PER_SEC = 2.6;
-const IDLE_DECISION_DELAY_MS = 1500;
+const IDLE_DECISION_MAX_DELAY_MS = 2100;
+const IDLE_DECISION_ACTIVITY_SPAN_MS = 1100;
 const RUNTIME_KV_KEY = "engine_runtime";
 const MAX_QUEUE_LENGTH = 6;
 
@@ -704,7 +705,7 @@ export class WorldEngine implements WorldEnginePort {
     this.lastLocation = this.roostId;
     const roost = this.pathfinder.getLocation(this.roostId);
     this.position = { ...roost.position };
-    this.thought = "De schemering valt. De nacht ligt open.";
+    this.thought = "De middag kantelt. De laatste lichturen beginnen.";
     this.speech = null;
     this.speechExpiresAtMs = null;
     this.shortageKeys.clear();
@@ -723,7 +724,7 @@ export class WorldEngine implements WorldEnginePort {
     }
     const idleRetryMs = Math.max(30000, this.config.llm.small.timeoutMs + 10000);
     if (!this.awaitingDecision) {
-      if (nowMs - this.idleSinceMs >= IDLE_DECISION_DELAY_MS) {
+      if (nowMs - this.idleSinceMs >= this.idleDecisionDelayMs()) {
         if (this.maybeStartHelp()) return;
         this.requestDecision("idle");
       }
@@ -995,6 +996,22 @@ export class WorldEngine implements WorldEnginePort {
     return !this.active && !this.walking && !this.interiorWalk && this.queue.length === 0;
   }
 
+  /** Activiteitsniveau uit het ritme (0 tijdens slaap, hoog in de nacht). */
+  private activityLevel(): number {
+    return this.time.activityForMinute(this.minute);
+  }
+
+  /** Kortere wachttijd voor een nieuwe beslissing naarmate Alder actiever is. */
+  private idleDecisionDelayMs(): number {
+    const activity = this.activityLevel();
+    return Math.max(800, Math.round(IDLE_DECISION_MAX_DELAY_MS - IDLE_DECISION_ACTIVITY_SPAN_MS * activity));
+  }
+
+  /** Loopsnelheid volgt licht het ritme: in schemering en nacht iets vlotter. */
+  private walkSpeedUnitsPerSec(): number {
+    return WALK_SPEED_UNITS_PER_SEC * (0.95 + 0.1 * this.activityLevel());
+  }
+
   private startNextQueued(): void {
     while (!this.sleeping && !this.active && !this.walking && !this.interiorWalk && this.queue.length > 0) {
       const move = this.queue.shift()!;
@@ -1087,7 +1104,7 @@ export class WorldEngine implements WorldEnginePort {
       }
     }
     const startedAtMs = this.simNowMs;
-    const endsAtMs = startedAtMs + Math.max(1000, (totalDistance / WALK_SPEED_UNITS_PER_SEC) * 1000);
+    const endsAtMs = startedAtMs + Math.max(1000, (totalDistance / this.walkSpeedUnitsPerSec()) * 1000);
 
     const walkMove: PlannedMove = auto
       ? {
@@ -1169,7 +1186,7 @@ export class WorldEngine implements WorldEnginePort {
   private advanceWalking(): void {
     const walk = this.walking;
     if (!walk) return;
-    walk.traveled += WALK_SPEED_UNITS_PER_SEC * (this.tickMs / 1000);
+    walk.traveled += this.walkSpeedUnitsPerSec() * (this.tickMs / 1000);
     const pos =
       walk.route && walk.route.length >= 2
         ? positionOnRoute(walk.route, walk.traveled)

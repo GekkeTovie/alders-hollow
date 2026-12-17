@@ -10,22 +10,22 @@ Kern van de architectuur blijft de strikte scheiding tussen simulatie en cogniti
 - De wereldsimulatie draait deterministisch op 1 Hz, zonder LLM-calls in de tick, en berekent tijd, behoeften, gevoelens, beweging, geldige acties, hulpacties en de deterministische fallback.
 - Het breinmodel (lokaal op de desktop-GPU: **Inkling-2-Mini SQ-10 via Strata 0.2.33**, bereikbaar via een reverse SSH-tunnel) wordt alleen event-driven aangeroepen voor beslissingen, slaapconsolidatie en het formuleren van korte reacties.
 - Meer dan de helft van de handelingen vereist nul LLM-calls door meerstaps-wachtrijen, hulpacties, deterministische autopilot en fallback.
-- Alder is een nachtuil: hij is actief van **18:00 tot 08:00** en slaapt overdag (08:00–18:00) in De Roost. De tijd loopt 1:1 (24 echte uren per werelddag) en de klok is gelijk aan de echte lokale tijd van Merlijn (Europe/Amsterdam).
+- Alder is een nachtuil: hij wordt rond **15:00** wakker in de laatste lichturen en slaapt van **08:00 tot 15:00** in De Roost. Zijn activiteit stijgt via de schemering naar een hoogtepunt in de nacht. De tijd loopt 1:1 (24 echte uren per werelddag) en de klok blijft gelijk aan Europe/Amsterdam.
 
 ## 2. Wereld en assets
 
-De speelbare wereld is drie keer zo groot als de oorspronkelijke: **44 × 39 = 1716 eenheden²** (2W × 1,5D ten opzichte van 22 × 26), met bounds x −22…22 en z −18,5…20,5. Alle acht oorspronkelijke locaties en coördinaten blijven behouden: De Roost (0, −12), Alchemie-Atelier (−10, −4), Oude Terminal (10, −4), Offer-Altaar (0, 2), Telefooncel (11, 7), Klankhoek (−11, 6), De Vijver (−5, 13) en Het Uitkijkpunt (6, 14). Zes nieuwe locaties kwamen erbij:
+De speelbare wereld is na twee eerdere uitbreidingen opnieuw 2,5× zo ruim opgezet: **200 × 145 = 29.000 eenheden²**, met bounds x −100…100 en z −70…75. Alle onderlinge locatieafstanden zijn eveneens 2,5× zo groot. De oorspronkelijke posities zijn nu: De Roost (0, −30), Alchemie-Atelier (−25, −10), Oude Terminal (25, −10), Offer-Altaar (0, 5), Telefooncel (27,5, 17,5), Klankhoek (−27,5, 15), De Vijver (−12,5, 32,5) en Het Uitkijkpunt (15, 35). De zes nieuwere locaties staan op:
 
 | id | Naam | Positie (x, z) | prop_style |
 |---|---|---|---|
-| `night_market` | Nachtmarkt | −15,4 / −5,2 | `night_market_stall_with_canopy` |
-| `old_bridge` | Oude brug | −3,5 / 15,8 | `old_stone_pond_bridge` |
-| `kitchen_garden` | Moestuin en voedselhoek | 14,96 / −5,72 | `vegetable_garden_beds_basket` |
-| `archive` | Nachtarchief | −13,64 / 9,88 | `archive_bookshelf_cabinet` |
-| `watchtower` | Houten uitkijktoren | 14,96 / 10,4 | `wooden_watchtower` |
-| `dark_grove` | Donker bosje | 0 / 16,12 | `dark_grove_gate` |
+| `night_market` | Nachtmarkt | −38,5 / −13 | `night_market_stall_with_canopy` |
+| `old_bridge` | Oude brug | −8,75 / 39,5 | `old_stone_pond_bridge` |
+| `kitchen_garden` | Moestuin en voedselhoek | 37,4 / −14,3 | `vegetable_garden_beds_basket` |
+| `archive` | Nachtarchief | −34,1 / 24,7 | `archive_bookshelf_cabinet` |
+| `watchtower` | Houten uitkijktoren | 37,4 / 26 | `wooden_watchtower` |
+| `dark_grove` | Donker bosje | 0 / 40,3 | `dark_grove_gate` |
 
-Elke locatie heeft `id`, `name_nl`, `description_nl`, `position`, `prop_style`, `actions[]`, `waypoints[]` en `lanterns[]`. Elke actie heeft `duration_sec`, `need_deltas` (positief = vervulling stijgt) en minstens drie Nederlandse `reactions_nl`. Negen waypoint-nodes (`market_junction`, `archive_steps`, `bridge_south`, `bridge_mid`, `bridge_north`, `tower_base`, `tower_top`, `grove_gate`, `grove_inner`) vormen samen met de locaties één ongerichte waypointgraph. De waypointgraph loopt logisch van en naar de oude acht locaties; `Pathfinder` kent zowel locaties als waypoints. De vijver is een waterellips (`x −5.4, z 15.7, rx 3.6, rz 1.9`); de oude stenen brug (`(−5, 13.5) → (−2.4, 17.8)`, breedte 2,4) is de enige oversteek en de enige plek waar edges het water mogen kruisen.
+Elke locatie heeft `id`, `name_nl`, `description_nl`, `position`, `prop_style`, `actions[]`, `waypoints[]` en `lanterns[]`. Elke actie heeft `duration_sec`, `need_deltas` (positief = vervulling stijgt) en minstens drie Nederlandse `reactions_nl`. De veertien locaties en negentien waypoints vormen één ongerichte waypointgraph met 33 knopen en 44 paden; `Pathfinder` kent beide. De vijver is een waterellips (`x −13,5, z 39,25, rx 9, rz 4,75`); de oude stenen brug (`(−12,5, 33,75) → (−6, 44,5)`, breedte 6) is de enige oversteek en de enige plek waar edges het water mogen kruisen. Alle graph-edges zijn gecontroleerd tegen de gebouwfootprints.
 
 De look blijft low-poly met Bayer-4×4-dithering op de palette (`night_sky #0E131F`, `dusk_sky #2B2438`, `day_sky #7C8FA6`, `ground #1E242B`, `path #353B45`, `lantern_glow #FFB84C`, 6 kleurniveaus). Tot de TRELLIS-sessie de GLB's en het manifest in `apps/web/public/assets/trellis/` levert, tonen procedurele placeholders alle nieuwe locaties, de brug, water, paden en lantaarns. De app leest het manifest alleen (nooit schrijven in die map) en valt stil terug op placeholders als het ontbreekt of ongeldig is. Zie `docs/trellis-assets.md` voor de volledige assetlijst, prompts, schaal, oriëntatie, tri-budgetten en het manifest-schema.
 
@@ -52,7 +52,7 @@ Merlijn (en elke bezoeker) kan Alder op zes echte manieren helpen. De config sta
 | `company` | Tijdgebonden bezoek bij Alder op zijn huidige plek. | `social +0.30` | 120 s |
 | `project` | Helpen bij `atelier_project` ("een koperen sterrenkaart", 4 stappen van 0,25). | `expression +0.25`, `social +0.10` | 120 s |
 
-- Een hulpactie doorloopt `queued → active → completed` (of `expired`/`cancelled`). De engine start een wachtende hulp zodra Alder wakker en idle is, vóór een nieuwe LLM-beslissing; hij wandelt via de waypointgraph naar de doelplek en voert de bijbehorende actie uit. Tijdens slaap (08:00–18:00) blijft hulp `queued` en staat klaar voor de avond. De wachtrij is maximaal 5 (queued + active).
+- Een hulpactie doorloopt `queued → active → completed` (of `expired`/`cancelled`). De engine start een wachtende hulp zodra Alder wakker en idle is, vóór een nieuwe LLM-beslissing; hij wandelt via de waypointgraph naar de doelplek en voert de bijbehorende actie uit. Tijdens slaap (08:00–15:00) blijft hulp `queued` en staat klaar voor de middag. De wachtrij is maximaal 5 (queued + active).
 - Effecten worden eenmalig toegepast en vastgelegd in `help_effects` (uniek op `(help_action_id, effect_type)`). Een replay met dezelfde `idempotency_key` levert het bestaande record terug zonder dubbele werking. Taken en projectvoortgang staan in `visitor_tasks`.
 - Bij voltooiing schrijft de engine een `social`-herinnering met een gestructureerd `help_completed`-event in `memories.meta_json` (actor, helpactie, soort, effecten, tick, werelddag/minuut, locatie).
 - Een LLM mag alleen de Nederlandse reactie formuleren (event-driven via de DecisionWorker, met deterministische `reaction_nl`-terugval). Needs, paden en voortgang komen nooit uit een LLM en er is nooit een LLM-call in de 1 Hz-tick.
@@ -63,7 +63,7 @@ Merlijn (en elke bezoeker) kan Alder op zes echte manieren helpen. De config sta
 - Wereldtijd loopt 1:1: `active_time_scale = 1`, `sleep_time_scale = 1`, `day_length_sec = 86400`, `timezone = "Europe/Amsterdam"` in `character-core.json`. Eén werelddag duurt 24 echte uren.
 - De wereldklok is de echte lokale tijd van Merlijn: bij 11:55 is het in de wereld 11:55. `TimeSystem` rekent UTC naar Europe/Amsterdam (DST-bewust via `Intl.DateTimeFormat`), met `zonedClock`, `localMinuteOfDay`, `localDateKey`, `daysBetweenDateKeys` en `syncToLocal(epochMs)`.
 - De engine synchroniseert bij de start op de echte klok en houdt de klok in productie gelijk aan de wandklok (driftcorrectie en datumovergang; de dagteller loopt door over middernacht). In tests met een expliciete `nowMs` blijft het gedrag deterministisch.
-- Het nachtritme blijft: Alder is actief 18:00–08:00 en slaapt 08:00–18:00 in De Roost. Overdag ziet een bezoeker dus een slapende Alder; hulpacties staan klaar tot 18:00. De hemel, lantaarns, sterren en zon/maan in de 3D-wereld hangen aan de wereldminuut (`computeSky`).
+- Het nachtritme is: wakker vanaf 15:00, actiever in de laatste lichturen en op zijn actiefst in de nacht, slapen 08:00–15:00. Overdag ziet een bezoeker een slapende Alder; hulpacties staan klaar tot 15:00. De hemel, thematische lichten, sterren en zon/maan hangen aan de wereldminuut (`computeSky`); de buitenwereld gebruikt emissive markers en maximaal drie echte point lights dicht bij de camera.
 
 ## 6. Brein en LLM
 
@@ -132,9 +132,9 @@ apps/web/public/assets/trellis/   (alleen TRELLIS-sessie: GLB's, previews, manif
 - **Live:** <https://alder.tovie.it.com> op de VPS (user-systemd, Caddy, SQLite in `data/`), model op de desktop-GPU via de tunnel. Zie `README.md` en `docs/DEPLOYMENT.md`.
 - **Open punten:** de TRELLIS-GLB's en het manifest komen uit de aparte TRELLIS-sessie; tot die tijd placeholders. VRAM-co-existentie met TRELLIS.2 blijft krap (zie `docs/MODEL-KEUZE.md`). NIM is optionele terugval, geen standaard. De Pi is offline. Live-metingen en testcijfers van deze ronde staan in het eindrapport en het addendum in `docs/AUDIT.md` (geen verzonnen resultaten in deze bijbel).
 
-## 13. Wereld: 80 × 58 met vrij te geven zones
+## 13. Wereld: 200 × 145 met vrij te geven zones
 
-De eerste uitbreiding bracht de wereld naar 44 × 39 (1716 eenheden²). De tweede uitbreiding maakt het loopgebied **80 × 58 = 4640 eenheden²**, ofwel 2,70× de vorige oppervlakte (8,1× de oorspronkelijke 22 × 26). De bounds staan in `apps/server/config/town-layout.json`; de veertien locaties en hun coördinaten, de vijver en de oude brug zijn ongewijzigd. Er zijn nu **19 waypoints** (9 oude, 6 nieuwe open ringpunten `west_meadow`, `north_fields`, `north_east_turn`, `east_fields`, `south_shore`, `southwest_turn`, en 4 poortwaypoints van toekomstzones), **33 knopen** en **52 ongerichte paden**. Alleen de drie brugpaden kruisen het water.
+Na 44 × 39 en daarna 80 × 58 schaalt de derde uitbreiding de wereld en alle onderlinge locatieafstanden nogmaals 2,5×: **200 × 145 = 29.000 eenheden²**, ofwel 6,25× de vorige oppervlakte. `previous_width`/`previous_depth` blijven 80/58. Alle veertien locaties, de negentien waypoints, vijver, brug en zones zijn meegeschaald. Er blijven **33 knopen**; de graph is opgeschoond tot **44 ongerichte paden** die geen gebouwfootprint of ongeoorloofd water kruisen. Alleen de drie brugpaden kruisen het water.
 
 Vijf zones staan in `zones[]`: de open `hearth_ring` en vier afgesloten toekomstzones met eigen poortwaypoint, straal en `future_interest`: `sunken_orchard` (tuinieren en planten), `clockmaker_yard` (uurwerken en mechanica), `reed_marsh` (water, vogels en muziek) en `observatory_ridge` (sterrenkunde en navigatie). `packages/shared/src/world.ts` levert `zoneById`, `isZoneOpen` en `isNodeOpen`; `Pathfinder` is zonebewust (`openNodeIds`, `openLocationIds`, `openNeighbors`, `closestOpenLocation`) en weigert gesloten zones met `Afgesloten zone: <id>`. In de 3D-wereld krijgen afgesloten zones een grondring en wegwijzer; de mini-kaart verbergt hun paden en tekent ze gestippeld. Een zone vrijgeven kan door `unlocked: true` in `town-layout.json` te zetten; de poort en paden staan al klaar.
 
@@ -148,7 +148,7 @@ Het brein krijgt de hele open wereldkaart als compacte `kaart` in de user-prompt
 
 ## 16. Klok en slaapfase
 
-De wereldklok is altijd de echte tijd in `Europe/Amsterdam` (1:1, DST-bewust via `Intl`); de `WorldEngine` synchroniseert bij elke start en tickt daarna mee. Het ritme is wakker 18:00–08:00 en slapen 08:00–18:00; `sleeping`, `phase` en de toegestane acties volgen daaruit. Een regressietest legt 12:52 Amsterdamse tijd (winter en zomer) vast als `12:52` met `sleeping: true` en `phase: "sleep"`, en 06:16 als `06:16` met `sleeping: false`. In de web-HUD toont de scèneklok altijd de klok uit `/api/v1/now` (niet langer de terugval `Dag 1 · 18:00`).
+De wereldklok is altijd de echte tijd in `Europe/Amsterdam` (1:1, DST-bewust via `Intl`); de `WorldEngine` synchroniseert bij elke start en tickt daarna mee. Het ritme is wakker rond 15:00, actief bewegen in de laatste lichturen, steeds actiever in schemering/nacht en slapen van 08:00–15:00. `activity_curve` in `character-core.json` stuurt de werkelijke loopsnelheid en idle-beslissingen; dezelfde curve komt als `ritme` in de beslisprompt. Een regressietest legt 12:52 vast als slaap, 15:30 en 18:00 als wakker, in winter en zomer. De scèneklok blijft de klok uit `/api/v1/now`.
 
 ## 17. Zuinig contextvenster: FTS5-retrieval en detail op verzoek
 
@@ -160,3 +160,10 @@ Het beslisschema heeft een optionele `lookup`-lijst (max 3 refs). Vraagt het mod
 
 - **Tests:** nieuwe en bijgewerkte servertests dekken de wereldgrafiek (80 × 58, 2,70×, 14 locaties met 4–8 acties, 19 waypoints, 5 zones, 52 symmetrische paden, alleen de brug over water), zonebewust zoeken en vrijgeven, vrij lopen en weigeringen, positie/bereikbare knopen/kaart in de prompt, de klok-regressie, FTS5-retrieval en `lookup` (twee ronden, fallback, nooit drie). Webtests dekken de nieuwe aantallen, zones en `isNodeOpen`.
 - **Open punten:** de vier afgesloten zones zijn voorbereid maar nog niet aan interesses of een automatische ontgrendelregel gekoppeld; de TRELLIS-assets en het manifest worden door de aparte TRELLIS-sessie beheerd; de prompt is door de volledige kaart groter (richtwaarde in de tests: < 5000 tokens); er is geen git-remote geconfigureerd. Live-metingen en testcijfers staan in `docs/AUDIT.md`.
+
+## 19. Derde uitbreiding: ritme, sfeerlicht en interieurschaal
+
+- **Wereld en paden:** 200 × 145 met 14 locaties, 19 waypoints, 33 knopen, 44 paden en dezelfde 5 zones. De repo bevat geen zeventien locaties; de bestaande veertien zijn behouden.
+- **Licht:** elke locatie heeft thematische lichtankers in `apps/web/src/scene/LocationLights.ts` (markt warm, atelier groen met vuuraccent, terminal CRT-groen, altaar kaarslicht, telefooncel zacht, vijver en randen koel/schemerig, bosje teal). De zichtbare laag bestaat uit instanced emissive markers, sprites en grondpoelen. Slechts drie echte point lights volgen de dichtstbijzijnde ankers bij de camera en gaan overdag uit.
+- **Buiten ↔ binnen:** de vijf interieurgebouwen hebben een buitenfootprint van exact `room_bounds`: Roost 10 × 9, Atelier 11 × 9, Terminal 10 × 9, Archief 10 × 9 en Uitkijktoren 8 × 8. De zuiddeur staat op `locatie.z - 1,35`, heeft breedte uit `room.door.width` en hoogte 2,25; `outside_door` ligt 0,95 daarvoor. De colliderboxen volgen dezelfde configuratie en de deurtrigger heeft ook binnen en buiten straal 0,85. Placeholder-props gebruiken de collidermaten.
+- **Tests:** `world-graph`, `sim.pathfinder`, `freeRoam`, `interiors`, `scene`, `camera`, `interiorsScale` en `locationLights` dekken de nieuwe aantallen, footprint/water-vrije paden, deurmaten, bounds, zones, placeholders en de limiet van maximaal drie echte lichten. Zie de eindmetingen in `docs/AUDIT.md`.

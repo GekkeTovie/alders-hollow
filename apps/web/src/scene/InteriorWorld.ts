@@ -109,24 +109,24 @@ export function createPropPlaceholder(prop: InteriorPropDef): THREE.Group {
     }
     case "chair":
     case "office_chair": {
-      addBox(group, 0.5, 0.07, 0.5, palette.clothBlue, 0, 0.46, 0);
-      addBox(group, 0.5, 0.55, 0.08, palette.clothBlue, 0, 0.78, -0.22);
+      addBox(group, w * 0.84, h * 0.08, d * 0.82, palette.clothBlue, 0, h * 0.48, 0);
+      addBox(group, w * 0.84, h * 0.52, d * 0.14, palette.clothBlue, 0, h * 0.74, -d * 0.35);
       if (kind === "office_chair") {
         addCylinder(group, 0.05, 0.05, 0.42, palette.metal, 0, 0.22, 0);
         addCylinder(group, 0.28, 0.28, 0.05, palette.metal, 0, 0.03, 0);
       } else {
         addBox(group, 0.07, 0.44, 0.07, palette.woodDark, -0.2, 0.22, 0.2);
         addBox(group, 0.07, 0.44, 0.07, palette.woodDark, 0.2, 0.22, 0.2);
-        addBox(group, 0.07, 1.0, 0.07, palette.woodDark, -0.2, 0.5, -0.22);
-        addBox(group, 0.07, 1.0, 0.07, palette.woodDark, 0.2, 0.5, -0.22);
+        addBox(group, 0.07, h, 0.07, palette.woodDark, -0.2, h / 2, -0.22);
+        addBox(group, 0.07, h, 0.07, palette.woodDark, 0.2, h / 2, -0.22);
       }
       break;
     }
     case "stool": {
-      addCylinder(group, 0.25, 0.25, 0.07, palette.woodLight, 0, 0.58, 0, 10);
+      addCylinder(group, w * 0.46, w * 0.46, h * 0.1, palette.woodLight, 0, h * 0.95, 0, 10);
       for (let i = 0; i < 3; i += 1) {
         const a = (i / 3) * Math.PI * 2;
-        const leg = addCylinder(group, 0.04, 0.05, 0.58, palette.wood, Math.cos(a) * 0.16, 0.29, Math.sin(a) * 0.16, 6);
+        const leg = addCylinder(group, 0.04, 0.05, h * 0.9, palette.wood, Math.cos(a) * w * 0.28, h * 0.45, Math.sin(a) * d * 0.28, 6);
         leg.rotation.z = Math.cos(a) * 0.12;
         leg.rotation.x = -Math.sin(a) * 0.12;
       }
@@ -162,9 +162,10 @@ export function createPropPlaceholder(prop: InteriorPropDef): THREE.Group {
       break;
     }
     case "nest": {
-      addCylinder(group, w * 0.48, w * 0.38, 0.32, palette.woodDark, 0, 0.16, 0, 14);
-      addCylinder(group, w * 0.44, w * 0.44, 0.14, palette.cloth, 0, 0.38, 0, 14);
-      addCylinder(group, w * 0.52, w * 0.52, 0.1, palette.wood, 0, 0.08, 0, 14);
+      const nestRadius = Math.min(w, d) * 0.47;
+      addCylinder(group, nestRadius, nestRadius * 0.82, h * 0.45, palette.woodDark, 0, h * 0.25, 0, 14);
+      addCylinder(group, nestRadius * 0.9, nestRadius * 0.9, h * 0.18, palette.cloth, 0, h * 0.58, 0, 14);
+      addCylinder(group, nestRadius * 1.04, nestRadius * 1.04, h * 0.12, palette.wood, 0, h * 0.12, 0, 14);
       break;
     }
     case "lantern":
@@ -208,8 +209,8 @@ export function createPropPlaceholder(prop: InteriorPropDef): THREE.Group {
       break;
     }
     case "crt": {
-      addBox(group, 0.72, 0.5, 0.5, palette.metal, 0, 0.35, 0);
-      addBox(group, 0.58, 0.36, 0.05, palette.screen, 0, 0.37, 0.26);
+      addBox(group, w * 0.9, h * 0.84, d * 0.78, palette.metal, 0, h * 0.52, 0);
+      addBox(group, w * 0.72, h * 0.62, d * 0.08, palette.screen, 0, h * 0.55, d * 0.43);
       addBox(group, 0.5, 0.06, 0.35, palette.woodDark, 0, 0.05, 0);
       break;
     }
@@ -241,7 +242,7 @@ export function createPropPlaceholder(prop: InteriorPropDef): THREE.Group {
       addCylinder(group, 0.24, 0.2, 0.36, palette.cloth, 0, 0.18, 0, 10);
       addCylinder(group, 0.03, 0.03, 0.42, palette.woodDark, 0, 0.55, 0, 6);
       const leaves = new THREE.Mesh(new THREE.IcosahedronGeometry(0.34, 0), palette.green);
-      leaves.position.set(0, 0.9, 0);
+      leaves.position.set(0, h * 0.72, 0);
       leaves.scale.set(1, 0.85, 1);
       group.add(leaves);
       break;
@@ -255,22 +256,22 @@ export function createPropPlaceholder(prop: InteriorPropDef): THREE.Group {
       break;
     }
     case "armchair": {
-      addBox(group, 0.86, 0.42, 0.8, palette.cloth, 0, 0.27, 0);
-      addBox(group, 0.86, 0.66, 0.18, palette.cloth, 0, 0.62, -0.36);
-      addBox(group, 0.16, 0.56, 0.76, palette.clothBlue, -0.44, 0.34, 0);
-      addBox(group, 0.16, 0.56, 0.76, palette.clothBlue, 0.44, 0.34, 0);
-      addBox(group, 0.74, 0.12, 0.68, palette.clothBlue, 0, 0.52, 0.02);
+      addBox(group, w, h * 0.42, d, palette.cloth, 0, h * 0.27, 0);
+      addBox(group, w, h * 0.62, d * 0.2, palette.cloth, 0, h * 0.62, -d * 0.4);
+      addBox(group, w * 0.16, h * 0.56, d * 0.95, palette.clothBlue, -w * 0.42, h * 0.34, 0);
+      addBox(group, w * 0.16, h * 0.56, d * 0.95, palette.clothBlue, w * 0.42, h * 0.34, 0);
+      addBox(group, w * 0.78, h * 0.12, d * 0.85, palette.clothBlue, 0, h * 0.52, d * 0.02);
       break;
     }
     case "telescope": {
-      addCylinder(group, 0.04, 0.05, 0.9, palette.woodDark, 0, 0.5, 0, 6);
+      addCylinder(group, 0.04, 0.05, h * 0.5, palette.woodDark, 0, h * 0.28, 0, 6);
       for (let i = 0; i < 3; i += 1) {
         const a = (i / 3) * Math.PI * 2;
         const leg = addCylinder(group, 0.03, 0.035, 1.05, palette.wood, Math.cos(a) * 0.22, 0.48, Math.sin(a) * 0.22, 6);
         leg.rotation.z = Math.cos(a) * 0.32;
         leg.rotation.x = -Math.sin(a) * 0.32;
       }
-      const tube = addCylinder(group, 0.085, 0.13, 0.92, palette.brass, 0, 1.08, -0.08, 10);
+      const tube = addCylinder(group, 0.085, 0.13, h * 0.48, palette.brass, 0, h * 0.63, -0.08, 10);
       tube.rotation.x = 1.08;
       break;
     }
@@ -341,14 +342,14 @@ export function createInteriorRoom(room: InteriorRoomDef): InteriorRig {
   addBox(group, wallT, wallHeight, depth, wallMat, bounds.minX - wallT / 2, wallHeight / 2, cz);
   addBox(group, wallT, wallHeight, depth, wallMat, bounds.maxX + wallT / 2, wallHeight / 2, cz);
 
-  const door = room.door ?? { x: room.exit_trigger.x, z: bounds.maxZ, width: 1.7 };
+  const door = room.door ?? { x: room.exit_trigger.x, z: bounds.maxZ, width: 1.7, height: 2.25 };
   const gapHalf = Math.min(2.4, Math.max(0.8, door.width)) / 2;
   const southZ = bounds.maxZ + wallT / 2;
   const leftWidth = Math.max(0, door.x - gapHalf - bounds.minX);
   const rightWidth = Math.max(0, bounds.maxX - (door.x + gapHalf));
   if (leftWidth > 0.05) addBox(group, leftWidth, wallHeight, wallT, wallMat, bounds.minX + leftWidth / 2, wallHeight / 2, southZ);
   if (rightWidth > 0.05) addBox(group, rightWidth, wallHeight, wallT, wallMat, bounds.maxX - rightWidth / 2, wallHeight / 2, southZ);
-  const lintelBottom = 2.25;
+  const lintelBottom = door.height ?? 2.25;
   addBox(
     group,
     gapHalf * 2 + 0.2,
@@ -359,9 +360,9 @@ export function createInteriorRoom(room: InteriorRoomDef): InteriorRig {
     lintelBottom + (wallHeight - lintelBottom) / 2,
     southZ,
   );
-  addBox(group, 0.14, 2.3, wallT + 0.08, trimMat, door.x - gapHalf - 0.07, 1.15, southZ);
-  addBox(group, 0.14, 2.3, wallT + 0.08, trimMat, door.x + gapHalf + 0.07, 1.15, southZ);
-  addBox(group, gapHalf * 2 + 0.28, 0.08, 0.4, trimMat, door.x, 2.32, southZ);
+  addBox(group, 0.14, lintelBottom + 0.05, wallT + 0.08, trimMat, door.x - gapHalf - 0.07, lintelBottom / 2, southZ);
+  addBox(group, 0.14, lintelBottom + 0.05, wallT + 0.08, trimMat, door.x + gapHalf + 0.07, lintelBottom / 2, southZ);
+  addBox(group, gapHalf * 2 + 0.28, 0.08, 0.4, trimMat, door.x, lintelBottom + 0.07, southZ);
 
   // Licht.
   const lights: THREE.PointLight[] = [];

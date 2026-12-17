@@ -60,6 +60,8 @@ export interface DoorGap {
   x: number;
   z: number;
   width: number;
+  /** Zichtbare deuropening; standaard 2,25 zoals de interieurdeuren. */
+  height?: number;
 }
 
 export interface DoorTrigger {
@@ -467,14 +469,14 @@ export function wallBoxesWithDoor(
 
 /** Lantaarnpalen die TownWorld altijd plaatst (los van locatie-/waypointlantaarns). */
 export const FIXED_LANTERN_SPOTS: ReadonlyArray<{ x: number; z: number; height?: number }> = [
-  { x: -1.9, z: -8.2, height: 2.9 },
-  { x: 2.1, z: -8.2, height: 2.9 },
-  { x: -5.4, z: -8.0, height: 2.8 },
-  { x: 5.4, z: -8.0, height: 2.85 },
-  { x: -3.3, z: 3.8, height: 2.7 },
-  { x: 3.5, z: 3.2, height: 2.8 },
-  { x: -8.4, z: 8.1, height: 2.75 },
-  { x: 8.3, z: 8.8, height: 2.8 },
+  { x: -4.75, z: -20.5, height: 2.9 },
+  { x: 5.25, z: -20.5, height: 2.9 },
+  { x: -13.5, z: -20, height: 2.8 },
+  { x: 13.5, z: -20, height: 2.85 },
+  { x: -8.25, z: 9.5, height: 2.7 },
+  { x: 8.75, z: 8, height: 2.8 },
+  { x: -21, z: 20.25, height: 2.75 },
+  { x: 20.75, z: 22, height: 2.8 },
 ];
 
 /** Alle lantaarnposities die de scene tekent (zelfde dedupe als TownWorld). */
@@ -516,7 +518,8 @@ export function buildExteriorColliders(
         building_id: building.building_id ?? key,
         x: door.x,
         z: door.z,
-        radius: Math.max(0.85, door.width * 0.55),
+        // Zelfde standaardstraal als de binnendeurtrigger uit interieurs/*.json.
+        radius: Math.min(0.85, Math.max(0.45, door.width * 0.55)),
         inside: false,
       });
       // Onzichtbare deurlatei: alleen voor debug (niet blokkerend).
@@ -527,7 +530,7 @@ export function buildExteriorColliders(
         z: door.z,
         halfW: door.width / 2,
         halfD: wallThickness / 2,
-        height: 2.3,
+        height: door.height ?? 2.25,
         tag: "door",
         walkable: true,
       });

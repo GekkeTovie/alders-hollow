@@ -355,10 +355,10 @@ export default function TownScene({
     const scene = new THREE.Scene();
     const skyColor = new THREE.Color(PALETTE.night_sky);
     scene.background = skyColor;
-    const fog = new THREE.FogExp2(PALETTE.night_sky, 0.012);
+    const fog = new THREE.FogExp2(PALETTE.night_sky, 0.006);
     scene.fog = fog;
 
-    const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 320);
+    const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 520);
     const initialSnap = normalizeNow(nowRef.current, FALLBACK_COMPANION);
     camera.position.set(8.1, 8.2, -0.7);
     camera.lookAt(initialSnap.position.x, 1.5, initialSnap.position.z);
@@ -761,7 +761,7 @@ export default function TownScene({
       if (!activeRoomId) {
         skyColor.copy(sky.skyColor);
         fog.color.copy(sky.fogColor);
-        fog.density = sky.fogDensity;
+        fog.density = sky.fogDensity * 0.55;
         hemisphere.color.copy(nightHemi).lerp(dayHemi, sky.dayFactor);
         hemisphere.intensity = 0.44 + 0.46 * sky.dayFactor;
         sunLight.color.copy(sky.lightColor);
@@ -822,7 +822,7 @@ export default function TownScene({
         }
       }
 
-      world.update(dt, elapsed, snap.world.minute);
+      world.update(dt, elapsed, snap.world.minute, camera.position);
       alder.update(snap, dt, elapsed);
       tik.update(snap.companion ?? FALLBACK_COMPANION, dt, elapsed);
       controller.update(dt, alderVec);

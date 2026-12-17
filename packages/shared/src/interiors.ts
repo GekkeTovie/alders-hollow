@@ -93,7 +93,7 @@ export interface InteriorRoomDef {
   /** Waar de speler/Alder buiten voor de deur verschijnt. */
   outside_door: Vec3;
   /** Deuropening in de zuidwand (maxZ) van de kamer. */
-  door?: { x: number; z: number; width: number };
+  door?: { x: number; z: number; width: number; height?: number };
   ambience?: InteriorAmbience;
   lights?: InteriorLightDef[];
   props: InteriorPropDef[];
@@ -156,7 +156,15 @@ export const InteriorRoomSchema = z
     exit_point: Vec3Schema.optional(),
     exit_trigger: z.object({ x: z.number(), z: z.number(), radius: z.number().positive().max(4) }).strict(),
     outside_door: Vec3Schema,
-    door: z.object({ x: z.number(), z: z.number(), width: z.number().min(0.8).max(4) }).strict().optional(),
+    door: z
+      .object({
+        x: z.number(),
+        z: z.number(),
+        width: z.number().min(0.8).max(4),
+        height: z.number().min(1.8).max(3.2).default(2.25),
+      })
+      .strict()
+      .optional(),
     ambience: z
       .object({
         floor_color: z.string(),

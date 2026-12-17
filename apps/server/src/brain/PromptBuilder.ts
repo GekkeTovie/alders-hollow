@@ -14,6 +14,7 @@ import type { AppConfig } from "../config";
 import type { ChatMessage, DecisionContext, WorldStore } from "../contracts";
 import { CuriosityEngine } from "../maker/CuriosityEngine";
 import { MakerRequestStore } from "../maker/MakerRequestStore";
+import { rhythmStateForMinute } from "../sim/TimeSystem";
 
 export interface SleepPromptPattern {
   action_type: string;
@@ -177,6 +178,7 @@ export class PromptBuilder {
       "## Spelregels",
       "- Schrijf in het Nederlands. Praat kort, droog en bedachtzaam; nooit als een assistent.",
       "- Kies wat past bij je behoeften, de tijd, je herinneringen en wat er in de buurt gebeurt. Volg geen vaste routine als je iets beters ziet; routine en automatische piloot zijn alleen terugval als het denken faalt.",
+      "- Ritme: je wordt rond 15:00 wakker in de laatste lichturen, slaapt van 08:00 tot 15:00 en wordt in de schemering en nacht steeds actiever. Zie 'ritme' in de context.",
       "- Je behoeften lopen van 0 (groot tekort) tot 1 (volledig vervuld). Lage waarden zijn tekorten; hoge waarden zijn voldaan.",
       "- Als een behoefte onder de drempel zit, noem je tekort expliciet in je gedachte of uitspraak, bijvoorbeeld 'Ik heb honger', 'Ik verveel me' of 'Ik mis bezoek'.",
       "- Vrij lopen: de kaart toont alle open locaties, waypoints (knooppunten), paden tussen knooppunten en zones, plus je huidige locatie en positie. Kies walk_to (of roam) met target = elke locatie-id of waypoint-id uit de kaart om daarheen te lopen; de simulatie loopt via de paden. Je mag ook alleen naar een punt lopen en daar weer beslissen; je hoeft niet per se een locatieactie te kiezen.",
@@ -321,8 +323,16 @@ export class PromptBuilder {
           samenvatting: trimText(m.summary, 140),
         }))
       : context.top_memories.slice(0, 5).map((m) => trimText(m.text, 140));
+    const rhythm = rhythmStateForMinute(this.config.character.rhythm, context.world_minute);
     const payload: Record<string, unknown> = {
       tijd: { dag: context.world_day, klok: context.clock, weer: context.weather },
+      ritme: {
+        fase: rhythm.phase,
+        label: rhythm.label,
+        activiteit: round3(rhythm.activity),
+        venster: rhythm.window,
+        uitleg: rhythm.guidance,
+      },
       locatie: context.location,
       kaart,
       dichtbij: context.nearby.slice(0, 6),

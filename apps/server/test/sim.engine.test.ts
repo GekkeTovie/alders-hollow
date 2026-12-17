@@ -585,7 +585,7 @@ describe("WorldEngine", () => {
     expect(now.world.sleeping).toBe(false);
     expect(now.world.phase).toBe("active");
     expect(now.world.time_scale).toBe(1);
-    expect(now.position).toMatchObject({ x: 0, z: -12, location: "roost" });
+    expect(now.position).toMatchObject({ x: 0, z: -30, location: "roost" });
     expect(now.needs).toEqual({ rest: 0.85, curiosity: 0.55, social: 0.7, expression: 0.65, quiet: 0.8, food: 0.7, stimulation: 0.55 });
     expect(now.doing.action).toBeNull();
     expect(now.doing.label).toBe("Stil peinzen");
@@ -770,7 +770,7 @@ describe("WorldEngine", () => {
     );
     expect(res.accepted).toBe(1);
     expect(engine.getNow().doing.action).toBe("walk_to");
-    engine.advance(70);
+    engine.advance(180);
 
     const updated = store.getOffering(offering.id)!;
     expect(updated.status).toBe("kept");
@@ -843,7 +843,7 @@ describe("WorldEngine", () => {
     expect(again.rejected[0]!.reason).toMatch(/Tik ligt niet op zijn rug/);
   });
 
-  it("gaat om 08:00 slapen, roept onSleepBegan eenmalig per cyclus en wordt om 18:00 wakker", () => {
+  it("gaat om 08:00 slapen, roept onSleepBegan eenmalig per cyclus en wordt om 15:00 wakker", () => {
     const store = new FakeStore();
     // Versnelde testklok (4.7/30) zodat de cyclus in tienduizenden ticks past; productie draait op 1:1 (zie sim.time.test.ts).
     const fastConfig = {
@@ -896,7 +896,7 @@ describe("WorldEngine", () => {
     const awake = engine.getNow();
     expect(awake.world.day).toBe(2);
     expect(awake.world.time_scale).toBe(4.7);
-    expect(awake.world.clock).toMatch(/^18:0/);
+    expect(awake.world.clock).toMatch(/^15:0/);
     expect(awake.world.sleeping).toBe(false);
   });
 
@@ -975,7 +975,7 @@ describe("WorldEngine", () => {
 
     const ctx = engine.getDecisionContext("action_complete");
     expect(ctx.location).toBe("roost");
-    expect(ctx.nearby).toEqual(expect.arrayContaining(["roost", "atelier", "terminal", "shrine"]));
+    expect(ctx.nearby).toEqual(expect.arrayContaining(["roost", "market_junction", "pond"]));
     expect(ctx.available_actions.some((a) => a.action === "draw_in_atelier" && a.target === "atelier")).toBe(true);
     expect(ctx.available_actions.some((a) => a.action === "walk_to" && a.target === "pond")).toBe(true);
     expect(ctx.available_actions.some((a) => a.action === "reply_to_offering")).toBe(false);

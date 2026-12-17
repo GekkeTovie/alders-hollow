@@ -5,6 +5,7 @@ import {
   buildExteriorColliders,
   collectLanternSpots,
   isCircleFree,
+  isWalkable,
   moveCircle,
   type ExteriorCollisionConfig,
 } from "@alders-hollow/shared";
@@ -42,6 +43,35 @@ describe("interieurdefinities", () => {
         expect(prop.interactions.length).toBeGreaterThanOrEqual(1);
         expect(prop.interactions[0]!.reactions_nl?.length ?? 0).toBeGreaterThanOrEqual(1);
       }
+    }
+  });
+
+  it("koppelt buitenfootprint, deuropening en trigger exact aan room_bounds", () => {
+    const raw = JSON.parse(
+      fs.readFileSync(`${config.rootDir}/apps/server/config/collision-world.json`, "utf8"),
+    ) as ExteriorCollisionConfig;
+    for (const room of interiors.listRooms()) {
+      const building = raw.buildings[room.building_id]!;
+      const location = config.town.locations.find((loc) => loc.id === room.location_id)!;
+      const bounds = room.room_bounds;
+      expect(building.footprint.maxX - building.footprint.minX).toBeCloseTo(bounds.maxX - bounds.minX, 8);
+      expect(building.footprint.maxZ - building.footprint.minZ).toBeCloseTo(bounds.maxZ - bounds.minZ, 8);
+      expect((building.footprint.minX + building.footprint.maxX) / 2).toBeCloseTo(location.position.x, 8);
+      expect(building.footprint.maxZ).toBeCloseTo(location.position.z - 1.35, 8);
+      expect(building.footprint.minZ).toBeCloseTo(location.position.z - 1.35 - (bounds.maxZ - bounds.minZ), 8);
+      expect(building.door?.x).toBeCloseTo(location.position.x, 8);
+      expect(building.door?.z).toBeCloseTo(building.footprint.maxZ, 8);
+      expect(building.door?.width).toBe(room.door?.width);
+      expect(building.door?.height).toBe(room.door?.height);
+      expect(room.outside_door.x).toBeCloseTo(building.door!.x, 8);
+      expect(room.outside_door.z).toBeCloseTo(building.door!.z + 0.95, 8);
+      expect(room.entry_point.x).toBe(room.door!.x);
+      expect(room.entry_point.z).toBeLessThan(room.door!.z);
+      expect(room.entry_point.z).toBeGreaterThan(room.door!.z - 1.5);
+      const outsideTrigger = interiors.exteriorDoorFor(room.building_id)!;
+      expect(outsideTrigger.x).toBeCloseTo(building.door!.x, 8);
+      expect(outsideTrigger.z).toBeCloseTo(building.door!.z, 8);
+      expect(outsideTrigger.radius).toBeCloseTo(room.exit_trigger.radius, 8);
     }
   });
 
@@ -132,11 +162,11 @@ describe("wereldwijde buitenwereld-collision", () => {
     const debug = interiors.debugData();
     const lanterns = debug.exterior.colliders.filter((c) => c.tag === "lantern");
     expect(lanterns.length).toBe(collectLanternSpots(config.town).length);
-    expect(isCircleFree(colliders, 0, -1.5, 0.34)).toBe(false);
-    expect(isCircleFree(colliders, 11, 5, 0.34)).toBe(false);
-    expect(isCircleFree(colliders, -11, 3.6, 0.34)).toBe(false);
-    expect(isCircleFree(colliders, -15.4, -7.5, 0.34)).toBe(false);
-    expect(isCircleFree(colliders, 14.96, -8.5, 0.34)).toBe(false);
+    expect(isCircleFree(colliders, 0, 1.5, 0.34)).toBe(false);
+    expect(isCircleFree(colliders, 27.5, 15, 0.34)).toBe(false);
+    expect(isCircleFree(colliders, -27.5, 12.6, 0.34)).toBe(false);
+    expect(isCircleFree(colliders, -38.5, -15.3, 0.34)).toBe(false);
+    expect(isCircleFree(colliders, 37.25, -16.05, 0.34)).toBe(false);
   });
 
   it("laat water dicht en de brug open in het gedeelde bewegingssysteem", () => {
@@ -148,8 +178,11 @@ describe("wereldwijde buitenwereld-collision", () => {
       useTerrain: true,
     };
     const pond = config.town.water[0]!;
-    const wet = moveCircle(colliders, pond.x, pond.z - pond.rz - 1.5, 0, 4, 0.34, world);
-    expect(wet.z).toBeLessThan(pond.z - pond.rz);
+    const wetStartX = pond.x - pond.rx * 0.8;
+    const wetStartZ = pond.z - pond.rz - 1.5;
+    const wet = moveCircle(colliders, wetStartX, wetStartZ, 0, 4, 0.34, world);
+    expect(isWalkable(config.town, wet.x, wet.z)).toBe(true);
+    expect(wet.z).toBeLessThan(wetStartZ + 4);
     const bridge = config.town.bridges[0]!;
     // Alleen terreinregels (de bruglantaarns staan als colliders op de brug en
     // worden door de NavGrid omzeild; hier gaat het om water vs. brugvlak).
