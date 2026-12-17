@@ -28,4 +28,10 @@
 
 - **Trigger:** een tweede, niet op session-relay bereikbare sessie bewerkt dezelfde gedeelde bestanden (`PromptBuilder.ts`, `DecisionWorker.ts`, `WorldEngine.ts`, `contracts.ts`, `api-schemas.ts`) ongestaged in dezelfde worktree.
 - **Les:** doe geen `git add` op gedeelde bestanden die ook wijzigingen van de andere sessie bevatten; dat stage't de hele werkboom en neemt hun werk mee in jouw commit. Stage alleen eigen bestanden normaal en bouw voor gedeelde bestanden een blob van `git show HEAD:<pad>` plus alleen je eigen replacements, en zet die in de index met `git hash-object -w --stdin` en `git update-index --cacheinfo 100644,<sha>,<pad>`. Controleer daarna `git diff --cached --stat` op onverwacht grote aantallen regels.
+
+## 2026-12-17 — Alder's Hollow: deployen vanuit een gedeelde worktree
+
+- **Trigger:** je deployt een commit terwijl een tweede sessie in dezelfde worktree ongestaged werk en untracked mappen (bijv. TRELLIS-assets) heeft staan.
+- **Les:** bouw het deploy-archief met `git archive --format=tar.gz <commit>` in plaats van de worktree te tarreren, en controleer dat je eigen commit alleen je eigen bestanden bevat (`git diff --cached --stat`). Zo gaan onaffe wijzigingen en untracked mappen van de andere sessie niet mee naar de VPS; de bestaande bestanden op de VPS blijven staan.
+- **Bewijs/referentie:** commit `4f64f79` (archief 545 KB zonder `apps/web/public/`), remote build exit 0, live `/api/v1/now` klok `15:02` = Amsterdam met `sleeping:true`, FTS-tabel 27 rijen, 390 px zonder overloop en scèneklok live; `docs/AUDIT.md` sectie 9.
 - **Bewijs/referentie:** commit `4ddc4b9` (Alder curiosity engine en Maker-protocol); een gewone `git add` van vijf gedeelde bestanden werd teruggedraaid door de HEAD+mine-blobs opnieuw te stagen.
