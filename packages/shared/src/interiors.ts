@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { NeedKey, Vec3 } from "./types.js";
+import type { DecorPlacementDef, NeedKey, Vec3 } from "./types.js";
 import {
   wallBoxesWithDoor,
   type BoxCollider,
@@ -97,6 +97,8 @@ export interface InteriorRoomDef {
   ambience?: InteriorAmbience;
   lights?: InteriorLightDef[];
   props: InteriorPropDef[];
+  /** Decoratieve TRELLIS-props zonder interactie (wanddecor, vloerspullen). */
+  decor?: DecorPlacementDef[];
 }
 
 const Vec3Schema = z.object({ x: z.number(), y: z.number().default(0), z: z.number() });
@@ -138,6 +140,28 @@ const PropSchema = z
     interact_point: z.tuple([z.number(), z.number(), z.number()]),
     interactions: z.array(InteractionSchema).min(1),
     placeholder: z.string().trim().max(60).optional(),
+  })
+  .strict();
+
+const DecorColliderSchema = z
+  .object({
+    type: z.enum(["box", "cylinder"]),
+    width: z.number().positive().optional(),
+    depth: z.number().positive().optional(),
+    radius: z.number().positive().optional(),
+    height: z.number().positive().optional(),
+    padding: z.number().min(0).max(2).optional(),
+  })
+  .strict();
+
+const DecorSchema = z
+  .object({
+    id: z.string().trim().min(1).max(60),
+    asset: z.string().regex(/^[a-z0-9_]+$/),
+    position: z.tuple([z.number(), z.number(), z.number()]),
+    rotation_y: z.number().optional(),
+    scale: z.number().positive().max(5).optional(),
+    collider: DecorColliderSchema.optional(),
   })
   .strict();
 
@@ -191,6 +215,7 @@ export const InteriorRoomSchema = z
       )
       .optional(),
     props: z.array(PropSchema).min(1),
+    decor: z.array(DecorSchema).max(24).optional(),
   })
   .strict();
 
@@ -252,6 +277,29 @@ export function buildRoomColliders(room: InteriorRoomDef, wallThickness = 0.3): 
     if (prop.walkable) continue;
     const c = propCollider(room, prop);
     if (c) colliders.push(c);
+  }
+  for (const decor of room.decor ?? []) {
+    const id = `decor:${room.building_id}:${decor.id}`;
+    const padding = decor.collider?.padding ?? 0.05;
+    if (!decor.collider) continue;
+    const [dx, , dz] = decor.position;
+    const scale = decor.scale ?? 1;
+    if (decor.collider.type === "cylinder") {
+      const radius = Math.max(0.08, (decor.collider.radius ?? 0.25) * scale + padding);
+      colliders.push({ id, type: "circle", x: dx, z: dz, radius, height: decor.collider.height ?? 1, tag: "prop" });
+    } else {
+      colliders.push({
+        id,
+        type: "box",
+        x: dx,
+        z: dz,
+        halfW: Math.max(0.05, ((decor.collider.width ?? 0.6) * scale) / 2 + padding),
+        halfD: Math.max(0.05, ((decor.collider.depth ?? 0.6) * scale) / 2 + padding),
+        rotation: decor.rotation_y ?? 0,
+        height: decor.collider.height ?? 1,
+        tag: "prop",
+      });
+    }
   }
   return colliders;
 }
