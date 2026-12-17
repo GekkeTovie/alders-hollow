@@ -48,6 +48,12 @@
 - **Les:** valideer elke waypointedge tegen de gebouwfootprints, niet alleen tegen wereldgrenzen of water. Houd `outside_door`, deurtrigger en zichtbare deuropening op dezelfde breedte/hoogte als `room_bounds`, en schaal bestaande GLB's gemeten naar dezelfde footprint en brugpositie. Voorkom zo paden door muren en props die niet meer bij hun collider passen.
 - **Bewijs/referentie:** commits `52bcf6e` en `1086d3e`; `world-graph` weigert gebouwkruisingen, `interiors` controleert deurmaten, `interiorsScale` controleert de geschaalde Uitkijktoren/Oude brug en `locationLights` precies drie echte lichten. Volledige checks groen; live op 17 december 2026 om 17:51 CET klopte de Amsterdamse klok, liep Alder wakker door de 200 × 145-wereld en had de 390 px-weergave geen overloop (`docs/AUDIT.md` sectie 10).
 
+## 2026-12-17 — Alder's Hollow: vijf live kamers controleren in headless Chrome
+
+- **Trigger:** je wilt op de live site alle interieurs via echte toetsen binnengaan en de placeholders en `?debugColliders=1` op 390 × 844 controleren.
+- **Les:** de eerste-persoonscamera start 5,5 m achter Alder op vaste hoek `theta = 0.62`, niet op de positie uit `/now`. Overschrijf in de headless-test daarom de `/now`-positie naar de deur van de kamer, schakel WebSocket/EventSource uit zodat de echte state de testpositie niet overschrijft, houd `W` 2 s vast via CDP en roep `Page.bringToFront` aan (anders pauzeert de animatielus). Controleer daarna de binnen-HUD (`z-index: 26`, `bottom: 96px`) op kamernaam, `scrollWidth === 390` en de debug-colliderlijnen.
+- **Bewijs/referentie:** op 17 december 2026 gingen zo alle vijf kamers (`roost`, `atelier`, `terminal`, `archive`, `watchtower`) open met de juiste titel, placeholders en colliders, zonder JS-fouten; commit `80f1553` maakte daarnaast `shrineFlow` en `decision` deterministisch (vaste avondklok in de API-tijd en een controleerbare klok voor de routine-throttle).
+
 ## 2026-12-17 — Alder's Hollow: additieve SQLite-migratie naast bestaande tabellen
 
 - **Trigger:** een nieuwe versie voegt tabellen en kolommen toe aan een live SQLite-database met WAL terwijl bestaande tabellen en CHECK-constraints niet mogen breken.
