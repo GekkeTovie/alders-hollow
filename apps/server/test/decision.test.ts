@@ -231,7 +231,8 @@ describe("DecisionWorker", () => {
 
   it("throttlet routinebeslissingen met MIN_DECISION_INTERVAL_MS", async () => {
     const llm = new FakeLlm(() => chatResult(JSON.stringify(makeDecision())));
-    const { engine, worker } = makeWorker({ llm, env: { MIN_DECISION_INTERVAL_MS: "80" }, nowMs: () => Date.now() });
+    let clock = 1_700_000_000_000;
+    const { engine, worker } = makeWorker({ llm, env: { MIN_DECISION_INTERVAL_MS: "5000" }, nowMs: () => clock });
     worker.start();
     worker.requestDecision("startup");
     await waitFor(() => engine.applyDecisionCalls.length === 1, 2000, "eerste routine");
@@ -240,6 +241,8 @@ describe("DecisionWorker", () => {
     worker.requestDecision("action_complete");
     await sleep(25);
     expect(llm.calls.length).toBe(1);
+    clock += 10_000;
+    worker.requestDecision("action_complete");
     await waitFor(() => llm.calls.length === 2, 1000, "tweede routine na throttle");
     await waitFor(() => !worker.isBusy());
   });

@@ -152,12 +152,15 @@ async function createFlowHarness(options: {
   const emit = (event: RealtimeEvent): void => hub.broadcast(event);
   const engine = new WorldEngine(config, store, { nowMs: T0, tickMs: 1000 });
   const worker = new DecisionWorker({ config, store, engine, onEvent: emit });
+  // API-tijd loopt mee vanaf T0, zodat /facts en de 24u-vensters de vaste avondklok volgen.
+  const wallStart = Date.now();
   const app = await buildServer({
     config,
     store,
     engine,
     worker,
     hub,
+    now: () => new Date(T0 + (Date.now() - wallStart)).toISOString(),
     isReady: () => true,
     rateLimit: options.rateLimit,
     logger: false,
