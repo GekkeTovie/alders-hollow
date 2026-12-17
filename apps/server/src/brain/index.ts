@@ -10,3 +10,4 @@ export * from "./rhythm";
 export * from "./HobbySkillManager";
 export * from "./MakerProtocolManager";
 export * from "./AlchemyEngine";
+export * from "./ZoneUnlockManager";

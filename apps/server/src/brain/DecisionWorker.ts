@@ -31,6 +31,7 @@ import { MakerProtocolManager } from "./MakerProtocolManager";
 import { MemoryManager } from "./MemoryManager";
 import { PromptBuilder } from "./PromptBuilder";
 import { SleepConsolidator, topicForAction } from "./SleepConsolidator";
+import { ZoneUnlockManager } from "./ZoneUnlockManager";
 import { isPreSleepMinute, minutesUntilSleep } from "./rhythm";
 import {
   callStructured,
@@ -226,6 +227,8 @@ export class DecisionWorker implements DecisionWorkerPort {
   private readonly makerProtocol: MakerProtocolManager;
   private readonly hobby: HobbySkillManager;
   private readonly consolidator: { consolidate(day: number): Promise<unknown> };
+  private readonly zoneUnlocks: ZoneUnlockManager;
+  private readonly appliedZoneUnlocks = new Set<string>();
   private readonly allowedEngineActions: Set<string>;
 
   private running = false;
@@ -253,6 +256,7 @@ export class DecisionWorker implements DecisionWorkerPort {
       { nowMs: this.nowMs },
     );
     this.hobby = new HobbySkillManager(this.store, { nowMs: this.nowMs });
+    this.zoneUnlocks = new ZoneUnlockManager(this.config, this.store, { nowMs: this.nowMs });
     this.promptBuilder = new PromptBuilder(this.config, this.store);
     this.retriever = new ContextRetriever(this.config, this.store);
     this.allowedEngineActions = new Set([
@@ -288,7 +292,34 @@ export class DecisionWorker implements DecisionWorkerPort {
   start(): void {
     if (this.running) return;
     this.running = true;
+    this.syncZoneUnlocks();
     this.pump();
+  }
+
+  /** Push persisted brain unlocks to the simulation when it supports unlockZone. */
+  private syncZoneUnlocks(): void {
+    if (typeof this.engine.unlockZone !== "function") return;
+    let records: ReturnType<ZoneUnlockManager["listUnlocked"]>;
+    try {
+      records = this.zoneUnlocks.listUnlocked();
+    } catch {
+      return;
+    }
+    for (const record of records) {
+      if (this.appliedZoneUnlocks.has(record.zone_id)) continue;
+      try {
+        this.engine.unlockZone(record.zone_id, {
+          gate_id: record.gate_id,
+          zone_name: record.zone_name,
+          message: record.message,
+          world_day: record.world_day,
+          trigger_kind: record.trigger_kind,
+        });
+        this.appliedZoneUnlocks.add(record.zone_id);
+      } catch {
+        // a failing engine sync is retried on the next pump
+      }
+    }
   }
 
   stop(): void {
@@ -354,6 +385,7 @@ export class DecisionWorker implements DecisionWorkerPort {
 
   private pump(): void {
     if (!this.running || this.processing) return;
+    this.syncZoneUnlocks();
     if (this.timer) {
       clearTimeout(this.timer);
       this.timer = null;
@@ -503,6 +535,7 @@ export class DecisionWorker implements DecisionWorkerPort {
       })
       .finally(() => {
         this.processing = false;
+        this.syncZoneUnlocks();
         this.pump();
       });
   }

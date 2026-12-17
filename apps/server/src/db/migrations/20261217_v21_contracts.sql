@@ -221,3 +221,17 @@ CREATE TABLE IF NOT EXISTS trellis_asset_jobs (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_trellis_asset_jobs_target ON trellis_asset_jobs(target_type, target_slug);
 CREATE INDEX IF NOT EXISTS idx_trellis_asset_jobs_status ON trellis_asset_jobs(status, id);
+
+-- 26. zone_unlocks (brein-gestuurde zone-ontgrendelingen)
+CREATE TABLE IF NOT EXISTS zone_unlocks (
+  zone_id TEXT PRIMARY KEY,
+  gate_id TEXT NOT NULL,
+  zone_name TEXT NOT NULL,
+  world_day INTEGER NOT NULL,
+  trigger_kind TEXT NOT NULL CHECK (trigger_kind IN ('interest','tik_progress')),
+  trigger_detail TEXT NOT NULL DEFAULT '',
+  topic TEXT,
+  momentum REAL NOT NULL DEFAULT 0,
+  message TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);

@@ -7,13 +7,14 @@ import {
   type RealtimeEvent,
 } from "@alders-hollow/shared";
 import { llmFallbackTiers, type AppConfig } from "../config";
-import type { LlmClientPort, LlmTier, V21Store, WorldStore } from "../contracts";
+import type { LlmClientPort, LlmTier, V21Store, WorldStore, ZoneUnlockRecord } from "../contracts";
 import type { CharacterSheetManager } from "./CharacterSheetManager";
 import { HobbySkillManager } from "./HobbySkillManager";
 import type { InterestManager } from "./InterestManager";
 import { LEGACY_KIND_BY_PARTITION, type MemoryManager } from "./MemoryManager";
 import { PromptBuilder, type SleepPromptInput, type SleepPromptPattern } from "./PromptBuilder";
 import { callStructured, EnglishSleepConsolidationSchema, StructuredCallError, type LlmAttempt } from "./validation";
+import { ZoneUnlockManager } from "./ZoneUnlockManager";
 
 export type ConsolidationSource = "big_model" | "fallback";
 
@@ -32,6 +33,7 @@ export interface ConsolidationResult {
   pruned: number;
   attempts: LlmAttempt[];
   crossPollination?: string | null;
+  zonesUnlocked?: ZoneUnlockRecord[];
 }
 
 export interface SleepConsolidatorDeps {
@@ -221,6 +223,7 @@ export class SleepConsolidator {
   private readonly sheetManager: CharacterSheetManager;
   private readonly interestManager: InterestManager;
   private readonly hobby: HobbySkillManager;
+  private readonly zoneUnlocks: ZoneUnlockManager;
   private readonly nowMs: () => number;
   private readonly onEvent?: (event: RealtimeEvent) => void;
 
@@ -233,6 +236,7 @@ export class SleepConsolidator {
     this.sheetManager = deps.sheetManager;
     this.interestManager = deps.interestManager;
     this.hobby = new HobbySkillManager(deps.store, { nowMs: deps.nowMs });
+    this.zoneUnlocks = new ZoneUnlockManager(deps.config, deps.store, { nowMs: deps.nowMs });
     this.nowMs = deps.nowMs ?? (() => Date.now());
     this.onEvent = deps.onEvent;
   }
@@ -580,6 +584,7 @@ export class SleepConsolidator {
         pruned: 0,
         attempts: [],
         crossPollination: null,
+        zonesUnlocked: [],
       };
     }
 
@@ -674,6 +679,13 @@ export class SleepConsolidator {
       // hobby growth is best effort
     }
 
+    let zonesUnlocked: ZoneUnlockRecord[] = [];
+    try {
+      zonesUnlocked = this.zoneUnlocks.evaluate(day, nowIso);
+    } catch {
+      // zone unlock checks are best effort and must not lose the consolidation
+    }
+
     let sheetOutcome = "none";
     if (output.sheet_proposal) {
       const result = this.sheetManager.applyProposal(
@@ -721,6 +733,7 @@ export class SleepConsolidator {
       pruned,
       attempts,
       crossPollination,
+      zonesUnlocked,
     };
   }
 }

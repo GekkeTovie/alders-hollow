@@ -1,0 +1,329 @@
+{
+  "building_id": "museum_newsstand",
+  "location_id": "museum_newsstand",
+  "name_nl": "Micro-Museum & Newsstand",
+  "has_interior": true,
+  "room_bounds": {
+    "minX": -5,
+    "maxX": 5,
+    "minZ": -4.5,
+    "maxZ": 4.5
+  },
+  "wall_height": 3.2,
+  "entry_point": {
+    "x": 0,
+    "y": 0,
+    "z": 3.4
+  },
+  "exit_point": {
+    "x": 0,
+    "y": 0,
+    "z": 4
+  },
+  "exit_trigger": {
+    "x": 0,
+    "z": 4.15,
+    "radius": 0.85
+  },
+  "outside_door": {
+    "x": -38.5,
+    "y": 0,
+    "z": -14
+  },
+  "door": {
+    "x": 0,
+    "z": 4.5,
+    "width": 1.8,
+    "height": 2.25
+  },
+  "ambience": {
+    "floor_color": "#38322D",
+    "wall_color": "#2C2D3A",
+    "trim_color": "#6A4C36",
+    "ceiling_color": "#16151D",
+    "light_color": "#FFD082",
+    "fog_color": "#12121A"
+  },
+  "lights": [
+    {
+      "x": 0,
+      "y": 2.6,
+      "z": -0.4,
+      "color": "#FFD082",
+      "intensity": 14,
+      "distance": 10
+    },
+    {
+      "x": -3.2,
+      "y": 1.9,
+      "z": -2.4,
+      "color": "#FFC66B",
+      "intensity": 7,
+      "distance": 7
+    },
+    {
+      "x": 3.4,
+      "y": 1.8,
+      "z": 0.2,
+      "color": "#7FD6C0",
+      "intensity": 6,
+      "distance": 6
+    }
+  ],
+  "props": [
+    {
+      "id": "museum_display_case",
+      "name": "Curiosity display case",
+      "name_nl": "Curiosity display case",
+      "model": "assets/models/interiors/museum_newsstand/museum_display_case.glb",
+      "position": [0, 0, -3.8],
+      "rotation": [0, 0, 0],
+      "scale": [1, 1, 1],
+      "collider": {
+        "type": "box",
+        "width": 2.4,
+        "depth": 0.85,
+        "height": 1.25,
+        "padding": 0.05
+      },
+      "interact_point": [0, 0, -2.9],
+      "placeholder": "table",
+      "interactions": [
+        {
+          "action": "visit_museum",
+          "label": "Study the objects in the display case",
+          "duration_sec": 40,
+          "mood_effect": "curious",
+          "need_deltas": {
+            "curiosity": 0.14,
+            "quiet": 0.06
+          },
+          "reactions_nl": [
+            "A brass key, a labelled stone, one glass eye.",
+            "Someone kept these small things on purpose.",
+            "Every object has a card with too few words."
+          ]
+        },
+        {
+          "action": "polish_display_glass",
+          "label": "Wipe the dust from the display glass",
+          "duration_sec": 18,
+          "mood_effect": "calm",
+          "need_deltas": {
+            "quiet": 0.07,
+            "expression": 0.05
+          },
+          "reactions_nl": [
+            "The glass clears in one slow stroke.",
+            "Dust lifts; the little stone looks brighter.",
+            "Now the card is readable again."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "museum_newsstand_rack",
+      "name": "Wooden newsstand rack",
+      "name_nl": "Wooden newsstand rack",
+      "model": "assets/models/interiors/museum_newsstand/museum_newsstand_rack.glb",
+      "position": [-4.15, 0, -1.4],
+      "rotation": [0, 0, 0],
+      "scale": [1, 1, 1],
+      "collider": {
+        "type": "box",
+        "width": 1.05,
+        "depth": 2.2,
+        "height": 1.85,
+        "padding": 0.05
+      },
+      "interact_point": [-3.2, 0, -1.4],
+      "placeholder": "bookshelf",
+      "interactions": [
+        {
+          "action": "read_newsstand",
+          "label": "Read the papers at the newsstand",
+          "duration_sec": 35,
+          "mood_effect": "focused",
+          "need_deltas": {
+            "curiosity": 0.12,
+            "social": 0.04
+          },
+          "reactions_nl": [
+            "The headline is loud. The small print is better.",
+            "A folded zine has a note in the margin.",
+            "Today's paper has one familiar name."
+          ]
+        },
+        {
+          "action": "sort_zines",
+          "label": "Sort the zines by subject",
+          "duration_sec": 25,
+          "mood_effect": "calm",
+          "need_deltas": {
+            "quiet": 0.07,
+            "expression": 0.04
+          },
+          "reactions_nl": [
+            "Stories here, maps there, puzzles at the end.",
+            "A crooked pile becomes a row.",
+            "I leave the best cover facing out."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "museum_reading_desk",
+      "name": "Reading desk with brass lamp",
+      "name_nl": "Reading desk with brass lamp",
+      "model": "assets/models/interiors/museum_newsstand/museum_reading_desk.glb",
+      "position": [3.3, 0, -3.6],
+      "rotation": [0, 0, 0],
+      "scale": [1, 1, 1],
+      "collider": {
+        "type": "box",
+        "width": 2,
+        "depth": 0.9,
+        "height": 0.95,
+        "padding": 0.05
+      },
+      "interact_point": [2.6, 0, -2.6],
+      "placeholder": "desk",
+      "interactions": [
+        {
+          "action": "read_article",
+          "label": "Read an old article by lamplight",
+          "duration_sec": 30,
+          "mood_effect": "focused",
+          "need_deltas": {
+            "curiosity": 0.11,
+            "quiet": 0.06
+          },
+          "reactions_nl": [
+            "The lamp makes the paper warm.",
+            "The date is old; the question is not.",
+            "I read one paragraph twice."
+          ]
+        },
+        {
+          "action": "clip_notes",
+          "label": "Clip loose notes together",
+          "duration_sec": 16,
+          "mood_effect": "calm",
+          "need_deltas": {
+            "expression": 0.08,
+            "quiet": 0.05
+          },
+          "reactions_nl": [
+            "One pile for stars, one for water.",
+            "The clip snaps shut with a small click.",
+            "Every loose page has a place now."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "museum_fossil_cabinet",
+      "name": "Glass fossil cabinet",
+      "name_nl": "Glass fossil cabinet",
+      "model": "assets/models/interiors/museum_newsstand/museum_fossil_cabinet.glb",
+      "position": [4.2, 0, 0.5],
+      "rotation": [0, 0, 0],
+      "scale": [1, 1, 1],
+      "collider": {
+        "type": "box",
+        "width": 1,
+        "depth": 1.9,
+        "height": 2.1,
+        "padding": 0.05
+      },
+      "interact_point": [3.25, 0, 0.5],
+      "placeholder": "archive_shelf",
+      "interactions": [
+        {
+          "action": "inspect_fossils",
+          "label": "Inspect the small fossils",
+          "duration_sec": 28,
+          "mood_effect": "curious",
+          "need_deltas": {
+            "curiosity": 0.12,
+            "quiet": 0.05
+          },
+          "reactions_nl": [
+            "A leaf pressed flat for a hundred years.",
+            "Small spirals; patient arithmetic.",
+            "The stone remembers a warmer sea."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "museum_magazine_table",
+      "name": "Low magazine table",
+      "name_nl": "Low magazine table",
+      "model": "assets/models/interiors/museum_newsstand/museum_magazine_table.glb",
+      "position": [-3.7, 0, 1.8],
+      "rotation": [0, 0, 0],
+      "scale": [1, 1, 1],
+      "collider": {
+        "type": "box",
+        "width": 1.6,
+        "depth": 0.85,
+        "height": 0.65,
+        "padding": 0.05
+      },
+      "interact_point": [-3.2, 0, 0.85],
+      "placeholder": "table",
+      "interactions": [
+        {
+          "action": "browse_magazines",
+          "label": "Flip through the magazine pile",
+          "duration_sec": 20,
+          "mood_effect": "curious",
+          "need_deltas": {
+            "curiosity": 0.08,
+            "quiet": 0.05
+          },
+          "reactions_nl": [
+            "A diagram of a machine I almost understand.",
+            "The pictures are brighter than the text.",
+            "I dog-ear one page and move on."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "museum_postcard_stand",
+      "name": "Postcard stand",
+      "name_nl": "Postcard stand",
+      "model": "assets/models/interiors/museum_newsstand/museum_postcard_stand.glb",
+      "position": [4.2, 0, 3.6],
+      "rotation": [0, -0.3, 0],
+      "scale": [1, 1, 1],
+      "collider": {
+        "type": "cylinder",
+        "radius": 0.4,
+        "height": 1.5,
+        "padding": 0.04
+      },
+      "interact_point": [3.4, 0, 3.0],
+      "placeholder": "plant",
+      "interactions": [
+        {
+          "action": "pick_postcard",
+          "label": "Look through the postcards",
+          "duration_sec": 18,
+          "mood_effect": "calm",
+          "need_deltas": {
+            "expression": 0.07,
+            "quiet": 0.04
+          },
+          "reactions_nl": [
+            "A bridge in winter, a tower in rain.",
+            "This one has a blank back, waiting.",
+            "I turn the rack until one picture stays."
+          ]
+        }
+      ]
+    }
+  ]
+}

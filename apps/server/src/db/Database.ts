@@ -58,6 +58,8 @@ import type {
   VisitorPromiseRecord,
   WishRecord,
   WorldStore,
+  ZoneUnlockInput,
+  ZoneUnlockRecord,
 } from "../contracts";
 import { findProjectRoot, type AppConfig } from "../config";
 
@@ -228,6 +230,18 @@ CREATE TABLE IF NOT EXISTS brain_threads (
   updated_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_brain_threads_status ON brain_threads(status, priority DESC, id DESC);
+CREATE TABLE IF NOT EXISTS zone_unlocks (
+  zone_id TEXT PRIMARY KEY,
+  gate_id TEXT NOT NULL,
+  zone_name TEXT NOT NULL,
+  world_day INTEGER NOT NULL,
+  trigger_kind TEXT NOT NULL CHECK (trigger_kind IN ('interest','tik_progress')),
+  trigger_detail TEXT NOT NULL DEFAULT '',
+  topic TEXT,
+  momentum REAL NOT NULL DEFAULT 0,
+  message TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS visitor_promises (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   offering_id INTEGER REFERENCES shrine_offerings(id) ON DELETE SET NULL,
@@ -2000,6 +2014,53 @@ export class AppDatabase implements WorldStore, V21Store {
     if (update) this.raw.prepare(`UPDATE brain_threads SET ${update.sql} WHERE id = ?`).run(...update.values, id);
     const row = this.raw.prepare("SELECT * FROM brain_threads WHERE id = ?").get(id) as Row | undefined;
     return row ? this.mapThread(row) : null;
+  }
+
+  private mapZoneUnlock(row: Row): ZoneUnlockRecord {
+    return {
+      zone_id: String(row.zone_id),
+      gate_id: String(row.gate_id),
+      zone_name: String(row.zone_name),
+      world_day: Number(row.world_day),
+      trigger_kind: row.trigger_kind as ZoneUnlockRecord["trigger_kind"],
+      trigger_detail: String(row.trigger_detail ?? ""),
+      topic: row.topic === null || row.topic === undefined ? null : String(row.topic),
+      momentum: Number(row.momentum ?? 0),
+      message: String(row.message),
+      created_at: String(row.created_at),
+    };
+  }
+
+  listZoneUnlocks(): ZoneUnlockRecord[] {
+    const rows = this.raw.prepare("SELECT * FROM zone_unlocks ORDER BY created_at ASC, zone_id ASC").all() as Row[];
+    return rows.map((row) => this.mapZoneUnlock(row));
+  }
+
+  getZoneUnlock(zoneId: string): ZoneUnlockRecord | null {
+    const row = this.raw.prepare("SELECT * FROM zone_unlocks WHERE zone_id = ?").get(zoneId) as Row | undefined;
+    return row ? this.mapZoneUnlock(row) : null;
+  }
+
+  insertZoneUnlock(input: ZoneUnlockInput): ZoneUnlockRecord {
+    this.raw
+      .prepare(
+        `INSERT OR IGNORE INTO zone_unlocks (
+           zone_id, gate_id, zone_name, world_day, trigger_kind, trigger_detail, topic, momentum, message, created_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        input.zone_id,
+        input.gate_id,
+        input.zone_name,
+        input.world_day,
+        input.trigger_kind,
+        input.trigger_detail,
+        input.topic ?? null,
+        input.momentum,
+        input.message,
+        input.created_at ?? nowIso(),
+      );
+    return this.getZoneUnlock(input.zone_id) as ZoneUnlockRecord;
   }
 
   private mapPromise(row: Row): VisitorPromiseRecord {

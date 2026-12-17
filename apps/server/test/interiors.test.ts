@@ -18,6 +18,8 @@ const config = loadConfig({ env: { LLM_ENABLED: "false" }, doNotLoadEnvFile: tru
 const interiors = new InteriorSystem(config);
 const T0 = Date.UTC(2026, 11, 16, 19, 0, 0);
 const BUILDINGS = ["roost", "atelier", "terminal", "archive", "watchtower"];
+const CANONICAL_NEW_ROOMS = ["sound_corner", "museum_newsstand"];
+const ALL_ROOMS = [...BUILDINGS, ...CANONICAL_NEW_ROOMS];
 
 function tickUntil(engine: WorldEngine, done: () => boolean, maxTicks = 90): boolean {
   for (let i = 0; i < maxTicks; i += 1) {
@@ -28,9 +30,9 @@ function tickUntil(engine: WorldEngine, done: () => boolean, maxTicks = 90): boo
 }
 
 describe("interieurdefinities", () => {
-  it("laadt de vijf gebouwen met interieur en geldige schema's", () => {
+  it("laadt de zeven kamers met interieur en geldige schema's", () => {
     const rooms = interiors.listRooms();
-    expect(rooms.map((room) => room.building_id).sort()).toEqual([...BUILDINGS].sort());
+    expect(rooms.map((room) => room.building_id).sort()).toEqual([...ALL_ROOMS].sort());
     for (const room of rooms) {
       expect(room.has_interior).toBe(true);
       expect(room.props.length).toBeGreaterThanOrEqual(5);
@@ -51,6 +53,12 @@ describe("interieurdefinities", () => {
       fs.readFileSync(`${config.rootDir}/apps/server/config/collision-world.json`, "utf8"),
     ) as ExteriorCollisionConfig;
     for (const room of interiors.listRooms()) {
+      // S2/S3 koppelen de twee nieuwe canonieke kamers later aan collision-world/town-layout.
+      if (!BUILDINGS.includes(room.building_id)) {
+        expect(room.outside_door.x).toBeTypeOf("number");
+        expect(room.door).toBeDefined();
+        continue;
+      }
       const building = raw.buildings[room.building_id]!;
       const location = config.town.locations.find((loc) => loc.id === room.location_id)!;
       const bounds = room.room_bounds;
@@ -126,7 +134,7 @@ describe("interieurdefinities", () => {
 
 describe("wereldwijde buitenwereld-collision", () => {
   it("geeft elk interieurgebouw een vrije deuropening en blokkeert de muren", () => {
-    for (const room of interiors.listRooms()) {
+    for (const room of interiors.listRooms().filter((item) => BUILDINGS.includes(item.building_id))) {
       const door = interiors.exteriorDoorFor(room.building_id);
       expect(door, `deurtrigger ${room.building_id}`).not.toBeNull();
       expect(door!.inside).toBe(false);
@@ -210,7 +218,7 @@ describe("wereldwijde buitenwereld-collision", () => {
   it("geeft debugdata voor buiten en alle kamers", () => {
     const debug = interiors.debugData();
     expect(debug.exterior.colliders.length).toBeGreaterThan(20);
-    expect(Object.keys(debug.rooms).sort()).toEqual([...BUILDINGS].sort());
+    expect(Object.keys(debug.rooms).sort()).toEqual([...ALL_ROOMS].sort());
     for (const room of Object.values(debug.rooms)) {
       expect(room.colliders.length).toBeGreaterThan(4);
       expect(room.exit?.inside).toBe(true);
@@ -250,7 +258,7 @@ describe("Alder in en om gebouwen", () => {
     expect(insideActions.some((a) => a.action === "interact_with_prop" && a.target === "roost_desk")).toBe(true);
     expect(insideActions.some((a) => a.action === "exit_building" && a.target === "roost")).toBe(true);
     const context = engine.getDecisionContext("action_complete");
-    expect(context.interiors?.length).toBe(5);
+    expect(context.interiors?.length).toBe(7);
     expect(context.interior?.building_id).toBe("roost");
 
     const done = tickUntil(

@@ -1,0 +1,94 @@
+{
+  "version": 1,
+  "state_key": "zone_unlocks_v1",
+  "description": "Alder's interests and Tik progress unlock the four locked zones. Each zone unlocks once when a matching interest reaches the hobby threshold (momentum 3) or, where listed, when the Tik care counter reaches its threshold.",
+  "zones": [
+    {
+      "zone_id": "sunken_orchard",
+      "gate_id": "orchard_gate",
+      "zone_name": "The Sunken Orchard",
+      "future_interest": "gardening and plants",
+      "min_stage": "hobby",
+      "min_momentum": 3,
+      "interest_topics": [
+        "garden",
+        "gardening",
+        "botany",
+        "plants",
+        "herbal",
+        "herbalism",
+        "orchard"
+      ],
+      "tik_actions": [],
+      "tik_min_actions": 0,
+      "message": "The Sunken Orchard is open: Alder's growing interest in gardening and plants lifted the old gate."
+    },
+    {
+      "zone_id": "clockmaker_yard",
+      "gate_id": "clock_yard",
+      "zone_name": "The Clockmaker's Yard",
+      "future_interest": "clockwork and mechanics",
+      "min_stage": "hobby",
+      "min_momentum": 3,
+      "interest_topics": [
+        "clockwork",
+        "mechanics",
+        "mechanism",
+        "gears",
+        "horology",
+        "tik"
+      ],
+      "tik_actions": [
+        "help_tik",
+        "interact_tik",
+        "give_item_tik"
+      ],
+      "tik_min_actions": 3,
+      "message": "The Clockmaker's Yard is open: Alder's clockwork curiosity and care for Tik turned the old wheels."
+    },
+    {
+      "zone_id": "reed_marsh",
+      "gate_id": "marsh_edge",
+      "zone_name": "The Reed Marsh",
+      "future_interest": "water, birds and music",
+      "min_stage": "hobby",
+      "min_momentum": 3,
+      "interest_topics": [
+        "pond",
+        "water",
+        "reeds",
+        "reed",
+        "marsh",
+        "birds",
+        "music",
+        "sound",
+        "sound experiments"
+      ],
+      "tik_actions": [],
+      "tik_min_actions": 0,
+      "message": "The Reed Marsh is open: Alder's interest in water, birds, and music parted the reeds."
+    },
+    {
+      "zone_id": "observatory_ridge",
+      "gate_id": "ridge_path",
+      "zone_name": "The Observatory Ridge",
+      "future_interest": "astronomy and navigation",
+      "min_stage": "hobby",
+      "min_momentum": 3,
+      "interest_topics": [
+        "astronomy",
+        "navigation",
+        "navigation notes",
+        "stars",
+        "star",
+        "sky",
+        "weather",
+        "cartography",
+        "mapmaking"
+      ],
+      "tik_actions": [],
+      "tik_min_actions": 0,
+      "message": "The Observatory Ridge is open: Alder's astronomy and mapmaking reached the dark ridge path."
+    }
+  ]
+}

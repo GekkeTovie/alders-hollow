@@ -153,6 +153,34 @@ export interface MakerRequestStatus {
   cooldown_remaining_cycles: number;
 }
 
+export type ZoneUnlockTriggerKind = "interest" | "tik_progress";
+
+export interface ZoneUnlockRecord {
+  zone_id: string;
+  gate_id: string;
+  zone_name: string;
+  world_day: number;
+  trigger_kind: ZoneUnlockTriggerKind;
+  trigger_detail: string;
+  topic: string | null;
+  momentum: number;
+  message: string;
+  created_at: string;
+}
+
+export interface ZoneUnlockInput {
+  zone_id: string;
+  gate_id: string;
+  zone_name: string;
+  world_day: number;
+  trigger_kind: ZoneUnlockTriggerKind;
+  trigger_detail: string;
+  topic?: string | null;
+  momentum: number;
+  message: string;
+  created_at?: string;
+}
+
 /**
  * v2.1 storage extensions implemented by AppDatabase. All methods are optional on
  * WorldStore so lightweight test doubles stay valid; brain code checks availability.
@@ -267,6 +295,10 @@ export interface V21Store {
   getTrellisJob(id: number): TrellisAssetJob | null;
   claimNextTrellisJob(workerId: string): TrellisAssetJob | null;
   completeTrellisJob(id: number, patch: Partial<Pick<TrellisAssetJob, "status" | "glb_path" | "photo_path" | "error_msg" | "completed_at">>): TrellisAssetJob | null;
+
+  listZoneUnlocks(): ZoneUnlockRecord[];
+  getZoneUnlock(zoneId: string): ZoneUnlockRecord | null;
+  insertZoneUnlock(input: ZoneUnlockInput): ZoneUnlockRecord;
 }
 
 export interface ActionLogInput {
@@ -563,6 +595,8 @@ export interface EnginePort {
   applyHelpReaction?(helpActionId: string, text: string): boolean | void;
   /** Optionele droge reactie op een granted/declined Maker-antwoord; alleen spraak, gedachte en herinnering. */
   applyMakerResponse?(requestId: string, status: "granted" | "declined", text: string): boolean | void;
+  /** Optioneel: ontgrendel een zone in de simulatie (gate open, pad/kaart bijwerken). */
+  unlockZone?(zoneId: string, details: { gate_id: string; zone_name: string; message: string; world_day: number; trigger_kind: ZoneUnlockTriggerKind }): boolean | void;
 }
 
 export interface WorldEnginePort extends EnginePort {
