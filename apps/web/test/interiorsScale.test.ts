@@ -5,6 +5,7 @@ import type { TownLayout } from "@alders-hollow/shared";
 import { buildInteriorExterior, createCtx, PROP_OFFSET_Z } from "../src/scene/WorldProps";
 import { createPropPlaceholder } from "../src/scene/InteriorWorld";
 import { INTERIORS_BY_BUILDING } from "../src/lib/interiorsConfig";
+import { createTownWorld } from "../src/scene/TownWorld";
 
 const town = townLayout as unknown as TownLayout;
 type InteriorBuildingId = "roost" | "atelier" | "terminal" | "archive" | "watchtower";
@@ -35,6 +36,39 @@ describe("buitenschaal van interieurgebouwen", () => {
       const worldDoorZ = location.position.z + PROP_OFFSET_Z[style.propStyle]! + exterior.door.z;
       expect(worldDoorZ).toBeCloseTo(location.position.z - 1.35, 8);
     }
+  });
+});
+
+describe("TRELLIS-buitenmodellen", () => {
+  it("schaalt de Uitkijktoren naar room_bounds en dezelfde deur- en footprintpositie", () => {
+    const world = createTownWorld(town);
+    const model = new THREE.Mesh(new THREE.BoxGeometry(3.4, 7, 3.4), new THREE.MeshBasicMaterial({ color: "#5A4130" }));
+    expect(world.attachModel("watchtower", model)).toBe(true);
+    model.updateMatrixWorld(true);
+    const bounds = new THREE.Box3().setFromObject(model);
+    const size = bounds.getSize(new THREE.Vector3());
+    const center = bounds.getCenter(new THREE.Vector3());
+    const location = town.locations.find((loc) => loc.id === "watchtower")!;
+    expect(size.x).toBeCloseTo(8, 6);
+    expect(size.z).toBeCloseTo(8, 6);
+    expect(size.y).toBeCloseTo(4.85, 6);
+    expect(center.x).toBeCloseTo(location.position.x, 6);
+    expect(center.z).toBeCloseTo(location.position.z + PROP_OFFSET_Z.wooden_watchtower!, 6);
+    world.dispose();
+  });
+
+  it("schaalt de Oude brug met de water- en brugconfiguratie", () => {
+    const world = createTownWorld(town);
+    const model = new THREE.Mesh(new THREE.BoxGeometry(2.9, 1.2, 6.4), new THREE.MeshBasicMaterial({ color: "#585C63" }));
+    expect(world.attachModel("old_bridge", model)).toBe(true);
+    model.updateMatrixWorld(true);
+    const center = new THREE.Box3().setFromObject(model).getCenter(new THREE.Vector3());
+    const bridge = town.bridges[0]!;
+    expect(model.scale.x).toBeCloseTo(2.5, 6);
+    expect(center.x).toBeCloseTo((bridge.x1 + bridge.x2) / 2, 6);
+    expect(center.z).toBeCloseTo((bridge.z1 + bridge.z2) / 2, 6);
+    expect(model.rotation.y).toBeCloseTo(Math.atan2(bridge.x2 - bridge.x1, bridge.z2 - bridge.z1), 6);
+    world.dispose();
   });
 });
 

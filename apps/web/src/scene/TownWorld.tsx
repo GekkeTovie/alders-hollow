@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { TownLayout, TownLocation, TownWaypoint, Vec3 } from "@alders-hollow/shared";
 import { FIXED_LANTERN_SPOTS, distanceToSegment, isZoneOpen, pointInWater } from "@alders-hollow/shared";
 import { createLocationLights } from "./LocationLights";
+import { INTERIORS_BY_BUILDING } from "../lib/interiorsConfig";
 import {
   BUILDERS,
   PROP_OFFSET_Z,
@@ -577,7 +578,34 @@ export function createTownWorld(town: TownLayout, levels = town.palette.dither_c
     if (!loc || !holder) return false;
     const fallback = holder.children[0];
     if (fallback) fallback.visible = false;
-    model.position.set(loc.position.x, 0.12, loc.position.z);
+
+    if (locationId === "old_bridge" && town.bridges[0]) {
+      const bridge = town.bridges[0];
+      const dx = bridge.x2 - bridge.x1;
+      const dz = bridge.z2 - bridge.z1;
+      model.scale.multiplyScalar(2.5);
+      model.rotation.y = Math.atan2(dx, dz);
+      model.position.set((bridge.x1 + bridge.x2) / 2, 0.12, (bridge.z1 + bridge.z2) / 2);
+    } else if (INTERIORS_BY_BUILDING[locationId]) {
+      const room = INTERIORS_BY_BUILDING[locationId]!;
+      const width = room.room_bounds.maxX - room.room_bounds.minX;
+      const depth = room.room_bounds.maxZ - room.room_bounds.minZ;
+      model.updateMatrixWorld(true);
+      const bounds = new THREE.Box3().setFromObject(model);
+      const size = bounds.getSize(new THREE.Vector3());
+      const center = bounds.getCenter(new THREE.Vector3());
+      const sx = size.x > 0.001 ? width / size.x : 1;
+      const sy = size.y > 0.001 ? ((room.wall_height ?? 3.2) + 1.85) / size.y : 1;
+      const sz = size.z > 0.001 ? depth / size.z : 1;
+      model.scale.multiply(new THREE.Vector3(sx, sy, sz));
+      model.position.set(
+        loc.position.x - center.x * sx,
+        0.12 - bounds.min.y * sy,
+        loc.position.z + (PROP_OFFSET_Z[loc.prop_style] ?? -1.35 - depth / 2) - center.z * sz,
+      );
+    } else {
+      model.position.set(loc.position.x, 0.12, loc.position.z);
+    }
     model.name = `glb:${locationId}`;
     group.add(model);
     return true;
