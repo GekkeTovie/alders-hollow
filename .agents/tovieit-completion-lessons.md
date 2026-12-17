@@ -115,3 +115,15 @@
 - **Trigger:** je kopieert nieuwe bestanden (TRELLIS GLB's of manifest) naar `apps/web/public/` van een draaiende Next.js-productieserver en de URL geeft 404 terwijl het bestand op schijf staat.
 - **Les:** `next start` cachet de lijst met public-bestanden bij het starten. Herstart de web-service na het bijwerken van `apps/web/public/` en test daarna de nieuwe URL's via de publieke proxy.
 - **Bewijs:** live manifest met 35 assets; de 10 nieuwe GLB's gaven 404 tot `systemctl --user restart alders-hollow-web`, daarna gaf een HEAD-check op alle 35 bestanden 200.
+
+## 2026-12-17 — Alder's Hollow: visuele inhoudsvalidatie van 35 TRELLIS-assets
+
+- **Trigger:** gegenereerde TRELLIS.2 low-poly GLB's voldoen aan trianglebudget, maat en materiaalregels, maar verliezen dunne stammen of missen een voorgeschreven onderdeel uit de prompt.
+- **Les:** keur zo'n asset niet alleen op de exportcontrole goed. Bekijk per klaar asset ook de getextureerde, en bij twijfel de witte, preview op samenhang en gevraagde onderdelen. Regenereer planten met dikkere, compacte structuren, of voeg kleine steun- en montageonderdelen doelgericht toe met de bestaande matte textuur; blijf binnen het polygonbudget en gebruik geen extra materiaal als dat niet nodig is.
+- **Bewijs/referentie:** een wit mesh toonde ontbrekende plantstammen; herstelde `bush` (drie stammen) en `headphone_hook` (montageplaat met J-haak) behielden daarna de vereiste maat en bleven onder 3000 tris. Alle 35 previews zijn bekeken en de exportcontrole is geslaagd: `apps/web/public/assets/trellis/manifest.json`; commit `679e9d4`.
+
+## 2026-12-17 — Alder's Hollow: echte item-forge-run blokkeert op python, Caddy-limiet en Next public-cache
+
+- **Trigger:** je start de TRELLIS item-forge worker op de desktop voor een echte job (niet `--mock`).
+- **Les:** gebruik `D:/trellis2/venv/Scripts/python.exe` (de systeem-Python 3.13 heeft een kapotte Pillow); laat in `redirect_pipeline` `pipeline.OUT_DIR` op de ComfyUI-outputmap staan; en test na `complete` direct de publieke GLB-URL. De live Caddy heeft site-breed `request_body max_size 64KB` (base64-upload van ~0,8 MB krijgt 502/10054; uitzondering `handle /api/v1/trellis/*` met 64MB staat in `deploy/Caddyfile.example`) en `next start` serveert nieuwe `public`-bestanden pas na herstart; de dynamische routes `apps/web/src/app/{models,images}/items/[file]/route.ts` lezen ze per request van schijf.
+- **Bewijs/referentie:** job 1 (`parchment_paper`) werd `completed` via `POST /api/v1/trellis/jobs/1/complete`; GLB 602.188 B en webp 17.366 B stonden op de VPS, catalogus `asset_status=ready`, `item_asset_ready` bereikte de open pagina via WS, maar de publieke GLB-URL gaf 404 tot web-herstart/deploy. Web-typecheck en -build groen (met bestaand bestand in `public/models/items`), `help-actions.test.ts` 11/11 groen (Engelse `use_item`-regel voor parchment_paper). Commit `a0990df`.
