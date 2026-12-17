@@ -991,6 +991,7 @@ export const PROP_OFFSET_Z: Record<string, number> = {
   upright_piano_and_mini_synth: -2.4,
   reflective_dark_pond_with_reeds: -4.4,
   wooden_railing_at_world_edge: -1.5,
+  micro_museum_and_newsstand: -2.8,
   night_market_stall_with_canopy: -2.6,
   old_stone_pond_bridge: 0,
   vegetable_garden_beds_basket: -2.8,

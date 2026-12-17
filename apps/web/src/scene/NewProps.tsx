@@ -325,7 +325,54 @@ const buildPondBank: LocationBuilder = (ctx: WorldCtx) => {
   return g;
 };
 
+const buildMuseumNewsstand: LocationBuilder = (ctx: WorldCtx) => {
+  const g = new THREE.Group();
+  const stone = ctx.lam("#4B4A50");
+  const stoneDark = ctx.lam("#303138");
+  const wood = ctx.lam("#4A3528");
+  const woodDark = ctx.lam("#2E211A");
+  const woodLight = ctx.lam("#6B4C33");
+  const brass = ctx.lam("#C8934A");
+  const warm = ctx.basic("#FFD489");
+  const paper = ctx.lam("#D9CEB6");
+
+  addShadow(g, ctx, 0, 0.4, 4.0, 3.0, 0.34);
+  // Klein stenen museumgebouw met lichte vitrine.
+  addBox(g, 2.5, 2.0, 1.3, stone, -0.85, 1.0, -0.45);
+  addBox(g, 2.7, 0.16, 1.5, stoneDark, -0.85, 2.08, -0.45);
+  addBox(g, 1.2, 0.95, 0.08, warm, -0.85, 1.25, 0.22);
+  addBox(g, 1.36, 0.1, 0.14, woodDark, -0.85, 0.76, 0.22);
+  addBox(g, 0.06, 1.0, 0.12, woodLight, -0.85, 1.25, 0.24);
+  addBox(g, 0.7, 0.16, 0.06, brass, -0.85, 1.86, 0.24);
+  // Krantenkraam met luifel aan de rechterkant.
+  addBox(g, 1.7, 1.1, 0.9, wood, 1.35, 0.55, 0.35);
+  addBox(g, 1.86, 0.12, 1.04, woodLight, 1.35, 1.16, 0.35);
+  for (const px of [0.55, 2.15]) {
+    addBox(g, 0.12, 2.2, 0.12, woodDark, px, 1.1, 0.3);
+    addBox(g, 0.12, 2.2, 0.12, woodDark, px, 1.1, -0.35);
+  }
+  for (let i = 0; i < 5; i += 1) {
+    addBox(g, 0.34, 0.07, 1.15, i % 2 === 0 ? ctx.lam("#3A3048") : ctx.lam("#7A4E36"), 0.72 + i * 0.32, 2.24, -0.02, { rx: 0.16 });
+  }
+  for (let i = 0; i < 4; i += 1) {
+    addBox(g, 0.28, 0.04, 0.42, paper, 0.78 + i * 0.3, 1.24, 0.45, { ry: 0.12 * (i - 1.5) });
+  }
+  // Prikbord met papieren.
+  addBox(g, 1.35, 1.0, 0.1, woodDark, -1.05, 1.45, 1.28);
+  addBox(g, 1.18, 0.84, 0.04, ctx.lam("#8C7A5C"), -1.05, 1.45, 1.34);
+  for (const [px, py] of [[-1.35, 1.62], [-0.95, 1.55], [-1.2, 1.22], [-0.72, 1.28]] as const) {
+    addBox(g, 0.3, 0.26, 0.02, paper, px, py, 1.37, { ry: 0.06 });
+  }
+  for (const px of [-1.55, -0.55]) addBox(g, 0.1, 1.95, 0.1, woodDark, px, 0.98, 1.28);
+  // Kleine radio in de kraam.
+  addBox(g, 0.34, 0.26, 0.22, brass, 1.7, 1.36, 0.55);
+  addCyl(g, 0.02, 0.02, 0.42, 4, woodDark, 1.58, 1.66, 0.55);
+  ctx.addGlow(g, ctx.palette.lantern_glow, 2.1, -0.85, 1.35, 0.3, 0.42, 1);
+  return g;
+};
+
 export const EXTRA_BUILDERS: Record<string, LocationBuilder> = {
+  micro_museum_and_newsstand: buildMuseumNewsstand,
   night_market_stall_with_canopy: buildNightMarket,
   old_stone_pond_bridge: buildOldBridge,
   vegetable_garden_beds_basket: buildKitchenGarden,
