@@ -573,7 +573,18 @@ export type RealtimeEventType =
   | "sleep"
   | "artifact"
   | "companion"
-  | "help";
+  | "help"
+  // v2.1 `/ws/world` events (payloads in v21/events.ts).
+  | "world_tick"
+  | "brain_mri_tick"
+  | "action_toast"
+  | "vending_jam"
+  | "companion_gift"
+  | "interior_transition"
+  | "wall_art_updated"
+  | "inventory_updated"
+  | "effect_started"
+  | "item_asset_ready";
 
 export interface RealtimeEvent<T = unknown> {
   type: RealtimeEventType;

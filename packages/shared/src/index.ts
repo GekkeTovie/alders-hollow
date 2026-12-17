@@ -7,3 +7,4 @@ export * from "./world.js";
 export * from "./maker.js";
 export * from "./collision.js";
 export * from "./interiors.js";
+export * from "./v21/index.js";
