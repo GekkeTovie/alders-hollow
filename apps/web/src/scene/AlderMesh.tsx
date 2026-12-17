@@ -4,7 +4,7 @@ import { createDitherMaterial, createDitherStandardMaterial } from "./DitherMate
 
 export interface AlderRig {
   group: THREE.Group;
-  update(now: NowResponse, dt: number, elapsed: number): void;
+  update(now: NowResponse, dt: number, elapsed: number, yawHint?: number): void;
   dispose(): void;
 }
 
@@ -322,7 +322,7 @@ export function createAlderMesh(character: CharacterCore, levels = 6): AlderRig 
   let blinkClock = 0;
   let initialized = false;
 
-  const update = (now: NowResponse, dt: number, elapsed: number): void => {
+  const update = (now: NowResponse, dt: number, elapsed: number, yawHint?: number): void => {
     const safeDt = Math.max(0.001, Math.min(dt, 0.05));
     const pos = now?.position ?? { x: 0, y: 0, z: -12 };
     targetPos.set(Number.isFinite(pos.x) ? pos.x : 0, Number.isFinite(pos.y) ? pos.y : 0, Number.isFinite(pos.z) ? pos.z : -12);
@@ -343,7 +343,9 @@ export function createAlderMesh(character: CharacterCore, levels = 6): AlderRig 
     const travelZ = targetPos.z - prevZ;
     const remaining = Math.hypot(targetPos.x - currentPos.x, targetPos.z - currentPos.z);
     const moving = remaining > 0.1;
-    if (Math.hypot(travelX, travelZ) > 0.07) {
+    if (typeof yawHint === "number" && Number.isFinite(yawHint)) {
+      facing += shortestAngle(yawHint, facing) * (1 - Math.exp(-11 * safeDt));
+    } else if (Math.hypot(travelX, travelZ) > 0.07) {
       facing += shortestAngle(Math.atan2(travelX, travelZ), facing) * (1 - Math.exp(-8 * safeDt));
     }
     walkBlend = damp(walkBlend, moving ? 1 : 0, 8, safeDt);

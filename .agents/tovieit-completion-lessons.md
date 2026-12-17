@@ -71,3 +71,9 @@
 - **Trigger:** je test een REST-endpoint (zoals `GET /api/v1/inventory` met `active_effects`) tegen een echte `WorldEngine` met een vaste `nowMs`, terwijl `buildServer` zijn eigen `nowIso` op de wandklok draait.
 - **Les:** geef `buildServer` in zo'n integratietest een `now`-functie die met de simklok meeloopt (bijv. `new Date(T0 + engine.getTicks() * 1000).toISOString()`); anders schat de app-instantie een net gestart effect in als verlopen op basis van de echte datum en geeft `/inventory` een lege lijst terwijl de database en het `effect_started`-event wel kloppen.
 - **Bewijs/referentie:** `apps/server/test/v21Session2.test.ts`; met de wandklok faalde `invAfter.active_effects.length >= 1`, met de simklok erin slaagde de volledige brouw/effect/TRELLIS-flow; commit `5b3a4a9`.
+
+## 2026-12-17 — Alder's Hollow: valideer elke NavGrid-route vóór gebruik
+
+- **Trigger:** je laat Alder of Tik vrij lopen via `planRoute()` op de gedeelde `NavGrid`, terwijl een vrij einddoel in een cel valt waarvan het celmidden naast een collider of water ligt.
+- **Les:** vertrouw niet blind op `NavGrid.findPath()`: die geeft `[start, target]` terug zodra de afgeronde start- of goalcel geblokkeerd is, en kan bij smalle bruggen/waterranden een rechte lijn geven die niet vrij is. Controleer elke route met `segmentClear`/`pathsIsClear`, snap het einddoel naar een naburig vrij celmidden met vrij zicht, en gebruik de v2.1-navgraaf (met waypoints van lantaarns naar vrije grond en een kleine lokale omweg) als richtinghint vóór de grid-fallback.
+- **Bewijs/referentie:** `apps/server/src/sim/v21/Movement.ts`, `apps/server/test/v21FreeMovement.test.ts` (o.a. `bridge_south` bij de vijver en alle open doelen/kamers); `pnpm --filter @alders-hollow/server exec vitest run test/v21FreeMovement.test.ts test/freeRoam.test.ts test/sim.companion.test.ts test/v21Session2.test.ts` groen.

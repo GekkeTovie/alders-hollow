@@ -22,6 +22,7 @@ import { TownCameraController, type CameraMode, type CameraRoomInfo } from "./Ca
 import { createTownWorld } from "./TownWorld";
 import { createInteriorRoom, type InteriorRig } from "./InteriorWorld";
 import { createColliderDebug, disposeColliderDebug } from "./ColliderDebug";
+import { ActorPositionBuffer } from "./ActorInterpolation";
 import {
   EXTERIOR_COLLIDERS,
   EXTERIOR_ENTRY_TRIGGERS,
@@ -501,6 +502,7 @@ export default function TownScene({
       scheduleInventoryRefresh();
     };
     window.addEventListener("alder:item-asset-ready", onWindowItemAsset);
+    const actorBuffer = new ActorPositionBuffer();
     const connectSceneSocket = (): void => {
       if (disposed || socketStopped || !wsUrl || typeof WebSocket === "undefined") return;
       if (sceneSocket && (sceneSocket.readyState === WebSocket.OPEN || sceneSocket.readyState === WebSocket.CONNECTING)) return;
@@ -515,7 +517,9 @@ export default function TownScene({
         try {
           const parsed = JSON.parse(String(message.data)) as { type?: string; data?: unknown };
           if (!parsed || typeof parsed.type !== "string") return;
-          if (parsed.type === "item_asset_ready") {
+          if (parsed.type === "actor_positions") {
+            actorBuffer.push(parsed.data ?? parsed);
+          } else if (parsed.type === "item_asset_ready") {
             applyItemAssetReadyEvent(parsed.data ?? parsed);
             scheduleInventoryRefresh();
           } else if (parsed.type === "inventory_updated" || parsed.type === "effect_started") {
@@ -917,6 +921,23 @@ export default function TownScene({
       elapsed += dt;
 
       const snap = normalizeNow(nowRef.current, FALLBACK_COMPANION);
+      const actorSample = actorBuffer.hasData() ? actorBuffer.sample(dt) : null;
+      const baseCompanion = snap.companion ?? FALLBACK_COMPANION;
+      const renderSnap = actorSample
+        ? {
+            ...snap,
+            position: actorSample.alder
+              ? { ...snap.position, x: actorSample.alder.x, y: actorSample.alder.y, z: actorSample.alder.z }
+              : snap.position,
+            companion:
+              snap.companion && actorSample.tik
+                ? {
+                    ...baseCompanion,
+                    position: { ...baseCompanion.position, x: actorSample.tik.x, y: actorSample.tik.y, z: actorSample.tik.z },
+                  }
+                : baseCompanion,
+          }
+        : snap;
       const sky = computeSky(PALETTE, snap.world.minute);
 
       if (!activeRoomId) {
@@ -962,7 +983,7 @@ export default function TownScene({
         }
       }
 
-      alderVec.set(snap.position.x, snap.position.y, snap.position.z);
+      alderVec.set(renderSnap.position.x, renderSnap.position.y, renderSnap.position.z);
       controller.setJoystick(joystickRef.current?.x ?? 0, joystickRef.current?.y ?? 0);
 
       const focus = focusRequestRef.current;
@@ -985,8 +1006,8 @@ export default function TownScene({
       }
 
       world.update(dt, elapsed, snap.world.minute, camera.position);
-      alder.update(snap, dt, elapsed);
-      tik.update(snap.companion ?? FALLBACK_COMPANION, dt, elapsed);
+      alder.update(renderSnap, dt, elapsed, actorSample?.alder?.yaw);
+      tik.update(renderSnap.companion ?? FALLBACK_COMPANION, dt, elapsed, actorSample?.tik?.yaw);
       itemDisplay.setAlderPosition(alderVec);
       itemDisplay.update(dt, elapsed);
       controller.update(dt, alderVec);
@@ -1011,7 +1032,7 @@ export default function TownScene({
       const bubbleWrap = bubbleWrapRef.current;
       if (bubbleWrap) {
         if (thought || speech) {
-          bubbleAnchor.set(snap.position.x, snap.position.y + ALDER_BUBBLE_HEIGHT, snap.position.z);
+          bubbleAnchor.set(renderSnap.position.x, renderSnap.position.y + ALDER_BUBBLE_HEIGHT, renderSnap.position.z);
           const projection = projectWorldToOverlay(bubbleAnchor, camera, viewWidth, viewHeight);
           if (projection.visible) {
             const clamped = clampBubblePosition(projection.x, projection.y, viewWidth, viewHeight);
@@ -1043,8 +1064,8 @@ export default function TownScene({
         lastViewerEmit = nowTs;
         const view = controller.getViewPosition();
         const mode = controller.getMode();
-        const refX = mode === "first" ? view.x : snap.position.x;
-        const refZ = mode === "first" ? view.z : snap.position.z;
+        const refX = mode === "first" ? view.x : renderSnap.position.x;
+        const refZ = mode === "first" ? view.z : renderSnap.position.z;
         const activeRoom = activeRoomId ? INTERIORS_BY_BUILDING[activeRoomId] : null;
         const nearbyLocationId = activeRoom
           ? null
@@ -1054,8 +1075,8 @@ export default function TownScene({
             viewerX: view.x,
             viewerZ: view.z,
             viewerYaw: view.yaw,
-            alderX: snap.position.x,
-            alderZ: snap.position.z,
+            alderX: renderSnap.position.x,
+            alderZ: renderSnap.position.z,
             mode,
             nearbyLocationId,
             hoveredLocationId: hoverId,

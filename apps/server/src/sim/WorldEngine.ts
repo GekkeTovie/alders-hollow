@@ -68,6 +68,7 @@ import { SeededRng } from "./rng";
 import { AmbientPulse, type AmbientSnapshot } from "./v21/AmbientPulse";
 import { brainMriTickFromPayload, buildBrainMri } from "./v21/BrainMri";
 import { InventoryEngine, visualFxForItem } from "./v21/InventoryEngine";
+import { MovementSystem, type Point2D } from "./v21/Movement";
 import { V21Repository } from "./v21/V21Repository";
 import { canonicalLocationId, canonicalRoomId } from "./v21/db";
 import { FOOD_DRINK_SLUGS, SCAVENGE_SLUGS, TRINKET_SLUGS } from "./v21/seedCatalog";
@@ -146,8 +147,13 @@ interface WalkingState {
   endsAtMs: number;
   moodBefore: number;
   energyBefore: number;
-  /** Collision-vrij route (alleen als de waypointroute gehinderd wordt). */
+  /** Vrije route (collision-resolved) van huidige positie naar het doel. */
   route?: { x: number; z: number }[] | null;
+  routeIndex?: number;
+  targetPoint?: Point2D | null;
+  stuckMs?: number;
+  lastX?: number;
+  lastZ?: number;
 }
 
 interface InteriorWalkState {
@@ -155,6 +161,11 @@ interface InteriorWalkState {
   target: { x: number; z: number };
   forAction: PlannedMove | null;
   path: { x: number; z: number }[];
+  route?: { x: number; z: number }[] | null;
+  routeIndex?: number;
+  stuckMs?: number;
+  lastX?: number;
+  lastZ?: number;
   totalDistance: number;
   startedAtMs: number;
   endsAtMs: number;
@@ -195,6 +206,13 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function round3(value: number): number {
   return Math.round(value * 1000) / 1000;
+}
+
+function shortestAngle(target: number, current: number): number {
+  let delta = (target - current) % (Math.PI * 2);
+  if (delta > Math.PI) delta -= Math.PI * 2;
+  if (delta < -Math.PI) delta += Math.PI * 2;
+  return delta;
 }
 
 function routeDistance(route: { x: number; z: number }[]): number {
@@ -295,9 +313,14 @@ export class WorldEngine implements WorldEnginePort {
   private readonly inventory: InventoryEngine;
   private readonly repo: V21Repository;
   private readonly companionGiftSim = new SeededRng(0x71c6a17f);
+  private readonly movement: MovementSystem;
   private ambientPulse: AmbientPulse | null = null;
   private ambientSnapshot: AmbientSnapshot | null = null;
   private lastSavedRoom: string | null | undefined = undefined;
+  private motionTimer: ReturnType<typeof setInterval> | null = null;
+  private lastMotionAt = 0;
+  private actorPositionsSeq = 0;
+  private alderYaw = 0;
 
   constructor(config: AppConfig, store: WorldStore, options: WorldEngineOptions = {}) {
     this.config = config;
@@ -306,6 +329,7 @@ export class WorldEngine implements WorldEnginePort {
     this.time = new TimeSystem(config.character.rhythm);
     this.pathfinder = new Pathfinder(config.town);
     this.interiors = new InteriorSystem(config);
+    this.movement = new MovementSystem(config, this.interiors.listRooms());
     this.autopilot = new Autopilot(config);
     this.tickMs = Math.max(1, options.tickMs ?? config.tickMs);
     this.wallClock = options.nowMs === undefined;
@@ -323,7 +347,10 @@ export class WorldEngine implements WorldEnginePort {
 
     this.restoreOrInit();
     this.inventory.ensureSeedCatalog(this.day, this.isoNow());
-    this.companion = new CompanionNpc(config, () => this.rng.next(), this.store.getCompanionState());
+    this.companion = new CompanionNpc(config, () => this.rng.next(), this.store.getCompanionState(), {
+      movement: this.movement,
+      worldMinuteNow: worldMinuteAbsolute(this.day, this.minute),
+    });
     this.persistState();
   }
 
@@ -662,6 +689,69 @@ export class WorldEngine implements WorldEnginePort {
       },
       weather: { weather: weather.label, mood_modifier: this.weatherMod },
     });
+  }
+
+  /** Hoge-frequentie positie-update voor vloeiende weergave van Alder en Tik (6-7 Hz). */
+  private emitActorPositions(): void {
+    const companion = this.companion.getState();
+    const roomId = this.interior ? canonicalRoomId(this.interior.building_id) : null;
+    const alderPosition = this.interior
+      ? { x: round3(this.interior.x), y: 0, z: round3(this.interior.z) }
+      : { x: round3(this.position.x), y: round3(this.position.y), z: round3(this.position.z) };
+    this.emit("actor_positions" as RealtimeEventType, {
+      sequence: ++this.actorPositionsSeq,
+      alder: {
+        position: alderPosition,
+        yaw: round3(this.alderYaw),
+        location_id: canonicalLocationId(this.location),
+        room_id: roomId,
+        action: this.currentAction,
+        moving: Boolean(this.walking || this.interiorWalk),
+        interior: this.interior
+          ? {
+              building_id: this.interior.building_id,
+              room_id: roomId,
+              x: round3(this.interior.x),
+              z: round3(this.interior.z),
+            }
+          : null,
+      },
+      tik: {
+        position: {
+          x: round3(companion.position.x),
+          y: round3(companion.position.y),
+          z: round3(companion.position.z),
+        },
+        yaw: round3(this.companion.getYaw()),
+        location_id: canonicalLocationId(companion.location),
+        mode: companion.mode,
+        moving: this.companion.isMoving(),
+      },
+    });
+  }
+
+  /** Publieke momentopname van beide acteurs (voor tests/diagnose). */
+  getActorPositions(): {
+    alder: { x: number; y: number; z: number; yaw: number; room_id: string | null };
+    tik: { x: number; y: number; z: number; yaw: number; mode: string; moving: boolean };
+  } {
+    const companion = this.companion.getState();
+    const pos = this.interior
+      ? { x: this.interior.x, y: 0, z: this.interior.z }
+      : { x: this.position.x, y: this.position.y, z: this.position.z };
+    return {
+      alder: {
+        ...pos,
+        yaw: this.alderYaw,
+        room_id: this.interior ? canonicalRoomId(this.interior.building_id) : null,
+      },
+      tik: {
+        ...companion.position,
+        yaw: this.companion.getYaw(),
+        mode: companion.mode,
+        moving: this.companion.isMoving(),
+      },
+    };
   }
 
   private emitBrainMriTick(): void {
@@ -1223,12 +1313,33 @@ export class WorldEngine implements WorldEnginePort {
     }, this.tickMs);
     const handle = this.timer as unknown as { unref?: () => void };
     if (typeof handle.unref === "function") handle.unref();
+    // Posities van Alder en Tik lopen op ~6-7 Hz door, los van de 1 Hz wereldtick.
+    if (!this.motionTimer) {
+      this.lastMotionAt = Date.now();
+      this.motionTimer = setInterval(() => {
+        const now = Date.now();
+        const dtMs = Math.max(1, Math.min(500, now - this.lastMotionAt));
+        this.lastMotionAt = now;
+        try {
+          this.stepMotion(dtMs);
+          this.emitActorPositions();
+        } catch (error) {
+          console.error("[WorldEngine] beweging mislukt:", error instanceof Error ? error.message : String(error));
+        }
+      }, 150);
+      const motionHandle = this.motionTimer as unknown as { unref?: () => void };
+      if (typeof motionHandle.unref === "function") motionHandle.unref();
+    }
   }
 
   stop(): void {
     if (this.timer) {
       clearInterval(this.timer);
       this.timer = null;
+    }
+    if (this.motionTimer) {
+      clearInterval(this.motionTimer);
+      this.motionTimer = null;
     }
     if (this.ambientPulse) {
       this.ambientPulse.stop();
@@ -1306,21 +1417,23 @@ export class WorldEngine implements WorldEnginePort {
       }
     }
 
-    // 3. Tik zwerft en kan omrollen.
-    const companionResult = this.companion.tick(this.day, this.minute, this.tickMs);
-    if (companionResult.flippedNow) {
-      this.emit("companion", { companion: companionResult.state, reason: "flipped" });
-      if (!this.sleeping) this.triggerCompanionFlipped();
+    // 3. Tik zwerft en kan omrollen (of de motion-timer doet dit op 6-7 Hz).
+    const motionActive = this.motionTimer !== null;
+    if (!motionActive) {
+      this.handleCompanionTick(this.companion.tick(this.day, this.minute, this.tickMs));
     }
     if (!this.sleeping) this.maybeCompanionGift();
 
     // 4. Beweging, actievoortgang en idle-detectie.
     if (!this.sleeping) {
-      if (this.walking) {
-        this.advanceWalking();
-      } else if (this.interiorWalk) {
-        this.advanceInteriorWalk();
-      } else if (this.active && this.simNowMs >= this.active.endsAtMs) {
+      if (!motionActive) {
+        if (this.walking) {
+          this.advanceWalking(this.tickMs);
+        } else if (this.interiorWalk) {
+          this.advanceInteriorWalk(this.tickMs);
+        }
+      }
+      if (!this.sleeping && !this.walking && !this.interiorWalk && this.active && this.simNowMs >= this.active.endsAtMs) {
         this.completeAction();
       }
       if (!this.sleeping) this.handleIdle(this.simNowMs);
@@ -1329,9 +1442,34 @@ export class WorldEngine implements WorldEnginePort {
     }
 
     this.emitWorldTick();
+    this.emitActorPositions();
     if (this.ticks % 8 === 0) this.emitBrainMriTick();
     if (persist) this.persistState();
     this.emitState();
+  }
+
+  private handleCompanionTick(result: { flippedNow: boolean; recoveredNow: boolean; state: CompanionState }): void {
+    if (result.flippedNow) {
+      this.emit("companion", { companion: result.state, reason: "flipped" });
+      if (!this.sleeping) this.triggerCompanionFlipped();
+    }
+    if (result.recoveredNow) {
+      this.emit("companion", { companion: result.state, reason: "recovered" });
+    }
+  }
+
+  /** Bewegingsdeel van de simulatie: draait op 6-7 Hz naast de 1 Hz wereldtick. */
+  private stepMotion(dtMs: number): void {
+    this.handleCompanionTick(this.companion.tick(this.day, this.minute, dtMs));
+    if (this.sleeping) return;
+    if (this.walking) this.advanceWalking(dtMs);
+    else if (this.interiorWalk) this.advanceInteriorWalk(dtMs);
+  }
+
+  /** Deterministische bewegingsstap met hoge frequentie (voor tests en tooling). */
+  advanceMotion(dtMs: number): void {
+    this.stepMotion(dtMs);
+    this.emitActorPositions();
   }
 
   private enterSleep(): void {
@@ -1468,6 +1606,20 @@ export class WorldEngine implements WorldEnginePort {
     let target = typeof raw.target === "string" && raw.target.trim() ? raw.target.trim() : null;
 
     if (action === WALK_TO) {
+      const px = params.x;
+      const pz = params.z;
+      const hasPoint =
+        typeof px === "number" && Number.isFinite(px) && typeof pz === "number" && Number.isFinite(pz);
+      if (hasPoint) {
+        if (target && !this.pathfinder.hasNode(target)) {
+          return { ok: false, reason: `Onbekend punt: ${target}` };
+        }
+        if (target && !this.pathfinder.isNodeOpen(target)) {
+          return { ok: false, reason: `Afgesloten zone: ${target}` };
+        }
+        if (target) projected.location = target;
+        return { ok: true, move: { action: WALK_TO, target, params, why, speech } };
+      }
       if (!target) return { ok: false, reason: "walk_to mist een target" };
       if (!this.pathfinder.hasNode(target)) return { ok: false, reason: `Onbekend punt: ${target}` };
       if (!this.pathfinder.isNodeOpen(target)) return { ok: false, reason: `Afgesloten zone: ${target}` };
@@ -1742,6 +1894,17 @@ export class WorldEngine implements WorldEnginePort {
     }
     if (this.interiors.isInteriorAction(move.action)) return this.dispatchInteriorMove(move);
     if (move.action === WALK_TO) {
+      const px = move.params?.x;
+      const pz = move.params?.z;
+      if (typeof px === "number" && Number.isFinite(px) && typeof pz === "number" && Number.isFinite(pz)) {
+        const free = this.movement.nearestFreePoint(null, px, pz);
+        const destination =
+          move.target && this.pathfinder.hasNode(move.target) && this.pathfinder.isNodeOpen(move.target)
+            ? move.target
+            : this.pathfinder.closestOpenLocation({ x: free.x, y: 0, z: free.z });
+        if (!destination) return false;
+        return this.beginWalkToPoint(move, destination, free, null, false);
+      }
       if (!move.target || !this.pathfinder.hasNode(move.target)) return false;
       if (!this.pathfinder.isNodeOpen(move.target)) return false;
       if (move.target === this.location) return false;
@@ -1796,30 +1959,66 @@ export class WorldEngine implements WorldEnginePort {
     forAction: PlannedMove | null,
     auto: boolean,
   ): boolean {
-    let path: string[];
-    try {
-      path = this.pathfinder.findPath(this.location, destination);
-    } catch {
-      return false;
-    }
-    if (path.length < 2) return false;
-
     const destNode = this.pathfinder.getNode(destination);
-    let route: { x: number; z: number }[] | null = null;
-    let totalDistance = Math.max(0.001, this.pathfinder.pathDistance(path));
-    if (!this.waypointRouteIsClear(path)) {
-      const fromNode = this.pathfinder.getNode(this.location).position;
-      const free = this.interiors.exteriorPath(
-        { x: fromNode.x, z: fromNode.z },
-        { x: destNode.position.x, z: destNode.position.z },
-      );
-      if (free.length >= 2) {
-        route = free;
-        totalDistance = Math.max(0.001, routeDistance(free));
-      }
+    return this.beginWalkToPoint(
+      move,
+      destination,
+      { x: destNode.position.x, z: destNode.position.z },
+      forAction,
+      auto,
+      true,
+    );
+  }
+
+  /** Start een vrije wandeling naar elk punt (ook buiten de waypoint-edges). */
+  walkToPoint(x: number, z: number, options: { locationId?: string | null; why?: string } = {}): boolean {
+    if (this.sleeping || this.active || this.walking || this.interiorWalk || this.interior) return false;
+    if (!Number.isFinite(x) || !Number.isFinite(z)) return false;
+    const free = this.movement.nearestFreePoint(null, x, z);
+    const locationId =
+      options.locationId && this.pathfinder.hasNode(options.locationId)
+        ? options.locationId
+        : this.pathfinder.closestOpenLocation({ x: free.x, y: 0, z: free.z });
+    if (!locationId) return false;
+    const move: PlannedMove = {
+      action: WALK_TO,
+      target: locationId,
+      params: { x: free.x, z: free.z, point: true },
+      why: options.why ?? "Vrij rondlopen in de Hollow.",
+      speech: null,
+      source: "queued",
+      meta: { source: "queued" },
+    };
+    if (!this.beginWalkToPoint(move, locationId, free, null, false)) return false;
+    return true;
+  }
+
+  private beginWalkToPoint(
+    move: PlannedMove,
+    destination: string,
+    target: Point2D,
+    forAction: PlannedMove | null,
+    auto: boolean,
+    exactTarget = false,
+  ): boolean {
+    const destNode = this.pathfinder.getNode(destination);
+    // Benoemde waypoints houden hun exacte coordinaat (bestaand contract); vrije punten
+    // worden eerst naar de dichtstbijzijnde collider-vrije plek getild.
+    const targetPoint = exactTarget
+      ? { x: target.x, z: target.z }
+      : this.movement.nearestFreePoint(null, target.x, target.z);
+    const route = this.movement.planRoute(null, { x: this.position.x, z: this.position.z }, targetPoint);
+    if (route.length < 2) return false;
+    let path: string[] = [this.location, destination];
+    try {
+      const waypointPath = this.pathfinder.findPath(this.location, destination);
+      if (waypointPath.length >= 2) path = waypointPath;
+    } catch {
+      // De vrije route is leidend; de waypointroute is alleen een hint voor de logica.
     }
+    const totalDistance = Math.max(0.001, routeDistance(route));
     const startedAtMs = this.simNowMs;
-    const endsAtMs = startedAtMs + Math.max(1000, (totalDistance / this.walkSpeedUnitsPerSec()) * 1000);
+    const endsAtMs = startedAtMs + Math.max(600, (totalDistance / this.walkSpeedUnitsPerSec()) * 1000);
 
     const walkMove: PlannedMove = auto
       ? {
@@ -1846,6 +2045,11 @@ export class WorldEngine implements WorldEnginePort {
       moodBefore: this.mood,
       energyBefore: this.energy,
       route,
+      routeIndex: 1,
+      targetPoint,
+      stuckMs: 0,
+      lastX: this.position.x,
+      lastZ: this.position.z,
     };
     this.currentAction = WALK_TO;
     this.actionStartedAtMs = startedAtMs;
@@ -1867,47 +2071,93 @@ export class WorldEngine implements WorldEnginePort {
     return true;
   }
 
-  private positionAlongPath(path: string[], traveled: number): Vec3 {
-    let remaining = Math.max(0, traveled);
-    for (let i = 1; i < path.length; i += 1) {
-      const a = this.pathfinder.getNode(path[i - 1]!).position;
-      const b = this.pathfinder.getNode(path[i]!).position;
-      const segLen = Math.hypot(b.x - a.x, b.z - a.z);
-      if (remaining <= segLen || i === path.length - 1) {
-        const t = segLen > 0 ? Math.min(1, remaining / segLen) : 1;
-        return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t };
-      }
-      remaining -= segLen;
-    }
-    const last = this.pathfinder.getNode(path[path.length - 1]!).position;
-    return { ...last };
+  private walkTargetPoint(walk: WalkingState): Point2D {
+    if (walk.targetPoint) return walk.targetPoint;
+    if (walk.route && walk.route.length > 0) return { ...walk.route[walk.route.length - 1]! };
+    const node = this.pathfinder.getNode(walk.targetLocation).position;
+    return { x: node.x, z: node.z };
   }
 
-  /** Controleert of alle waypoint-segmenten vrij zijn van colliders. */
-  private waypointRouteIsClear(path: string[]): boolean {
-    for (let i = 1; i < path.length; i += 1) {
-      const a = this.pathfinder.getNode(path[i - 1]!).position;
-      const b = this.pathfinder.getNode(path[i]!).position;
-      const length = Math.hypot(b.x - a.x, b.z - a.z);
-      const steps = Math.max(1, Math.ceil(length / 0.4));
-      for (let s = 0; s <= steps; s += 1) {
-        const t = s / steps;
-        if (!this.interiors.isExteriorFree(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t)) return false;
-      }
-    }
-    return true;
-  }
-
-  private advanceWalking(): void {
+  private advanceWalking(dtMs: number = this.tickMs): void {
     const walk = this.walking;
     if (!walk) return;
-    walk.traveled += this.walkSpeedUnitsPerSec() * (this.tickMs / 1000);
-    const pos =
-      walk.route && walk.route.length >= 2
-        ? positionOnRoute(walk.route, walk.traveled)
-        : this.positionAlongPath(walk.path, walk.traveled);
-    this.position = { x: round3(pos.x), y: round3(pos.y), z: round3(pos.z) };
-    if (walk.traveled + 1e-6 >= walk.totalDistance) {
+    const dt = Math.max(0, dtMs) / 1000;
+    const speed = this.walkSpeedUnitsPerSec();
+    const targetPoint = this.walkTargetPoint(walk);
+    walk.targetPoint = targetPoint;
+    if (!walk.route || walk.route.length < 2) {
+      walk.route = this.movement.planRoute(null, { x: this.position.x, z: this.position.z }, targetPoint);
+      walk.routeIndex = 1;
+    }
+    if (!walk.route || walk.route.length < 2) {
+      const free = this.movement.nearestFreePoint(null, targetPoint.x, targetPoint.z);
+      this.position = { x: round3(free.x), y: round3(this.position.y), z: round3(free.z) };
+      this.finishWalk();
+      return;
+    }
+
+    let budget = speed * dt;
+    let movedAny = false;
+    let desiredYaw = this.alderYaw;
+    let idx = walk.routeIndex ?? 1;
+    const prevX = this.position.x;
+    const prevZ = this.position.z;
+
+    for (let iter = 0; iter < 6 && budget > 1e-4; iter += 1) {
+      if (idx >= walk.route.length) break;
+      const wp = walk.route[idx]!;
+      let px = this.position.x;
+      let pz = this.position.z;
+      let dx = wp.x - px;
+      let dz = wp.z - pz;
+      let dist = Math.hypot(dx, dz);
+      if (dist <= 0.03) {
+        idx += 1;
+        continue;
+      }
+      const moveDist = Math.min(budget, dist);
+      desiredYaw = Math.atan2(dx, dz);
+      const result = this.movement.move(null, px, pz, (dx / dist) * moveDist, (dz / dist) * moveDist);
+      const actual = Math.hypot(result.x - px, result.z - pz);
+      if (actual > 0.001) {
+        this.position = { x: result.x, y: this.position.y, z: result.z };
+        movedAny = true;
+      }
+      budget -= actual;
+      dx = wp.x - this.position.x;
+      dz = wp.z - this.position.z;
+      dist = Math.hypot(dx, dz);
+      if (dist <= 0.1) {
+        idx += 1;
+        continue;
+      }
+      // Door een muur geblokkeerd: de wall-sliding stap ging niet verder; volgende tick verder.
+      if (actual < moveDist * 0.35) break;
+    }
+
+    walk.routeIndex = idx;
+    this.position = { x: round3(this.position.x), y: this.position.y, z: round3(this.position.z) };
+    walk.traveled = Math.min(walk.totalDistance, (walk.traveled ?? 0) + Math.hypot(this.position.x - prevX, this.position.z - prevZ));
+    if (movedAny) {
+      this.alderYaw += shortestAngle(desiredYaw, this.alderYaw) * (1 - Math.exp(-10 * dt));
+    }
+    const stepMoved = Math.hypot(this.position.x - prevX, this.position.z - prevZ);
+    if (stepMoved < speed * dt * 0.12) walk.stuckMs = (walk.stuckMs ?? 0) + dtMs;
+    else walk.stuckMs = 0;
+    if ((walk.stuckMs ?? 0) >= 900) {
+      const replanned = this.movement.planRoute(null, { x: this.position.x, z: this.position.z }, targetPoint);
+      if (replanned.length >= 2) {
+        walk.route = replanned;
+        walk.routeIndex = 1;
+      }
+      walk.stuckMs = 0;
+    }
+
+    const reached =
+      Math.hypot(targetPoint.x - this.position.x, targetPoint.z - this.position.z) <= 0.12 ||
+      idx >= walk.route.length;
+    if (reached) {
+      this.position = { x: round3(targetPoint.x), y: round3(this.position.y), z: round3(targetPoint.z) };
       this.finishWalk();
     }
   }
@@ -1920,7 +2170,8 @@ export class WorldEngine implements WorldEnginePort {
     const targetNode = this.pathfinder.getNode(walk.targetLocation);
     this.location = targetNode.id;
     if (this.pathfinder.hasLocation(targetNode.id)) this.lastLocation = targetNode.id;
-    this.position = { ...targetNode.position };
+    const finalPoint = walk.targetPoint ?? { x: targetNode.position.x, z: targetNode.position.z };
+    this.position = { x: round3(finalPoint.x), y: round3(targetNode.position.y ?? 0), z: round3(finalPoint.z) };
     this.currentAction = null;
     this.actionStartedAtMs = null;
     this.actionEndsAtMs = null;
@@ -2197,11 +2448,13 @@ export class WorldEngine implements WorldEnginePort {
       if (desc.ok) {
         extras.interior_building = desc.room.building_id;
         if (desc.kind === "enter") {
+          const scope = this.movement.roomKey(desc.room.building_id);
+          const entry = this.movement.nearestFreePoint(scope, desc.room.entry_point.x, desc.room.entry_point.z);
           this.interior = {
             building_id: desc.room.building_id,
             prop_id: null,
-            x: desc.room.entry_point.x,
-            z: desc.room.entry_point.z,
+            x: round3(entry.x),
+            z: round3(entry.z),
           };
           const roomId = canonicalRoomId(desc.room.building_id);
           if (roomId) {
@@ -2213,9 +2466,9 @@ export class WorldEngine implements WorldEnginePort {
               room_id: roomId,
               direction: "inside",
               position: {
-                x: desc.room.entry_point.x,
+                x: round3(entry.x),
                 y: desc.room.entry_point.y ?? 0,
-                z: desc.room.entry_point.z,
+                z: round3(entry.z),
               },
             });
           }
@@ -2224,7 +2477,8 @@ export class WorldEngine implements WorldEnginePort {
           this.interiorWalk = null;
           this.location = desc.room.location_id;
           this.lastLocation = desc.room.location_id;
-          this.position = { ...desc.room.outside_door };
+          const outside = this.movement.nearestFreePoint(null, desc.room.outside_door.x, desc.room.outside_door.z);
+          this.position = { x: round3(outside.x), y: desc.room.outside_door.y ?? 0, z: round3(outside.z) };
           this.repo.setAgentRoom(null);
           this.lastSavedRoom = null;
           const roomId = canonicalRoomId(desc.room.building_id);
@@ -2234,7 +2488,7 @@ export class WorldEngine implements WorldEnginePort {
               location_id: canonicalLocationId(desc.room.location_id),
               room_id: roomId,
               direction: "outside",
-              position: { ...desc.room.outside_door },
+              position: { ...this.position },
             });
           }
         } else if (desc.kind === "interact" && desc.prop && desc.interaction) {
@@ -2436,19 +2690,31 @@ export class WorldEngine implements WorldEnginePort {
     forAction: PlannedMove | null,
   ): boolean {
     if (!this.interior) return false;
-    const runtime = this.interiors.getRuntime(room.building_id);
-    if (!runtime) return false;
+        const scope = this.movement.roomKey(room.building_id);
     const from = { x: this.interior.x, z: this.interior.z };
-    const path = runtime.nav.findPath(from, target);
-    if (path.length === 0) return false;
-    let total = 0;
-    for (let i = 1; i < path.length; i += 1) {
-      total += Math.hypot(path[i]!.x - path[i - 1]!.x, path[i]!.z - path[i - 1]!.z);
-    }
+    const freeTarget = this.movement.nearestFreePoint(scope, target.x, target.z);
+    const planned = this.movement.planRoute(scope, from, freeTarget);
+    if (planned.length < 2) return false;
+    const path = planned;
+    const total = routeDistance(path);
     const dest = { ...path[path.length - 1]! };
     const startedAtMs = this.simNowMs;
+
     const endsAtMs = startedAtMs + Math.max(600, (total / 1.9) * 1000);
-    this.interiorWalk = { move, target: dest, forAction, path, totalDistance: total, startedAtMs, endsAtMs };
+    this.interiorWalk = {
+      move,
+      target: dest,
+      forAction,
+      path,
+      route: path,
+      routeIndex: 1,
+      stuckMs: 0,
+      lastX: from.x,
+      lastZ: from.z,
+      totalDistance: total,
+      startedAtMs,
+      endsAtMs,
+    };
     this.currentAction = move.action;
     this.actionStartedAtMs = startedAtMs;
     this.actionEndsAtMs = endsAtMs;
@@ -2465,20 +2731,86 @@ export class WorldEngine implements WorldEnginePort {
     return true;
   }
 
-  private advanceInteriorWalk(): void {
+  private advanceInteriorWalk(dtMs: number = this.tickMs): void {
     const walk = this.interiorWalk;
     if (!walk || !this.interior) {
       this.interiorWalk = null;
       return;
     }
-    const span = Math.max(1, walk.endsAtMs - walk.startedAtMs);
-    const t = Math.min(1, Math.max(0, (this.simNowMs - walk.startedAtMs) / span));
-    const pos = positionOnRoute(walk.path, t * walk.totalDistance);
-    this.interior.x = round3(pos.x);
-    this.interior.z = round3(pos.z);
-    if (t < 1) return;
-    this.interior.x = walk.target.x;
-    this.interior.z = walk.target.z;
+    const scope = this.movement.roomKey(this.interior.building_id);
+    const dt = Math.max(0, dtMs) / 1000;
+    const speed = 1.9;
+    const targetPoint = { x: walk.target.x, z: walk.target.z };
+    if (!walk.route || walk.route.length < 2) {
+      walk.route = this.movement.planRoute(scope, { x: this.interior.x, z: this.interior.z }, targetPoint);
+      walk.routeIndex = 1;
+    }
+    if (!walk.route || walk.route.length < 2) {
+      walk.route = [{ x: this.interior.x, z: this.interior.z }, targetPoint];
+      walk.routeIndex = 1;
+    }
+
+    let budget = speed * dt;
+    let movedAny = false;
+    let desiredYaw = this.alderYaw;
+    let idx = walk.routeIndex ?? 1;
+    const prevX = this.interior.x;
+    const prevZ = this.interior.z;
+    for (let iter = 0; iter < 6 && budget > 1e-4; iter += 1) {
+      if (idx >= walk.route.length) break;
+      const wp = walk.route[idx]!;
+      let px = this.interior.x;
+      let pz = this.interior.z;
+      let dx = wp.x - px;
+      let dz = wp.z - pz;
+      let dist = Math.hypot(dx, dz);
+      if (dist <= 0.03) {
+        idx += 1;
+        continue;
+      }
+      const moveDist = Math.min(budget, dist);
+      desiredYaw = Math.atan2(dx, dz);
+      const result = this.movement.move(scope, px, pz, (dx / dist) * moveDist, (dz / dist) * moveDist);
+      const actual = Math.hypot(result.x - px, result.z - pz);
+      if (actual > 0.001) {
+        this.interior.x = result.x;
+        this.interior.z = result.z;
+        movedAny = true;
+      }
+      budget -= actual;
+      dx = wp.x - this.interior.x;
+      dz = wp.z - this.interior.z;
+      dist = Math.hypot(dx, dz);
+      if (dist <= 0.1) {
+        idx += 1;
+        continue;
+      }
+      if (actual < moveDist * 0.35) break;
+    }
+    walk.routeIndex = idx;
+    this.interior.x = round3(this.interior.x);
+    this.interior.z = round3(this.interior.z);
+    if (movedAny) {
+      this.alderYaw += shortestAngle(desiredYaw, this.alderYaw) * (1 - Math.exp(-10 * dt));
+    }
+    const stepMoved = Math.hypot(this.interior.x - prevX, this.interior.z - prevZ);
+    if (stepMoved < speed * dt * 0.12) walk.stuckMs = (walk.stuckMs ?? 0) + dtMs;
+    else walk.stuckMs = 0;
+    if ((walk.stuckMs ?? 0) >= 900) {
+      const replanned = this.movement.planRoute(scope, { x: this.interior.x, z: this.interior.z }, targetPoint);
+      if (replanned.length >= 2) {
+        walk.route = replanned;
+        walk.routeIndex = 1;
+      }
+      walk.stuckMs = 0;
+    }
+    const reached =
+      Math.hypot(targetPoint.x - this.interior.x, targetPoint.z - this.interior.z) <= 0.12 ||
+      idx >= walk.route.length;
+    if (!reached) return;
+    const free = this.movement.nearestFreePoint(scope, targetPoint.x, targetPoint.z);
+    this.interior.x = round3(free.x);
+    this.interior.z = round3(free.z);
     this.interiorWalk = null;
     this.currentAction = null;
     this.actionStartedAtMs = null;
@@ -3121,6 +3453,14 @@ export class WorldEngine implements WorldEnginePort {
       this.emit("companion", { companion: state, reason: "flipped" });
       if (!this.sleeping) this.triggerCompanionFlipped();
     }
+    return state;
+  }
+
+  /** Merlijn (of een test) helpt Tik direct overeind. */
+  forceCompanionHelp(): CompanionState {
+    const helped = this.companion.helpUp();
+    const state = this.companion.getState();
+    if (helped) this.emit("companion", { companion: state, reason: "helped" });
     return state;
   }
 

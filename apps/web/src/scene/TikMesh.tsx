@@ -4,7 +4,7 @@ import { createDitherStandardMaterial } from "./DitherMaterial";
 
 export interface TikRig {
   group: THREE.Group;
-  update(companion: CompanionState, dt: number, elapsed: number): void;
+  update(companion: CompanionState, dt: number, elapsed: number, yawHint?: number): void;
   dispose(): void;
 }
 
@@ -138,7 +138,7 @@ export function createTikMesh(character: CharacterCore, levels = 6): TikRig {
   let flipped = 0;
   let initialized = false;
 
-  const update = (companion: CompanionState, dt: number, elapsed: number): void => {
+  const update = (companion: CompanionState, dt: number, elapsed: number, yawHint?: number): void => {
     const c = companion ?? ({} as CompanionState);
     const px = Number.isFinite(c.position?.x) ? (c.position?.x as number) : 0;
     const py = Number.isFinite(c.position?.y) ? (c.position?.y as number) : 0;
@@ -163,7 +163,9 @@ export function createTikMesh(character: CharacterCore, levels = 6): TikRig {
     const remaining = Math.hypot(targetPos.x - currentPos.x, targetPos.z - currentPos.z);
     const isMoving = remaining > 0.08;
 
-    if (Math.hypot(dx, dz) > 0.06) {
+    if (typeof yawHint === "number" && Number.isFinite(yawHint)) {
+      facing += shortestAngle(yawHint, facing) * (1 - Math.exp(-11 * safeDt));
+    } else if (Math.hypot(dx, dz) > 0.06) {
       facing += shortestAngle(Math.atan2(dx, dz), facing) * (1 - Math.exp(-8 * safeDt));
     }
 

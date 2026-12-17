@@ -34,7 +34,8 @@ export {
 } from "./NeedsSystem";
 export { Pathfinder, type PathNode } from "./Pathfinder";
 export { InteriorSystem, type InteriorState, type RoomRuntime } from "./InteriorSystem";
-export { CompanionNpc } from "./CompanionNpc";
+export { CompanionNpc, COMPANION_FLIP_AUTO_RECOVER_MS, type CompanionOptions } from "./CompanionNpc";
+export { MovementSystem, type Point2D } from "./v21/Movement";
 export { Autopilot, chooseFallbackDecision } from "./Autopilot";
 export {
   CODE_IDEA_POOL,
