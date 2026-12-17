@@ -47,3 +47,9 @@
 - **Trigger:** locatiecoördinaten en gebouw-/interieurschalen samen vergroten.
 - **Les:** valideer elke waypointedge tegen de gebouwfootprints, niet alleen tegen wereldgrenzen of water. Houd `outside_door`, deurtrigger en zichtbare deuropening op dezelfde breedte/hoogte als `room_bounds`, en schaal bestaande GLB's gemeten naar dezelfde footprint en brugpositie. Voorkom zo paden door muren en props die niet meer bij hun collider passen.
 - **Bewijs/referentie:** commits `52bcf6e` en `1086d3e`; `world-graph` weigert gebouwkruisingen, `interiors` controleert deurmaten, `interiorsScale` controleert de geschaalde Uitkijktoren/Oude brug en `locationLights` precies drie echte lichten. Volledige checks groen; live op 17 december 2026 om 17:51 CET klopte de Amsterdamse klok, liep Alder wakker door de 200 × 145-wereld en had de 390 px-weergave geen overloop (`docs/AUDIT.md` sectie 10).
+
+## 2026-12-17 — Alder's Hollow: additieve SQLite-migratie naast bestaande tabellen
+
+- **Trigger:** een nieuwe versie voegt tabellen en kolommen toe aan een live SQLite-database met WAL terwijl bestaande tabellen en CHECK-constraints niet mogen breken.
+- **Les:** maak in de migratie-SQL alleen nieuwe tabellen/indexen, voeg kolommen op bestaande tabellen daarna idempotent toe met `ensureColumn()` (`ALTER TABLE ADD COLUMN`), en maak indexen op die nieuwe kolommen pas daarna. Herbouw bestaande tabellen niet om oude CHECK-enums uit te breiden; houd de nieuwe kolom leidend en leg de compatibiliteitsmapping vast voor de sessie die de tabel bezit.
+- **Bewijs/referentie:** `apps/server/src/db/migrations/20261217_v21_contracts.sql`, `Database.ts` (`applyMigrations`), `test/v21Phase0.test.ts` (heropenen behoudt rijen, vult `memories.partition` en houdt unieke TRELLIS-dedupe); `docs/V2.1-CONTRACTS.md` sectie 4; commit `f5311b2`.
