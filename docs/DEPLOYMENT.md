@@ -138,7 +138,7 @@ curl -fsS https://alder.tovie.it.com/api/v1/health
 
 Caddy routeert `/api/*` en `/ws/*` naar `127.0.0.1:8787` en de rest naar `127.0.0.1:3000`. Zet in `.env` `WEB_ORIGIN=https://<domein>` en `HOST=127.0.0.1`. Open poorten 8787 en 3000 niet in de firewall; alleen 80/443 horen publiek open te staan.
 
-De site-brede `request_body max_size` is 64 KB. De TRELLIS item-forge worker post het GLB en de preview als base64 (samen vaak 0,5–2 MB) naar `POST /api/v1/trellis/jobs/:id/complete`. Zonder een aparte `handle /api/v1/trellis/*` met `max_size 64MB` (zoals in `deploy/Caddyfile.example`) geeft Caddy een 502 of verbreekt de verbinding en blijft de upload hangen.
+De body-limiet staat per `handle`: 64 KB voor `/api/*` en de webapp, en 64 MB voor `handle /api/v1/trellis/*`. De TRELLIS item-forge worker post het GLB en de preview als base64 (samen vaak 0,5–2 MB) naar `POST /api/v1/trellis/jobs/:id/complete`. Zet geen site-brede `request_body max_size 64KB`: die draait in Caddy vóór de `handle`-blokken en geeft dan een 502 of verbroken verbinding bij de upload.
 
 ## 3. Docker Compose
 

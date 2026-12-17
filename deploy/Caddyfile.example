@@ -13,9 +13,8 @@ alder.tovie.it.com {
 	@compressible not path /api/v1/stream
 	encode @compressible zstd gzip
 
-	request_body {
-		max_size 64KB
-	}
+	# Body-limieten staan per handle: een site-brede request_body draait in Caddy
+	# vóór de handle-blokken en geldt dan ook voor de TRELLIS-upload.
 
 	# TRELLIS item-forge worker upload: GLB + preview as base64 in one JSON
 	# body (up to 64 MB, see the route bodyLimit in apps/server/src/api/v21Routes.ts).
@@ -30,6 +29,9 @@ alder.tovie.it.com {
 
 	# REST, SSE (/api/v1/stream) en health gaan naar de Fastify-server.
 	handle /api/* {
+		request_body {
+			max_size 64KB
+		}
 		reverse_proxy 127.0.0.1:8787 {
 			flush_interval -1
 		}
@@ -42,6 +44,9 @@ alder.tovie.it.com {
 
 	# Alle pagina's en Next.js-assets gaan naar de webapp.
 	handle {
+		request_body {
+			max_size 64KB
+		}
 		reverse_proxy 127.0.0.1:3000
 	}
 
