@@ -97,6 +97,12 @@
 - **Les:** gebruik geen `spawnSync`: dat blokkeert de event loop van hetzelfde Node-proces, zodat de testserver de poll-verzoeken van de worker niet kan beantwoorden en de worker na time-out faalt. Start de worker met async `spawn` (Promise op `close`) zodat de server tijdens het wachten blijft antwoorden.
 - **Bewijs/referentie:** `apps/server/test/v21TrellisPipeline.test.ts` (`runWorker` met `spawn`); `pnpm --filter @alders-hollow/server exec vitest run test/v21TrellisPipeline.test.ts` gaf 3 passed na de wijziging, met `spawnSync` faalde de mock-worker met `TimeoutError: timed out`; commit `4d1f282`.
 
+## 2026-12-17 — Alder's Hollow: kamer-ID's in layout en simulatie gelijk aan de gedeelde collision
+
+- **Trigger:** je koppelt een nieuwe canonieke kamer (`museum_newsstand`) terwijl `sim/v21/db.ts` en `shared/collision/v21.ts` verschillende aliassen gebruiken (`watchtower` → `museum_newsstand` versus `pendulum_chamber`).
+- **Les:** houd canonieke kamer- en locatiealiassen op één bron en test dat `/api/v1/world/layout` unieke `portals` en `interior_rooms` heeft; anders overschrijft een oude kamer stil de nieuwe en ontstaan dubbele portal-ID's, terwijl de web-scene wel de juiste gedeelde indeling gebruikt.
+- **Bewijs/referentie:** `sim/v21/db.ts`, `sim/v21/WorldLayout.ts` (portal `exterior` gebruikt `room.outside_door`), `buildWorldLayout`-controle op `sound_corner`/`museum_newsstand`/`pendulum_chamber` en `apps/web/test/v21Scene.test.ts` (7 portalen/7 kamers) groen.
+
 ## 2026-12-17 — Alder's Hollow: Alder is procedureel, geen GLB of clips
 
 - **Trigger:** je wilt Alder hoger-definitie maken of zijn animaties en "clips" nalopen.

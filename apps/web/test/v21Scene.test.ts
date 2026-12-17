@@ -41,6 +41,8 @@ import atelierJson from "../../server/config/interiors/atelier.json";
 import terminalJson from "../../server/config/interiors/terminal.json";
 import archiveJson from "../../server/config/interiors/archive.json";
 import watchtowerJson from "../../server/config/interiors/watchtower.json";
+import soundCornerJson from "../../server/config/interiors/sound_corner.json";
+import museumNewsstandJson from "../../server/config/interiors/museum_newsstand.json";
 
 const town = townLayout as unknown as TownLayout;
 const collisionWorld = collisionWorldJson as unknown as ExteriorCollisionConfig;
@@ -307,9 +309,17 @@ describe("v2.1 itemweergave in de scene", () => {
 describe("v2.1 scene-collision, portalen en camera", () => {
   it("bouwt de v2.1 collision met portalen, nav-graaf en canonieke kamers", () => {
     const bundle = getV21Collision();
-    expect(bundle.portals).toHaveLength(5);
+    expect(bundle.portals).toHaveLength(7);
     expect(Object.keys(bundle.interior_rooms).sort()).toEqual(
-      ["atelier", "pendulum_chamber", "roost", "ruins_archive", "terminal_cafe"].sort(),
+      [
+        "atelier",
+        "museum_newsstand",
+        "pendulum_chamber",
+        "roost",
+        "ruins_archive",
+        "sound_corner",
+        "terminal_cafe",
+      ].sort(),
     );
     expect(bundle.nav_nodes.length).toBeGreaterThan(40);
     expect(v21PortalForBuilding("terminal")?.room_id).toBe("terminal_cafe");
@@ -427,9 +437,17 @@ describe("v2.1 scene-collision, portalen en camera", () => {
     expect(bundle.exterior.length).toBeGreaterThan(20);
     expect(collisionWorld.buildings.roost?.door?.width).toBe(1.7);
     expect(V21_PORTALS.find((portal) => portal.room_id === "terminal_cafe")?.door.width).toBeCloseTo(1.8, 5);
-    // De vijf legacy interieurconfigs mappen op vijf canonieke kamers.
-    const rooms = [roostJson, atelierJson, terminalJson, archiveJson, watchtowerJson].map(parseInteriorRoom);
+    // Alle zeven interieurconfigs mappen op de canonieke kamers.
+    const rooms = [
+      roostJson,
+      atelierJson,
+      terminalJson,
+      archiveJson,
+      watchtowerJson,
+      soundCornerJson,
+      museumNewsstandJson,
+    ].map(parseInteriorRoom);
     expect(rooms.every((room) => room.has_interior)).toBe(true);
-    expect(townLayoutJson.locations.length).toBe(14);
+    expect(townLayoutJson.locations.length).toBe(15);
   });
 });

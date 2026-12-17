@@ -65,6 +65,7 @@ export class CompanionNpc {
   private route: Point2D[] | null = null;
   private routeIndex = 1;
   private stuckMs = 0;
+  private replanAttempts = 0;
   private yaw = 0;
   private moving = false;
   private lastX = 0;
@@ -189,6 +190,7 @@ export class CompanionNpc {
     this.route = null;
     this.routeIndex = 1;
     this.stuckMs = 0;
+    this.replanAttempts = 0;
     this.moving = false;
     this.dwellTicks = 5 + Math.floor(this.rng() * 10);
   }
@@ -220,6 +222,7 @@ export class CompanionNpc {
     this.routeIndex = 1;
     this.moving = false;
     this.stuckMs = 0;
+    this.replanAttempts = 0;
   }
 
   private chooseNewTarget(day: number, minute: number): void {
@@ -245,6 +248,7 @@ export class CompanionNpc {
       this.route = route;
       this.routeIndex = 1;
       this.stuckMs = 0;
+      this.replanAttempts = 0;
       this.state.target_location = targetLocation;
       void day;
       void minute;
@@ -255,6 +259,7 @@ export class CompanionNpc {
     this.route = [pos, this.targetPoint];
     this.routeIndex = 1;
     this.stuckMs = 0;
+    this.replanAttempts = 0;
     this.state.target_location = null;
   }
 
@@ -347,20 +352,29 @@ export class CompanionNpc {
       this.state.target_location = null;
       this.dwellTicks = 12 + Math.floor(this.rng() * 18);
       this.stuckMs = 0;
+      this.replanAttempts = 0;
       return true;
     }
     if (this.stuckMs >= STUCK_REPLAN_MS) {
       const pos = { x: this.state.position.x, z: this.state.position.z };
-      const replanned = this.movement.planRoute(null, pos, target, V21_ACTOR_RADIUS);
+      this.replanAttempts += 1;
+      const replanned = this.replanAttempts <= 2
+        ? this.movement.planRoute(null, pos, target, V21_ACTOR_RADIUS)
+        : [];
       if (replanned.length >= 2) {
         this.route = replanned;
         this.routeIndex = 1;
         this.stuckMs = 0;
       } else {
+        // Onbereikbaar of muurvast: til Tik naar vrije grond en kies straks een nieuw doel.
+        const free = this.movement.nearestFreePoint(null, pos.x, pos.z, V21_ACTOR_RADIUS);
+        this.state.position = { x: round3(free.x), y: 0, z: round3(free.z) };
         this.targetPoint = null;
         this.route = null;
+        this.routeIndex = 1;
         this.state.target_location = null;
         this.stuckMs = 0;
+        this.replanAttempts = 0;
         this.dwellTicks = 2;
       }
     }

@@ -53,12 +53,6 @@ describe("interieurdefinities", () => {
       fs.readFileSync(`${config.rootDir}/apps/server/config/collision-world.json`, "utf8"),
     ) as ExteriorCollisionConfig;
     for (const room of interiors.listRooms()) {
-      // S2/S3 koppelen de twee nieuwe canonieke kamers later aan collision-world/town-layout.
-      if (!BUILDINGS.includes(room.building_id)) {
-        expect(room.outside_door.x).toBeTypeOf("number");
-        expect(room.door).toBeDefined();
-        continue;
-      }
       const building = raw.buildings[room.building_id]!;
       const location = config.town.locations.find((loc) => loc.id === room.location_id)!;
       const bounds = room.room_bounds;
@@ -134,7 +128,7 @@ describe("interieurdefinities", () => {
 
 describe("wereldwijde buitenwereld-collision", () => {
   it("geeft elk interieurgebouw een vrije deuropening en blokkeert de muren", () => {
-    for (const room of interiors.listRooms().filter((item) => BUILDINGS.includes(item.building_id))) {
+    for (const room of interiors.listRooms()) {
       const door = interiors.exteriorDoorFor(room.building_id);
       expect(door, `deurtrigger ${room.building_id}`).not.toBeNull();
       expect(door!.inside).toBe(false);
@@ -172,8 +166,8 @@ describe("wereldwijde buitenwereld-collision", () => {
     expect(lanterns.length).toBe(collectLanternSpots(config.town).length);
     expect(isCircleFree(colliders, 0, 1.5, 0.34)).toBe(false);
     expect(isCircleFree(colliders, 27.5, 15, 0.34)).toBe(false);
-    expect(isCircleFree(colliders, -27.5, 12.6, 0.34)).toBe(false);
-    expect(isCircleFree(colliders, -38.5, -15.3, 0.34)).toBe(false);
+    expect(isCircleFree(colliders, -29.6, 13.5, 0.34)).toBe(false);
+    expect(isCircleFree(colliders, -40.5, -15.05, 0.34)).toBe(false);
     expect(isCircleFree(colliders, 37.25, -16.05, 0.34)).toBe(false);
   });
 

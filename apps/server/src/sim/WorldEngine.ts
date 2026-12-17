@@ -3413,7 +3413,7 @@ export class WorldEngine implements WorldEnginePort {
       recent_moves: recentMoves,
       top_memories: memories,
       causal_hints: causalHints,
-      active_requests: activeRequests as unknown as DecisionContext["active_requests"],
+      active_requests: activeRequests,
       available_actions: this.getAvailableActions(),
       current_compass: compassArtifact ? compassArtifact.content.slice(0, 500) : null,
       current_beliefs: beliefs,
@@ -3447,6 +3447,70 @@ export class WorldEngine implements WorldEnginePort {
         })),
       })),
     };
+  }
+
+  /**
+   * Open a future world zone: flip the shared town zone, refresh the
+   * Pathfinder and write one English zone_unlocked action-log line.
+   * Idempotent; a log written earlier by the brain unlock manager is reused.
+   */
+  unlockZone(
+    zoneId: string,
+    details: {
+      gate_id: string;
+      zone_name: string;
+      message: string;
+      world_day: number;
+      trigger_kind: "interest" | "tik_progress";
+    },
+  ): boolean {
+    const id = typeof zoneId === "string" ? zoneId.trim() : "";
+    const zone = (this.config.town.zones ?? []).find((entry) => entry.id === id);
+    if (!zone) return false;
+    const changed = zone.unlocked !== true;
+    zone.unlocked = true;
+    this.pathfinder.unlockZone(id);
+    if (!changed) return false;
+
+    let alreadyLogged = false;
+    try {
+      alreadyLogged = this.store.listActionLogs({ limit: 5000 }).some((log) => {
+        if (log.action_type !== "zone_unlocked") return false;
+        if (log.target_location === details.gate_id) return true;
+        try {
+          const payload = JSON.parse(log.payload_json ?? "{}") as { zone_id?: unknown };
+          return payload.zone_id === id;
+        } catch {
+          return false;
+        }
+      });
+    } catch {
+      alreadyLogged = false;
+    }
+    if (!alreadyLogged) {
+      try {
+        this.store.insertActionLog({
+          world_day: details.world_day,
+          world_minute: this.minute,
+          action_type: "zone_unlocked",
+          target_location: details.gate_id,
+          payload_json: JSON.stringify({
+            kind: "zone_unlock",
+            zone_id: id,
+            gate_id: details.gate_id,
+            zone_name: details.zone_name,
+            trigger_kind: details.trigger_kind,
+          }),
+          reason_why: details.message,
+          speech: null,
+          decision_source: "fallback",
+          created_at: isoFromMs(this.simNowMs),
+        });
+      } catch {
+        // a failing log must not undo the unlock
+      }
+    }
+    return true;
   }
 
   /* --------------------------------- snapshot -------------------------------- */

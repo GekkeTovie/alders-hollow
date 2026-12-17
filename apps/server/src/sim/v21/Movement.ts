@@ -304,19 +304,33 @@ export class MovementSystem {
   }
 
   private gridRoute(scope: string | null, nav: NavGrid, start: Point2D, target: Point2D, radius: number): Point2D[] {
-    const direct = nav.findPath(start, target, 12_000);
-    if (direct.length >= 2 && this.pathIsClear(scope, direct, radius)) {
-      const last = direct[direct.length - 1]!;
-      if (Math.hypot(last.x - target.x, last.z - target.z) <= 0.01) return direct;
-      if (this.segmentClear(scope, last.x, last.z, target.x, target.z, radius)) return [...direct, target];
+    // Een vrij punt kan in een cel vallen waarvan het celmiddel door een collider
+    // bezet is (bijv. naast een lantaarn). Snap het startpunt naar een vrij
+    // celmiddel met vrij zicht, anders valt NavGrid.findPath terug op een
+    // rechte lijn die niet vrij is.
+    const startStand = this.gridStandPoint(nav, scope, start, radius);
+    if (!startStand) return [];
+    const withStart = (path: Point2D[]): Point2D[] => {
+      if (path.length === 0) return path;
+      const first = path[0]!;
+      if (Math.hypot(first.x - start.x, first.z - start.z) <= 0.01) return path;
+      return [start, ...path];
+    };
+    const direct = nav.findPath(startStand, target, 12_000);
+    const directPath = withStart(direct);
+    if (direct.length >= 2 && this.pathIsClear(scope, directPath, radius)) {
+      const last = directPath[directPath.length - 1]!;
+      if (Math.hypot(last.x - target.x, last.z - target.z) <= 0.01) return directPath;
+      if (this.segmentClear(scope, last.x, last.z, target.x, target.z, radius)) return [...directPath, target];
     }
     const stand = this.gridStandPoint(nav, scope, target, radius);
     if (!stand) return [];
-    const base = nav.findPath(start, stand, 12_000);
-    if (base.length < 2 || !this.pathIsClear(scope, base, radius)) return [];
-    const last = base[base.length - 1]!;
-    if (Math.hypot(last.x - target.x, last.z - target.z) <= 0.01) return base;
-    if (this.segmentClear(scope, last.x, last.z, target.x, target.z, radius)) return [...base, target];
+    const base = nav.findPath(startStand, stand, 12_000);
+    const basePath = withStart(base);
+    if (base.length < 2 || !this.pathIsClear(scope, basePath, radius)) return [];
+    const last = basePath[basePath.length - 1]!;
+    if (Math.hypot(last.x - target.x, last.z - target.z) <= 0.01) return basePath;
+    if (this.segmentClear(scope, last.x, last.z, target.x, target.z, radius)) return [...basePath, target];
     return [];
   }
 

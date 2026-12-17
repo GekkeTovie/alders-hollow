@@ -529,7 +529,7 @@ export interface DecisionContext {
   recent_moves: { action_type: string; target_location: string | null; why: string | null; world_day: number; world_minute: number }[];
   top_memories: { text: string; kind: MemoryKind; strength: number }[];
   causal_hints: { action_type: string; location_id: string; effect_summary: string; avg_mood_delta: number; avg_energy_delta: number; borne_out_count: number }[];
-  active_requests: { id: number; visitor_name: string; message: string }[];
+  active_requests: { id: number; offering_id: number; visitor_name: string; message: string }[];
   available_actions: AvailableAction[];
   current_compass: string | null;
   current_beliefs: { text: string; confidence: number }[];

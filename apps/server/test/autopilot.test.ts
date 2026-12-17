@@ -140,7 +140,7 @@ describe("Autopilot", () => {
     ];
     const ctx = context({
       available_actions: actions,
-      active_requests: [{ id: 42, visitor_name: "Merlijn", message: "Kun je een tekening van de maan maken?" }],
+      active_requests: [{ id: 42, offering_id: 42, visitor_name: "Merlijn", message: "Kun je een tekening van de maan maken?" }],
     });
     const decision = new Autopilot(config).chooseDecision(ctx)!;
     expect(decision.moves[0]!.action).toBe("reply_to_offering");

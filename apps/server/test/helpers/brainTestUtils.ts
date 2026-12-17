@@ -119,7 +119,7 @@ export function makeContext(config: AppConfig, overrides: Partial<DecisionContex
         borne_out_count: 3,
       },
     ],
-    active_requests: [{ id: 7, visitor_name: "Noor", message: "Could you draw the moon for me?" }],
+    active_requests: [{ id: 7, offering_id: 7, visitor_name: "Noor", message: "Could you draw the moon for me?" }],
     available_actions: actions,
     current_compass: "Why do I return to the water?",
     current_beliefs: [{ text: "Silence helps me think.", confidence: 0.6 }],

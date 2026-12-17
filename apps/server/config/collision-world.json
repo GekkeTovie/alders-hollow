@@ -105,25 +105,39 @@
     },
     "sound_corner": {
       "location_id": "sound_corner",
-      "building_id": null,
+      "building_id": "sound_corner",
       "label_nl": "Sound Corner",
       "footprint": {
-        "minX": -29.95,
-        "maxX": -25.05,
-        "minZ": 10.85,
-        "maxZ": 14.25
-      }
+        "minX": -32.5,
+        "maxX": -22.5,
+        "minZ": 4.65,
+        "maxZ": 13.65
+      },
+      "door": {
+        "x": -27.5,
+        "z": 13.65,
+        "width": 1.7,
+        "height": 2.25
+      },
+      "wall_thickness": 0.35
     },
-    "night_market": {
-      "location_id": "night_market",
-      "building_id": null,
-      "label_nl": "Night Market",
+    "museum_newsstand": {
+      "location_id": "museum_newsstand",
+      "building_id": "museum_newsstand",
+      "label_nl": "Micro-Museum & Newsstand",
       "footprint": {
-        "minX": -40.8,
-        "maxX": -36.2,
-        "minZ": -16.7,
-        "maxZ": -13.9
-      }
+        "minX": -43.5,
+        "maxX": -33.5,
+        "minZ": -23.95,
+        "maxZ": -14.95
+      },
+      "door": {
+        "x": -38.5,
+        "z": -14.95,
+        "width": 1.8,
+        "height": 2.25
+      },
+      "wall_thickness": 0.35
     }
   },
   "obstacles": [

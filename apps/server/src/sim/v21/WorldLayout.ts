@@ -271,8 +271,12 @@ export function buildWorldLayout(config: AppConfig): WorldLayoutPayload {
       exteriorTriggerByBuilding.get(room.building_id) ??
       (buildingEntry ? exteriorTriggerByBuilding.get(buildingDef?.building_id ?? buildingEntry[0]) : undefined) ??
       null;
-    const exteriorX = extTrigger?.x ?? room.outside_door.x;
-    const exteriorZ = extTrigger?.z ?? room.outside_door.z;
+    const exteriorX = Number.isFinite(room.outside_door.x)
+      ? room.outside_door.x
+      : (extTrigger?.x ?? room.exit_trigger.x);
+    const exteriorZ = Number.isFinite(room.outside_door.z)
+      ? room.outside_door.z
+      : (extTrigger?.z ?? room.room_bounds.maxZ + 0.95);
     portalPositions.set(roomId, { exteriorX, exteriorZ });
     const door = room.door ?? { x: room.exit_trigger.x, z: room.room_bounds.maxZ, width: 1.7 };
     const candidate = {

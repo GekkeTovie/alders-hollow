@@ -92,6 +92,18 @@ export class Pathfinder {
     return this.nodes.get(id)?.zone ?? null;
   }
 
+  /** Open a zone in place so its gate and nodes become reachable. Idempotent. */
+  unlockZone(zoneId: string): boolean {
+    const zone = this.zones.get(zoneId);
+    if (!zone) return false;
+    const changed = zone.unlocked === false;
+    zone.unlocked = true;
+    for (const node of this.nodes.values()) {
+      if (node.zone === zoneId) node.isOpen = true;
+    }
+    return changed;
+  }
+
   isNodeOpen(id: string): boolean {
     const node = this.nodes.get(id);
     return Boolean(node && this.zoneIsOpen(node.zone));

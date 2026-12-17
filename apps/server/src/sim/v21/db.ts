@@ -84,7 +84,7 @@ const LOCATION_ALIASES: Record<string, string> = {
   lookout: "the_edge",
   night_market: "vending_contraption",
   kitchen_garden: "scrap_yard",
-  watchtower: "museum_newsstand",
+  watchtower: "pendulum_chamber",
   dark_grove: "pendulum_chamber",
 };
 
@@ -106,7 +106,7 @@ const ROOM_ALIASES: Record<string, CanonicalRoomId> = {
   pendulum_chamber: "pendulum_chamber",
   dark_grove: "pendulum_chamber",
   museum_newsstand: "museum_newsstand",
-  watchtower: "museum_newsstand",
+  watchtower: "pendulum_chamber",
   ruins_archive: "ruins_archive",
   archive: "ruins_archive",
 };

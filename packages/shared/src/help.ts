@@ -65,13 +65,24 @@ export function validateHelpPayload(
       return { ok: true, value: note ? { note } : {}, note: note || "iets te eten" };
     }
     case "gift": {
-      const extra = hasOnlyKeys(payload, ["item_nl", "note"]);
+      const extra = hasOnlyKeys(payload, ["item_nl", "item_slug", "note"]);
       if (extra) return { ok: false, message: extra };
       const item = cleanString(payload.item_nl);
-      if (!item || item.length > 80) return { ok: false, message: "Geef een voorwerp van 1 tot 80 tekens mee." };
+      const itemSlug = cleanString(payload.item_slug);
+      if (!item && !itemSlug) {
+        return { ok: false, message: "Geef een voorwerp van 1 tot 80 tekens of een item_slug mee." };
+      }
+      if (item.length > 80) return { ok: false, message: "Geef een voorwerp van 1 tot 80 tekens mee." };
+      if (itemSlug && !/^[a-z0-9][a-z0-9_-]{1,63}$/.test(itemSlug)) {
+        return { ok: false, message: "Gebruik een geldige item_slug (kleine letters, cijfers, _ of -)." };
+      }
       const note = cleanString(payload.note);
       if (note.length > 160) return { ok: false, message: "Houd de notitie onder 160 tekens." };
-      return { ok: true, value: note ? { item_nl: item, note } : { item_nl: item }, note: item };
+      const value: Record<string, string> = {};
+      if (item) value.item_nl = item;
+      if (itemSlug) value.item_slug = itemSlug;
+      if (note) value.note = note;
+      return { ok: true, value, note: item || itemSlug };
     }
     case "message": {
       const extra = hasOnlyKeys(payload, ["message", "visitor_name"]);

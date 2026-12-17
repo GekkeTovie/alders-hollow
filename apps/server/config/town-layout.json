@@ -1017,6 +1017,91 @@
       "zone": "hearth_ring"
     },
     {
+      "id": "museum_newsstand",
+      "name_nl": "Micro-Museum & Newsstand",
+      "description_nl": "A tiny museum and newsstand in the old market row, with a lit notice board and shelves of local stories.",
+      "position": {
+        "x": -38.5,
+        "y": 0,
+        "z": -13.6
+      },
+      "prop_style": "micro_museum_and_newsstand",
+      "waypoints": [
+        "museum_newsstand"
+      ],
+      "lanterns": [
+        {
+          "x": -42.2,
+          "z": -13.1,
+          "height": 2.8
+        },
+        {
+          "x": -34.8,
+          "z": -13.1,
+          "height": 2.8
+        }
+      ],
+      "actions": [
+        {
+          "id": "read_newsstand",
+          "label": "Read the papers at the newsstand",
+          "duration_sec": 45,
+          "need_deltas": {
+            "curiosity": 0.12,
+            "quiet": 0.06
+          },
+          "reactions_nl": [
+            "Yesterday's headlines still smell of ink.",
+            "A small item about the hollow catches my eye.",
+            "I fold the paper neatly when I am done."
+          ]
+        },
+        {
+          "id": "visit_museum",
+          "label": "Visit the micro-museum",
+          "duration_sec": 70,
+          "need_deltas": {
+            "curiosity": 0.16,
+            "expression": 0.06
+          },
+          "reactions_nl": [
+            "Every cabinet holds one careful mystery.",
+            "A brass label explains more than the object does.",
+            "Small rooms can hold large questions."
+          ]
+        },
+        {
+          "id": "browse_notice_board",
+          "label": "Browse the notice board",
+          "duration_sec": 35,
+          "need_deltas": {
+            "social": 0.08,
+            "curiosity": 0.08
+          },
+          "reactions_nl": [
+            "Someone is looking for a lost key.",
+            "A hand-drawn map is pinned over an old concert bill.",
+            "So many small lives on one board."
+          ]
+        },
+        {
+          "id": "listen_newsstand_radio",
+          "label": "Listen to the newsstand radio",
+          "duration_sec": 40,
+          "need_deltas": {
+            "quiet": 0.09,
+            "stimulation": 0.07
+          },
+          "reactions_nl": [
+            "Static turns into a distant voice.",
+            "A slow song slips out of the old speaker.",
+            "For a moment the whole row listens."
+          ]
+        }
+      ],
+      "zone": "hearth_ring"
+    },
+    {
       "id": "old_bridge",
       "name_nl": "Old Bridge",
       "description_nl": "An old stone bridge over the pond, with moss between the joints and a view of the dark water.",
@@ -1955,7 +2040,12 @@
       "shrine",
       "payphone",
       "archive_steps",
-      "west_meadow"
+      "west_meadow",
+      "museum_newsstand"
+    ],
+    "museum_newsstand": [
+      "night_market",
+      "archive_steps"
     ],
     "old_bridge": [
       "bridge_mid"
@@ -1982,6 +2072,7 @@
     ],
     "archive_steps": [
       "night_market",
+      "museum_newsstand",
       "west_meadow"
     ],
     "bridge_south": [

@@ -14,6 +14,8 @@ import atelierJson from "../../../server/config/interiors/atelier.json";
 import terminalJson from "../../../server/config/interiors/terminal.json";
 import archiveJson from "../../../server/config/interiors/archive.json";
 import watchtowerJson from "../../../server/config/interiors/watchtower.json";
+import soundCornerJson from "../../../server/config/interiors/sound_corner.json";
+import museumNewsstandJson from "../../../server/config/interiors/museum_newsstand.json";
 import { town } from "./config";
 
 /**
@@ -35,6 +37,8 @@ export const INTERIOR_ROOMS: InteriorRoomDef[] = [
   terminalJson,
   archiveJson,
   watchtowerJson,
+  soundCornerJson,
+  museumNewsstandJson,
 ].map((raw) => parseInteriorRoom(raw));
 
 export const INTERIORS_BY_BUILDING: Record<string, InteriorRoomDef> = Object.fromEntries(

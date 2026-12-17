@@ -48,10 +48,10 @@ describe("Pathfinder", () => {
     expect(pathfinder.getNode("bridge_mid")).toMatchObject({ id: "bridge_mid", isLocation: false, isOpen: true });
     expect(pathfinder.getNode("bridge_mid").name).toBe("Mid-Bridge");
     expect(pathfinder.getNode("old_bridge").isLocation).toBe(true);
-    expect(pathfinder.allNodeIds()).toHaveLength(33);
-    expect(pathfinder.allLocationIds()).toHaveLength(14);
-    expect(pathfinder.openNodeIds()).toHaveLength(29);
-    expect(pathfinder.openLocationIds()).toHaveLength(14);
+    expect(pathfinder.allNodeIds()).toHaveLength(34);
+    expect(pathfinder.allLocationIds()).toHaveLength(15);
+    expect(pathfinder.openNodeIds()).toHaveLength(30);
+    expect(pathfinder.openLocationIds()).toHaveLength(15);
     expect(pathfinder.findPath("roost", "old_bridge")).toContain("bridge_mid");
     // Nieuwe open ringwaypoints zijn bereikbaar.
     expect(pathfinder.findPath("roost", "west_meadow").at(-1)).toBe("west_meadow");
@@ -93,7 +93,7 @@ describe("Pathfinder", () => {
     expect(route[0]).toBe("roost");
     expect(route.at(-1)).toBe("orchard_gate");
     expect(opened.findPath("orchard_gate", "night_market").at(-1)).toBe("night_market");
-    expect(opened.closestOpenLocation({ x: -32, y: 0, z: -20 })).toBe("night_market");
+    expect(opened.closestOpenLocation({ x: -32, y: 0, z: -20 })).toBe("museum_newsstand");
   });
 
   it("weigert onbekende locaties en niet-verbonden waypoints", () => {
