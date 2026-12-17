@@ -281,7 +281,11 @@ def redirect_pipeline(pipeline: Any, work_dir: Path, comfy_url: str, style: dict
     pipeline.RAW = work / "raw"
     pipeline.LOG_DIR = work / "logs"
     pipeline.CATALOG = work / "assets.json"
-    pipeline.OUT_DIR = work / "out"
+    # OUT_DIR is the ComfyUI server output root (--output-directory), not a
+    # pipeline write target: SaveImage/SaveGLB write there via filename_prefix
+    # ("alder-assets/<name>") and gen_image/gen_mesh resolve the returned
+    # relative paths against OUT_DIR. Keep it so outputs can be picked up and
+    # moved into the isolated work dir; only pipeline.WORK/RAW/etc. go to temp.
     pipeline.SERVER = comfy_url.rstrip("/")
     if hasattr(pipeline, "IN_DIR"):
         pipeline.IN_DIR = in_dir

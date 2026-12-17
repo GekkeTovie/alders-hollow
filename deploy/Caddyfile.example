@@ -17,6 +17,17 @@ alder.tovie.it.com {
 		max_size 64KB
 	}
 
+	# TRELLIS item-forge worker upload: GLB + preview as base64 in one JSON
+	# body (up to 64 MB, see the route bodyLimit in apps/server/src/api/v21Routes.ts).
+	handle /api/v1/trellis/* {
+		request_body {
+			max_size 64MB
+		}
+		reverse_proxy 127.0.0.1:8787 {
+			flush_interval -1
+		}
+	}
+
 	# REST, SSE (/api/v1/stream) en health gaan naar de Fastify-server.
 	handle /api/* {
 		reverse_proxy 127.0.0.1:8787 {
