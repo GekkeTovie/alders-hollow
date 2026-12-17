@@ -60,6 +60,12 @@
 - **Les:** maak in de migratie-SQL alleen nieuwe tabellen/indexen, voeg kolommen op bestaande tabellen daarna idempotent toe met `ensureColumn()` (`ALTER TABLE ADD COLUMN`), en maak indexen op die nieuwe kolommen pas daarna. Herbouw bestaande tabellen niet om oude CHECK-enums uit te breiden; houd de nieuwe kolom leidend en leg de compatibiliteitsmapping vast voor de sessie die de tabel bezit.
 - **Bewijs/referentie:** `apps/server/src/db/migrations/20261217_v21_contracts.sql`, `Database.ts` (`applyMigrations`), `test/v21Phase0.test.ts` (heropenen behoudt rijen, vult `memories.partition` en houdt unieke TRELLIS-dedupe); `docs/V2.1-CONTRACTS.md` sectie 4; commit `f5311b2`.
 
+## 2026-12-17 — Alder's Hollow: gedeelde worktree verandert tijdens je testrun
+
+- **Trigger:** een volledige testsuite of typecheck faalt plots op bestanden die je niet hebt aangeraakt (`sim/CompanionNpc.ts`, `sim/WorldEngine.ts`, `v21FreeMovement.test.ts`), terwijl je eigen tests net groen waren.
+- **Les:** controleer `git status` en de foutregels op eigendom; een tweede sessie kan onaffe sim-bestanden en untracked tests in dezelfde worktree achterlaten. Jaag die fouten niet na en wijzig ze niet; draai je eigen testbestanden en de build, en commit alleen je eigen paden. Meld gedeelde/overige fouten expliciet in de overdracht.
+- **Bewijs/referentie:** op 17 december 2026 faalden `freeRoam`, vier `help-actions`-tests en `tenDays` tijdelijk tijdens een run door een gelijktijdige wijziging in `sim/CompanionNpc.ts` (syntaxfout mid-run) en `sim/WorldEngine.ts`; eigen breintests (54) en `api.test.ts` (15) bleven groen; commit `59909ec` bevat alleen sessie 1-bestanden.
+
 ## 2026-12-17 — Alder's Hollow: vaste simklok doorgeven aan de REST-app in tests
 
 - **Trigger:** je test een REST-endpoint (zoals `GET /api/v1/inventory` met `active_effects`) tegen een echte `WorldEngine` met een vaste `nowMs`, terwijl `buildServer` zijn eigen `nowIso` op de wandklok draait.
