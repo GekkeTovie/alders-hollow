@@ -1,0 +1,66 @@
+import { describe, expect, it } from "vitest";
+import { loadConfig } from "../src/config";
+import { TimeSystem, formatClock, normalizeMinute } from "../src/sim/TimeSystem";
+
+const config = loadConfig({ env: { LLM_ENABLED: "false" }, doNotLoadEnvFile: true });
+
+describe("TimeSystem", () => {
+  const time = new TimeSystem(config.character.rhythm);
+
+  it("gebruikt het nachtritme 18:00-08:00 uit character-core.json", () => {
+    expect(config.character.rhythm.active_start_hour).toBe(18);
+    expect(config.character.rhythm.active_end_hour).toBe(8);
+    expect(time.isActiveMinute(18 * 60)).toBe(true);
+    expect(time.isActiveMinute(23 * 60 + 59)).toBe(true);
+    expect(time.isActiveMinute(0)).toBe(true);
+    expect(time.isActiveMinute(7 * 60 + 59)).toBe(true);
+    expect(time.isSleepMinute(8 * 60)).toBe(true);
+    expect(time.isSleepMinute(12 * 60)).toBe(true);
+    expect(time.isSleepMinute(17 * 60 + 59.9)).toBe(true);
+    expect(time.isActiveMinute(8 * 60)).toBe(false);
+  });
+
+  it("schaalt actief met 4.7 en slapend met 30", () => {
+    expect(time.timeScaleFor(false)).toBe(4.7);
+    expect(time.timeScaleFor(true)).toBe(30);
+
+    const awake = time.advance(1, 1080, 1000, false);
+    expect(awake.day).toBe(1);
+    expect(awake.minute).toBeCloseTo(1080 + 4.7 / 60, 8);
+
+    const asleep = time.advance(2, 480, 1000, true);
+    expect(asleep.day).toBe(2);
+    expect(asleep.minute).toBeCloseTo(480.5, 8);
+
+    const oneMinuteLater = time.advance(1, 1080, 60000, false);
+    expect(oneMinuteLater.minute).toBeCloseTo(1084.7, 8);
+  });
+
+  it("telt dagen over middernacht goed door", () => {
+    const wrapped = time.advance(1, 1439.9, 1000, true);
+    expect(wrapped.day).toBe(2);
+    expect(wrapped.minute).toBeCloseTo(0.4, 8);
+    const newDay = time.advance(2, 0, 1000, true);
+    expect(newDay.day).toBe(2);
+    expect(newDay.minute).toBeCloseTo(0.5, 8);
+  });
+
+  it("formatteert klok en normaliseert minuten", () => {
+    expect(formatClock(1080)).toBe("18:00");
+    expect(formatClock(0)).toBe("00:00");
+    expect(formatClock(485.9)).toBe("08:05");
+    expect(formatClock(1439.99)).toBe("23:59");
+    expect(normalizeMinute(1440)).toBe(0);
+    expect(normalizeMinute(-1)).toBe(1439);
+  });
+
+  it("geeft deterministisch weer per dag en tijdsblok", () => {
+    const a = time.weatherFor(1, 1080);
+    const b = time.weatherFor(1, 1080);
+    expect(a).toEqual(b);
+    expect(["helder", "mist", "motregen", "stil"]).toContain(a.label);
+    expect(Math.abs(a.modifier)).toBeLessThanOrEqual(0.06);
+    const d = time.weatherFor(1, 1080 + 180);
+    expect(["helder", "mist", "motregen", "stil"]).toContain(d.label);
+  });
+});

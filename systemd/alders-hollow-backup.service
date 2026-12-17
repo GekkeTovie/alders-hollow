@@ -1,0 +1,17 @@
+# Sjabloon: systemd/install.sh vervangt __APP_DIR__, __RUN_USER__ en __NODE_BIN__.
+[Unit]
+Description=Alder's Hollow SQLite online backup
+Documentation=file://__APP_DIR__/README.md
+After=alders-hollow-server.service
+
+[Service]
+Type=oneshot
+User=__RUN_USER__
+WorkingDirectory=__APP_DIR__
+EnvironmentFile=-/etc/alders-hollow/alders-hollow.env
+ExecStart=__NODE_BIN__ __APP_DIR__/scripts/backup-sqlite.mjs
+Nice=10
+IOSchedulingClass=idle
+NoNewPrivileges=true
+StandardOutput=journal
+StandardError=journal

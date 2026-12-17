@@ -1,0 +1,263 @@
+import type { CharacterSheetLine, SheetSection } from "@alders-hollow/shared";
+import type { AppConfig } from "../config";
+import type { AvailableAction, ChatMessage, DecisionContext, WorldStore } from "../contracts";
+
+export interface SleepPromptPattern {
+  action_type: string;
+  count: number;
+  days?: number;
+}
+
+export interface SleepPromptInput {
+  day: number;
+  daybook: string[];
+  patterns: SleepPromptPattern[];
+  beliefs: { text: string; confidence: number; evidence: number }[];
+  compass: string | null;
+  candidate_memories: string[];
+}
+
+const SECTION_ORDER: SheetSection[] = ["core", "drives", "quirks", "fears", "self_added"];
+const SECTION_LABEL: Record<SheetSection, string> = {
+  core: "Kern",
+  drives: "Drijfveren",
+  quirks: "Eigenaardigheden",
+  fears: "Angsten",
+  self_added: "Zelf toegevoegd",
+};
+
+const DECISION_SCHEMA_TEXT = `{
+  "feeling_words": "korte beschrijving van je gevoel nu (max 12 woorden)",
+  "thought": "interne gedachte in eerste persoon (max 25 woorden)",
+  "moves": [
+    {
+      "action": "actie-id uit available_actions",
+      "target": "locatie-id of null",
+      "params": {},
+      "why": "korte reden in eigen woorden",
+      "speech": "korte uitspraak of null"
+    }
+  ]
+}`;
+
+const SLEEP_SCHEMA_TEXT = `{
+  "diary_entry": "dagboekfragment in het Nederlands, eerste persoon, 2-6 droge zinnen",
+  "new_memories": [
+    { "text": "korte herinnering", "kind": "episodic|social|creation|discovery", "strength": 0.0 }
+  ],
+  "belief_updates": [
+    { "text": "overtuiging in eigen woorden", "confidence": 0.0, "evidence_delta": 1 }
+  ],
+  "sheet_proposal": null,
+  "compass_update": "1-3 open vragen over je wereld"
+}`;
+
+function trimText(text: string, max: number): string {
+  const clean = text.replace(/\s+/g, " ").trim();
+  return clean.length > max ? `${clean.slice(0, max - 1).trimEnd()}…` : clean;
+}
+
+function round3(value: number): number {
+  return Math.round(value * 1000) / 1000;
+}
+
+function paramsHint(action: string): string | null {
+  switch (action) {
+    case "reply_to_offering":
+      return '{"offering_id": <id uit open_verzoeken>, "reject": false}';
+    case "draw_in_atelier":
+      return '{"motif": "korte noot over je tekening"}';
+    case "write_mini_code":
+      return '{"idea": "korte noot over je code-brouwsel"}';
+    case "patch_synth":
+      return '{"mood": "korte noot over je klank"}';
+    case "help_tik":
+      return "{}";
+    case "speak_aloud":
+      return '{"speech": "korte droge uitspraak"}';
+    default:
+      return null;
+  }
+}
+
+export class PromptBuilder {
+  private readonly config: AppConfig;
+  private readonly store: WorldStore;
+
+  constructor(config: AppConfig, store: WorldStore) {
+    this.config = config;
+    this.store = store;
+  }
+
+  private activeSheetLines(): CharacterSheetLine[] {
+    let lines = this.store.getSheetLines({ activeOnly: true });
+    if (lines.length === 0) {
+      const now = new Date().toISOString();
+      let id = 0;
+      lines = [];
+      for (const section of ["core", "drives", "quirks", "fears"] as const) {
+        for (const text of this.config.character.character_sheet_locked[section]) {
+          id += 1;
+          lines.push({ id, section, text, locked: 1, evidence_nights: 0, last_confirmed_day: null, created_at: now, active: 1 });
+        }
+      }
+    }
+    return lines;
+  }
+
+  private renderSheet(lines: CharacterSheetLine[]): string {
+    const parts: string[] = [];
+    for (const section of SECTION_ORDER) {
+      const group = lines.filter((l) => l.section === section && l.active === 1);
+      if (group.length === 0) continue;
+      parts.push(`## ${SECTION_LABEL[section]}`);
+      for (const line of group) parts.push(`- ${line.text}`);
+    }
+    return parts.join("\n");
+  }
+
+  /** Statische system-prefix voor dagelijkse beslissingen (geen timestamps; KV-cache-vriendelijk). */
+  decisionSystemPrompt(): string {
+    const sheet = this.renderSheet(this.activeSheetLines());
+    return [
+      `Je bent ${this.config.character.name}, een ${this.config.character.species.toLowerCase()} in ${this.config.town.town_name}.`,
+      "",
+      "Dit is je karakterblad. Deze regels blijven geldig, ook als je ze niet elke seconde herhaalt:",
+      sheet,
+      "",
+      "## Kerninstructie",
+      "Je bent Alder. Kies 1 tot 3 opeenvolgende acties uitsluitend uit available_actions. Verzin geen acties buiten de lijst. Antwoord UITSLUITEND met geldig JSON volgens het schema.",
+      "",
+      "## Spelregels",
+      "- Schrijf in het Nederlands. Praat kort, droog en bedachtzaam; nooit als een assistent.",
+      "- Kies wat past bij je behoeften, de tijd, je herinneringen en wat er in de buurt gebeurt.",
+      "- Als je een locatieactie kiest, zet de locatie-id in target; de simulatie wandelt er automatisch heen.",
+      "- Kies geen actie die niet in available_actions staat. Herhaal niet eindeloos dezelfde actie zonder reden.",
+      "- feeling_words: maximaal 12 woorden. thought: maximaal 25 woorden, eerste persoon.",
+      "- moves: 1 tot 3 items, in de volgorde waarin je ze wilt doen.",
+      "- Elke move heeft precies de velden action, target, params, why en speech.",
+      "- reply_to_offering: gebruik het offering_id uit open_verzoeken in params; zet eventueel reject op true.",
+      "- Creatieve acties mogen in params een korte noot hebben: draw_in_atelier {motif}, write_mini_code {idea}, patch_synth {mood}.",
+      "- Gebruik geen tekst buiten de JSON. Geen markdown, geen uitleg eromheen.",
+      "",
+      "## JSON-schema",
+      DECISION_SCHEMA_TEXT,
+    ].join("\n");
+  }
+
+  /** Compacte user-prompt met alleen dynamische context. */
+  buildDecisionMessages(context: DecisionContext): ChatMessage[] {
+    const actions = context.available_actions.map((a) => this.compactAction(a));
+    const payload: Record<string, unknown> = {
+      tijd: { dag: context.world_day, klok: context.clock, weer: context.weather },
+      locatie: context.location,
+      dichtbij: context.nearby.slice(0, 8),
+      toestand: {
+        needs: {
+          rest: round3(context.needs.rest),
+          curiosity: round3(context.needs.curiosity),
+          social: round3(context.needs.social),
+          expression: round3(context.needs.expression),
+          quiet: round3(context.needs.quiet),
+        },
+        stemming: round3(context.mood),
+        energie: round3(context.energy),
+        gevoel: trimText(context.feeling_words || "onbestemd", 120),
+      },
+      tik: { modus: context.companion.mode, locatie: context.companion.location },
+      recente_acties: context.recent_moves.slice(0, 5).map((m) => ({
+        actie: m.action_type,
+        doel: m.target_location,
+        waarom: m.why ? trimText(m.why, 100) : null,
+        dag: m.world_day,
+      })),
+      herinneringen: context.top_memories.slice(0, 5).map((m) => trimText(m.text, 180)),
+      causale_hints: context.causal_hints.slice(0, 4).map((h) => ({
+        actie: h.action_type,
+        locatie: h.location_id,
+        effect: trimText(h.effect_summary, 140),
+        stemming: round3(h.avg_mood_delta),
+        energie: round3(h.avg_energy_delta),
+        bevestigd: h.borne_out_count,
+      })),
+      open_verzoeken: context.active_requests.slice(0, 5).map((r) => ({
+        id: r.id,
+        van: trimText(r.visitor_name, 40),
+        bericht: trimText(r.message, 300),
+      })),
+      beschikbare_acties: actions,
+      kompas: context.current_compass ? trimText(context.current_compass, 280) : null,
+      overtuigingen: context.current_beliefs.slice(0, 5).map((b) => ({
+        tekst: trimText(b.text, 140),
+        zekerheid: round3(b.confidence),
+      })),
+    };
+    return [
+      { role: "system", content: this.decisionSystemPrompt() },
+      { role: "user", content: JSON.stringify(payload) },
+    ];
+  }
+
+  private compactAction(action: AvailableAction): Record<string, unknown> {
+    const hint = paramsHint(action.action);
+    const item: Record<string, unknown> = {
+      action: action.action,
+      label: trimText(action.label, 72),
+      target: action.target,
+    };
+    if (action.duration_sec !== undefined) item.seconden = action.duration_sec;
+    if (action.requires) item.nodig = action.requires;
+    if (hint) item.params_hint = hint;
+    return item;
+  }
+
+  sleepSystemPrompt(): string {
+    const sheet = this.renderSheet(this.activeSheetLines());
+    return [
+      `Je bent ${this.config.character.name}, een ${this.config.character.species.toLowerCase()} in ${this.config.town.town_name}.`,
+      "",
+      "Je ligt te slapen in De Roost en consolideert je dag. Je bent nog steeds dezelfde uil; dit karakterblad blijft gelden:",
+      sheet,
+      "",
+      "## Opdracht",
+      "Je bent Alder. Kijk terug op je dag en herschrijf wat je hebt geleerd. Antwoord UITSLUITEND met geldig JSON volgens het schema.",
+      "",
+      "## Regels",
+      "- Schrijf in het Nederlands, kort, droog en bedachtzaam; nooit als een assistent.",
+      "- diary_entry: 2 tot 6 zinnen in de eerste persoon over wat je vandaag echt deed en merkte.",
+      "- new_memories: 0 tot 3 korte herinneringen (kind: episodic, social, creation of discovery; strength tussen 0 en 1).",
+      "- belief_updates: 0 tot 4 overtuigingen met confidence tussen 0 en 1 en een kleine evidence_delta.",
+      "- compass_update: 1 tot 3 open vragen over je wereld, in eigen woorden.",
+      "- sheet_proposal: meestal null. Alleen invullen als hetzelfde patroon in minimaal 6 cycli is bevestigd; gebruik dan { text, evidence_cycles } met evidence_cycles >= 6.",
+      "- Gebruik alleen wat in het daglogboek, de patronen en je herinneringen staat. Verzin geen gebeurtenissen.",
+      "- Geen markdown, geen uitleg buiten de JSON.",
+      "",
+      "## JSON-schema",
+      SLEEP_SCHEMA_TEXT,
+    ].join("\n");
+  }
+
+  buildSleepMessages(input: SleepPromptInput): ChatMessage[] {
+    const payload = {
+      dag: input.day,
+      daglogboek: input.daybook.slice(0, 60).map((line) => trimText(line, 240)),
+      patronen: input.patterns.filter((p) => p.count >= 6).slice(0, 10),
+      overtuigingen: input.beliefs.slice(0, 8).map((b) => ({
+        tekst: trimText(b.text, 160),
+        zekerheid: round3(b.confidence),
+        bewijs: b.evidence,
+      })),
+      kompas: input.compass ? trimText(input.compass, 320) : null,
+      kandidaat_herinneringen: input.candidate_memories.slice(0, 8).map((m) => trimText(m, 180)),
+    };
+    return [
+      { role: "system", content: this.sleepSystemPrompt() },
+      { role: "user", content: JSON.stringify(payload) },
+    ];
+  }
+
+  /** Ruwe token-schatting (4 tekens per token) voor budgetcontrole. */
+  estimateTokens(messages: ChatMessage[]): number {
+    return messages.reduce((sum, m) => sum + Math.ceil(m.content.length / 4) + 6, 0);
+  }
+}

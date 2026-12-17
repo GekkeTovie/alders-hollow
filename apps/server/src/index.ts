@@ -1,0 +1,96 @@
+import type { FastifyServerOptions } from "fastify";
+import type { RealtimeEvent } from "@alders-hollow/shared";
+import { endpointHost, loadConfig } from "./config";
+import { AppDatabase } from "./db/Database";
+import { WorldEngine } from "./sim/WorldEngine";
+import { DecisionWorker } from "./brain/DecisionWorker";
+import { buildServer, isOriginAllowed } from "./api/app";
+import { attachRealtimeSocket, WsHub } from "./api/wsHub";
+
+async function main(): Promise<void> {
+  const config = loadConfig();
+  const store = new AppDatabase(config);
+  store.initLockedSheet(config.character.character_sheet_locked);
+  const hub = new WsHub();
+  const emit = (event: RealtimeEvent): void => hub.broadcast(event);
+
+  const engine = new WorldEngine(config, store);
+  const worker = new DecisionWorker({ config, store, engine, onEvent: emit });
+
+  let ready = true;
+  const app = await buildServer({
+    config,
+    store,
+    engine,
+    worker,
+    hub,
+    isReady: () => ready,
+    logger: { level: config.logLevel } as FastifyServerOptions["logger"],
+  });
+
+  engine.setCallbacks({
+    onDecisionNeeded: (trigger) => worker.requestDecision(trigger),
+    onSleepBegan: (worldDay) => worker.requestConsolidation(worldDay),
+    onEvent: emit,
+  });
+
+  const attached = attachRealtimeSocket(app, hub, () => engine.getNow(), {
+    isOriginAllowed: (origin) => isOriginAllowed(origin, config),
+  });
+
+  worker.start();
+  await app.listen({ port: config.port, host: config.host });
+  engine.start();
+
+  console.log(`[alders-hollow] Alder's Hollow luistert op http://${config.host}:${config.port}`);
+  console.log(`[alders-hollow] Web: ${config.webOrigin} | LLM: ${endpointHost(config.llm.small.baseUrl)} (${config.llm.small.model})`);
+
+  let shuttingDown = false;
+  const shutdown = async (signal: string): Promise<void> => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    ready = false;
+    console.log(`[alders-hollow] ${signal} ontvangen, netjes afsluiten...`);
+    try {
+      engine.stop();
+    } catch {
+      // negeer fout bij stoppen
+    }
+    try {
+      worker.stop();
+    } catch {
+      // negeer fout bij stoppen
+    }
+    try {
+      attached.close();
+    } catch {
+      // negeer fout bij sluiten sockets
+    }
+    try {
+      // Sluit ook open SSE-verbindingen zodat de server niet blijft hangen.
+      app.server.closeAllConnections?.();
+    } catch {
+      // negeer fout bij geforceerd sluiten
+    }
+    try {
+      await app.close();
+    } catch {
+      // negeer fout bij sluiten server
+    }
+    try {
+      store.close();
+    } catch {
+      // negeer fout bij sluiten database
+    }
+    process.exit(0);
+  };
+
+  process.once("SIGINT", () => void shutdown("SIGINT"));
+  process.once("SIGTERM", () => void shutdown("SIGTERM"));
+}
+
+main().catch((error: unknown) => {
+  const message = error instanceof Error ? error.message : String(error);
+  console.error(`[alders-hollow] opstarten mislukt: ${message}`);
+  process.exit(1);
+});

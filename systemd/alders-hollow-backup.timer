@@ -1,0 +1,11 @@
+[Unit]
+Description=Dagelijkse backup van Alder's Hollow (SQLite, online)
+
+[Timer]
+OnCalendar=*-*-* 04:15:00
+RandomizedDelaySec=10m
+Persistent=true
+Unit=alders-hollow-backup.service
+
+[Install]
+WantedBy=timers.target

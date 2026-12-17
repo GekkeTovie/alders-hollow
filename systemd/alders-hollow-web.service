@@ -1,0 +1,26 @@
+# Sjabloon: systemd/install.sh vervangt __APP_DIR__, __RUN_USER__ en __NODE_BIN__.
+[Unit]
+Description=Alder's Hollow webapp (Next.js op 127.0.0.1:3000)
+Documentation=file://__APP_DIR__/README.md
+After=network-online.target alders-hollow-server.service
+Wants=network-online.target alders-hollow-server.service
+
+[Service]
+Type=simple
+User=__RUN_USER__
+WorkingDirectory=__APP_DIR__/apps/web
+EnvironmentFile=-/etc/alders-hollow/alders-hollow.env
+Environment=NODE_ENV=production
+Environment=API_PROXY_TARGET=http://127.0.0.1:8787
+ExecStart=__NODE_BIN__ node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3000
+Restart=always
+RestartSec=5
+TimeoutStopSec=15
+KillSignal=SIGTERM
+NoNewPrivileges=true
+PrivateTmp=true
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

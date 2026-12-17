@@ -1,7 +1,7 @@
 # Alder's Hollow — swarmplan
 
 Titel in swarm view: **Alder's Hollow** (2 woorden).
-Native Freebuff-subagents, maximaal 5 tegelijk per golf. Totaal gepland: **15 subagents in 3 golven**.
+Native subagents, maximaal 5 tegelijk per golf. Totaal: **20 subagents in 4 golven** (golf 3 is geannuleerd door een runner-herstart en in golf 4 opnieuw uitgevoerd).
 
 ## Vaste contracten (lead, al geschreven)
 - `packages/shared/src/*`: types, Zod-contracten (`DecisionSchema`, `SleepConsolidationSchema`, `OfferingInputSchema`), API-responsevormen.
@@ -41,14 +41,30 @@ interface TownSceneProps {
 | 9 | pi-recon | `scripts/pi-discovery.py`, `.swarm/reports/pi.md` | Pi-netwerk/SSH/Ollama zo ver mogelijk echt onderzoeken; anders exacte blokkade en advies vastleggen |
 | 10 | prod-deploy | `deploy/**`, `systemd/**`, `scripts/**` (behalve `pi-discovery.py`), `Dockerfile`, `docker-compose.yml`, `README.md`, `docs/**` | 24/7-start/stop, Docker/systemd, SQLite-backups, documentatie |
 
-## Golf 3 — bewijs en controle (5, read-only rapporten)
+## Golf 3 — bewijs en controle (5, geannuleerd)
 | # | Subagent | Eigen bestanden | Resultaat |
 |---|----------|-----------------|-----------|
-| 11 | qa-desktop | `.swarm/reports/qa-desktop.md`, `.swarm/shots/desktop-*.png` | Desktop 1440×900: 0 consolefouten, 3D zichtbaar, HUD, pagina's, volledige Shrine-flow |
-| 12 | qa-mobile | `.swarm/reports/qa-mobile.md`, `.swarm/shots/mobile-*.png` | 390 px: geen horizontale overloop, menu, Shrine-modal, HUD, pagina's |
-| 13 | qa-backend | `.swarm/reports/qa-backend.md` | Live API/WS/SSE, fallback, mock-LLM, rate limit, 10-dagenbewijs |
-| 14 | security-audit | `.swarm/reports/security.md` | Geen geheimen in repo/frontend, invoervalidatie, XSS, CORS, `.env`-ischemie |
-| 15 | deploy-check | `.swarm/reports/deploy.md` | Start/stop/backup lokaal testen; Pi/VPS/Caddy veilige livegang onderzoeken |
+| 11 | qa-desktop | `.swarm/reports/qa-desktop.md`, `.swarm/shots/desktop-*.png` | geannuleerd door runner-herstart (00:44); geen rapporten |
+| 12 | qa-mobile | `.swarm/reports/qa-mobile.md`, `.swarm/shots/mobile-*.png` | geannuleerd door runner-herstart (00:44); geen rapporten |
+| 13 | qa-backend | `.swarm/reports/qa-backend.md` | geannuleerd door runner-herstart (00:44); geen rapporten |
+| 14 | security-audit | `.swarm/reports/security.md` | geannuleerd door runner-herstart (00:44); geen rapporten |
+| 15 | deploy-check | `.swarm/reports/deploy.md` | geannuleerd door runner-herstart (00:44); geen rapporten |
+
+## Golf 4 — QA en afronding (5, ter vervanging van golf 3)
+| # | Subagent | Eigen bestanden | Resultaat |
+|---|----------|-----------------|-----------|
+| 16 | qa-desktop | `.swarm/reports/qa-desktop.md`, `.swarm/shots/desktop-live-*.png` | Live 1440×900: 0 console-/page-errors, 3D/HUD/camera/modal/4 pagina's groen; rapport door lead afgerond uit ruwe meting |
+| 17 | qa-mobile | `.swarm/reports/qa-mobile.md`, `.swarm/shots/mobile-live-*.png` | Eerste run geblokkeerd op verborgen selector; lead heeft zichtbare selector gebruikt en run opnieuw gedraaid: 0 fouten, geen overloop op 390 px, 7 screenshots |
+| 18 | qa-backend | `.swarm/reports/qa-backend.md` | 30/32 live checks PASS (1 testverwachting fout, 1 echte P2: SSE-buffering bij compressie); lead heeft Caddy-SSE gefixt en opnieuw getest; 117+7 tests groen |
+| 19 | security-final | `.swarm/reports/security.md` | P0 gecontroleerd opgelost; scans schoon; 1 resterende hoge Zod-advisory; lead heeft WS maxPayload 64 kB en WS/SSE-clientlimieten (500) toegevoegd en getest |
+| 20 | deploy-final | `.swarm/reports/deploy.md` | VPS-services, backup (integriteit ok), Caddy, HTTPS, WS/SSE en Shrine-flow live gecontroleerd; Docker/system-systemd/Pi-LLM ongetest; rapport door lead afgerond |
+
+### Afronding door lead (17 december 2026)
+- Caddy-SSE-fix: `flush_interval -1` op `/api/*` en `/api/v1/stream` buiten `encode`; live getest met `curl -N --compressed`.
+- Domein `alder.socialrejects.xyz`: DNS wijst nog naar parkeer-IP's (203.161.32.252 / 104.219.250.37), niet naar de VPS; nip.io blijft voorlopig actief. Exacte DNS-wijziging staat in `docs/DEPLOYMENT.md`.
+- `alder.socialrejects.xyz` is nog niet in Caddy opgenomen zolang DNS niet naar `185.228.82.238` wijst.
+- `web.err.log`: 18 oude regels (stale Server Reference ID's en lockfile-waarschuwing); na de laatste herstart geen nieuwe regels; `outputFileTracingRoot` ingesteld.
+- Alle wijzigingen gecommit zonder AI-vermelding, auteur GekkeTovie; geen tag, release of push (geen remote).
 
 ## Afspraken voor elke subagent
 - Werk alleen in `C:/Users/TovieIT/Projects/alders-hollow`.

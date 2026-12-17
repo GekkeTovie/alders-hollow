@@ -52,10 +52,11 @@ export function findProjectRoot(startDir: string = process.cwd()): string {
 
 /** Laad .env uit de root (en apps/server/.env als die bestaat), zonder bestaande env te overschrijven. */
 export function loadEnv(rootDir: string, env: NodeJS.ProcessEnv = process.env): void {
-  dotenv.config({ path: path.join(rootDir, ".env"), override: false, processEnv: env });
+  const target = env as unknown as Record<string, string>;
+  dotenv.config({ path: path.join(rootDir, ".env"), override: false, processEnv: target });
   const serverEnv = path.join(rootDir, "apps", "server", ".env");
   if (fs.existsSync(serverEnv)) {
-    dotenv.config({ path: serverEnv, override: false, processEnv: env });
+    dotenv.config({ path: serverEnv, override: false, processEnv: target });
   }
 }
 

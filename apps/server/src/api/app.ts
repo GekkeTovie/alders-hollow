@@ -1,0 +1,602 @@
+import type { ServerResponse } from "node:http";
+import Fastify, {
+  type FastifyInstance,
+  type FastifyReply,
+  type FastifyRequest,
+  type FastifyServerOptions,
+} from "fastify";
+import cors from "@fastify/cors";
+import {
+  OfferingInputSchema,
+  type ActionLogRecord,
+  type ArtifactKind,
+  type ArtifactsResponse,
+  type CreateOfferingResponse,
+  type FactsResponse,
+  type FeedItem,
+  type FeedResponse,
+  type MemoriesResponse,
+  type MindResponse,
+  type NowResponse,
+  type OfferingsResponse,
+  type RealtimeEvent,
+  type WhoResponse,
+} from "@alders-hollow/shared";
+import { endpointHost, type AppConfig } from "../config";
+import type { DecisionWorkerPort, LlmRuntimeStatus, WorldEnginePort, WorldStore } from "../contracts";
+import type { RealtimeHub } from "./wsHub";
+
+export interface WorkerWithStatus extends DecisionWorkerPort {
+  getLlmStatus?(): LlmRuntimeStatus;
+}
+
+export interface RateLimitConfig {
+  windowMs: number;
+  maxPerWindow: number;
+  dayMs: number;
+  maxPerDay: number;
+}
+
+export interface BuildServerDeps {
+  config: AppConfig;
+  store: WorldStore;
+  engine: WorldEnginePort;
+  worker: WorkerWithStatus;
+  hub: RealtimeHub;
+  isReady?: () => boolean;
+  rateLimit?: Partial<RateLimitConfig>;
+  maxSseClients?: number;
+  trustProxy?: boolean;
+  logger?: FastifyServerOptions["logger"];
+  now?: () => string;
+}
+
+const DEFAULT_RATE_LIMIT: RateLimitConfig = {
+  windowMs: 60_000,
+  maxPerWindow: 5,
+  dayMs: 86_400_000,
+  maxPerDay: 20,
+};
+
+const ARTIFACT_KINDS: ArtifactKind[] = ["drawing", "code", "diary", "music_patch", "compass"];
+const OFFERING_STATUSES = ["pending", "kept", "rejected"] as const;
+const DEFAULT_MAX_SSE_CLIENTS = 500;
+
+class SlidingWindowLimiter {
+  private readonly entries = new Map<string, { windowHits: number[]; dayKey: number; dayCount: number }>();
+
+  constructor(private readonly cfg: RateLimitConfig) {}
+
+  check(key: string, nowMs: number): { allowed: boolean; retryAfterSec: number } {
+    if (this.entries.size > 5000) this.prune(nowMs);
+    const dayKey = Math.floor(nowMs / this.cfg.dayMs);
+    const current = this.entries.get(key) ?? { windowHits: [], dayKey, dayCount: 0 };
+    if (current.dayKey !== dayKey) {
+      current.dayKey = dayKey;
+      current.dayCount = 0;
+    }
+    current.windowHits = current.windowHits.filter((t) => t > nowMs - this.cfg.windowMs);
+
+    if (current.dayCount >= this.cfg.maxPerDay) {
+      const nextDay = (dayKey + 1) * this.cfg.dayMs;
+      const retryAfterSec = Math.max(1, Math.ceil((nextDay - nowMs) / 1000));
+      this.entries.set(key, current);
+      return { allowed: false, retryAfterSec };
+    }
+    if (current.windowHits.length >= this.cfg.maxPerWindow) {
+      const oldest = current.windowHits[0] ?? nowMs;
+      const retryAfterSec = Math.max(1, Math.ceil((oldest + this.cfg.windowMs - nowMs) / 1000));
+      this.entries.set(key, current);
+      return { allowed: false, retryAfterSec };
+    }
+
+    current.windowHits.push(nowMs);
+    current.dayCount += 1;
+    this.entries.set(key, current);
+    return { allowed: true, retryAfterSec: 0 };
+  }
+
+  private prune(nowMs: number): void {
+    for (const [key, entry] of this.entries) {
+      const staleWindow = entry.windowHits.every((t) => t <= nowMs - this.cfg.windowMs);
+      const staleDay = entry.dayKey !== Math.floor(nowMs / this.cfg.dayMs);
+      if (staleWindow && staleDay) this.entries.delete(key);
+    }
+  }
+}
+
+function normalizeAllowedOrigin(value: string): string {
+  try {
+    return new URL(value).origin;
+  } catch {
+    return value.replace(/\/+$/, "");
+  }
+}
+
+function allowedOrigins(config: AppConfig): string[] {
+  const configured = config.webOrigin
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .map(normalizeAllowedOrigin);
+  const defaults = ["http://localhost:3000", "http://127.0.0.1:3000"];
+  return [...new Set([...configured, ...defaults])];
+}
+
+export function isOriginAllowed(origin: string, config: AppConfig): boolean {
+  const allowed = allowedOrigins(config);
+  return allowed.includes("*") || allowed.includes(normalizeAllowedOrigin(origin));
+}
+
+function sseCorsOrigin(request: FastifyRequest, config: AppConfig): string | null {
+  const origin = request.headers.origin;
+  if (!origin) return null;
+  const allowed = allowedOrigins(config);
+  if (allowed.includes("*")) return "*";
+  return allowed.includes(normalizeAllowedOrigin(origin)) ? origin : null;
+}
+
+function parsePayload(json: string | null): Record<string, unknown> | null {
+  if (!json) return null;
+  try {
+    const parsed: unknown = JSON.parse(json);
+    if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) return parsed as Record<string, unknown>;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function parseLimit(value: unknown, fallback: number, max: number): number | null {
+  if (value === undefined || value === "") return fallback;
+  const n = Number(value);
+  if (!Number.isInteger(n) || n < 1 || n > max) return null;
+  return n;
+}
+
+function writeSse(raw: ServerResponse, event: RealtimeEvent | { type: string; at: string; data: unknown }): void {
+  if (raw.writableEnded) return;
+  raw.write(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`);
+}
+
+/**
+ * Bouw de Fastify-app met alle /api/v1-routes. Startup, WebSocket-upgrade en
+ * engine/worker-lifecycle gebeuren in index.ts; tests kunnen de app direct injecteren.
+ */
+export async function buildServer(deps: BuildServerDeps): Promise<FastifyInstance> {
+  const { config, store, engine, worker, hub } = deps;
+  const isReady = deps.isReady ?? (() => true);
+  const nowIso = deps.now ?? (() => new Date().toISOString());
+  const rateCfg: RateLimitConfig = { ...DEFAULT_RATE_LIMIT, ...(deps.rateLimit ?? {}) };
+  const limiter = new SlidingWindowLimiter(rateCfg);
+  const maxSseClients = deps.maxSseClients ?? DEFAULT_MAX_SSE_CLIENTS;
+  let sseClients = 0;
+
+  const app = Fastify({
+    logger: deps.logger ?? false,
+    trustProxy: deps.trustProxy ?? true,
+    bodyLimit: 32 * 1024,
+  });
+
+  await app.register(cors, {
+    origin: (origin, cb) => {
+      if (!origin) {
+        cb(null, true);
+        return;
+      }
+      cb(null, isOriginAllowed(origin, config));
+    },
+    methods: ["GET", "POST", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Accept", "Last-Event-ID"],
+    maxAge: 600,
+  });
+
+  const actionLabels = new Map<string, string>();
+  const locationNames = new Map<string, string>();
+  for (const loc of config.town.locations) {
+    locationNames.set(loc.id, loc.name);
+    for (const action of loc.actions) actionLabels.set(action.id, action.label);
+  }
+  for (const action of config.town.global_actions) actionLabels.set(action.id, action.label);
+  actionLabels.set("walk_to", "Reizen");
+
+  const envelope = <T extends Record<string, unknown>>(payload: T): { v: 1; at: string } & T => ({
+    v: 1,
+    at: nowIso(),
+    ...payload,
+  });
+
+  const fail = (
+    reply: FastifyReply,
+    status: number,
+    code: string,
+    message: string,
+    extra?: Record<string, unknown>,
+  ): FastifyReply => {
+    return reply.code(status).send({ v: 1, at: nowIso(), error: { code, message, ...(extra ?? {}) } });
+  };
+
+  const feedText = (record: ActionLogRecord): string => {
+    if (record.action_type === "walk_to" && record.target_location) {
+      return `Naar ${locationNames.get(record.target_location) ?? record.target_location}`;
+    }
+    return actionLabels.get(record.action_type) ?? record.action_type;
+  };
+
+  const helloEvent = (): RealtimeEvent => {
+    const at = nowIso();
+    let data: unknown = null;
+    try {
+      data = engine.getNow(at);
+    } catch {
+      data = null;
+    }
+    return { type: "hello", at, data };
+  };
+
+  const fallbackLlmStatus = (): LlmRuntimeStatus => ({
+    enabled: config.llm.enabled,
+    endpoint_host: endpointHost(config.llm.small.baseUrl),
+    small_model: config.llm.small.model,
+    big_model: config.llm.big.model,
+    timeout_ms: config.llm.small.timeoutMs,
+    circuit_open: false,
+    last_latency_ms: null,
+    last_success_at: null,
+  });
+
+  /* ------------------------------ Hooks / errors ------------------------------ */
+
+  app.addHook("preHandler", async (request, reply) => {
+    if (request.method === "OPTIONS") return;
+    const pathname = request.url.split("?")[0] ?? "";
+    if (pathname.startsWith("/api/v1/") && pathname !== "/api/v1/health" && !isReady()) {
+      return reply
+        .code(503)
+        .header("Retry-After", "2")
+        .header("Cache-Control", "no-store")
+        .send({
+          v: 1,
+          at: nowIso(),
+          error: {
+            code: "BRAIN_RESTARTING",
+            message: "Het brein van Alder start op of herstart. Probeer het zo weer.",
+          },
+        });
+    }
+  });
+
+  app.setNotFoundHandler((request, reply) => {
+    return fail(reply, 404, "NOT_FOUND", "Endpoint niet gevonden.");
+  });
+
+  app.setErrorHandler((error, request, reply) => {
+    const maybeStatus = (error as { statusCode?: unknown }).statusCode;
+    const status = typeof maybeStatus === "number" ? maybeStatus : 500;
+    if (status === 400) {
+      return fail(reply, 400, "INVALID_JSON", "De aanvraag bevat geen geldige JSON.");
+    }
+    if (status === 413) {
+      return fail(reply, 413, "PAYLOAD_TOO_LARGE", "Het verzoek is te groot.");
+    }
+    if (status >= 500) {
+      request.log.error({ err: error }, "onverwachte API-fout");
+      return fail(reply, 500, "INTERNAL_ERROR", "Er ging iets mis op de server.");
+    }
+    return fail(reply, status, "BAD_REQUEST", "Het verzoek kon niet worden verwerkt.");
+  });
+
+  /* --------------------------------- Health --------------------------------- */
+
+  app.get("/api/v1/health", async () => {
+    return envelope({
+      ok: true,
+      ready: isReady(),
+      service: "alders-hollow",
+      world_day: engine.getWorldDay(),
+    });
+  });
+
+  /* ---------------------------------- Now ---------------------------------- */
+
+  app.get("/api/v1/now", async (_request, reply) => {
+    const now = engine.getNow(nowIso());
+    const response: NowResponse = { ...now, v: 1, at: nowIso() };
+    reply.header("Cache-Control", "public, max-age=15");
+    return response;
+  });
+
+  /* ---------------------------------- Feed --------------------------------- */
+
+  app.get("/api/v1/feed", async (request, reply) => {
+    const query = request.query as { limit?: unknown };
+    const limit = parseLimit(query.limit, 20, 100);
+    if (limit === null) return fail(reply, 400, "VALIDATION_ERROR", "limit moet een geheel getal van 1 tot 100 zijn.");
+    const records = store.listActionLogs({ limit });
+    const items: FeedItem[] = records.map((r) => ({
+      id: r.id,
+      action_type: r.action_type,
+      text: feedText(r),
+      target_location: r.target_location,
+      why: r.reason_why,
+      speech: r.speech,
+      source: r.decision_source,
+      world_day: r.world_day,
+      world_minute: r.world_minute,
+      created_at: r.created_at,
+      payload: parsePayload(r.payload_json),
+    }));
+    const response: FeedResponse = envelope({ items, count: items.length });
+    reply.header("Cache-Control", "no-store");
+    return response;
+  });
+
+  /* ---------------------------------- Mind --------------------------------- */
+
+  app.get("/api/v1/mind", async (_request, reply) => {
+    const now = engine.getNow(nowIso());
+    const compass = store.getLatestArtifact("compass");
+    const recentOfferings = store.listOfferings({ limit: 20 });
+    const offeringById = new Map(recentOfferings.map((o) => [o.id, o]));
+    const waitingRoom = store.listWaitingRoomTasks(30).map((task) => {
+      const offering = task.offering_id ? offeringById.get(task.offering_id) ?? store.getOffering(task.offering_id) : null;
+      return { ...task, offering_message: offering?.message ?? null };
+    });
+    const selfAdded = store
+      .getSheetLines({ activeOnly: true })
+      .filter((l) => l.section === "self_added" && l.locked === 0)
+      .map((l) => ({
+        id: l.id,
+        text: l.text,
+        evidence_nights: l.evidence_nights,
+        last_confirmed_day: l.last_confirmed_day,
+      }));
+    const response: MindResponse = envelope({
+      thought: now.thought,
+      speech: now.speech,
+      feeling_words: now.feeling.words,
+      compass: compass
+        ? { day: compass.world_day, text: compass.content, updated_at: compass.created_at }
+        : null,
+      beliefs: store.getBeliefs(),
+      waiting_room: waitingRoom,
+      interests: store.getInterests(),
+      causal_learnings: store.getCausalLearnings(),
+      recent_offerings: recentOfferings.slice(0, 10),
+      self_added: selfAdded,
+    });
+    reply.header("Cache-Control", "no-store");
+    return response;
+  });
+
+  /* -------------------------------- Memories -------------------------------- */
+
+  app.get("/api/v1/memories", async (_request, reply) => {
+    const long = store
+      .getMemories()
+      .filter((m) => !m.archived)
+      .slice()
+      .sort((a, b) => b.strength - a.strength || b.created_day - a.created_day || b.id - a.id);
+    const response: MemoriesResponse = envelope({
+      beliefs: store.getBeliefs(),
+      long,
+      archived_count: store.countArchivedMemories(),
+    });
+    reply.header("Cache-Control", "public, max-age=300");
+    return response;
+  });
+
+  /* ---------------------------------- Who ---------------------------------- */
+
+  app.get("/api/v1/who", async (_request, reply) => {
+    const lines = store.getSheetLines({ activeOnly: true });
+    const locked = lines.filter((l) => l.locked === 1);
+    const selfAdded = lines.filter((l) => l.section === "self_added" && l.locked === 0);
+    const response: WhoResponse = envelope({
+      name: config.character.name,
+      species: config.character.species,
+      core: locked.filter((l) => l.section === "core").map((l) => l.text),
+      sheet_locked: locked.map((l) => ({ id: l.id, section: l.section, text: l.text })),
+      sheet_self_added: selfAdded.map((l) => ({
+        id: l.id,
+        text: l.text,
+        evidence_nights: l.evidence_nights,
+        last_confirmed_day: l.last_confirmed_day,
+        created_at: l.created_at,
+      })),
+    });
+    reply.header("Cache-Control", "no-store");
+    return response;
+  });
+
+  /* ---------------------------------- Facts --------------------------------- */
+
+  app.get("/api/v1/facts", async (_request, reply) => {
+    const now = nowIso();
+    const nowMs = Number.isFinite(Date.parse(now)) ? Date.parse(now) : Date.now();
+    const cutoffIso = new Date(nowMs - 86_400_000).toISOString();
+    const worldDay = engine.getWorldDay();
+    const calls = store.countLlmCallsToday(worldDay);
+    const sources = store.countDecisionSourcesSince(cutoffIso);
+    const totalSourceActions = sources.reduce((sum, s) => sum + s.count, 0);
+    const zeroLlmActions = sources
+      .filter((s) => s.source !== "small_model" && s.source !== "big_model")
+      .reduce((sum, s) => sum + s.count, 0);
+    const zeroLlmShare = totalSourceActions > 0 ? Number((zeroLlmActions / totalSourceActions).toFixed(4)) : 0;
+
+    let llm: LlmRuntimeStatus = fallbackLlmStatus();
+    try {
+      if (typeof worker.getLlmStatus === "function") llm = worker.getLlmStatus();
+    } catch {
+      llm = fallbackLlmStatus();
+    }
+
+    const todayLogs = store.listActionLogs({ day: worldDay });
+    const fallbacksToday = todayLogs.filter((l) => l.decision_source === "fallback").length;
+
+    const response: FactsResponse = envelope({
+      model_calls_today: calls.calls,
+      tokens_today: {
+        prompt: calls.prompt,
+        completion: calls.completion,
+        total: calls.prompt + calls.completion,
+      },
+      decision_sources_24h: sources,
+      zero_llm_share_24h: zeroLlmShare,
+      lived_days: Math.max(1, worldDay, store.countDistinctWorldDays()),
+      actions_today: store.countActionLogsToday(worldDay),
+      llm: {
+        ...llm,
+        fallbacks_today: fallbacksToday,
+      },
+      world: {
+        ticks: engine.getTicks(),
+        uptime_seconds: Math.round(process.uptime()),
+        memories_active: store.countActiveMemories(),
+        artifacts_total: store.countArtifacts(),
+        offerings_total: store.countOfferings(),
+      },
+    });
+    reply.header("Cache-Control", "no-store");
+    return response;
+  });
+
+  /* -------------------------------- Artifacts -------------------------------- */
+
+  app.get("/api/v1/artifacts", async (request, reply) => {
+    const query = request.query as { kind?: unknown; limit?: unknown };
+    const limit = parseLimit(query.limit, 20, 100);
+    if (limit === null) return fail(reply, 400, "VALIDATION_ERROR", "limit moet een geheel getal van 1 tot 100 zijn.");
+    let kind: ArtifactKind | undefined;
+    if (query.kind !== undefined && query.kind !== "") {
+      if (typeof query.kind !== "string" || !ARTIFACT_KINDS.includes(query.kind as ArtifactKind)) {
+        return fail(reply, 400, "VALIDATION_ERROR", `kind moet een van ${ARTIFACT_KINDS.join(", ")} zijn.`);
+      }
+      kind = query.kind as ArtifactKind;
+    }
+    const items = store.listArtifacts({ kind, limit });
+    const response: ArtifactsResponse = envelope({ items, count: items.length });
+    reply.header("Cache-Control", "no-store");
+    return response;
+  });
+
+  app.get("/api/v1/artifacts/:id", async (request, reply) => {
+    const params = request.params as { id?: string };
+    const id = Number(params.id);
+    if (!Number.isInteger(id) || id <= 0) return fail(reply, 400, "VALIDATION_ERROR", "id moet een positief geheel getal zijn.");
+    const artifact = store.getArtifact(id);
+    if (!artifact) return fail(reply, 404, "NOT_FOUND", "Artifact niet gevonden.");
+    reply.header("Cache-Control", "no-store");
+    return envelope({ artifact });
+  });
+
+  /* --------------------------------- Shrine --------------------------------- */
+
+  app.get("/api/v1/shrine/offerings", async (request, reply) => {
+    const query = request.query as { limit?: unknown; status?: unknown };
+    const limit = parseLimit(query.limit, 20, 100);
+    if (limit === null) return fail(reply, 400, "VALIDATION_ERROR", "limit moet een geheel getal van 1 tot 100 zijn.");
+    let status: (typeof OFFERING_STATUSES)[number] | undefined;
+    if (query.status !== undefined && query.status !== "") {
+      if (typeof query.status !== "string" || !OFFERING_STATUSES.includes(query.status as (typeof OFFERING_STATUSES)[number])) {
+        return fail(reply, 400, "VALIDATION_ERROR", "status moet pending, kept of rejected zijn.");
+      }
+      status = query.status as (typeof OFFERING_STATUSES)[number];
+    }
+    const items = store.listOfferings({ status, limit });
+    const response: OfferingsResponse = envelope({ items, count: items.length });
+    reply.header("Cache-Control", "no-store");
+    return response;
+  });
+
+  app.post("/api/v1/shrine/offerings", async (request, reply) => {
+    const now = nowIso();
+    const nowMs = Number.isFinite(Date.parse(now)) ? Date.parse(now) : Date.now();
+    const ipKey = request.ip || request.socket.remoteAddress || "onbekend";
+    const limit = limiter.check(ipKey, nowMs);
+    if (!limit.allowed) {
+      reply.header("Retry-After", String(limit.retryAfterSec));
+      return fail(reply, 429, "RATE_LIMITED", "Te veel briefjes in korte tijd. Wacht even en probeer het opnieuw.", {
+        retry_after_seconds: limit.retryAfterSec,
+      });
+    }
+
+    const parsed = OfferingInputSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return fail(reply, 400, "VALIDATION_ERROR", "Het briefje is niet geldig.", {
+        issues: parsed.error.issues.map((issue) => ({
+          path: issue.path.join("."),
+          message: issue.message,
+        })),
+      });
+    }
+
+    const offering = store.createOffering({
+      visitor_name: parsed.data.visitor_name,
+      message: parsed.data.message,
+      attachment_url: parsed.data.attachment_url ?? null,
+    });
+
+    const at = nowIso();
+    hub.broadcast({ type: "offering", at, data: { offering } });
+    try {
+      worker.requestDecision("offering");
+    } catch (error) {
+      request.log.warn({ err: error }, "kon geen prioriteitsbeslissing aanvragen");
+    }
+
+    reply.header("Cache-Control", "no-store");
+    const response: CreateOfferingResponse = { v: 1, at, offering, queued: true };
+    return reply.code(201).send(response);
+  });
+
+  /* ------------------------------ Realtime: SSE ------------------------------ */
+
+  app.get("/api/v1/stream", (request, reply) => {
+    if (sseClients >= maxSseClients) {
+      reply.header("Retry-After", "5");
+      reply.header("Cache-Control", "no-store");
+      return reply.code(503).send({
+        v: 1,
+        at: nowIso(),
+        error: { code: "TOO_MANY_STREAMS", message: "Te veel live streams; probeer het later opnieuw." },
+      });
+    }
+    reply.hijack();
+    const raw = reply.raw;
+    sseClients += 1;
+    const headers: Record<string, string> = {
+      "Content-Type": "text/event-stream; charset=utf-8",
+      "Cache-Control": "no-cache, no-transform",
+      Connection: "keep-alive",
+      "X-Accel-Buffering": "no",
+      Vary: "Origin",
+    };
+    const allowOrigin = sseCorsOrigin(request, config);
+    if (allowOrigin) headers["Access-Control-Allow-Origin"] = allowOrigin;
+    raw.writeHead(200, headers);
+    raw.flushHeaders?.();
+
+    writeSse(raw, helloEvent());
+
+    const unsubscribe = hub.subscribe((event) => writeSse(raw, event));
+    const heartbeat = setInterval(() => {
+      if (!raw.writableEnded) raw.write(": hartslag\n\n");
+    }, 15_000);
+    heartbeat.unref?.();
+
+    let cleaned = false;
+    const cleanup = (): void => {
+      if (cleaned) return;
+      cleaned = true;
+      sseClients = Math.max(0, sseClients - 1);
+      clearInterval(heartbeat);
+      unsubscribe();
+    };
+    request.raw.on("close", cleanup);
+    request.raw.on("error", cleanup);
+    raw.on("error", cleanup);
+  });
+
+  return app;
+}

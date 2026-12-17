@@ -1,0 +1,42 @@
+# Alder's Hollow - Caddy-voorbeeld
+# Vervang alders.tovie.it.com door je eigen (sub)domein en zorg dat de DNS A/AAAA-record
+# naar de server wijst. Caddy regelt automatisch HTTPS. Geen DNS-toegang? Gebruik een
+# nip.io-naam zoals alders-hollow.<server-ip>.nip.io; die wijst automatisch naar het IP.
+# Op de huidige VPS is de actieve Caddyfile /home/tovieit/apps/caddy/Caddyfile
+# (web op 127.0.0.1:3030, server op 127.0.0.1:8787).
+#
+# Zelfde-host-systemd/docker publiceert server op 127.0.0.1:8787 en web op 127.0.0.1:3000.
+# Draaien Caddy en web in dezelfde Docker Compose-network? Gebruik dan server:8787 en web:3000.
+
+alders.tovie.it.com {
+	# SSE (/api/v1/stream) niet comprimeren; anders kan buffering optreden.
+	@compressible not path /api/v1/stream
+	encode @compressible zstd gzip
+
+	request_body {
+		max_size 64KB
+	}
+
+	# REST, SSE (/api/v1/stream) en health gaan naar de Fastify-server.
+	handle /api/* {
+		reverse_proxy 127.0.0.1:8787 {
+			flush_interval -1
+		}
+	}
+
+	# WebSocket /ws/world gaat naar dezelfde Fastify-server.
+	handle /ws/* {
+		reverse_proxy 127.0.0.1:8787
+	}
+
+	# Alle pagina's en Next.js-assets gaan naar de webapp.
+	handle {
+		reverse_proxy 127.0.0.1:3000
+	}
+
+	header {
+		-Server
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+	}
+}

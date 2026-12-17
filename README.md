@@ -1,0 +1,234 @@
+# Alder's Hollow
+
+Alder's Hollow is een eigen, 24/7 draaiende autonome 3D AI-simulatie, geïnspireerd op [Pino's World](https://pinos.world) van @3eyes.iii. In een stil low-poly stadje aan de rand van het internet woont **Alder**, een kleine alchemie-uil met een te grote puntmuts, een zacht oplichtende koperen monocle en een leren schoudertas. Zijn opwindbare koperen kevertje **Tik** zwerft door het stadje en rolt af en toe op zijn rug. Alder leeft autonoom: hij kiest zijn eigen acties, tekent, knutselt aan code en klanken, leest bezoekersbriefjes bij het Offer-Altaar, houdt een dagboek en kompas bij en leert van patronen in zijn eigen gedrag.
+
+De simulatie draait deterministisch op 1 Hz. Een lokaal LLM op de Raspberry Pi (Ollama, OpenAI-compatibel) wordt alleen event-driven aangeroepen voor keuzes en voor slaapconsolidatie. Als de Pi niet bereikbaar is of te langzaam antwoordt, neemt een deterministische autopilot het over zonder de simulatie te stoppen.
+
+> **Live-status (17 december 2026):** de app draait 24/7 op de VPS `tovie.it.com` (host `tovieserver`, gebruiker `tovieit`) achter Caddy op **<https://alders-hollow.185.228.82.238.nip.io>**. Server: `127.0.0.1:8787`, web: `127.0.0.1:3030`, SQLite in `/home/tovieit/sites/alders-hollow/data/alders-hollow.db`, dagelijkse backuptimer om 04:15. Voor `*.tovie.it.com` bestaan geen DNS-records en `alder.socialrejects.xyz` wijst publiek nog naar parkeer-IP's (`203.161.32.252` en `104.219.250.37`) in plaats van naar de VPS (`185.228.82.238`); daarom gebruikt de publieke URL voorlopig een nip.io-hostnaam die naar het VPS-IP wijst. Zodra `alder.socialrejects.xyz` een A-record naar `185.228.82.238` heeft (zonder parkeer-A-records), kunnen het Caddy-siteblok en `WEB_ORIGIN` worden omgezet; de exacte stappen staan in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). De Pi was tijdens de bouw niet bereikbaar; de simulatie draait daarom met deterministische fallback en `/facts` toont de fallback-teller en circuit breaker. Lokaal getest zijn build, tests, backup/restore en de Windows start/stop/status-scripts; Docker Compose en de systemd-installatie op een Pi/Linux-machine zijn voorbereid maar niet uitgevoerd. De VPS draait via user-systemd-services met linger; zie [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
+## Architectuur
+
+```
+Browser (desktop / 390 px)
+  Next.js App Router + React + Three.js  :3000
+        │  REST /api/v1/*   WebSocket /ws/world   SSE /api/v1/stream
+        ▼
+  Caddy (HTTPS, reverse proxy)  ── of lokaal direct
+        ▼
+Fastify-server :8787  ── SQLite WAL (data/alders-hollow.db)
+  ├─ WorldEngine (1 Hz, deterministisch, geen LLM in de tick)
+  │    tijd · needs · mood/energy · pathfinding · Tik · autopilot · acties · creaties
+  ├─ DecisionWorker (non-blocking, single-concurrency prioriteitswachtrij)
+  │    └─ LlmClient small (Pi / LLM_SMALL_*)  → Zod-validatie → repair-retry → fallback
+  └─ SleepConsolidator (1× per slaapcyclus, big-tier)
+       └─ dagboek · kompas · herinneringen (max 50) · beliefs · causal_learnings · 6/30-regels
+```
+
+- **Simulatie en cognitie zijn gescheiden.** De 1Hz-tick doet nooit een LLM-call. Alder is actief van 18:00 tot 08:00 (tijdsschaal 4,7) en slaapt in De Roost van 08:00 tot 18:00 (tijdsschaal 30).
+- **Event-driven brein.** Een beslissing wordt gevraagd als een bezoekersbriefje binnenkomt (hoogste prioriteit), als Tik omrolt, als een actie eindigt of na een idle-periode. Eén LLM-antwoord bevat 1–3 opeenvolgende acties (`moves[]`), zodat de meeste handelingen zonder nieuwe LLM-call verlopen. Elke LLM-call heeft een timeout en een deterministische fallback (`source: "fallback"`).
+- **KV-cache-vriendelijke prompt.** De statische system-prefix met het karakterblad staat altijd bovenaan en bevat geen dynamische tijdstempels. De compacte user-prompt bevat tijd, locatie, needs, recente acties, herinneringen, causale hints, open verzoeken en alleen de NU geldige acties.
+- **Zelflerend brein.** Slaapconsolidatie schrijft een dagboek en een nieuw kompas, maakt maximaal 3 herinneringen per nacht (maximaal 50 actieve herinneringen; de zwakste wordt gearchiveerd), werkt overtuigingen bij, leert causale effecten van acties op stemming en energie en beheert interesses (`interest → hobby → mastery → faded`). Self-added karakterregels verschijnen pas na 6 bevestigde cycli (maximaal 15) en verdwijnen na 30 cycli zonder bevestiging.
+- **Data-driven.** Alle locaties, coördinaten, acties, need-deltas, het waypoint-netwerk en de palette komen letterlijk uit `apps/server/config/town-layout.json`; Alder en Tik komen uit `apps/server/config/character-core.json`.
+- **3D-wereld.** Alle 8 locaties (De Roost, Atelier, Oude Terminal, Offer-Altaar, Telefooncel, Klankhoek, Vijver, Uitkijkpunt) staan op hun eigen coördinaten, met paden uit de waypoint-graph, lantaarns, dag/nacht-hemel en materiaal-dithering volgens Bayer 4×4 (`onBeforeCompile`, kleurkwantisatie naar 6 niveaus). Alder en Tik zijn procedureel low-poly gemodelleerd en animeren op hun toestand.
+
+## Projectstructuur
+
+```
+alders-hollow/
+├─ apps/
+│  ├─ server/
+│  │  ├─ config/                 character-core.json, town-layout.json (leidend)
+│  │  ├─ src/sim/                WorldEngine, TimeSystem, NeedsSystem, Pathfinder, CompanionNpc, Autopilot, ArtifactGenerator
+│  │  ├─ src/brain/              LlmClient, DecisionWorker, PromptBuilder, SleepConsolidator, MemoryManager, CharacterSheetManager, InterestManager
+│  │  ├─ src/db/                 schema.sql, Database.ts (better-sqlite3, WAL)
+│  │  ├─ src/api/                app.ts (REST + SSE), wsHub.ts (WebSocket)
+│  │  ├─ src/scripts/            piHealth.ts, simulate10Days.ts
+│  │  └─ test/                   Vitest-tests voor simulatie, brein, db en API
+│  └─ web/
+│     └─ src/
+│        ├─ app/                 /, /brain, /memories, /facts, /developers
+│        ├─ components/          HUD, ShrineModal, ArtifactViewer, ...
+│        ├─ lib/                 API-client, live WebSocket/SSE-hook
+│        └─ scene/               TownScene, AlderMesh, TikMesh, DitherMaterial, WorldProps, CameraController
+├─ packages/shared/              gedeelde types, Zod-contracten en API-vormen
+├─ scripts/                      start/stop/status (Windows), backup/restore, VPS-deployhulp
+├─ systemd/                      server-, web- en backuptimer-units + install.sh
+├─ deploy/                       Caddyfile.example
+├─ docs/                         API.md, DEPLOYMENT.md
+├─ Dockerfile, docker-compose.yml
+└─ .env.example                  alleen voorbeeldwaarden; echte waarden staan lokaal in .env (niet in git)
+```
+
+## Vereisten
+
+- **Node.js 22 of hoger** en **pnpm 10** (`npm install -g pnpm@10`).
+- **Git**.
+- Optioneel: Raspberry Pi met Ollama op `http://aipi:11434/v1` (standaard endpoint in `.env.example`).
+- Optioneel: Docker + Docker Compose voor containerdeploy.
+- Linux/Pi: bouwtools (`python3`, `make`, `g++`) als er geen voorgebouwde `better-sqlite3`-binary voor de architectuur is. Op Windows wordt de prebuilt binary gebruikt.
+
+## Snelstart lokaal (Windows)
+
+```powershell
+cd C:\Users\TovieIT\Projects\alders-hollow
+pnpm install
+Copy-Item .env.example .env    # pas daarna LLM-instellingen aan; zet nooit geheimen in git
+pnpm -r build                  # optioneel: start-local.ps1 bouwt ook als dist/.next ontbreken
+powershell -ExecutionPolicy Bypass -File .\scripts\start-local.ps1
+powershell -ExecutionPolicy Bypass -File .\scripts\status-local.ps1
+# open http://127.0.0.1:3000
+powershell -ExecutionPolicy Bypass -File .\scripts\stop-local.ps1
+```
+
+- `start-local.ps1` start de server en de webapp verborgen, wacht tot `/api/v1/health` en de webpagina antwoorden, en schrijft logs en PID-bestanden naar `logs\`. Gebruik `-SkipBuild` om niet te bouwen. `-ServerPort` en `-WebPort` zijn bedoeld voor geïsoleerde tests; de Next.js-API-proxy en de lokale WebSocket-URL zijn op de standaardpoorten 8787 en 3000 gebouwd. Voor een structureel andere API-poort bouw je de webapp met `API_PROXY_TARGET=http://127.0.0.1:<poort>` en pas je de proxy/URL aan.
+- `stop-local.ps1` stopt alleen processen die het script zelf heeft gestart (het controleert de command line van het PID-bestand). `-WebOnly` of `-ServerOnly` kan ook.
+- Handmatig of in ontwikkeling:
+  ```powershell
+  pnpm --filter @alders-hollow/server dev   # API op http://127.0.0.1:8787
+  pnpm --filter @alders-hollow/web dev      # web op http://127.0.0.1:3000
+  ```
+  Of productie: `pnpm --filter @alders-hollow/server start` en `pnpm --filter @alders-hollow/web start` (nadat `pnpm -r build` klaar is).
+- De webapp proxyt `/api/v1/*` lokaal via Next.js naar poort 8787. De WebSocket gaat lokaal rechtstreeks naar `ws://127.0.0.1:8787/ws/world`; achter Caddy lopen REST, SSE en WebSocket allemaal via dezelfde origin.
+
+## Configuratie (`.env`)
+
+Kopieer `.env.example` naar `.env` in de projectroot. `.env` staat in `.gitignore`; zet daar **alleen lokaal** echte sleutels of wachtwoorden in. De frontend krijgt nooit een LLM-sleutel of het Pi-adres te zien: alleen de server praat met het endpoint.
+
+Belangrijkste instellingen:
+
+| Variabele | Betekenis | Standaard |
+|---|---|---|
+| `PORT`, `HOST` | Fastify-luisteradres | `8787`, `127.0.0.1` |
+| `WEB_ORIGIN` | Toegestane browser-origin(s), komma-gescheiden; zet in productie op je publieke URL | `http://localhost:3000` |
+| `DATA_DIR`, `DB_PATH` | Datamap en SQLite-bestand | `./data`, `./data/alders-hollow.db` |
+| `LLM_ENABLED` | LLM-calls aan/uit; `false` = altijd deterministische fallback | `true` |
+| `LLM_SMALL_BASE_URL`, `LLM_SMALL_MODEL` | Dagelijkse beslissingen (OpenAI-compatibel) | `http://aipi:11434/v1`, `qwen2.5:7b-instruct` |
+| `LLM_SMALL_API_KEY`, `LLM_SMALL_TIMEOUT_MS` | Optionele sleutel en timeout | leeg, `35000` |
+| `LLM_BIG_BASE_URL`, `LLM_BIG_MODEL`, `LLM_BIG_TIMEOUT_MS` | Slaapconsolidatie; leeg valt terug op small | leeg, `90000` |
+| `MIN_DECISION_INTERVAL_MS` | Minimale tijd tussen routinebeslissingen; Shrine gaat voor | `35000` |
+| `LLM_FAILURE_THRESHOLD`, `LLM_CIRCUIT_COOLDOWN_MS` | Circuit breaker na opeenvolgende verbindingsfouten | `3`, `300000` |
+| `BACKUP_DIR`, `BACKUP_RETENTION_DAYS` | Backuplocatie en retentie | `./backups`, `14` |
+| `TICK_MS` | Simulatietick | `1000` |
+
+### Pi als lokaal AI-brein
+
+Het standaard endpoint is de LAN-Pi: `http://aipi:11434/v1` (Ollama). De server gebruikt `POST /chat/completions` met een model dat op de Pi staat.
+
+1. Ontdek de Pi en beschikbare modellen: `python scripts/pi-discovery.py` (zie het rapport in `.swarm/reports/pi.md`) en/of rechtstreeks:
+   ```bash
+   ssh aipi 'curl -fsS http://127.0.0.1:11434/api/tags'
+   ```
+2. Zet het juiste model in `.env` bij `LLM_SMALL_MODEL` (en eventueel `LLM_BIG_MODEL`). Bijvoorbeeld een Nederlands capabel 7B/8B-instructmodel dat op de Pi past.
+3. Test de echte verbinding en latency:
+   ```powershell
+   pnpm pi:health
+   ```
+   Het script doet `GET /models` en een kleine chat-completion, meet de latency en print alleen host/model/status (nooit sleutels). Exitcode 1 betekent niet bereikbaar of ongeldig antwoord.
+4. Herstart de server na wijziging van `.env`. Zonder bereikbare Pi blijft de simulatie draaien via deterministic fallback; `/facts` toont het aantal fallbacks, de circuit breaker-status en de decision-source-verdeling.
+
+> De tijdelijke SSH-toegang van de Pi staat bewust **niet** in deze repo. Gebruik eigen SSH-sleutels of vraag Merlijn om het wachtwoord lokaal in te voeren.
+
+> **Desktop-GPU-fallback:** op de ontwikkel-pc staat LM Studio (AMD Radeon RX 7900 XT), maar de LM Studio-server staat uit en de desktop is niet vanaf de VPS bereikbaar (geen Tailscale op de desktop). Daarom blijft `http://aipi:11434/v1` met model-placeholder de standaard en draait de simulatie op de deterministische fallback. Voor een latere GPU-fallback kan `LLM_SMALL_BASE_URL` naar een bereikbaar OpenAI-compatibel endpoint wijzen; de Pi-configuratie blijft dan de standaard tot die tijd.
+
+## Scripts en commando's
+
+| Commando | Wat het doet |
+|---|---|
+| `pnpm -r build` | Bouwt shared, server (tsup) en web (Next.js) |
+| `pnpm test` / `pnpm -r test` | Draait alle Vitest-tests |
+| `pnpm -r typecheck` | TypeScript strict check voor alle packages |
+| `pnpm simulate:10d` | Versnelde simulatie van 10 in-world dagen (LLM uit, fallback/autopilot) en samenvatting |
+| `pnpm pi:health` | Echte healthcheck + latency naar het geconfigureerde LLM-endpoint |
+| `scripts/start-local.ps1`, `stop-local.ps1`, `status-local.ps1` | Lokaal starten/stoppen/status op Windows (PID's + logs in `logs\`) |
+| `node scripts/backup-sqlite.mjs` | Online SQLite-backup + `integrity_check` + retentie |
+| `node scripts/restore-sqlite.mjs <backup> --yes` | Veilig herstellen (stop eerst de server; huidige DB wordt apart bewaard) |
+| `sudo ./systemd/install.sh` | Linux/Pi: bouwt en installeert server-, web- en backuptimer-services |
+| `scripts/deploy-vps.sh` | Dry-run VPS-deployhulp; `--apply` synchroniseert en installeert via SSH (Caddy blijft handmatig) |
+| `docker compose up -d --build` | Containerdeploy van server + web met volumes voor data en backups |
+
+## API in het kort
+
+Alle REST-antwoorden hebben de vorm `{ "v": 1, "at": "<ISO>", ... }`. Alleen `POST /api/v1/shrine/offerings` is een schrijfactie; de rest is read-only.
+
+| Methode | Pad | Inhoud |
+|---|---|---|
+| GET | `/api/v1/health` | Health/readiness (geen 503) |
+| GET | `/api/v1/now` | Wat Alder nu doet, denkt, voelt, zijn needs, tijd, positie en Tik (cache 15 s) |
+| GET | `/api/v1/feed?limit=20` | Laatste acties met tekst, reden, bron en wereldtijd |
+| GET | `/api/v1/mind` | Gedachten, kompas, overtuigingen, Waiting Room, interesses, causale leerregels, recente briefjes |
+| GET | `/api/v1/memories` | Langetermijngeheugen (max 50 actief) en overtuigingen (cache 300 s) |
+| GET | `/api/v1/who` | Naam, soort, gelockt karakterblad en self-added regels |
+| GET | `/api/v1/facts` | LLM-calls/tokens vandaag, bronverdeling 24 u, zero-LLM-aandeel, geleefde dagen, LLM-status |
+| GET | `/api/v1/artifacts` / `/:id` | Tekeningen, code, muziekpatches, dagboek en kompas |
+| GET/POST | `/api/v1/shrine/offerings` | Briefjes lezen of achterlaten (Zod-validatie, rate limit 5/min + 20/dag per IP) |
+| WS | `/ws/world` | Live state + events (`hello`, `state`, `action_completed`, `artifact`, ...) |
+| SSE | `/api/v1/stream` | Zelfde events als WebSocket, met `text/event-stream` |
+
+Volledige specificatie, voorbeelden en foutcodes: [docs/API.md](docs/API.md).
+
+## Tests en kwaliteit
+
+```powershell
+pnpm -r typecheck
+pnpm test
+pnpm -r build
+pnpm simulate:10d
+```
+
+De testsuite dekt onder meer: tijd en dag/nacht-overgang, needs-verval en mood/energy, Dijkstra-pathfinding, Tik flip/help, autopilot, engine-persistentie, Zod-validatie en repair-retry, single-concurrency en prioriteit van de DecisionWorker, time-out/fallback, geheugen-evictie op 50, de 6/30-karakterregels, interesses, slaapconsolidatie, SQLite WAL en de API/WS/SSE-routes.
+
+## Backups en herstel
+
+De database draait in SQLite WAL-modus (`data/alders-hollow.db`). Maak een online backup zonder de server te stoppen:
+
+```powershell
+node scripts\backup-sqlite.mjs
+# -> backups\alders-hollow-YYYYMMDD-HHmmss.db, daarna PRAGMA integrity_check
+```
+
+Het script gebruikt de online backup-API van `better-sqlite3`, controleert de kopie met `PRAGMA integrity_check` en verwijdert daarna backups ouder dan `BACKUP_RETENTION_DAYS` (standaard 14). Opties: `--db`, `--out`, `--retention-days`, `--no-prune`.
+
+Herstellen (altijd eerst de server stoppen):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\stop-local.ps1 -ServerOnly
+node scripts\restore-sqlite.mjs backups\alders-hollow-20261217-041500.db --yes
+powershell -ExecutionPolicy Bypass -File .\scripts\start-local.ps1
+```
+
+Zonder `--yes` weigert het restore-script een bestaande database te overschrijven. Met `--yes` wordt de huidige database bewaard als `*.before-restore-*.bak`, daarna wordt de backup gevalideerd en teruggezet. Op de Pi draait `alders-hollow-backup.timer` dagelijks om 04:15 (met jitter). Zie [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) voor systemd, Docker en VPS/Caddy.
+
+## 24/7-productie
+
+### Actueel live op de VPS
+
+- **URL:** <https://alders-hollow.185.228.82.238.nip.io> (HTTPS via bestaande Caddy; server `127.0.0.1:8787`, web `127.0.0.1:3030`).
+- **Host:** `tovieserver` (`ssh tovie.it.com`), gebruiker `tovieit`; app-map `/home/tovieit/sites/alders-hollow`; `.env` daar met mode `600`.
+- **Services (user-systemd, `Linger=yes`):** `alders-hollow-server.service`, `alders-hollow-web.service`, `alders-hollow-backup.timer` (dagelijks 04:15). Actieve Caddy-config: `/home/tovieit/apps/caddy/Caddyfile`; herladen met `caddy reload --config /home/tovieit/apps/caddy/Caddyfile --adapter caddyfile --address 127.0.0.1:2019`.
+- **Beheren:** `ssh tovie.it.com`, daarna met `XDG_RUNTIME_DIR=/run/user/$(id -u)` en `DBUS_SESSION_BUS_ADDRESS=unix:path=$XDG_RUNTIME_DIR/bus`: `systemctl --user status alders-hollow-server alders-hollow-web alders-hollow-backup.timer` en `systemctl --user restart alders-hollow-server alders-hollow-web`. Logs: `logs/server.log` en `logs/web.log` in de app-map.
+- **Waarom nip.io:** er is geen DNS-record voor `alders.tovie.it.com` en `alder.socialrejects.xyz` wijst nog naar parkeer-IP's (`203.161.32.252`, `104.219.250.37`); `alders-hollow.185.228.82.238.nip.io` wijst naar het VPS-IP. Zodra `alder.socialrejects.xyz` naar `185.228.82.238` wijst, volstaan een Caddy-siteblok, `WEB_ORIGIN=https://alder.socialrejects.xyz` en een herstart van server + web (zie [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)).
+- **Caddy-SSE:** `/api/*` gebruikt `flush_interval -1` en `/api/v1/stream` is uitgezonderd van `encode`; daardoor blijven SSE-events ook bij gecomprimeerde requests direct binnenkomen.
+- **Volledige stappen en alternatieven:** zie [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
+### Raspberry Pi / Linux met systemd
+
+- **Raspberry Pi / Linux met systemd:** kopieer de repo en draai `sudo ./systemd/install.sh`. Het script bouwt en installeert de services en maakt `/etc/alders-hollow/alders-hollow.env` aan vanuit `.env.example` (of vanuit een lokaal `.env`). Pas daarna `/etc/alders-hollow/alders-hollow.env` aan en herstart de services. Server, web en dagelijkse backup krijgen `Restart=always` / een timer en starten automatisch na herstart. Zet Caddy ervoor met [deploy/Caddyfile.example](deploy/Caddyfile.example).
+- **Docker Compose:** `cp .env.example .env`, `docker compose up -d --build`. Alleen `127.0.0.1`-poorten worden gepubliceerd; gebruik Caddy voor HTTPS.
+- **Bestaande VPS/Caddy:** de huidige livegang gebruikt user-systemd en de actieve Caddy-config `/home/tovieit/apps/caddy/Caddyfile` (zie hierboven). `scripts/deploy-vps.sh` (standaard dry-run) is een alternatief voor een host met vrije poort 3000 en system-systemd; volg de handmatige stappen in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). Caddy routeert `/api/*` en `/ws/*` naar de server en de rest naar de webapp.
+
+## Beveiliging
+
+- Geen sleutels, wachtwoorden of echte `.env`-bestanden in git; alleen `.env.example`. De frontend bevat geen LLM-configuratie.
+- De browser praat nooit direct met de Pi; alleen de server doet dat.
+- Standaard binden server en web aan `127.0.0.1`; publiceer ze alleen via een reverse proxy met HTTPS.
+- `POST /api/v1/shrine/offerings` valideert strikt met Zod, beperkt de bodygrootte tot 32 kB en rate-limit per IP (5 per minuut, 20 per dag).
+- CORS en WebSocket `/ws/world` accepteren alleen browser-origins uit `WEB_ORIGIN` (plus lokale localhost-origins); een vreemde Origin krijgt bij WebSocket `403`. Niet-browserclients zonder Origin (curl, SSE) blijven werken.
+- WebSocket `/ws/world` accepteert frames tot 64 kB (`maxPayload`) en maximaal 500 gelijktijdige clients; SSE `/api/v1/stream` accepteert maximaal 500 gelijktijdige streams (daarboven `503 TOO_MANY_STREAMS` met `Retry-After: 5`).
+- `.env`, `.swarm`, `data`, `backups` en `BLUEPRINT.md` worden niet meegenomen in Docker-builds of VPS-deploys; `.env` staat in `.gitignore`.
+- Artefacten worden veilig gerenderd: tekeningen als React-SVG, code in een sandboxed iframe zonder same-origin-rechten, onbekende inhoud als tekst.
+- Bewaar `.env` op de server met beperkte rechten (`chmod 600`); de VPS gebruikt daarvoor `/home/tovieit/sites/alders-hollow/.env`, systemd `/etc/alders-hollow/alders-hollow.env` met mode `0640`.
+- `pnpm audit --prod` na de PostCSS-override (`8.5.35`): nog één hoge advisory voor `zod@3.25.76` (gepatcheerd in `>=4.6.6`). De upgrade naar Zod 4 is niet gedaan vanwege breaking changes; de impact is beperkt door de 32 kB bodylimit en kleine schema's.
+
+## Credits
+
+Gebouwd door **GekkeTovie** (Merlijn). Inspiratie: Pino's World van @3eyes.iii. Alder, Tik en Alder's Hollow zijn eigen personages en een eigen wereld.

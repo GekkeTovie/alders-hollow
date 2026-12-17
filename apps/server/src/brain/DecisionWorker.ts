@@ -1,0 +1,353 @@
+import {
+  DecisionSchema,
+  type Decision,
+  type RealtimeEvent,
+} from "@alders-hollow/shared";
+import type { AppConfig } from "../config";
+import type {
+  ApplyDecisionResult,
+  DecisionContext,
+  DecisionMeta,
+  DecisionWorkerPort,
+  EnginePort,
+  LlmClientPort,
+  LlmRuntimeStatus,
+  TriggerReason,
+  WorldStore,
+} from "../contracts";
+import { CharacterSheetManager } from "./CharacterSheetManager";
+import { InterestManager } from "./InterestManager";
+import { LlmClient } from "./LlmClient";
+import { MemoryManager } from "./MemoryManager";
+import { PromptBuilder } from "./PromptBuilder";
+import { SleepConsolidator } from "./SleepConsolidator";
+import { callStructured, StructuredCallError, type LlmAttempt } from "./validation";
+
+export interface DecisionWorkerOptions {
+  config: AppConfig;
+  store: WorldStore;
+  engine: EnginePort;
+  llmClient?: LlmClientPort;
+  onEvent?: (event: RealtimeEvent) => void;
+  nowMs?: () => number;
+  /** Alleen voor tests: vervanger voor de slaapconsolidator. */
+  sleepConsolidator?: { consolidate(day: number): Promise<unknown> };
+}
+
+interface DecisionJob {
+  kind: "decision";
+  trigger: TriggerReason;
+  priority: number;
+}
+
+const TRIGGER_PRIORITY: Record<TriggerReason, number> = {
+  offering: 0,
+  companion_flipped: 1,
+  startup: 2,
+  action_complete: 3,
+  idle: 4,
+};
+
+function isRoutine(trigger: TriggerReason): boolean {
+  return trigger !== "offering" && trigger !== "companion_flipped";
+}
+
+/**
+ * Enige eigenaar van LLM-aanroepen tijdens de wake-toestand.
+ * - non-blocking: request*() keert direct terug
+ * - single-concurrency: er loopt nooit meer dan 1 LLM-call tegelijk (beslissing of consolidatie)
+ * - prioriteit: offering > companion_flipped > startup > action_complete > idle
+ * - routine-throttle via MIN_DECISION_INTERVAL_MS; hoge prioriteit wacht nooit
+ * - timeout/Zod-fout/circuit-open => deterministische engine-fallback
+ */
+export class DecisionWorker implements DecisionWorkerPort {
+  private readonly config: AppConfig;
+  private readonly store: WorldStore;
+  private readonly engine: EnginePort;
+  private readonly llm: LlmClientPort;
+  private readonly nowMs: () => number;
+  private readonly promptBuilder: PromptBuilder;
+  private readonly memoryManager: MemoryManager;
+  private readonly consolidator: { consolidate(day: number): Promise<unknown> };
+
+  private running = false;
+  private processing = false;
+  private pendingDecision: DecisionJob | null = null;
+  private readonly consolidationQueue: number[] = [];
+  private readonly consolidatedDays = new Set<number>();
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private lastRoutineStartedAt: number | null = null;
+
+  constructor(options: DecisionWorkerOptions) {
+    this.config = options.config;
+    this.store = options.store;
+    this.engine = options.engine;
+    this.nowMs = options.nowMs ?? (() => Date.now());
+    this.llm = options.llmClient ?? new LlmClient(this.config, { nowMs: this.nowMs });
+    this.promptBuilder = new PromptBuilder(this.config, this.store);
+    this.memoryManager = new MemoryManager(this.store, this.config.character.evolution_rules.max_long_term_memories, {
+      nowMs: this.nowMs,
+    });
+    if (options.sleepConsolidator) {
+      this.consolidator = options.sleepConsolidator;
+    } else {
+      const sheetManager = new CharacterSheetManager(this.store, this.config.character.evolution_rules, {
+        nowMs: this.nowMs,
+      });
+      const interestManager = new InterestManager(this.store);
+      this.consolidator = new SleepConsolidator({
+        config: this.config,
+        store: this.store,
+        llm: this.llm,
+        promptBuilder: this.promptBuilder,
+        memoryManager: this.memoryManager,
+        sheetManager,
+        interestManager,
+        nowMs: this.nowMs,
+        onEvent: options.onEvent,
+      });
+    }
+  }
+
+  start(): void {
+    if (this.running) return;
+    this.running = true;
+    this.pump();
+  }
+
+  stop(): void {
+    this.running = false;
+    if (this.timer) {
+      clearTimeout(this.timer);
+      this.timer = null;
+    }
+    this.pendingDecision = null;
+    this.consolidationQueue.length = 0;
+  }
+
+  getLlmStatus(): LlmRuntimeStatus {
+    return this.llm.getStatus();
+  }
+
+  isBusy(): boolean {
+    return this.processing;
+  }
+
+  queueLength(): number {
+    return (this.pendingDecision ? 1 : 0) + this.consolidationQueue.length;
+  }
+
+  requestDecision(trigger: TriggerReason): void {
+    const priority = TRIGGER_PRIORITY[trigger];
+    const job: DecisionJob = { kind: "decision", trigger, priority };
+    if (!this.pendingDecision) {
+      this.pendingDecision = job;
+    } else if (priority < this.pendingDecision.priority) {
+      // Hoge prioriteit verdringt een wachtende routine; andersom nooit.
+      this.pendingDecision = job;
+    }
+    this.pump();
+  }
+
+  requestConsolidation(worldDay: number): void {
+    if (!Number.isFinite(worldDay) || worldDay < 1) return;
+    if (this.consolidatedDays.has(worldDay) || this.consolidationQueue.includes(worldDay)) return;
+    const existingDiary = this.store
+      .listArtifacts({ kind: "diary", limit: 50 })
+      .some((artifact) => artifact.world_day === worldDay);
+    if (existingDiary) {
+      this.consolidatedDays.add(worldDay);
+      return;
+    }
+    this.consolidationQueue.push(worldDay);
+    this.pump();
+  }
+
+  private pump(): void {
+    if (!this.running || this.processing) return;
+    if (this.timer) {
+      clearTimeout(this.timer);
+      this.timer = null;
+    }
+
+    const decision = this.pendingDecision;
+    if (decision) {
+      if (isRoutine(decision.trigger)) {
+        const dueIn =
+          this.lastRoutineStartedAt === null
+            ? 0
+            : this.lastRoutineStartedAt + this.config.llm.minDecisionIntervalMs - this.nowMs();
+        if (dueIn > 2) {
+          // Terwijl een routine-decision wacht op de throttle, mag een slaapconsolidatie voorgaan.
+          if (this.consolidationQueue.length > 0) {
+            const day = this.consolidationQueue.shift() as number;
+            this.startConsolidation(day);
+            return;
+          }
+          this.timer = setTimeout(() => {
+            this.timer = null;
+            this.pump();
+          }, dueIn);
+          return;
+        }
+      }
+      this.pendingDecision = null;
+      if (isRoutine(decision.trigger)) this.lastRoutineStartedAt = this.nowMs();
+      this.startDecision(decision.trigger);
+      return;
+    }
+
+    if (this.consolidationQueue.length > 0) {
+      const day = this.consolidationQueue.shift() as number;
+      this.startConsolidation(day);
+    }
+  }
+
+  private startDecision(trigger: TriggerReason): void {
+    this.processing = true;
+    void this.runDecision(trigger)
+      .catch(() => {
+        // runDecision vangt eigen fouten al af; dit is een laatste vangnet.
+      })
+      .finally(() => {
+        this.processing = false;
+        this.pump();
+      });
+  }
+
+  private startConsolidation(day: number): void {
+    this.processing = true;
+    this.consolidatedDays.add(day);
+    void this.consolidator
+      .consolidate(day)
+      .catch(() => {
+        // Een mislukte consolidatie mag de worker niet vastzetten.
+      })
+      .finally(() => {
+        this.processing = false;
+        this.pump();
+      });
+  }
+
+  private refreshMemories(context: DecisionContext): DecisionContext {
+    try {
+      const query = [
+        ...context.active_requests.map((r) => r.message),
+        ...context.recent_moves.map((m) => `${m.action_type} ${m.why ?? ""}`),
+        context.feeling_words,
+      ].join(" ");
+      const selected = this.memoryManager.selectRelevant(query, context.world_day, 5);
+      if (selected.length === 0) return context;
+      return {
+        ...context,
+        top_memories: selected.map((m) => ({ text: m.text, kind: m.kind, strength: m.strength })),
+      };
+    } catch {
+      return context;
+    }
+  }
+
+  private logAttempts(worldDay: number, attempts: LlmAttempt[], nowIso: string, overrideLast?: { ok: boolean; outcome: string }): void {
+    attempts.forEach((attempt, index) => {
+      if (!attempt.attempted) return;
+      const last = index === attempts.length - 1;
+      this.store.insertLlmCall({
+        world_day: worldDay,
+        tier: attempt.tier,
+        model_name: attempt.model_name,
+        prompt_tokens: attempt.prompt_tokens,
+        completion_tokens: attempt.completion_tokens,
+        latency_ms: attempt.latency_ms,
+        ok: last && overrideLast ? overrideLast.ok : attempt.ok,
+        outcome: last && overrideLast ? overrideLast.outcome : attempt.outcome,
+        created_at: nowIso,
+      });
+    });
+  }
+
+  private async runDecision(trigger: TriggerReason): Promise<void> {
+    let context = this.engine.getDecisionContext(trigger);
+    if (context.sleeping) return;
+    context = this.refreshMemories(context);
+    const messages = this.promptBuilder.buildDecisionMessages(context);
+    const nowIso = new Date(this.nowMs()).toISOString();
+
+    try {
+      const structured = await callStructured(this.llm, {
+        tier: "small",
+        messages,
+        schema: DecisionSchema,
+        maxTokens: this.config.llm.maxTokens,
+        temperature: this.config.llm.temperature,
+        label: "decision",
+      });
+      const last = structured.attempts[structured.attempts.length - 1]!;
+      const meta: DecisionMeta = {
+        source: "small_model",
+        model_name: last.model_name,
+        prompt_tokens: last.prompt_tokens,
+        completion_tokens: last.completion_tokens,
+        latency_ms: last.latency_ms,
+        trigger,
+      };
+
+      let applied: ApplyDecisionResult;
+      try {
+        applied = this.engine.applyDecision(structured.value as Decision, meta);
+      } catch (error) {
+        applied = {
+          accepted: 0,
+          rejected: [{ action: "*", reason: error instanceof Error ? error.message : "engine-fout" }],
+        };
+      }
+
+      this.logAttempts(
+        context.world_day,
+        structured.attempts,
+        nowIso,
+        applied.accepted > 0 ? { ok: true, outcome: "accepted" } : { ok: true, outcome: "no_valid_moves" },
+      );
+
+      if (applied.accepted === 0) {
+        try {
+          this.engine.applyFallback(trigger, {
+            source: "fallback",
+            model_name: last.model_name,
+            prompt_tokens: last.prompt_tokens,
+            completion_tokens: last.completion_tokens,
+            latency_ms: last.latency_ms,
+            trigger,
+            note: "geen geldige acties uit modelbeslissing",
+          });
+        } catch {
+          // engine-fout niet laten ontsnappen
+        }
+      }
+    } catch (error) {
+      if (error instanceof StructuredCallError) {
+        this.logAttempts(context.world_day, error.attempts, nowIso);
+        const last = error.attempts[error.attempts.length - 1];
+        try {
+          this.engine.applyFallback(trigger, {
+            source: "fallback",
+            model_name: last?.model_name ?? null,
+            prompt_tokens: last?.prompt_tokens ?? null,
+            completion_tokens: last?.completion_tokens ?? null,
+            latency_ms: last?.latency_ms ?? null,
+            trigger,
+            note: `${error.outcome}: ${error.message}`.slice(0, 240),
+          });
+        } catch {
+          // engine-fout niet laten ontsnappen
+        }
+        return;
+      }
+      const note = error instanceof Error ? error.message.slice(0, 200) : "onbekende fout";
+      try {
+        this.engine.applyFallback(trigger, { source: "fallback", trigger, note });
+      } catch {
+        // engine-fout niet laten ontsnappen
+      }
+    }
+  }
+}

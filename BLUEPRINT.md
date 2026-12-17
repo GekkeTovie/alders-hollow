@@ -1,6 +1,6 @@
 # Alder's Hollow - volledige bouwspec (uit de vier aangeleverde bestanden)
 
-Deze spec is de volledige samenvatting van de vier bronbestanden: Research & Technical Blueprint - Alder's Hollow (FreeBuff Spec).md, Research & Technical Blueprint - Pino's World Replicatie.md, Alder Character Core Config.txt (character-core.json) en Alder's Hollow Town Layout Config.txt (town-layout.json). De twee JSON-bestanden staan hiernaast en zijn leidend en data-driven.
+Deze spec is de volledige samenvatting van de vier bronbestanden: Research & Technical Blueprint - Alder's Hollow.md, Research & Technical Blueprint - Pino's World Replicatie.md, Alder Character Core Config.txt (character-core.json) en Alder's Hollow Town Layout Config.txt (town-layout.json). De twee JSON-bestanden staan hiernaast en zijn leidend en data-driven.
 
 ## 1. Doel
 Bouw vanaf scratch een eigen, 24/7 draaiende autonome 3D AI-simulatie: **Alder's Hollow**, geinspireerd op Pino's World (pinos.world van @3eyes.iii). Hoofdpersoon is **Alder**, een kleine low-poly alchemie-uil met een te grote puntmuts, een zacht oplichtende koperen monocle en een leren schoudertas. Hij woont in een stil, gestileerd 3D-stadje aan de rand van het internet, samen met zijn opwindbare koperen kevertje **Tik**. Alder wordt niet door vaste scripts of mensen bestuurd: hij leeft autonoom, ontwikkelt routines, verzamelt herinneringen, leert causale verbanden en schrijft zijn eigen dagboek en kompas.
@@ -118,4 +118,4 @@ Alle REST-endpoints read-only (behalve shrine POST), CORS, vorm { "v": 1, "at": 
 - Alles data-driven uit de twee JSON-configs; teksten van Alder in het Nederlands, kort, droog, bedachtzaam, nooit als een assistent.
 - Schrijf echte tests voor de deterministische simulatie, needs, tijd, pathfinding, autopilot, Zod-validatie, geheugen-evictie en de 6/30-regels. pnpm test en build moeten groen zijn.
 - Gebruik de echte Pi-verbinding en meet latency; bij timeout moet fallback werken zonder dat de simulatie stopt.
-- Respecteer de Freebuff swarm-regels: max 5 subagents tegelijk per golf, meerdere golven mogen; ieder zijn eigen taak en bestanden, integreer daarna zelf en test alles.
+- Respecteer de swarmregels: max 5 subagents tegelijk per golf, meerdere golven mogen; ieder zijn eigen taak en bestanden, integreer daarna zelf en test alles.
