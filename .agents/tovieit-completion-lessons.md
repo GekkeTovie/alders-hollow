@@ -17,3 +17,9 @@
 - **Trigger:** een nieuwe 3D-wereld-HUD (zoomknoppen, UI verbergen, scèneklok, mini-kaart, fullscreen-modal) lijkt op aanwezigheid getest, maar gedraagt zich in de praktijk niet.
 - **Les:** test HUD-acties op hun effect, niet alleen op het element: dispatch een synthetic `WheelEvent` met echte `clientX/clientY` in het canvas, controleer `getComputedStyle(...).display` en bounding-box-overlap van klok/toolbar, test mini-kaart-hit-targets via `elementFromPoint`, en verlaat de Fullscreen API vóór een modal die naar `document.body` portalt.
 - **Bewijs/referentie:** lokale browsercheck op 17 december 2026: wheel-log kreeg `delta -140` op canvas-midden `(715,423)`, UI-overlay kreeg `display:none`, klok/toolbar-overlap `false`, Shrine-dialoog zichtbaar met rect `[208,140,1024,621]` na verlaten focusmodus; commit `02a7342`.
+
+## 2026-12-17 — Alder's Hollow: denkblok van lokaal Strata-model uitzetten
+
+- **Trigger:** je koppelt een lokaal OpenAI-compatibel redeneermodel (Strata Inkling-2-Mini of vergelijkbaar) en korte JSON-beslissingen duren 15–20 s of eindigen op `structured_output_failed` (`finish_reason=length`).
+- **Les:** de engine zet standaard een denkblok in `reasoning_content` (166 redeneertokens voor een simpele keuze); `--thinking off` is alleen voor Ling-3.2-Air en `"thinking": false` of `"reasoning_effort": "low"` hielpen niet. Stuur per verzoek `"reasoning_effort": "none"` (of `chat_template_kwargs.enable_thinking=false`) via een env-instelling (`LLM_REASONING_EFFORT`) met een test op de request-body, en controleer in het antwoord dat `usage.completion_tokens_details.reasoning_tokens` 0 is.
+- **Bewijs/referentie:** Inkling-2-Mini SQ-10 via Strata 0.1.83 op 17 december 2026: met `none` 0 redeneertokens, 13 tokens in 0,6–0,9 s; zonder 166 redeneertokens en 17,4 s. `apps/server/src/brain/LlmClient.ts`, `apps/server/test/llmTiers.test.ts`; VPS `LLM_REASONING_EFFORT=none`; commit `2a6a2c3`.
