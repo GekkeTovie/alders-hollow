@@ -351,6 +351,36 @@
       "triangles": 2687,
       "preview": "previews/brush_pot.png",
       "area": "atelier"
+    },
+    {
+      "id": "paper_roll",
+      "name": "Rol papier",
+      "file": "paper_roll.glb",
+      "origin": "ground",
+      "up": "y",
+      "dimensions": {
+        "x": 0.5,
+        "y": 0.18,
+        "z": 0.35
+      },
+      "triangles": 2711,
+      "preview": "previews/paper_roll.png",
+      "area": "atelier"
+    },
+    {
+      "id": "lectern",
+      "name": "Lessenaar",
+      "file": "lectern.glb",
+      "origin": "ground",
+      "up": "y",
+      "dimensions": {
+        "x": 0.6,
+        "y": 1.25,
+        "z": 0.55
+      },
+      "triangles": 2815,
+      "preview": "previews/lectern.png",
+      "area": "atelier"
     }
   ]
 }
