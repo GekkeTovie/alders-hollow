@@ -108,3 +108,10 @@
 - **Trigger:** je wilt Alder hoger-definitie maken of zijn animaties en "clips" nalopen.
 - **Les:** Alder is geen GLB/Blender-model met rig en clips, maar code in `apps/web/src/scene/AlderMesh.tsx` (`createAlderMesh` → `{group, update, dispose}`); alle animaties zijn toestanden in `update()` op basis van `NowResponse`. Pas het daar aan en houd het contract aan (voeten op y=0, front +Z, schaal 1.18, palette uit `character-core.json`, zie `docs/ALDER-MODEL.md`). Gebruik je een CanvasTexture die al de palettekleur bevat, zet dan de materiaalkleur op wit; anders vermenigvuldigt Three.js de kleur dubbel en wordt het model bijna zwart.
 - **Bewijs/referentie:** renderharness (`D:/alder-render-20261217/`) toont open/knipperende oogleden; browsercheck op 390 px en desktop zonder JS-fouten; `pnpm --filter @alders-hollow/web typecheck` en build groen; commit met AlderMesh.tsx en docs/ALDER-MODEL.md.
+
+
+## 2026-12-17 — Alder's Hollow: nieuwe public-assets 404 na kopiëren zonder web-herstart
+
+- **Trigger:** je kopieert nieuwe bestanden (TRELLIS GLB's of manifest) naar `apps/web/public/` van een draaiende Next.js-productieserver en de URL geeft 404 terwijl het bestand op schijf staat.
+- **Les:** `next start` cachet de lijst met public-bestanden bij het starten. Herstart de web-service na het bijwerken van `apps/web/public/` en test daarna de nieuwe URL's via de publieke proxy.
+- **Bewijs:** live manifest met 35 assets; de 10 nieuwe GLB's gaven 404 tot `systemctl --user restart alders-hollow-web`, daarna gaf een HEAD-check op alle 35 bestanden 200.
