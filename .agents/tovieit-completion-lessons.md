@@ -35,3 +35,9 @@
 - **Les:** bouw het deploy-archief met `git archive --format=tar.gz <commit>` in plaats van de worktree te tarreren, en controleer dat je eigen commit alleen je eigen bestanden bevat (`git diff --cached --stat`). Zo gaan onaffe wijzigingen en untracked mappen van de andere sessie niet mee naar de VPS; de bestaande bestanden op de VPS blijven staan.
 - **Bewijs/referentie:** commit `4f64f79` (archief 545 KB zonder `apps/web/public/`), remote build exit 0, live `/api/v1/now` klok `15:02` = Amsterdam met `sleeping:true`, FTS-tabel 27 rijen, 390 px zonder overloop en scèneklok live; `docs/AUDIT.md` sectie 9.
 - **Bewijs/referentie:** commit `4ddc4b9` (Alder curiosity engine en Maker-protocol); een gewone `git add` van vijf gedeelde bestanden werd teruggedraaid door de HEAD+mine-blobs opnieuw te stagen.
+
+## 2026-12-17 — Alder's Hollow: gedeelde integratie al in HEAD controleren
+
+- **Trigger:** je krijgt de opdracht om ongestagede integratiedelen van meerdere sessies in een gedeelde worktree samen te voegen en te deployen.
+- **Les:** controleer eerst `git status`, `git diff` en `git log`, en zoek met `git grep` op HEAD naar de kernwoorden van de integratie. Een andere sessie kan de gedeelde bestanden al hebben meegenomen in een latere commit. Is de werkboom schoon en zijn de checks groen, maak dan geen lege of dubbele commit; deploy HEAD met `git archive` en vermeld welke commit de integratie al bevat.
+- **Bewijs/referentie:** op 17 december 2026 stond de interieur/collision-integratie al in `4f64f79` en het Maker-protocol in `4ddc4b9`; `git status` toonde alleen untracked `apps/web/public/`. `pnpm test` gaf 27 serverbestanden (217 tests) en 6 webbestanden (53 tests) groen; live 390 px-check bevestigde de kamer `De Roost` en `?debugColliders=1`.
