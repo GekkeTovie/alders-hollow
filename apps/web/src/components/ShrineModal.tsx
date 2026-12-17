@@ -9,6 +9,7 @@ import {
   OFFERING_STATUS_LABELS,
   OFFERING_STATUS_TONES,
 } from "@/lib/format";
+import { MakerRequestsList } from "./MakerRequestsList";
 import { Modal } from "./Modal";
 import { Badge } from "./Ui";
 
@@ -239,6 +240,9 @@ export function ShrineModal({ open, onClose, onOffered }: ShrineModalProps) {
         </div>
 
         <div className="min-w-0 border-t border-white/10 pt-6 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
+          <div className="mb-6 border-b border-white/10 pb-6">
+            <MakerRequestsList />
+          </div>
           <div className="flex items-center justify-between gap-3">
             <div>
               <p className="eyebrow">Op het altaar</p>

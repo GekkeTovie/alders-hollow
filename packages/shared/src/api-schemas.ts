@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MakerRequestDraftSchema } from "./maker.js";
 import type {
   ApiEnvelope,
   ArtifactRecord,
@@ -41,6 +42,8 @@ export const DecisionSchema = z
     feeling_words: wordLimited(12, 160),
     thought: wordLimited(25, 300),
     moves: z.array(DecisionMoveSchema).min(1).max(3),
+    /** Optioneel Maker-verzoek dat Alder in deze beslissing indient (cooldown/max gecontroleerd door de worker). */
+    maker_request: MakerRequestDraftSchema.nullable().optional(),
   })
   .strict();
 

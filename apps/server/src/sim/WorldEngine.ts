@@ -1465,6 +1465,31 @@ export class WorldEngine implements WorldEnginePort {
     return true;
   }
 
+  /** Verwerkt een antwoord van de Maker (granted/declined) als droge reactie, spraak en herinnering. */
+  applyMakerResponse(requestId: string, status: "granted" | "declined", text: string): boolean {
+    const clean = typeof text === "string" ? text.replace(/\s+/g, " ").trim().slice(0, 300) : "";
+    if (!clean) return false;
+    this.thought = clean;
+    this.setSpeech(clean, "maker_antwoord");
+    try {
+      this.store.insertMemory({
+        text: clean,
+        kind: "social",
+        strength: status === "granted" ? 0.75 : 0.55,
+        created_day: this.day,
+        meta_json: JSON.stringify({ type: "maker_response", request_id: requestId, status }),
+      });
+    } catch {
+      // Een herinnering mag de reactie niet tegenhouden.
+    }
+    try {
+      this.persistState();
+    } catch {
+      // opslagfout negeren
+    }
+    return true;
+  }
+
   private handleOfferingReply(
     move: PlannedMove,
     replyText: string | null,

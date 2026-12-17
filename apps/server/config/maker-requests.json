@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "last_request_cycle": 0,
+    "cooldown_cycles": 5,
+    "max_open_requests": 2
+  },
+  "requests": []
+}

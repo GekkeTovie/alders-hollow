@@ -9,6 +9,7 @@ import type {
   HelpActionStatusResponse,
   HelpActionsResponse,
   HelpKind,
+  MakerRequestsResponse,
   MemoriesResponse,
   MindResponse,
   NowResponse,
@@ -167,6 +168,10 @@ export async function postOffering(input: OfferingInput): Promise<CreateOffering
     { method: "POST", body: JSON.stringify(body) },
     15000,
   );
+}
+
+export async function fetchMakerRequests(): Promise<MakerRequestsResponse> {
+  return request<MakerRequestsResponse>("/api/v1/maker/requests");
 }
 
 export async function fetchHelpActions(): Promise<HelpActionsResponse> {

@@ -9,6 +9,7 @@ const API_BASE = (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/+$/, "");
 const SOURCES = [
   { key: "now", label: "Now-snapshot", path: "/api/v1/now" },
   { key: "help", label: "Hulpacties", path: "/api/v1/help/actions" },
+  { key: "maker", label: "Maker-verzoeken", path: "/api/v1/maker/requests" },
   { key: "mind", label: "Brein", path: "/api/v1/mind" },
   { key: "memories", label: "Herinneringen", path: "/api/v1/memories" },
   { key: "artifacts", label: "Tekeningen & creaties", path: "/api/v1/artifacts?limit=100" },
@@ -302,6 +303,11 @@ export default function AdminPage() {
         <section aria-label="Feed" className="space-y-3">
           <SectionHeading index="07" title="Feed" note="/api/v1/feed?limit=50" />
           <RawBlock title="FeedResponse — volledig" endpoint="/api/v1/feed?limit=50" result={results.feed} />
+        </section>
+
+        <section aria-label="Maker-verzoeken" className="space-y-3">
+          <SectionHeading index="08" title="Maker-verzoeken" note="/api/v1/maker/requests" />
+          <RawBlock title="MakerRequestsResponse — volledig" endpoint="/api/v1/maker/requests" result={results.maker} />
         </section>
       </div>
     </div>

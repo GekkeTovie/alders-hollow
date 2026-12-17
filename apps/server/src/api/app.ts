@@ -13,6 +13,7 @@ import {
   type ActionLogRecord,
   type ArtifactKind,
   type ArtifactsResponse,
+  type CharacterCoreWithExtensions,
   type CreateHelpActionResponse,
   type CreateOfferingResponse,
   type FactsResponse,
@@ -20,6 +21,7 @@ import {
   type FeedResponse,
   type HelpActionStatusResponse,
   type HelpActionsResponse,
+  type MakerRequestsResponse,
   type MemoriesResponse,
   type MindResponse,
   type NowResponse,
@@ -30,6 +32,7 @@ import {
 import { endpointHost, type AppConfig } from "../config";
 import type { DecisionWorkerPort, LlmRuntimeStatus, WorldEnginePort, WorldStore } from "../contracts";
 import { HelpService } from "../help/HelpService";
+import { MakerRequestStore } from "../maker/MakerRequestStore";
 import type { RealtimeHub } from "./wsHub";
 
 export interface WorkerWithStatus extends DecisionWorkerPort {
@@ -55,6 +58,8 @@ export interface BuildServerDeps {
   trustProxy?: boolean;
   logger?: FastifyServerOptions["logger"];
   now?: () => string;
+  /** Optionele eigen maker-requests-opslag voor tests of een apart pad. */
+  makerRequests?: MakerRequestStore;
 }
 
 const DEFAULT_RATE_LIMIT: RateLimitConfig = {
@@ -186,6 +191,16 @@ export async function buildServer(deps: BuildServerDeps): Promise<FastifyInstanc
     const ms = Date.parse(iso);
     return Number.isFinite(ms) ? ms : Date.now();
   });
+  const characterExt = config.character as CharacterCoreWithExtensions;
+  const makerRequests =
+    deps.makerRequests ??
+    new MakerRequestStore({
+      filePath: config.makerRequestsPath,
+      limits: {
+        cooldownCycles: characterExt.maker_protocol?.cooldown_cycles ?? 5,
+        maxOpenRequests: characterExt.maker_protocol?.max_open_requests ?? 2,
+      },
+    });
   const maxSseClients = deps.maxSseClients ?? DEFAULT_MAX_SSE_CLIENTS;
   let sseClients = 0;
 
@@ -518,6 +533,34 @@ export async function buildServer(deps: BuildServerDeps): Promise<FastifyInstanc
     if (!artifact) return fail(reply, 404, "NOT_FOUND", "Artifact niet gevonden.");
     reply.header("Cache-Control", "no-store");
     return envelope({ artifact });
+  });
+
+  /* --------------------------------- Maker --------------------------------- */
+
+  app.get("/api/v1/maker/requests", async (_request, reply) => {
+    reply.header("Cache-Control", "no-store");
+    try {
+      const status = makerRequests.status(engine.getWorldDay());
+      const response: MakerRequestsResponse = {
+        v: 1,
+        at: nowIso(),
+        meta: status.meta,
+        requests: makerRequests.listRequests(),
+        pending_count: status.pending_count,
+        unacknowledged_count: status.unacknowledged_count,
+        can_submit: status.can_submit,
+        cooldown_remaining_cycles: status.cooldown_remaining_cycles,
+        open_slots: status.open_slots,
+      };
+      return response;
+    } catch (error) {
+      return fail(
+        reply,
+        500,
+        "MAKER_REQUESTS_INVALID",
+        error instanceof Error ? error.message : "maker-requests.json kon niet worden gelezen.",
+      );
+    }
   });
 
   /* --------------------------------- Shrine --------------------------------- */

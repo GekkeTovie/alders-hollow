@@ -18,6 +18,7 @@ import type {
   WorldEnginePort,
 } from "../src/contracts";
 import { buildServer, type BuildServerDeps, type RateLimitConfig } from "../src/api/app";
+import { MakerRequestStore } from "../src/maker/MakerRequestStore";
 import { attachRealtimeSocket, WsHub, type AttachedRealtimeSocket } from "../src/api/wsHub";
 
 class FakeEngine implements WorldEnginePort {
@@ -152,6 +153,7 @@ interface Harness {
   config: AppConfig;
   tmpDir: string;
   readyRef: { value: boolean };
+  makerRequests: MakerRequestStore;
 }
 
 const cleanups: Array<() => Promise<void> | void> = [];
@@ -192,6 +194,10 @@ async function setup(options: {
   const worker = new FakeWorker();
   const hub = new WsHub();
   const readyRef = { value: true };
+  const makerRequests = new MakerRequestStore({
+    filePath: path.join(tmpDir, "maker-requests.json"),
+    limits: { cooldownCycles: 5, maxOpenRequests: 2 },
+  });
   const deps: BuildServerDeps = {
     config,
     store,
@@ -202,6 +208,7 @@ async function setup(options: {
     rateLimit: options.rateLimit,
     maxSseClients: options.maxSseClients,
     now: options.now,
+    makerRequests,
   };
   const app = await buildServer(deps);
   cleanups.push(async () => {
@@ -209,7 +216,7 @@ async function setup(options: {
     store.close();
     fs.rmSync(tmpDir, { recursive: true, force: true });
   });
-  return { app, store, engine, worker, hub, config, tmpDir, readyRef };
+  return { app, store, engine, worker, hub, config, tmpDir, readyRef, makerRequests };
 }
 
 function json(res: { json: () => unknown }): Record<string, any> {
@@ -695,6 +702,50 @@ describe("REST API /api/v1", () => {
     expect(last).toBe(429);
     expect(lastBody.error.code).toBe("RATE_LIMITED");
     expect(Number(lastHeaders["retry-after"])).toBeGreaterThan(0);
+  });
+
+  it("geeft maker-verzoeken read-only met status, cooldown en open plekken", async () => {
+    const h = await setup();
+    const empty = await h.app.inject({ method: "GET", url: "/api/v1/maker/requests" });
+    expect(empty.statusCode).toBe(200);
+    expect(empty.headers["cache-control"]).toBe("no-store");
+    expect(json(empty)).toMatchObject({
+      v: 1,
+      meta: { last_request_cycle: 0, cooldown_cycles: 5, max_open_requests: 2 },
+      requests: [],
+      pending_count: 0,
+      unacknowledged_count: 0,
+      can_submit: true,
+      cooldown_remaining_cycles: 0,
+      open_slots: 2,
+    });
+
+    const submitted = h.makerRequests.submitRequest(
+      {
+        type: "building",
+        title: "De Glazen Kas",
+        channel: "offer_altaar",
+        reason_boredom: "Mijn CSS-sterren beginnen op elkaar te lijken.",
+        first_experiment: "Een zaadje kweken dat alleen 's nachts bloeit.",
+        world_fit: "Ten oosten van de Toren.",
+      },
+      2,
+    );
+    expect(submitted.ok).toBe(true);
+    h.makerRequests.reviewRequest("req-001", { status: "granted", makerNote: "De kas staat klaar." });
+
+    const listed = await h.app.inject({ method: "GET", url: "/api/v1/maker/requests" });
+    expect(listed.statusCode).toBe(200);
+    const body = json(listed);
+    expect(body.requests).toHaveLength(1);
+    expect(body.requests[0]).toMatchObject({ id: "req-001", title: "De Glazen Kas", status: "granted", maker_note: "De kas staat klaar." });
+    expect(body.pending_count).toBe(0);
+    expect(body.unacknowledged_count).toBe(1);
+    expect(body.can_submit).toBe(false);
+    expect(body.cooldown_remaining_cycles).toBe(4);
+
+    const posted = await h.app.inject({ method: "POST", url: "/api/v1/maker/requests", payload: {} });
+    expect(posted.statusCode).toBe(404);
   });
 
   it("stuurt CORS-headers voor toegestane origins en niet voor vreemde origins", async () => {

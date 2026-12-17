@@ -42,6 +42,8 @@ export interface AppConfig {
   town: TownLayout;
   needs: NeedsConfig;
   help: HelpActionsConfig;
+  /** Pad naar maker-requests.json (standaard apps/server/config/maker-requests.json). */
+  makerRequestsPath: string;
 }
 
 /** Zoek de monorepo-root vanaf de huidige werkmap of een expliciete startmap. */
@@ -102,6 +104,7 @@ export function loadConfig(options: { env?: NodeJS.ProcessEnv; rootDir?: string;
   const town = readJson<TownLayout>(path.join(configDir, "town-layout.json"));
   const needs = readJson<NeedsConfig>(path.join(configDir, "needs.json"));
   const help = readJson<HelpActionsConfig>(path.join(configDir, "help-actions.json"));
+  const makerRequestsPath = resolveFrom(rootDir, env.MAKER_REQUESTS_PATH || path.join(configDir, "maker-requests.json"));
 
   const dataDir = resolveFrom(rootDir, env.DATA_DIR || "./data");
   const dbPath = resolveFrom(rootDir, env.DB_PATH || path.join(dataDir, "alders-hollow.db"));
@@ -184,6 +187,7 @@ export function loadConfig(options: { env?: NodeJS.ProcessEnv; rootDir?: string;
     town,
     needs,
     help,
+    makerRequestsPath,
   };
 }
 

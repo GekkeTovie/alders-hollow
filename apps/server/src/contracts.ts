@@ -305,6 +305,8 @@ export interface EnginePort {
   applyFallback(trigger: TriggerReason, meta?: Partial<DecisionMeta> & { error?: string }): ApplyDecisionResult;
   /** Optionele LLM-geformuleerde reactie op een afgeronde hulpactie; alleen tekst, nooit needs of paden. */
   applyHelpReaction?(helpActionId: string, text: string): boolean | void;
+  /** Optionele droge reactie op een granted/declined Maker-antwoord; alleen spraak, gedachte en herinnering. */
+  applyMakerResponse?(requestId: string, status: "granted" | "declined", text: string): boolean | void;
 }
 
 export interface WorldEnginePort extends EnginePort {

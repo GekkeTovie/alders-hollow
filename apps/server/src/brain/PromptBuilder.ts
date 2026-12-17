@@ -1,6 +1,16 @@
-import { sortedMissingNeeds, type CharacterSheetLine, type SheetSection } from "@alders-hollow/shared";
+import {
+  sortedMissingNeeds,
+  type CharacterCoreWithExtensions,
+  type CharacterSheetLine,
+  type CuriosityEngineConfig,
+  type MakerProtocolConfig,
+  type MakerRequestRecord,
+  type SheetSection,
+} from "@alders-hollow/shared";
 import type { AppConfig } from "../config";
 import type { AvailableAction, ChatMessage, DecisionContext, WorldStore } from "../contracts";
+import { CuriosityEngine } from "../maker/CuriosityEngine";
+import { MakerRequestStore } from "../maker/MakerRequestStore";
 
 export interface SleepPromptPattern {
   action_type: string;
@@ -37,7 +47,8 @@ const DECISION_SCHEMA_TEXT = `{
       "why": "korte reden in eigen woorden",
       "speech": "korte, situationele uitspraak bij deze actie (max 12 woorden, nooit null)"
     }
-  ]
+  ],
+  "maker_request": null
 }`;
 
 const SLEEP_SCHEMA_TEXT = `{
@@ -96,10 +107,27 @@ function paramsHint(action: string): string | null {
 export class PromptBuilder {
   private readonly config: AppConfig;
   private readonly store: WorldStore;
+  private readonly makerRequests: MakerRequestStore;
+  private readonly curiosity: CuriosityEngine;
+  private readonly curiosityConfig: CuriosityEngineConfig | undefined;
+  private readonly makerConfig: MakerProtocolConfig | undefined;
 
-  constructor(config: AppConfig, store: WorldStore) {
+  constructor(config: AppConfig, store: WorldStore, options: { makerRequests?: MakerRequestStore } = {}) {
     this.config = config;
     this.store = store;
+    const extended = config.character as CharacterCoreWithExtensions;
+    this.curiosityConfig = extended.curiosity_engine;
+    this.makerConfig = extended.maker_protocol;
+    this.curiosity = new CuriosityEngine(this.curiosityConfig);
+    this.makerRequests =
+      options.makerRequests ??
+      new MakerRequestStore({
+        filePath: config.makerRequestsPath,
+        limits: {
+          cooldownCycles: this.makerConfig?.cooldown_cycles ?? 5,
+          maxOpenRequests: this.makerConfig?.max_open_requests ?? 2,
+        },
+      });
   }
 
   private activeSheetLines(): CharacterSheetLine[] {
@@ -158,6 +186,18 @@ export class PromptBuilder {
       "- Zoek bij keuzes en interesses naar een kleine verdieping: wat je eerder leerde, wat je nog niet begrijpt, of een vraag die je openhoudt. Blijf kort en in je eigen stem.",
       "- Gebruik geen tekst buiten de JSON. Geen markdown, geen uitleg eromheen.",
       "",
+      "## Reflectie voor actie (Anti-Herhaling)",
+      "1. Controleer je laatste 3 creaties of logregels (zie reflectie in de context).",
+      "2. Komt meer dan één keer hetzelfde medium of patroon voor (zoals sterren-chains, herhaalde CSS-patronen of een soortgelijk muziekje), dan MOET je afwijken.",
+      "3. Kies dan: (a) een volledig nieuw concept uit latent_sparks of een eigen nieuw idee met je huidige tools; of (b) leg een concreet voorstel neer via het Offer-Altaar of de Telefooncel in maker-requests.json als er minder dan max_open_requests openstaande pending verzoeken zijn én de cooldown verstreken is.",
+      "4. Controleer aan het begin van elke cyclus altijd of er granted/declined antwoorden zijn waarbij acknowledged_by_alder nog false is. Reageer daar eerst op voordat je iets nieuws kiest.",
+      "",
+      "## Maker Protocol",
+      `- Je spreekt de Maker aan als ${this.makerConfig?.address_as ?? "de Maker"}. Toon: ${this.makerConfig?.tone ?? "Droog, beleefd, nieuwsgierig en licht filosofisch."}`,
+      `- Kanaal: ${this.makerConfig?.channel ?? "Leg een officieel verzoek op het Offer-Altaar of bel via de Telefooncel."}`,
+      "- Verzoekvelden: type (tool|building|api_ingredient), title, channel (offer_altaar|telefooncel), reason_boredom, first_experiment, world_fit.",
+      "- Dien alleen een verzoek in als maker.mag_indienen true is. Zet dan in je JSON een maker_request-object; anders laat je maker_request weg of null.",
+      "",
       "## JSON-schema",
       DECISION_SCHEMA_TEXT,
     ].join("\n");
@@ -195,6 +235,8 @@ export class PromptBuilder {
         fase: interest.stage,
         momentum: round3(interest.momentum),
       }));
+    const reflectie = this.buildReflectie();
+    const makerView = this.buildMakerView(context.world_day);
     const payload: Record<string, unknown> = {
       tijd: { dag: context.world_day, klok: context.clock, weer: context.weather },
       locatie: context.location,
@@ -242,6 +284,8 @@ export class PromptBuilder {
         van: trimText(r.visitor_name, 40),
         bericht: trimText(r.message, 300),
       })),
+      reflectie,
+      maker: makerView,
       beschikbare_acties: actions,
       kompas: context.current_compass ? trimText(context.current_compass, 280) : null,
       overtuigingen: context.current_beliefs.slice(0, 5).map((b) => ({
@@ -270,6 +314,62 @@ export class PromptBuilder {
     if (action.requires) item.nodig = action.requires;
     if (hint) item.params_hint = hint;
     return item;
+  }
+
+  private buildReflectie(): Record<string, unknown> | null {
+    try {
+      const report = this.curiosity.inspect(this.store);
+      const items = this.curiosity.recentItems(this.store).map((item) => ({
+        soort: item.kind,
+        titel: trimText(item.title, 60),
+      }));
+      const sparks = (this.curiosityConfig?.interest_evolution.latent_sparks ?? []).slice(0, 6);
+      return {
+        laatste_3: items,
+        verzadigd: report.saturated,
+        herhaling: report.repeated_pattern ?? report.repeated_medium,
+        opdracht: this.curiosity.guidance(report),
+        latent_sparks: sparks,
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  private buildMakerView(cycle: number): Record<string, unknown> | null {
+    try {
+      const status = this.makerRequests.status(cycle);
+      const open = this.makerRequests
+        .pendingRequests()
+        .slice(-status.meta.max_open_requests)
+        .map((request) => ({ id: request.id, titel: trimText(request.title, 50), soort: request.type }));
+      const answered = this.makerRequests
+        .listRequests()
+        .filter((request) => request.status !== "pending")
+        .slice(-2)
+        .map((request) => this.summaryMakerRequest(request));
+      return {
+        mag_indienen: status.can_submit,
+        open: status.pending_count,
+        max_open: status.meta.max_open_requests,
+        cooldown_rest: status.cooldown_remaining_cycles,
+        openstaande_verzoeken: open,
+        antwoorden: answered,
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  private summaryMakerRequest(request: MakerRequestRecord): Record<string, unknown> {
+    return {
+      id: request.id,
+      titel: trimText(request.title, 50),
+      status: request.status,
+      maker_note: request.maker_note ? trimText(request.maker_note, 160) : "",
+      eerste_experiment: trimText(request.first_experiment, 160),
+      gelezen: request.acknowledged_by_alder,
+    };
   }
 
   sleepSystemPrompt(): string {

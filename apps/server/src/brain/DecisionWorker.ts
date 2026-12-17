@@ -1,5 +1,6 @@
 import {
   DecisionSchema,
+  type CharacterCoreWithExtensions,
   type Decision,
   type RealtimeEvent,
 } from "@alders-hollow/shared";
@@ -24,6 +25,8 @@ import { MemoryManager } from "./MemoryManager";
 import { PromptBuilder } from "./PromptBuilder";
 import { SleepConsolidator } from "./SleepConsolidator";
 import { callStructured, StructuredCallError, type LlmAttempt } from "./validation";
+import { MakerRequestStore } from "../maker/MakerRequestStore";
+import { makerReactionText } from "../maker/reactions";
 
 export interface DecisionWorkerOptions {
   config: AppConfig;
@@ -34,6 +37,8 @@ export interface DecisionWorkerOptions {
   nowMs?: () => number;
   /** Alleen voor tests: vervanger voor de slaapconsolidator. */
   sleepConsolidator?: { consolidate(day: number): Promise<unknown> };
+  /** Optionele eigen maker-requests-opslag (standaard apps/server/config/maker-requests.json). */
+  makerRequests?: MakerRequestStore;
 }
 
 interface DecisionJob {
@@ -92,6 +97,7 @@ export class DecisionWorker implements DecisionWorkerPort {
   private readonly llm: LlmClientPort;
   private readonly nowMs: () => number;
   private readonly promptBuilder: PromptBuilder;
+  private readonly makerRequests: MakerRequestStore;
   private readonly memoryManager: MemoryManager;
   private readonly consolidator: { consolidate(day: number): Promise<unknown> };
 
@@ -110,7 +116,18 @@ export class DecisionWorker implements DecisionWorkerPort {
     this.engine = options.engine;
     this.nowMs = options.nowMs ?? (() => Date.now());
     this.llm = options.llmClient ?? new LlmClient(this.config, { nowMs: this.nowMs });
-    this.promptBuilder = new PromptBuilder(this.config, this.store);
+    const extendedCharacter = this.config.character as CharacterCoreWithExtensions;
+    this.makerRequests =
+      options.makerRequests ??
+      new MakerRequestStore({
+        filePath: this.config.makerRequestsPath,
+        limits: {
+          cooldownCycles: extendedCharacter.maker_protocol?.cooldown_cycles ?? 5,
+          maxOpenRequests: extendedCharacter.maker_protocol?.max_open_requests ?? 2,
+        },
+        nowMs: this.nowMs,
+      });
+    this.promptBuilder = new PromptBuilder(this.config, this.store, { makerRequests: this.makerRequests });
     this.memoryManager = new MemoryManager(this.store, this.config.character.evolution_rules.max_long_term_memories, {
       nowMs: this.nowMs,
     });
@@ -379,9 +396,42 @@ export class DecisionWorker implements DecisionWorkerPort {
     });
   }
 
+  /** Verwerkt aan het begin van een besliscyclus ongelezen Maker-antwoorden (granted/declined). */
+  private processMakerResponses(): void {
+    try {
+      const pending = this.makerRequests.unacknowledgedResponses();
+      if (pending.length === 0) return;
+      const addressAs = (this.config.character as CharacterCoreWithExtensions).maker_protocol?.address_as ?? "de Maker";
+      for (const request of pending) {
+        if (request.status !== "granted" && request.status !== "declined") continue;
+        const text = makerReactionText(request, addressAs);
+        try {
+          this.engine.applyMakerResponse?.(request.id, request.status, text);
+        } catch {
+          // engine-fout mag het acknowledge niet blokkeren
+        }
+        this.makerRequests.acknowledgeRequest(request.id);
+      }
+    } catch {
+      // maker-requests.json mag de beslissingsloop nooit breken
+    }
+  }
+
+  /** Schrijft een door het model gevraagd Maker-verzoek weg met cooldown- en maximumcontrole. */
+  private submitMakerRequest(decision: Decision, context: DecisionContext): void {
+    const draft = (decision as { maker_request?: unknown }).maker_request;
+    if (!draft) return;
+    try {
+      this.makerRequests.submitRequest(draft, context.world_day);
+    } catch {
+      // validatie- of opslagfout mag de beslissing niet breken
+    }
+  }
+
   private async runDecision(trigger: TriggerReason): Promise<void> {
     let context = this.engine.getDecisionContext(trigger);
     if (context.sleeping) return;
+    this.processMakerResponses();
     context = this.refreshMemories(context);
     const messages = this.promptBuilder.buildDecisionMessages(context);
     const nowIso = new Date(this.nowMs()).toISOString();
@@ -398,6 +448,8 @@ export class DecisionWorker implements DecisionWorkerPort {
         temperature: this.config.llm.temperature,
         label: "decision",
       });
+      const decision = structured.value as Decision;
+      this.submitMakerRequest(decision, context);
       const last = structured.attempts[structured.attempts.length - 1]!;
       const meta: DecisionMeta = {
         // API-contract blijft ongewijzigd: beslissingen tellen als small_model; model_name toont de echte tier.
