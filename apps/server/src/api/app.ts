@@ -237,7 +237,7 @@ export async function buildServer(deps: BuildServerDeps): Promise<FastifyInstanc
     const cfg = config.help.actions[kind];
     if (cfg) actionLabels.set(cfg.action_id, cfg.action_label_nl);
   }
-  actionLabels.set("walk_to", "Reizen");
+  actionLabels.set("walk_to", "Travel");
 
   const envelope = <T extends Record<string, unknown>>(payload: T): { v: 1; at: string } & T => ({
     v: 1,
@@ -257,7 +257,7 @@ export async function buildServer(deps: BuildServerDeps): Promise<FastifyInstanc
 
   const feedText = (record: ActionLogRecord): string => {
     if (record.action_type === "walk_to" && record.target_location) {
-      return `Naar ${locationNames.get(record.target_location) ?? record.target_location}`;
+      return `Travel to ${locationNames.get(record.target_location) ?? record.target_location}`;
     }
     return actionLabels.get(record.action_type) ?? record.action_type;
   };

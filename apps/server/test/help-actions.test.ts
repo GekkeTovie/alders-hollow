@@ -521,4 +521,64 @@ describe("WorldEngine hulpacties", () => {
     expect(h.store.getHelpAction(second.id)!.status).toBe("completed");
     expect(h.engine.getNow().help_actions).toEqual([]);
   });
+
+  it("bewaart een bezoekersgift als perkament en laat Alder de runen bestuderen", () => {
+    const h = makeEngineHarness();
+    const created = h.service.createAction(
+      {
+        kind: "gift",
+        payload: { item_nl: "Een vel perkament", note: "Om runen op te oefenen" },
+        idempotency_key: "engine-gift-01",
+        visitor_id: "merlijn",
+      },
+      { alderLocation: "roost", sleeping: false, tick: 0 },
+    );
+    if (!created.ok) throw new Error(created.message);
+    tickUntil(h.engine, () => h.store.getHelpAction(created.action.id)!.status === "completed", "afgeronde gift-hulp");
+
+    const raw = (h.store as unknown as { raw: import("better-sqlite3").Database }).raw;
+    const row = raw
+      .prepare("SELECT item_slug, source, quantity, storage_slot FROM inventory_items WHERE item_slug = 'parchment_paper'")
+      .get() as { item_slug: string; source: string; quantity: number; storage_slot: string } | undefined;
+    expect(row).toMatchObject({
+      item_slug: "parchment_paper",
+      source: "visitor_gift",
+      quantity: 1,
+      storage_slot: "satchel",
+    });
+    const giftEvent = h.events.find(
+      (e) => e.type === "inventory_updated" && (e.data as { source?: string }).source === "visitor_gift",
+    );
+    expect(giftEvent?.data).toMatchObject({ item_slug: "parchment_paper", quantity: 1, source: "visitor_gift" });
+
+    const beforeNeeds = h.engine.getNow().needs;
+    const used = h.engine.applyDecision(
+      {
+        feeling_words: "curious",
+        thought: "I want to study the runes.",
+        moves: [
+          {
+            action: "use_item",
+            target: null,
+            speech: null,
+            params: { item_slug: "parchment_paper" },
+            why: "Study the runes on the parchment.",
+          },
+        ],
+      },
+      { source: "fallback", trigger: "action_complete" },
+    );
+    expect(used.accepted).toBe(1);
+    tickUntil(
+      h.engine,
+      () => h.store.listActionLogs({ limit: 20 }).some((l) => l.action_type === "use_item"),
+      "perkament gebruikt",
+      100,
+    );
+    const log = h.store.listActionLogs({ limit: 20 }).find((l) => l.action_type === "use_item")!;
+    expect(log.speech).toBe("Alder studies the runes and glyphs on the Parchment Paper.");
+    const afterNeeds = h.engine.getNow().needs;
+    expect(afterNeeds.curiosity).toBeGreaterThan(beforeNeeds.curiosity);
+    expect(afterNeeds.expression).toBeGreaterThan(beforeNeeds.expression);
+  });
 });

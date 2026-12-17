@@ -584,7 +584,8 @@ export type RealtimeEventType =
   | "wall_art_updated"
   | "inventory_updated"
   | "effect_started"
-  | "item_asset_ready";
+  | "item_asset_ready"
+  | "actor_positions";
 
 export interface RealtimeEvent<T = unknown> {
   type: RealtimeEventType;

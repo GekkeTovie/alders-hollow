@@ -227,23 +227,23 @@ export class InteriorSystem {
   }
 
   enterDef(room: InteriorRoomDef): ActionDef {
-    return this.syntheticDef("enter_building", `Stap binnen in ${room.name_nl}`, 1, {}, [
-      "Binnen is het stiller.",
-      "De deur valt achter me dicht.",
-      "Even wennen aan het licht.",
+    return this.syntheticDef("enter_building", `Step inside ${room.name_nl}`, 1, {}, [
+      "It is quieter inside.",
+      "The door falls shut behind me.",
+      "Letting my eyes adjust to the light.",
     ]);
   }
 
   exitDef(room: InteriorRoomDef): ActionDef {
-    return this.syntheticDef("exit_building", `Verlaat ${room.name_nl}`, 1, {}, [
-      "Buiten ruikt de nacht weer scherp.",
-      "De deur klikt achter me dicht.",
-      "Terug in de open lucht.",
+    return this.syntheticDef("exit_building", `Leave ${room.name_nl}`, 1, {}, [
+      "Outside, the night smells sharp again.",
+      "The door clicks shut behind me.",
+      "Back in the open air.",
     ]);
   }
 
   walkDef(): ActionDef {
-    return this.syntheticDef("walk_to_prop", "Naar een spul lopen", 1, {});
+    return this.syntheticDef("walk_to_prop", "Walk to a prop", 1, {});
   }
 
   /**

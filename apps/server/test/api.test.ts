@@ -309,7 +309,7 @@ describe("REST API /api/v1", () => {
     expect(body.items[1].source).toBe("queued");
     expect(body.items[1].why).toBe("Iets tastbaars maken.");
     expect(body.items[1].payload).toEqual({ outcome: { mood_delta: 0.2 } });
-    expect(body.items[2].text).toBe("Naar The Pond & Waterwheel");
+    expect(body.items[2].text).toBe("Travel to The Pond & Waterwheel");
 
     const limited = await h.app.inject({ method: "GET", url: "/api/v1/feed?limit=1" });
     expect(json(limited).count).toBe(1);

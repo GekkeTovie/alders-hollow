@@ -83,3 +83,9 @@
 - **Trigger:** je voegt canonieke interieurconfigs toe aan `apps/server/config/interiors/` terwijl `InteriorSystem` alle JSON's automatisch inlaadt.
 - **Les:** bestaande tests die het aantal kamers hardcoden (`interiors.test.ts`) falen meteen; werk alleen de eigen configverwachtingen bij en laat externe koppelingen (collision-world, deurtriggers) expliciet aan S2 over. Controleer daarnaast dat een zone-ontgrendeling met `tik_min_actions: 0` niet per ongeluk alle zones opent: eis altijd `tik_min_actions > 0` voordat je de Tik-teller vergelijkt.
 - **Bewijs/referentie:** commit `8c8068f`; `v21InteriorsZones.test.ts` (7 tests), `interiors.test.ts` (13 tests), `sleep.test.ts`, `v21Brain.test.ts`, `brainInterest.test.ts` en `v21Phase0.test.ts` groen; server-typecheck exit 0.
+
+## 2026-12-17 — Alder's Hollow: server-typecheck leest de gebouwde shared-types
+
+- **Trigger:** je voegt een nieuw `RealtimeEventType`-lid toe in `packages/shared/src/types.ts` en `tsc --noEmit` in `apps/server` geeft daarna nog steeds "not assignable to parameter of type 'RealtimeEventType'".
+- **Les:** de server resolvet `@alders-hollow/shared` via `packages/shared/dist/index.d.ts`, niet via `src`. Draai na een wijziging in de shared contracten eerst `pnpm --filter @alders-hollow/shared build` en daarna de server- en web-typecheck; de gegenereerde `dist` is gitignored en hoort niet in de commit.
+- **Bewijs/referentie:** `packages/shared/src/types.ts` kreeg `actor_positions`; na `pnpm --filter @alders-hollow/shared build` gaven `pnpm --filter @alders-hollow/server exec tsc --noEmit` en `pnpm --filter @alders-hollow/web exec tsc --noEmit` beide exit 0.

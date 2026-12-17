@@ -146,6 +146,15 @@ export const SEED_ITEMS: SeedItemDef[] = [
     trellis_prompt: style("Moon Elixir", "food_drink", "a slender silver bottle of glowing moon elixir"),
   },
   {
+    slug: "parchment_paper",
+    name: "Parchment Paper",
+    category: "ingredient",
+    description: "A pale sheet of parchment, sized for copying runes and glyphs.",
+    alchemy_tags: ["parchment", "paper", "runes", "glyphs", "study"],
+    effects: { need_deltas: { curiosity: 0.18, expression: 0.12 }, mood_delta: 0.05, focus_boost: 0.15 },
+    trellis_prompt: style("Parchment Paper", "ingredient", "a pale sheet of parchment marked with faint runes and glyphs"),
+  },
+  {
     slug: "brass_button",
     name: "Brass Button",
     category: "trinket_gift",

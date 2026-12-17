@@ -112,6 +112,47 @@ const ACTION_TOAST_ICONS: Record<string, string> = {
   shake_vending: "vending",
 };
 
+/** Canonieke v2.1-locaties naar de waypoint-graaf van de engine. */
+const CANONICAL_LOCATION_ALIASES: Record<string, string> = {
+  roost: "roost",
+  atelier: "atelier",
+  terminal_cafe: "terminal",
+  sound_corner: "sound_corner",
+  pendulum_chamber: "dark_grove",
+  museum_newsstand: "watchtower",
+  ruins_archive: "archive",
+  offering_altar: "shrine",
+  phone_booth: "payphone",
+  pond: "pond",
+  scrap_yard: "kitchen_garden",
+  vending_contraption: "night_market",
+  the_edge: "lookout",
+  mystery_monument: "lookout",
+  old_bridge: "old_bridge",
+};
+
+/** Canonieke v2.1-acties die de engine direct accepteert. */
+const CANONICAL_ACTION_ALIASES: Record<string, { action: string; target?: string }> = {
+  sketch_atelier: { action: "draw_in_atelier", target: "atelier" },
+  code_terminal: { action: "write_mini_code", target: "terminal" },
+  livecode_strudel: { action: "patch_synth", target: "sound_corner" },
+  research_web: { action: "read_archive", target: "archive" },
+  inspect_altar: { action: "inspect_shrine", target: "shrine" },
+  reply_offering: { action: "reply_to_offering", target: "shrine" },
+  use_phone_booth: { action: "use_payphone", target: "payphone" },
+  watch_pendulum: { action: "listen_owls", target: "dark_grove" },
+  read_newsstand: { action: "read_archive", target: "archive" },
+  visit_museum: { action: "observe_sky", target: "watchtower" },
+  paint_wall_glyph: { action: "draw_blueprint", target: "atelier" },
+  post_bounty: { action: "leave_voice_note", target: "payphone" },
+  interact_tik: { action: "help_tik" },
+  reply_spark: { action: "check_signal", target: "terminal" },
+  visit_wish_npc: { action: "stare_at_pond", target: "pond" },
+  ride_lift: { action: "descend_slowly", target: "watchtower" },
+  explore_edge: { action: "observe_edge", target: "lookout" },
+  sleep_roost: { action: "rest_at_roost", target: "roost" },
+};
+
 export interface WorldEngineOptions {
   nowMs?: number;
   tickMs?: number;
@@ -698,7 +739,7 @@ export class WorldEngine implements WorldEnginePort {
     const alderPosition = this.interior
       ? { x: round3(this.interior.x), y: 0, z: round3(this.interior.z) }
       : { x: round3(this.position.x), y: round3(this.position.y), z: round3(this.position.z) };
-    this.emit("actor_positions" as RealtimeEventType, {
+    this.emit("actor_positions", {
       sequence: ++this.actorPositionsSeq,
       alder: {
         position: alderPosition,
@@ -809,6 +850,36 @@ export class WorldEngine implements WorldEnginePort {
     if (this.companionGiftSim.next() < probability) this.giveCompanionGift();
   }
 
+  private visitorGiftSlug(payload: Record<string, unknown>, note: string): string {
+    const direct = this.parseSlug(payload.item_slug);
+    if (direct && this.inventory.getCatalogItem(direct)) return direct;
+    const text = `${typeof payload.item_nl === "string" ? payload.item_nl : ""} ${note}`.toLowerCase();
+    const matches: Array<[RegExp, string]> = [
+      [/parchment|perkament|runen|glyf|rune|glyph|papier/, "parchment_paper"],
+      [/feather|veer/, "stray_feather"],
+      [/bead|kraal/, "glass_bead"],
+      [/button|knoop/, "brass_button"],
+      [/ticket|kaartje|bewijs/, "old_ticket"],
+      [/tea|thee/, "herbal_tea"],
+      [/sweet|snoep/, "sour_sweets"],
+      [/pastry|gebak|honing/, "honey_pastry"],
+      [/elixir|elixer/, "moon_elixir"],
+      [/moss|mos/, "moss"],
+      [/ink|inkt/, "ink"],
+      [/stone|steen/, "strange_stone"],
+      [/mushroom|paddenstoel/, "moon_cap_mushroom"],
+      [/leaf|blad/, "dried_leaf"],
+      [/wire|draad/, "copper_wire"],
+      [/glass|glas/, "glass_shard"],
+      [/dew|dauw/, "night_dew"],
+      [/powder|poeder/, "glow_powder"],
+    ];
+    for (const [pattern, slug] of matches) {
+      if (pattern.test(text)) return slug;
+    }
+    return "parchment_paper";
+  }
+
   private applyV21Action(move: PlannedMove, nowIso: string, extras: Record<string, unknown>): string | null {
     if (!this.inventory.available) return null;
     const action = move.action;
@@ -835,6 +906,9 @@ export class WorldEngine implements WorldEnginePort {
       const minutes = item.category === "potion_concoction" ? 45 : item.category === "food_drink" ? 20 : 30;
       this.startItemEffect(item, modifiers, minutes, nowIso);
       extras.used_item_slug = slug;
+      if (!isEat && slug === "parchment_paper") {
+        return "Alder studies the runes and glyphs on the Parchment Paper.";
+      }
       return isEat ? `Alder takes ${item.name}.` : `Alder uses ${item.name}.`;
     }
     if (action === "brew_potion") {
@@ -1597,13 +1671,39 @@ export class WorldEngine implements WorldEnginePort {
     const rawAction = typeof raw.action === "string" ? raw.action.trim() : "";
     if (!rawAction) return { ok: false, reason: "lege actie" };
     // "roam" is een synoniem voor vrij lopen; intern is dat walk_to.
-    const action = rawAction.toLowerCase() === "roam" ? WALK_TO : rawAction;
+    let action = rawAction.toLowerCase() === "roam" ? WALK_TO : rawAction;
 
-    const why = typeof raw.why === "string" && raw.why.trim() ? raw.why.trim().slice(0, 240) : "Geen reden opgegeven.";
+    const why = typeof raw.why === "string" && raw.why.trim() ? raw.why.trim().slice(0, 240) : "No reason given.";
     const speech =
       typeof raw.speech === "string" && raw.speech.trim() ? raw.speech.trim().slice(0, 300) : null;
     const params: Record<string, unknown> = isRecord(raw.params) ? { ...raw.params } : {};
     let target = typeof raw.target === "string" && raw.target.trim() ? raw.target.trim() : null;
+
+    // Canonieke v2.1-acties direct accepteren naast de bestaande engine-acties.
+    if (action === "walk_to_room") {
+      const rawRoom =
+        typeof params.room_id === "string" && params.room_id.trim() ? params.room_id.trim() : target;
+      action = WALK_TO;
+      target = rawRoom ? (CANONICAL_LOCATION_ALIASES[rawRoom] ?? rawRoom) : null;
+    } else if (action === "interact_prop") {
+      const propId = target ?? (typeof params.prop_id === "string" ? params.prop_id : null);
+      if (propId) {
+        action = "interact_with_prop";
+        target = propId;
+      }
+    } else if (action === "submit_maker_request") {
+      const byPhone = params.channel === "phone_booth";
+      action = byPhone ? "use_payphone" : "inspect_shrine";
+      target = byPhone ? "payphone" : "shrine";
+    } else if (CANONICAL_ACTION_ALIASES[action]) {
+      const mapped = CANONICAL_ACTION_ALIASES[action]!;
+      action = mapped.action;
+      if (mapped.target) target = mapped.target;
+      if (action === "help_tik") target = this.companion.getState().location;
+      if (action === "reply_to_offering" && params.offering_id === undefined && params.offer_id !== undefined) {
+        params.offering_id = params.offer_id;
+      }
+    }
 
     if (action === WALK_TO) {
       const px = params.x;
@@ -1984,7 +2084,7 @@ export class WorldEngine implements WorldEnginePort {
       action: WALK_TO,
       target: locationId,
       params: { x: free.x, z: free.z, point: true },
-      why: options.why ?? "Vrij rondlopen in de Hollow.",
+      why: options.why ?? "Roaming freely in the Hollow.",
       speech: null,
       source: "queued",
       meta: { source: "queued" },
@@ -2062,7 +2162,7 @@ export class WorldEngine implements WorldEnginePort {
       action: WALK_TO,
       target_location: destination,
       location: destination,
-      label: `Onderweg naar ${destNode.name}`,
+      label: `On the way to ${destNode.name}`,
       why: walkMove.why,
       source: walkMove.source,
       auto,
@@ -2341,6 +2441,24 @@ export class WorldEngine implements WorldEnginePort {
           const offering = this.store.getOffering(offeringId);
           if (offering && offering.status === "pending") {
             this.store.updateOffering(offeringId, { status: "kept", agent_reply: reaction, reviewed_at: nowIso });
+          }
+        }
+        if (move.help.kind === "gift" && this.inventory.available) {
+          const giftNote = this.helpNote(payload);
+          const giftSlug = this.visitorGiftSlug(payload, giftNote);
+          const addedGift = this.inventory.addItem({
+            slug: giftSlug,
+            quantity: 1,
+            storage_slot: "satchel",
+            source: "visitor_gift",
+            source_note: giftNote || `A gift from ${actor}`,
+            day: this.day,
+            nowIso,
+          });
+          if (addedGift) {
+            this.emitInventoryUpdated("acquired", giftSlug, 1, "satchel", "visitor_gift");
+            extras.gift_item_slug = addedGift.item.slug;
+            extras.gift_item_name = addedGift.item.name;
           }
         }
         const note = this.helpNote(payload);
@@ -2724,7 +2842,7 @@ export class WorldEngine implements WorldEnginePort {
     this.emit("action_started", {
       action: move.action === "exit_building" ? "exit_building" : move.action === "enter_building" ? "enter_building" : "walk_to_prop",
       location: room.location_id,
-      label: `Binnen in ${room.name_nl}`,
+      label: `Inside ${room.name_nl}`,
       why: move.why,
       source: move.source,
     });
@@ -3085,7 +3203,7 @@ export class WorldEngine implements WorldEnginePort {
         }
         actions.push({
           action: "exit_building",
-          label: `Verlaat ${room.name_nl}`,
+          label: `Leave ${room.name_nl}`,
           target: room.building_id,
           duration_sec: 1,
           kind: "special",
@@ -3096,7 +3214,7 @@ export class WorldEngine implements WorldEnginePort {
         if (!this.pathfinder.isLocationOpen(room.location_id)) continue;
         actions.push({
           action: "enter_building",
-          label: `Ga naar binnen in ${room.name_nl}`,
+          label: `Go inside ${room.name_nl}`,
           target: room.building_id,
           duration_sec: 1,
           kind: "special",
@@ -3209,7 +3327,7 @@ export class WorldEngine implements WorldEnginePort {
       const node = this.pathfinder.getNode(nodeId);
       actions.push({
         action: WALK_TO,
-        label: `Reis naar ${node.name}`,
+        label: `Travel to ${node.name}`,
         target: nodeId,
         kind: "walk",
       });
@@ -3232,6 +3350,7 @@ export class WorldEngine implements WorldEnginePort {
     const offerings = this.store.listOfferings({ status: "pending", limit: 5 });
     const activeRequests = [...offerings].reverse().map((o) => ({
       id: o.id,
+      offering_id: o.id,
       visitor_name: o.visitor_name,
       message: o.message,
     }));
@@ -3294,7 +3413,7 @@ export class WorldEngine implements WorldEnginePort {
       recent_moves: recentMoves,
       top_memories: memories,
       causal_hints: causalHints,
-      active_requests: activeRequests,
+      active_requests: activeRequests as unknown as DecisionContext["active_requests"],
       available_actions: this.getAvailableActions(),
       current_compass: compassArtifact ? compassArtifact.content.slice(0, 500) : null,
       current_beliefs: beliefs,
@@ -3342,22 +3461,22 @@ export class WorldEngine implements WorldEnginePort {
     const interiorRoom = this.interior ? this.interiors.getRoom(this.interior.building_id) : null;
     let label: string;
     if (this.sleeping) {
-      label = "Slapen in De Roost";
+      label = "Sleeping in The Roost";
     } else if (this.interior && interiorRoom && this.interiorWalk) {
-      label = `Binnen in ${interiorRoom.name_nl}`;
+      label = `Inside ${interiorRoom.name_nl}`;
     } else if (this.interior && interiorRoom && this.currentAction === "exit_building") {
-      label = `Verlaat ${interiorRoom.name_nl}`;
+      label = `Leaving ${interiorRoom.name_nl}`;
     } else if (this.interior && interiorRoom && !this.currentAction) {
       label = `In ${interiorRoom.name_nl}`;
     } else if (this.currentAction === WALK_TO) {
       const target = this.walking?.targetLocation ?? this.active?.move.target ?? null;
-      label = target ? `Onderweg naar ${this.pathfinder.locationName(target)}` : "Onderweg";
+      label = target ? `On the way to ${this.pathfinder.locationName(target)}` : "On the way";
     } else if (activeHelp) {
-      label = this.config.help.actions[activeHelp.kind]?.action_label_nl ?? "Bezig met hulp";
+      label = this.config.help.actions[activeHelp.kind]?.action_label_nl ?? "Helping out";
     } else if (def) {
       label = def.label;
     } else {
-      label = "Stil peinzen";
+      label = "Quietly thinking";
     }
 
     let progress: number | null = null;

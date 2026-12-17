@@ -588,7 +588,7 @@ describe("WorldEngine", () => {
     expect(now.position).toMatchObject({ x: 0, z: -30, location: "roost" });
     expect(now.needs).toEqual({ rest: 0.85, curiosity: 0.55, social: 0.7, expression: 0.65, quiet: 0.8, food: 0.7, stimulation: 0.55 });
     expect(now.doing.action).toBeNull();
-    expect(now.doing.label).toBe("Stil peinzen");
+    expect(now.doing.label).toBe("Quietly thinking");
     expect(now.doing.progress).toBeNull();
     expect(now.doing.progress_percent).toBeNull();
     expect(now.need_meta).toHaveLength(7);
@@ -753,7 +753,12 @@ describe("WorldEngine", () => {
     const available = engine.getAvailableActions().map((a) => a.action);
     expect(available).toContain("reply_to_offering");
     expect(engine.getDecisionContext("offering").active_requests).toEqual([
-      { id: offering.id, visitor_name: "Merlijn", message: "Kun je een tekening van de maan maken?" },
+      {
+        id: offering.id,
+        offering_id: offering.id,
+        visitor_name: "Merlijn",
+        message: "Kun je een tekening van de maan maken?",
+      },
     ]);
 
     const res = engine.applyDecision(
@@ -941,6 +946,19 @@ describe("WorldEngine", () => {
     expect(speak).toBeDefined();
     expect(speak.speech).toBe("Blijf staan.");
     expect(storeB.logs.filter((l) => l.action_type === "speak_aloud")).toHaveLength(1);
+  });
+
+  it("accepteert canonieke v2.1-acties direct", () => {
+    const store = new FakeStore();
+    const engine = makeEngine(store);
+    engine.setCallbacks({ onDecisionNeeded: () => undefined });
+    const res = engine.applyDecision(
+      makeDecision([{ action: "sketch_atelier", target: "atelier", why: "I want to sketch what I noticed." }]),
+      MODEL_META,
+    );
+    expect(res.accepted).toBe(1);
+    expect(res.rejected).toEqual([]);
+    expect(engine.getNow().doing.action).toBe("walk_to");
   });
 
   it("is deterministisch voor dezelfde seed en invoer", () => {
