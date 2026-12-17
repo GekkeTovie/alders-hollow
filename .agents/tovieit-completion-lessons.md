@@ -41,3 +41,9 @@
 - **Trigger:** je krijgt de opdracht om ongestagede integratiedelen van meerdere sessies in een gedeelde worktree samen te voegen en te deployen.
 - **Les:** controleer eerst `git status`, `git diff` en `git log`, en zoek met `git grep` op HEAD naar de kernwoorden van de integratie. Een andere sessie kan de gedeelde bestanden al hebben meegenomen in een latere commit. Is de werkboom schoon en zijn de checks groen, maak dan geen lege of dubbele commit; deploy HEAD met `git archive` en vermeld welke commit de integratie al bevat.
 - **Bewijs/referentie:** op 17 december 2026 stond de interieur/collision-integratie al in `4f64f79` en het Maker-protocol in `4ddc4b9`; `git status` toonde alleen untracked `apps/web/public/`. `pnpm test` gaf 27 serverbestanden (217 tests) en 6 webbestanden (53 tests) groen; live 390 px-check bevestigde de kamer `De Roost` en `?debugColliders=1`.
+
+## 2026-12-17 — Alder's Hollow: wereldschaal, collision en GLB's als één geheel
+
+- **Trigger:** locatiecoördinaten en gebouw-/interieurschalen samen vergroten.
+- **Les:** valideer elke waypointedge tegen de gebouwfootprints, niet alleen tegen wereldgrenzen of water. Houd `outside_door`, deurtrigger en zichtbare deuropening op dezelfde breedte/hoogte als `room_bounds`, en schaal bestaande GLB's gemeten naar dezelfde footprint en brugpositie. Voorkom zo paden door muren en props die niet meer bij hun collider passen.
+- **Bewijs/referentie:** commits `52bcf6e` en `1086d3e`; `world-graph` weigert gebouwkruisingen, `interiors` controleert deurmaten, `interiorsScale` controleert de geschaalde Uitkijktoren/Oude brug en `locationLights` precies drie echte lichten. Volledige checks groen; live op 17 december 2026 om 17:51 CET klopte de Amsterdamse klok, liep Alder wakker door de 200 × 145-wereld en had de 390 px-weergave geen overloop (`docs/AUDIT.md` sectie 10).
