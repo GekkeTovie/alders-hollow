@@ -31,6 +31,7 @@ import {
   type SqlDb,
 } from "./db";
 import { SEED_ITEMS } from "./seedCatalog";
+import { buildTrellisItemBrief, trellisMaxAttempts } from "./trellisStyle";
 
 export interface InventoryEngineOptions {
   publicWebDir?: string;
@@ -238,7 +239,10 @@ export class InventoryEngine {
         Math.max(1, Math.floor(input.day)),
         input.nowIso,
       );
-    return this.getCatalogItem(input.slug);
+    const inserted = this.getCatalogItem(input.slug);
+    // Every new catalog item (emergent brew/craft/maker item) queues its TRELLIS asset job directly.
+    if (inserted) this.ensureTrellisJob(input.slug, input.day, input.nowIso);
+    return inserted;
   }
 
   /* ----------------------------- inventory --------------------------------- */
@@ -807,16 +811,19 @@ export class InventoryEngine {
     if (!this.db) return null;
     const item = this.getCatalogItem(slug);
     if (!item) return null;
-    if (item.asset_status === "ready") return null;
     const now = this.nowIso(nowIso);
     const existing = asRow(
       this.db.prepare("SELECT * FROM trellis_asset_jobs WHERE target_type = 'item' AND target_slug = ?").get(slug),
     );
+    // Dedupe: a ready model (or completed job) is never generated again.
+    if (item.asset_status === "ready" || (existing && str(existing.status) === "completed")) {
+      return existing ? mapTrellisJobRow(existing) : null;
+    }
     if (existing) {
       if (str(existing.status) === "failed") {
         this.db
           .prepare(
-            "UPDATE trellis_asset_jobs SET status = 'queued', error_msg = NULL, claimed_by = NULL, completed_at = NULL WHERE id = ?",
+            "UPDATE trellis_asset_jobs SET status = 'queued', attempts = 0, error_msg = NULL, claimed_by = NULL, completed_at = NULL WHERE id = ?",
           )
           .run(num(existing.id));
         this.db
@@ -832,16 +839,14 @@ export class InventoryEngine {
       }
       return mapTrellisJobRow(existing);
     }
-    const prompt = (
-      item.trellis_prompt ||
-      `Low-poly alchemy game prop for ${item.name} (${item.category}): ${item.description}`
-    ).slice(0, 1000);
+    const brief = buildTrellisItemBrief(item);
     const insert = this.db
       .prepare(
-        `INSERT OR IGNORE INTO trellis_asset_jobs (target_type, target_slug, prompt, status, created_at)
-         VALUES ('item', ?, ?, 'queued', ?)`,
+        `INSERT OR IGNORE INTO trellis_asset_jobs
+          (target_type, target_slug, prompt, brief_json, status, attempts, max_attempts, created_at)
+         VALUES ('item', ?, ?, ?, 'queued', 0, ?, ?)`,
       )
-      .run(slug, prompt, now);
+      .run(slug, brief.prompt, JSON.stringify(brief), trellisMaxAttempts(), now);
     if (insert.changes > 0) {
       this.db
         .prepare(
@@ -853,6 +858,27 @@ export class InventoryEngine {
       this.db.prepare("SELECT * FROM trellis_asset_jobs WHERE target_type = 'item' AND target_slug = ?").get(slug),
     );
     return row ? mapTrellisJobRow(row) : null;
+  }
+
+  listJobs(opts: { status?: string; limit?: number } = {}): TrellisAssetJob[] {
+    if (!this.db) return [];
+    const limit = Math.max(1, Math.min(200, Math.floor(opts.limit ?? 50)));
+    const rows = opts.status
+      ? asRows(
+          this.db
+            .prepare("SELECT * FROM trellis_asset_jobs WHERE status = ? ORDER BY id DESC LIMIT ?")
+            .all(opts.status, limit),
+        )
+      : asRows(this.db.prepare("SELECT * FROM trellis_asset_jobs ORDER BY id DESC LIMIT ?").all(limit));
+    return rows.map((row) => mapTrellisJobRow(row));
+  }
+
+  jobCounts(): Record<string, number> {
+    const counts: Record<string, number> = { queued: 0, claimed: 0, processing: 0, completed: 0, failed: 0 };
+    if (!this.db) return counts;
+    const rows = asRows(this.db.prepare("SELECT status, COUNT(*) AS c FROM trellis_asset_jobs GROUP BY status").all());
+    for (const row of rows) counts[str(row.status)] = num(row.c);
+    return counts;
   }
 
   getJobById(id: number): TrellisAssetJob | null {
@@ -872,7 +898,7 @@ export class InventoryEngine {
       const id = num(row.id);
       const result = this.db
         .prepare(
-          "UPDATE trellis_asset_jobs SET status = 'claimed', claimed_by = ?, error_msg = NULL WHERE id = ? AND status = 'queued'",
+          "UPDATE trellis_asset_jobs SET status = 'claimed', claimed_by = ?, error_msg = NULL, attempts = attempts + 1 WHERE id = ? AND status = 'queued'",
         )
         .run(worker, id);
       if (result.changes === 0) continue;
@@ -956,18 +982,38 @@ export class InventoryEngine {
   ): { job: TrellisAssetJob; catalog_item: ItemCatalogEntry | null } | null {
     if (!this.db) return null;
     const now = this.nowIso(input.nowIso);
-    this.db
-      .prepare(
-        `UPDATE trellis_asset_jobs
-         SET status = 'failed', claimed_by = COALESCE(claimed_by, ?), error_msg = ?, completed_at = ?
-         WHERE id = ?`,
-      )
-      .run(input.worker_id, input.error_msg.slice(0, 500), now, job.id);
-    let catalogItem: ItemCatalogEntry | null = null;
-    if (job.target_type === "item") {
-      this.db.prepare("UPDATE item_catalog SET asset_status = 'failed' WHERE slug = ?").run(job.target_slug);
-      catalogItem = this.getCatalogItem(job.target_slug);
+    const current = asRow(this.db.prepare("SELECT * FROM trellis_asset_jobs WHERE id = ?").get(job.id));
+    const attempts = Math.max(1, Math.floor(num(current?.attempts, job.attempts || 1)));
+    const maxAttempts = Math.max(1, Math.floor(num(current?.max_attempts, job.max_attempts || 3)));
+    const errorMsg = input.error_msg.slice(0, 500);
+    // Automatic retry while attempts remain; the error stays visible on the job and catalog.
+    if (attempts < maxAttempts) {
+      this.db
+        .prepare(
+          `UPDATE trellis_asset_jobs
+           SET status = 'queued', claimed_by = NULL, error_msg = ?, completed_at = NULL
+           WHERE id = ?`,
+        )
+        .run(errorMsg, job.id);
+      if (job.target_type === "item") {
+        this.db
+          .prepare("UPDATE item_catalog SET asset_status = 'queued' WHERE slug = ? AND asset_status != 'ready'")
+          .run(job.target_slug);
+      }
+    } else {
+      this.db
+        .prepare(
+          `UPDATE trellis_asset_jobs
+           SET status = 'failed', claimed_by = COALESCE(claimed_by, ?), error_msg = ?, completed_at = ?
+           WHERE id = ?`,
+        )
+        .run(input.worker_id, errorMsg, now, job.id);
+      if (job.target_type === "item") {
+        this.db.prepare("UPDATE item_catalog SET asset_status = 'failed' WHERE slug = ?").run(job.target_slug);
+      }
     }
+    let catalogItem: ItemCatalogEntry | null = null;
+    if (job.target_type === "item") catalogItem = this.getCatalogItem(job.target_slug);
     const updated = this.getJobById(job.id);
     return updated ? { job: updated, catalog_item: catalogItem } : null;
   }

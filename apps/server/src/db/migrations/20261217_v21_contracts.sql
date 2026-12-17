@@ -216,6 +216,9 @@ CREATE TABLE IF NOT EXISTS trellis_asset_jobs (
   glb_path TEXT,
   photo_path TEXT,
   error_msg TEXT,
+  brief_json TEXT,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  max_attempts INTEGER NOT NULL DEFAULT 3,
   created_at TEXT NOT NULL,
   completed_at TEXT
 );

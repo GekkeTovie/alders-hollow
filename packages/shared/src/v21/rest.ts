@@ -379,6 +379,12 @@ export interface TrellisJobNextResponse extends ApiEnvelope {
   job: TrellisAssetJob | null;
 }
 
+/** GET /api/v1/trellis/jobs?status=failed&limit=50 (bearer-authenticated worker view). */
+export interface TrellisJobsResponse extends ApiEnvelope {
+  jobs: TrellisAssetJob[];
+  counts: Record<string, number>;
+}
+
 /** POST /api/v1/trellis/jobs/:id/complete (bearer-authenticated home GPU worker). */
 export const TrellisJobCompleteInputSchema = z
   .object({

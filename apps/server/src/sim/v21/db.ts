@@ -210,12 +210,20 @@ export function mapRecipeRow(row: Row, item: ItemCatalogEntry): AlchemyRecipe {
 }
 
 export function mapTrellisJobRow(row: Row): TrellisAssetJob {
+  const briefRaw = parseJson<unknown>(row.brief_json, null);
+  const brief =
+    briefRaw && typeof briefRaw === "object" && !Array.isArray(briefRaw) && typeof (briefRaw as { slug?: unknown }).slug === "string"
+      ? (briefRaw as TrellisAssetJob["brief"])
+      : null;
   return {
     id: Math.max(1, Math.floor(num(row.id, 1))),
     target_type: (str(row.target_type, "item") as TrellisTargetType) || "item",
     target_slug: str(row.target_slug),
     prompt: str(row.prompt),
+    brief,
     status: (str(row.status, "queued") as TrellisJobStatus) || "queued",
+    attempts: Math.max(0, Math.floor(num(row.attempts, 0))),
+    max_attempts: Math.max(1, Math.floor(num(row.max_attempts, 3))),
     claimed_by: nullableStr(row.claimed_by),
     glb_path: nullableStr(row.glb_path),
     photo_path: nullableStr(row.photo_path),

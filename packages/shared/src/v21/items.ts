@@ -145,13 +145,46 @@ export const ActiveEffectSchema = z
   .strict();
 export type ActiveEffect = z.infer<typeof ActiveEffectSchema>;
 
+/** Structured design brief stored with a TRELLIS job (style guide v1). */
+export const TrellisItemBriefSchema = z
+  .object({
+    slug: z.string().trim().min(1).max(120),
+    name: z.string().trim().min(1).max(120),
+    description: z.string().trim().max(1000),
+    category: ItemCategorySchema,
+    materials: z.array(z.string().trim().min(1).max(60)).min(1).max(8),
+    size: z
+      .object({
+        size_class: z.string().trim().min(1).max(40),
+        max_dim_m: z.number().positive().max(10),
+        triangle_budget: z.number().int().positive().max(20000),
+        texture_size: z.number().int().positive().max(2048),
+      })
+      .strict(),
+    style: z
+      .object({
+        style_id: z.string().trim().min(1).max(80),
+        style_version: z.number().int().positive(),
+        palette: z.record(z.string().regex(/^#[0-9A-Fa-f]{6}$/)),
+      })
+      .strict(),
+    prompt: z.string().trim().min(1).max(1200),
+    negative_prompt: z.string().trim().min(1).max(1200),
+    seed: z.number().int().min(1),
+  })
+  .strict();
+export type TrellisItemBrief = z.infer<typeof TrellisItemBriefSchema>;
+
 export const TrellisAssetJobSchema = z
   .object({
     id: z.number().int().positive(),
     target_type: TrellisTargetTypeSchema,
     target_slug: z.string().trim().min(1).max(120),
     prompt: z.string().trim().max(1200),
+    brief: TrellisItemBriefSchema.nullable(),
     status: TrellisJobStatusSchema,
+    attempts: z.number().int().min(0),
+    max_attempts: z.number().int().min(1).max(10),
     claimed_by: z.string().trim().max(80).nullable(),
     glb_path: z.string().trim().max(300).nullable(),
     photo_path: z.string().trim().max(300).nullable(),

@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import Database from "better-sqlite3";
+import { buildTrellisItemBrief, trellisMaxAttempts } from "../sim/v21/trellisStyle";
 import type {
   ActiveEffect,
   AlchemyRecipe,
@@ -386,6 +387,9 @@ CREATE TABLE IF NOT EXISTS trellis_asset_jobs (
   glb_path TEXT,
   photo_path TEXT,
   error_msg TEXT,
+  brief_json TEXT,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  max_attempts INTEGER NOT NULL DEFAULT 3,
   created_at TEXT NOT NULL,
   completed_at TEXT
 );
@@ -527,6 +531,9 @@ export class AppDatabase implements WorldStore, V21Store {
     this.ensureColumn("shrine_offerings", "like_count", "INTEGER NOT NULL DEFAULT 0");
     this.ensureColumn("artifacts", "wall_slot", "INTEGER");
     this.ensureColumn("artifacts", "self_critique", "TEXT");
+    this.ensureColumn("trellis_asset_jobs", "brief_json", "TEXT");
+    this.ensureColumn("trellis_asset_jobs", "attempts", "INTEGER NOT NULL DEFAULT 0");
+    this.ensureColumn("trellis_asset_jobs", "max_attempts", "INTEGER NOT NULL DEFAULT 3");
 
     // Vul alleen de nieuwe partition-kolom voor bestaande herinneringen; raak oude kolommen niet aan.
     this.raw.exec(`
@@ -2491,12 +2498,26 @@ export class AppDatabase implements WorldStore, V21Store {
   }
 
   private mapTrellisJob(row: Row): TrellisAssetJob {
+    let brief: TrellisAssetJob["brief"] = null;
+    if (typeof row.brief_json === "string" && row.brief_json.trim()) {
+      try {
+        const parsed = JSON.parse(row.brief_json) as unknown;
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed) && typeof (parsed as { slug?: unknown }).slug === "string") {
+          brief = parsed as TrellisAssetJob["brief"];
+        }
+      } catch {
+        brief = null;
+      }
+    }
     return {
       id: Number(row.id),
       target_type: row.target_type as TrellisTargetType,
       target_slug: String(row.target_slug),
       prompt: String(row.prompt ?? ""),
+      brief,
       status: row.status as TrellisJobStatus,
+      attempts: Math.max(0, Number(row.attempts ?? 0) || 0),
+      max_attempts: Math.max(1, Number(row.max_attempts ?? 3) || 3),
       claimed_by: (row.claimed_by as string | null) ?? null,
       glb_path: (row.glb_path as string | null) ?? null,
       photo_path: (row.photo_path as string | null) ?? null,
@@ -2514,15 +2535,14 @@ export class AppDatabase implements WorldStore, V21Store {
       .get(itemSlug) as Row | undefined;
     if (item.asset_status === "ready") return existing ? this.mapTrellisJob(existing) : null;
     if (!existing) {
-      const prompt =
-        item.trellis_prompt?.trim() ||
-        `Low-poly alchemy game item: ${item.name} (${item.category}) — ${item.description}`.slice(0, 1000);
+      const brief = buildTrellisItemBrief(item);
       this.raw
         .prepare(
-          `INSERT OR IGNORE INTO trellis_asset_jobs (target_type, target_slug, prompt, status, created_at)
-           VALUES ('item', ?, ?, 'queued', ?)`,
+          `INSERT OR IGNORE INTO trellis_asset_jobs
+            (target_type, target_slug, prompt, brief_json, status, attempts, max_attempts, created_at)
+           VALUES ('item', ?, ?, ?, 'queued', 0, ?, ?)`,
         )
-        .run(itemSlug, prompt, nowIso());
+        .run(itemSlug, brief.prompt, JSON.stringify(brief), trellisMaxAttempts(), nowIso());
     }
     if (item.asset_status === "placeholder") this.updateItemAsset(itemSlug, { asset_status: "queued" });
     const row = this.raw

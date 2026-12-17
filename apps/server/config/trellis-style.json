@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "style_id": "alders-hollow-handpainted-v1",
+  "palette": {
+    "night_sky": "#0E131F",
+    "dusk_black": "#0E0B08",
+    "lantern_glow": "#FFB84C",
+    "copper": "#C1762F",
+    "cool_cyan": "#38BDF8",
+    "violet": "#A78BFA",
+    "ground": "#1E242B",
+    "path": "#353B45",
+    "dusk_sky": "#2B2438"
+  },
+  "style_suffix": "single isolated object, centered, full object in frame, plain light grey studio background, soft even studio lighting, low-poly stylized hand-painted 3d model prop, soft matte finish, muted dusk palette of dark teal, slate blue, warm brown and moss green with warm copper (FFB84C) accents, no text, no letters, no logo, no watermark, product photo",
+  "negative_prompt": "multiple objects, several objects, two objects, grid of objects, collection, set of objects, sprite sheet, asset sheet, character sheet, pattern, repeating pattern, tile pattern, multiple views, arrangement, knolling, text, letters, watermark, logo, blurry, low quality, cropped, cut off, busy background, cluttered scene, people, photorealistic, glossy, neon colors, saturated rainbow colors",
+  "prompt_template": "Low-poly stylized hand-painted game prop of {name} ({category}): {description}. Made of {materials}. {size_class}. Palette: deep night blue #0E131F, warm dusk black #0E0B08, lantern copper #FFB84C and #C1762F, with small cool cyan #38BDF8 or violet #A78BFA highlights. Matte finish, clear readable silhouette, hand-painted look that matches a nocturnal village world, no text, no letters, no logo.",
+  "targets": {
+    "item": {
+      "size_class": "small hand-held item about 0.15 to 0.24 m tall",
+      "max_dim_m": 0.24,
+      "triangle_budget": 2200,
+      "texture_size": 512
+    },
+    "prop": {
+      "size_class": "small world prop about 0.3 to 1.2 m tall",
+      "max_dim_m": 1.2,
+      "triangle_budget": 3000,
+      "texture_size": 512
+    },
+    "building": {
+      "size_class": "large building or landmark up to 3 m tall",
+      "max_dim_m": 3.0,
+      "triangle_budget": 4000,
+      "texture_size": 512
+    }
+  },
+  "seed": {
+    "strategy": "fixed",
+    "image": 12345,
+    "mesh": 12345
+  },
+  "orientation": {
+    "up": "y",
+    "front": "-z",
+    "origin": "ground-center",
+    "units": "meters"
+  },
+  "retry": {
+    "max_attempts": 3
+  },
+  "materials": {
+    "default": ["dark wood", "aged brass", "matte glass"],
+    "rules": [
+      { "match": ["potion", "concoction", "brew", "bottle", "vial", "elixir", "dew", "water"], "materials": ["matte glass bottle", "cork stopper", "wax seal"] },
+      { "match": ["copper", "brass", "wire", "button", "clockwork", "metal", "tin"], "materials": ["warm copper", "aged brass", "dark iron"] },
+      { "match": ["glass", "shard", "bead", "goggle"], "materials": ["colored matte glass", "aged brass rim"] },
+      { "match": ["paper", "parchment", "ink", "ticket", "card", "book", "script"], "materials": ["parchment paper", "dark ink", "copper clasp"] },
+      { "match": ["wood", "crate", "barrel", "chime", "tile", "crafted"], "materials": ["weathered dark wood", "aged brass", "copper wire"] },
+      { "match": ["moss", "leaf", "herb", "mushroom", "feather", "dry", "dried"], "materials": ["soft moss green", "dry amber leaf", "dark twine"] },
+      { "match": ["stone", "rock", "clay", "ceramic", "pot", "dish"], "materials": ["carved grey stone", "matte clay", "soft moss"] },
+      { "match": ["tea", "pastry", "sweet", "food", "bread", "honey"], "materials": ["matte ceramic", "warm pastry crust", "linen cloth"] },
+      { "match": ["elixir", "moon", "glow", "powder", "spirit"], "materials": ["matte glass", "glowing amber powder", "aged brass"] },
+      { "match": ["trinket", "gift", "charm", "token"], "materials": ["dark wood", "warm copper", "muted cloth"] }
+    ]
+  }
+}

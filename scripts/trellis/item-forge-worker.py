@@ -21,7 +21,8 @@ Environment variables (CLI flags override them):
     COMFYUI_URL             default http://127.0.0.1:8188
     ALDER_ASSET_PIPELINE    default D:/alder-assets/tools/asset_pipeline.py
     TRELLIS_WORKER_WORKDIR  default <system temp>/alder-item-forge
-    TRELLIS_IN_DIR          default D:/trellis2/input (ComfyUI input folder)
+    TRELLIS_IN_DIR          default D:/trellis2/input
+    TRELLIS_STYLE_FILE      default <repo>/apps/server/config/trellis-style.json (ComfyUI input folder)
 
 Examples:
     python scripts/trellis/item-forge-worker.py --once
@@ -56,6 +57,7 @@ DEFAULT_API_BASE = "http://127.0.0.1:8787"
 DEFAULT_COMFY = "http://127.0.0.1:8188"
 DEFAULT_PIPELINE = "D:/alder-assets/tools/asset_pipeline.py"
 DEFAULT_IN_DIR = "D:/trellis2/input"
+DEFAULT_STYLE_FILE = Path(__file__).resolve().parents[2] / "apps" / "server" / "config" / "trellis-style.json"
 
 TARGET_DIMENSIONS: dict[str, dict[str, float | int]] = {
     "item": {"max_dim_m": 0.24, "budget": 2200},
@@ -67,6 +69,30 @@ ITEM_PROMPT_SUFFIX = (
     "single isolated hand-held item prop for a stylized nocturnal village, "
     "readable silhouette, centered, soft even studio lighting"
 )
+
+STYLE_PROMPT_TEMPLATE = (
+    "Low-poly stylized hand-painted game prop of {name} ({category}): {description}. "
+    "Made of {materials}. {size_class}. Palette: deep night blue #0E131F, warm dusk black #0E0B08, "
+    "lantern copper #FFB84C and #C1762F, with small cool cyan #38BDF8 or violet #A78BFA highlights. "
+    "Matte finish, clear readable silhouette, hand-painted look that matches a nocturnal village world, "
+    "no text, no letters, no logo."
+)
+
+DEFAULT_STYLE: dict[str, Any] = {
+    "version": 1,
+    "style_id": "alders-hollow-handpainted-v1",
+    "style_suffix": "",
+    "negative_prompt": "",
+    "prompt_template": STYLE_PROMPT_TEMPLATE,
+    "targets": {
+        "item": {
+            "size_class": "small hand-held item about 0.15 to 0.24 m tall",
+            "max_dim_m": 0.24,
+            "triangle_budget": 2200,
+        }
+    },
+    "seed": {"strategy": "fixed", "image": 12345, "mesh": 12345},
+}
 
 
 class WorkerError(RuntimeError):
@@ -212,8 +238,43 @@ def load_pipeline(script_path: Path) -> Any:
     return module
 
 
-def redirect_pipeline(pipeline: Any, work_dir: Path, comfy_url: str) -> None:
-    """Point every pipeline output at the isolated work dir; never D:/alder-assets."""
+def load_style(path: Path | None = None) -> dict[str, Any]:
+    """Load the shared style guide JSON (docs/trellis-style-guide.md)."""
+    style = dict(DEFAULT_STYLE)
+    candidates = [path] if path else []
+    env_path = os.environ.get("TRELLIS_STYLE_FILE", "").strip()
+    if env_path:
+        candidates.append(Path(env_path))
+    candidates.append(DEFAULT_STYLE_FILE)
+    for candidate in candidates:
+        try:
+            if candidate is None or not candidate.exists():
+                continue
+            raw = json.loads(candidate.read_text(encoding="utf-8"))
+            if isinstance(raw, dict) and raw.get("prompt_template"):
+                merged = dict(DEFAULT_STYLE)
+                merged.update(raw)
+                return merged
+        except Exception:  # noqa: BLE001 - keep searching or fall back
+            continue
+    return style
+
+
+def target_dimensions(style: dict[str, Any], target_type: str) -> dict[str, float | int]:
+    fallback = TARGET_DIMENSIONS.get(target_type, TARGET_DIMENSIONS["item"])
+    target = (style.get("targets") or {}).get(target_type) or {}
+    return {
+        "max_dim_m": float(target.get("max_dim_m", fallback["max_dim_m"])),
+        "budget": int(target.get("triangle_budget", target.get("budget", fallback["budget"]))),
+    }
+
+
+def redirect_pipeline(pipeline: Any, work_dir: Path, comfy_url: str, style: dict[str, Any] | None = None) -> None:
+    """Point every pipeline output at the isolated work dir; never D:/alder-assets.
+
+    Also pins the shared style suffix and negative prompt on the pipeline so the
+    item forge renders in the same look as the 35-asset and interior batches.
+    """
     work = work_dir.resolve()
     in_dir = Path(os.environ.get("TRELLIS_IN_DIR", DEFAULT_IN_DIR))
     pipeline.WORK = work
@@ -224,6 +285,11 @@ def redirect_pipeline(pipeline: Any, work_dir: Path, comfy_url: str) -> None:
     pipeline.SERVER = comfy_url.rstrip("/")
     if hasattr(pipeline, "IN_DIR"):
         pipeline.IN_DIR = in_dir
+    active_style = style or load_style()
+    if active_style.get("style_suffix") and hasattr(pipeline, "T2I_SUFFIX"):
+        pipeline.T2I_SUFFIX = str(active_style["style_suffix"])
+    if active_style.get("negative_prompt") and hasattr(pipeline, "T2I_NEGATIVE"):
+        pipeline.T2I_NEGATIVE = str(active_style["negative_prompt"])
     for folder in (pipeline.RAW, pipeline.LOG_DIR, pipeline.OUT_DIR):
         Path(folder).mkdir(parents=True, exist_ok=True)
     if not Path(pipeline.CATALOG).exists():
@@ -237,19 +303,45 @@ def asset_name_for(slug: str) -> str:
     return f"forge_{safe[:44]}"
 
 
-def build_item_prompt(job: dict[str, Any]) -> str:
+def build_item_prompt(job: dict[str, Any], style: dict[str, Any] | None = None) -> str:
+    """Use the server job brief (name, description, materials, size, style)."""
+    active_style = style or load_style()
+    brief = job.get("brief")
+    if isinstance(brief, dict):
+        prompt = str(brief.get("prompt") or "").strip()
+        if prompt:
+            return prompt[:1200]
+        template = str(active_style.get("prompt_template") or STYLE_PROMPT_TEMPLATE)
+        size = brief.get("size") if isinstance(brief.get("size"), dict) else {}
+        materials = brief.get("materials") if isinstance(brief.get("materials"), list) else []
+        return template.format(
+            name=str(brief.get("name") or job.get("target_slug") or "item"),
+            slug=str(brief.get("slug") or job.get("target_slug") or "item"),
+            category=str(brief.get("category") or "item"),
+            description=str(brief.get("description") or ""),
+            materials=", ".join(str(m) for m in materials) or "dark wood, aged brass",
+            size_class=str(size.get("size_class") or "small hand-held item"),
+            style_id=str((brief.get("style") or {}).get("style_id") or active_style.get("style_id")),
+        )[:1000]
     prompt = str(job.get("prompt") or "").strip()
     slug = str(job.get("target_slug") or "item")
     if not prompt:
-        prompt = f"Isolated {slug.replace('_', ' ')}"
+        prompt = f"Low-poly stylized hand-painted game prop of {slug.replace('_', ' ')}"
     lowered = prompt.lower()
-    if "isolated" in lowered:
+    if "palette:" in lowered or "isolated" in lowered:
         return prompt
     return f"{prompt}. {ITEM_PROMPT_SUFFIX}"
 
 
-def seed_for_job(job: dict[str, Any]) -> int:
-    digest = hashlib.sha1(f"{job.get('id')}:{job.get('target_slug')}".encode("utf-8")).hexdigest()
+def seed_for_job(job: dict[str, Any], style: dict[str, Any] | None = None, kind: str = "image") -> int:
+    """Fixed base seed (like the batches) or a stable per-job hash seed."""
+    active_style = style or load_style()
+    seed_cfg = active_style.get("seed") if isinstance(active_style.get("seed"), dict) else {}
+    strategy = str(seed_cfg.get("strategy") or "fixed")
+    if strategy == "fixed":
+        value = seed_cfg.get(kind, seed_cfg.get("image", 12345))
+        return max(1, int(value))
+    digest = hashlib.sha1(f"{job.get('id')}:{job.get('target_slug')}:{kind}".encode("utf-8")).hexdigest()
     return 1 + (int(digest[:8], 16) % 2_000_000_000)
 
 
@@ -277,26 +369,29 @@ def forge_with_pipeline(
     comfy_url: str,
     comfy_timeout: float,
     keep_work: bool,
+    style: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     job_id = str(job["id"])
     slug = str(job.get("target_slug") or "item")
     target_type = str(job.get("target_type") or "item")
-    dims = TARGET_DIMENSIONS.get(target_type, TARGET_DIMENSIONS["item"])
+    active_style = style or load_style()
+    dims = target_dimensions(active_style, target_type)
     work_dir = work_root / f"job-{re.sub(r'[^a-zA-Z0-9_-]+', '_', job_id)}"
     if work_dir.exists():
         shutil.rmtree(work_dir, ignore_errors=True)
     work_dir.mkdir(parents=True, exist_ok=True)
     try:
         wait_for_comfy_idle(comfy_url, comfy_timeout)
-        redirect_pipeline(pipeline, work_dir, comfy_url)
+        redirect_pipeline(pipeline, work_dir, comfy_url, active_style)
         name = asset_name_for(slug)
-        seed = seed_for_job(job)
-        log(f"job {job_id}: forging {slug} ({target_type}, seed {seed})")
-        source = pipeline.gen_image(name, prompt=build_item_prompt(job), seed=seed, force=True)
+        image_seed = seed_for_job(job, active_style, "image")
+        mesh_seed = seed_for_job(job, active_style, "mesh")
+        log(f"job {job_id}: forging {slug} ({target_type}, style {active_style.get('style_id')}, seed {image_seed})")
+        source = pipeline.gen_image(name, prompt=build_item_prompt(job, active_style), seed=image_seed, force=True)
         if not Path(source).exists():
             raise WorkerError("pipeline did not produce source.png")
         budget = int(dims["budget"])
-        pipeline.gen_mesh(name, budget_faces=budget, seed=seed, force=True)
+        pipeline.gen_mesh(name, budget_faces=budget, seed=mesh_seed, force=True)
         model_path = Path(pipeline.finalize(name, max_dim_m=float(dims["max_dim_m"]), budget=budget, force=True))
         if not model_path.exists():
             raise WorkerError("pipeline did not produce model.glb")
@@ -391,7 +486,11 @@ def _mock_glb() -> bytes:
 def forge_mock(job: dict[str, Any]) -> dict[str, Any]:
     glb = _mock_glb()
     png = _mock_png()
-    log(f"job {job.get('id')}: mock forge for {job.get('target_slug')} ({len(glb)} B glb, {len(png)} B png)")
+    brief = job.get("brief") if isinstance(job.get("brief"), dict) else {}
+    log(
+        f"job {job.get('id')}: mock forge for {job.get('target_slug')} "
+        f"(style {(brief.get('style') or {}).get('style_id', 'n/a')}, {len(glb)} B glb, {len(png)} B png)"
+    )
     return {
         "status": "completed",
         "glb_base64": base64.b64encode(glb).decode("ascii"),
@@ -411,10 +510,14 @@ def process_job(
     job_id = str(job["id"])
     try:
         if args.mock:
+            if args.mock_fail:
+                raise WorkerError(args.mock_fail)
             result = forge_mock(job)
         else:
             if "module" not in pipeline_holder:
                 pipeline_holder["module"] = load_pipeline(Path(args.pipeline))
+            if "style" not in pipeline_holder:
+                pipeline_holder["style"] = load_style(Path(args.style) if args.style else None)
             result = forge_with_pipeline(
                 job,
                 pipeline=pipeline_holder["module"],
@@ -423,6 +526,7 @@ def process_job(
                 comfy_url=args.comfy,
                 comfy_timeout=args.comfy_timeout,
                 keep_work=args.keep_work,
+                style=pipeline_holder["style"],
             )
         complete_job(args.api_base, args.token, args.worker_id, job_id, result)
         log(f"job {job_id}: completed and uploaded")
@@ -458,6 +562,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--comfy", default=os.environ.get("COMFYUI_URL", DEFAULT_COMFY))
     parser.add_argument("--pipeline", default=os.environ.get("ALDER_ASSET_PIPELINE", DEFAULT_PIPELINE))
     parser.add_argument(
+        "--style",
+        default=os.environ.get("TRELLIS_STYLE_FILE", str(DEFAULT_STYLE_FILE)),
+        help="path to the shared trellis-style.json",
+    )
+    parser.add_argument(
         "--work-root",
         default=os.environ.get(
             "TRELLIS_WORKER_WORKDIR",
@@ -469,6 +578,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--once", action="store_true", help="fetch and process at most one job, then exit")
     parser.add_argument("--max-jobs", type=int, default=0, help="stop after N jobs (0 = unlimited)")
     parser.add_argument("--mock", action="store_true", help="skip ComfyUI and upload a synthetic GLB/PNG")
+    parser.add_argument("--mock-fail", default="", help="with --mock: report this error to test the failure path")
     parser.add_argument("--keep-work", action="store_true", help="keep the temporary work directory")
     args = parser.parse_args(argv)
     args.api_base = args.api_base.rstrip("/")

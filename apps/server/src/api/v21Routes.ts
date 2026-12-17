@@ -13,6 +13,7 @@ import {
   type InventoryResponse,
   type TrellisJobCompleteResponse,
   type TrellisJobNextResponse,
+  type TrellisJobsResponse,
   type VendingGiftResponse,
   type WantRecord,
   type WantsResponse,
@@ -246,6 +247,7 @@ export function registerV21Routes(app: FastifyInstance, deps: V21RouteDeps): voi
       nowIso: at,
     });
     if (!inventoryItem) return fail(reply, 503, "UNAVAILABLE", "The vending contraption is temporarily unavailable.");
+    const queuedCatalog = inventory.getCatalogItem(catalogItem.slug) ?? catalogItem;
     const vendingEventId = repository.recordVendingEvent({
       item_key: catalogItem.slug,
       buyer_type: "visitor",
@@ -281,7 +283,7 @@ export function registerV21Routes(app: FastifyInstance, deps: V21RouteDeps): voi
     const response: VendingGiftResponse = envelope({
       granted: true as const,
       guaranteed_drop: true as const,
-      catalog_item: catalogItem,
+      catalog_item: queuedCatalog,
       inventory_item: inventoryItem,
       vending_event_id: vendingEventId,
     });
@@ -339,6 +341,19 @@ export function registerV21Routes(app: FastifyInstance, deps: V21RouteDeps): voi
     const workerId = parsed.data.worker_id ?? fallbackWorker;
     const job = inventory.claimNextJob(workerId);
     const response: TrellisJobNextResponse = envelope({ job });
+    reply.header("Cache-Control", "no-store");
+    return response;
+  });
+
+  app.get("/api/v1/trellis/jobs", async (request, reply) => {
+    if (!requireWorker(request, reply)) return reply;
+    const rawQuery = (request.query ?? {}) as Record<string, unknown>;
+    const statusRaw = typeof rawQuery.status === "string" ? rawQuery.status.trim() : "";
+    const status = ["queued", "claimed", "processing", "completed", "failed"].includes(statusRaw) ? statusRaw : undefined;
+    const limitRaw = typeof rawQuery.limit === "string" ? Number(rawQuery.limit) : 50;
+    const limit = Number.isFinite(limitRaw) ? Math.max(1, Math.min(200, Math.floor(limitRaw))) : 50;
+    const jobs = inventory.listJobs({ status, limit });
+    const response: TrellisJobsResponse = envelope({ jobs, counts: inventory.jobCounts() });
     reply.header("Cache-Control", "no-store");
     return response;
   });
