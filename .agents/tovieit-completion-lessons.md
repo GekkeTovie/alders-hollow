@@ -89,3 +89,10 @@
 - **Trigger:** je voegt een nieuw `RealtimeEventType`-lid toe in `packages/shared/src/types.ts` en `tsc --noEmit` in `apps/server` geeft daarna nog steeds "not assignable to parameter of type 'RealtimeEventType'".
 - **Les:** de server resolvet `@alders-hollow/shared` via `packages/shared/dist/index.d.ts`, niet via `src`. Draai na een wijziging in de shared contracten eerst `pnpm --filter @alders-hollow/shared build` en daarna de server- en web-typecheck; de gegenereerde `dist` is gitignored en hoort niet in de commit.
 - **Bewijs/referentie:** `packages/shared/src/types.ts` kreeg `actor_positions`; na `pnpm --filter @alders-hollow/shared build` gaven `pnpm --filter @alders-hollow/server exec tsc --noEmit` en `pnpm --filter @alders-hollow/web exec tsc --noEmit` beide exit 0.
+
+
+## 2026-12-17 — Alder's Hollow: Python-worker test niet met spawnSync
+
+- **Trigger:** een vitest-integratietest start de Python item-forge worker tegen de in-process Fastify-testserver.
+- **Les:** gebruik geen `spawnSync`: dat blokkeert de event loop van hetzelfde Node-proces, zodat de testserver de poll-verzoeken van de worker niet kan beantwoorden en de worker na time-out faalt. Start de worker met async `spawn` (Promise op `close`) zodat de server tijdens het wachten blijft antwoorden.
+- **Bewijs/referentie:** `apps/server/test/v21TrellisPipeline.test.ts` (`runWorker` met `spawn`); `pnpm --filter @alders-hollow/server exec vitest run test/v21TrellisPipeline.test.ts` gaf 3 passed na de wijziging, met `spawnSync` faalde de mock-worker met `TimeoutError: timed out`; commit `4d1f282`.
