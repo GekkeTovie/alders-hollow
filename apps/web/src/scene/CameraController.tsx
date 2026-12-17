@@ -1,6 +1,13 @@
 import * as THREE from "three";
-import type { BridgeZone, Collider2D, DoorTrigger, TownBounds, WaterZone } from "@alders-hollow/shared";
-import { clampToWorldBounds, isWalkable, moveCircle } from "@alders-hollow/shared";
+import type { BridgeZone, Collider2D, DoorTrigger, DoorwayPortal, TownBounds, WaterZone } from "@alders-hollow/shared";
+import {
+  V21_CAMERA_EYE_HEIGHT,
+  V21_STEP_OVER_HEIGHT,
+  clampToWorldBounds,
+  isWalkable,
+  moveCircleV21,
+  portalTriggerRadius,
+} from "@alders-hollow/shared";
 import { cameraRadiusLimits, normalizeJoystick } from "./worldMath";
 
 export type CameraMode = "first" | "follow" | "orbit";
@@ -22,11 +29,15 @@ export interface CameraWorldBounds {
   doors?: DoorTrigger[];
   /** Per gebouw: entreepunt, buitendeur, kamercolliders en binnentrigger. */
   rooms?: Record<string, CameraRoomInfo>;
+  /** v2.1 doorway portals (exterior world point + interior room-local point). */
+  portals?: DoorwayPortal[];
   /** Wordt aangeroepen bij binnenkomen/verlaten van een kamer. */
   onInteriorChange?: (buildingId: string | null) => void;
 }
 
 const PLAYER_RADIUS = 0.34;
+/** v2.1 camera eye height (raised from 1.72). Floor/low-stone colliders account for it. */
+export const CAMERA_EYE_HEIGHT = V21_CAMERA_EYE_HEIGHT;
 
 const DEFAULT_BOUNDS: TownBounds = {
   minX: -100,
@@ -38,8 +49,8 @@ const DEFAULT_BOUNDS: TownBounds = {
   previous_width: 80,
   previous_depth: 58,
 };
-const DEFAULT_ORBIT_CENTER = new THREE.Vector3(0, 1.0, 3);
-const EYE_HEIGHT = 1.72;
+const DEFAULT_ORBIT_CENTER = new THREE.Vector3(0, 1.15, 3);
+const FOLLOW_CENTER_HEIGHT = 1.45;
 
 const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value));
 
@@ -69,9 +80,11 @@ export class TownCameraController {
   private readonly colliders: Collider2D[];
   private readonly doors: DoorTrigger[];
   private readonly rooms?: Record<string, CameraRoomInfo>;
+  private readonly portals: DoorwayPortal[];
   private readonly onInteriorChange?: (buildingId: string | null) => void;
   private readonly movementWorld: { bounds: TownBounds; water?: WaterZone[]; bridges?: BridgeZone[]; useTerrain: boolean };
   private activeInterior: string | null = null;
+  private activePortalId: string | null = null;
   private doorArmed = true;
   private exitArmed = false;
   private mode: CameraMode = "first";
@@ -80,8 +93,8 @@ export class TownCameraController {
   private elevation = 0.5;
   private radius = 15.5;
 
-  private readonly smoothCenter = new THREE.Vector3(0, 1.3, -30);
-  private readonly smoothLook = new THREE.Vector3(0, 1.1, -30);
+  private readonly smoothCenter = new THREE.Vector3(0, FOLLOW_CENTER_HEIGHT, -30);
+  private readonly smoothLook = new THREE.Vector3(0, 1.2, -30);
   private readonly orbitCenter = DEFAULT_ORBIT_CENTER.clone();
   private readonly desiredPos = new THREE.Vector3();
   private readonly lookTarget = new THREE.Vector3();
@@ -108,6 +121,7 @@ export class TownCameraController {
     this.colliders = world.colliders ?? [];
     this.doors = world.doors ?? [];
     this.rooms = world.rooms;
+    this.portals = world.portals ?? [];
     this.onInteriorChange = world.onInteriorChange;
     const inset = 0.9;
     this.movementWorld = {
@@ -137,12 +151,26 @@ export class TownCameraController {
     return this.activeInterior;
   }
 
+  getActivePortalId(): string | null {
+    return this.activePortalId;
+  }
+
+  private findPortal(buildingId: string | null | undefined): DoorwayPortal | null {
+    if (!buildingId || this.portals.length === 0) return null;
+    return (
+      this.portals.find(
+        (portal) => portal.building_id === buildingId || portal.room_id === buildingId || portal.id === buildingId,
+      ) ?? null
+    );
+  }
+
   /** Stap een kamer binnen: eerste persoon op het entreepunt, kamer-colliders actief. */
   enterInterior(buildingId: string): boolean {
     const room = this.rooms?.[buildingId];
     if (!room) return false;
     this.mode = "first";
     this.activeInterior = buildingId;
+    this.activePortalId = this.findPortal(buildingId)?.id ?? null;
     this.exitArmed = false;
     this.doorArmed = false;
     this.firstPos.set(room.entry.x, 0, room.entry.z);
@@ -157,10 +185,16 @@ export class TownCameraController {
   exitInterior(): void {
     if (!this.activeInterior) return;
     const room = this.rooms?.[this.activeInterior];
+    const portal = this.findPortal(this.activeInterior);
     this.activeInterior = null;
+    this.activePortalId = null;
     this.exitArmed = false;
     this.doorArmed = false;
-    if (room) {
+    if (portal) {
+      this.firstPos.set(portal.exterior.x, 0, portal.exterior.z);
+      this.firstYaw = Math.PI;
+      this.firstPitch = 0.02;
+    } else if (room) {
       this.firstPos.set(room.outside.x, 0, room.outside.z);
       this.firstYaw = Math.PI;
       this.firstPitch = 0.02;
@@ -244,7 +278,7 @@ export class TownCameraController {
       this.elevation = clamp(Math.max(this.elevation, 0.62), 0.12, 1.2);
       this.snapCameraAround(this.orbitCenter);
     } else if (mode === "follow") {
-      this.smoothCenter.set(alder.x, Math.max(0.2, alder.y) + 1.3, alder.z);
+      this.smoothCenter.set(alder.x, Math.max(0.2, alder.y) + FOLLOW_CENTER_HEIGHT, alder.z);
       this.smoothLook.copy(this.smoothCenter);
       this.radius = clamp(this.radius, 10, 45);
       this.snapCameraAround(this.smoothCenter);
@@ -266,7 +300,7 @@ export class TownCameraController {
     this.mode = "follow";
     this.resetInteraction();
     const alder = alderPosition ?? this.smoothCenter.clone().setY(0);
-    this.smoothCenter.set(alder.x, Math.max(0.2, alder.y) + 1.3, alder.z);
+    this.smoothCenter.set(alder.x, Math.max(0.2, alder.y) + FOLLOW_CENTER_HEIGHT, alder.z);
     this.smoothLook.copy(this.smoothCenter);
     this.radius = clamp(this.radius, 10, 45);
     this.snapCameraAround(this.smoothCenter);
@@ -363,7 +397,7 @@ export class TownCameraController {
   }
 
   private applyFirstCamera(bob: number): void {
-    this.camera.position.set(this.firstPos.x, EYE_HEIGHT + bob, this.firstPos.z);
+    this.camera.position.set(this.firstPos.x, CAMERA_EYE_HEIGHT + bob, this.firstPos.z);
     this.camera.rotation.order = "YXZ";
     this.camera.rotation.set(this.firstPitch, this.firstYaw, 0);
   }
@@ -372,7 +406,7 @@ export class TownCameraController {
     const ce = Math.cos(this.elevation);
     this.desiredPos.set(
       center.x + Math.sin(this.theta) * ce * this.radius,
-      Math.max(0.7, center.y + Math.sin(this.elevation) * this.radius),
+      Math.max(0.9, center.y + Math.sin(this.elevation) * this.radius),
       center.z + Math.cos(this.theta) * ce * this.radius,
     );
     this.camera.position.copy(this.desiredPos);
@@ -401,7 +435,7 @@ export class TownCameraController {
     } else {
       const targetCenter = this.lookTarget.set(
         alderPosition.x,
-        Math.max(0.2, alderPosition.y) + 1.3,
+        Math.max(0.2, alderPosition.y) + FOLLOW_CENTER_HEIGHT,
         alderPosition.z,
       );
       this.smoothCenter.lerp(targetCenter, 1 - Math.exp(-5.5 * dt));
@@ -411,7 +445,7 @@ export class TownCameraController {
     const ce = Math.cos(this.elevation);
     this.desiredPos.set(
       center.x + Math.sin(this.theta) * ce * this.radius,
-      Math.max(0.75, center.y + Math.sin(this.elevation) * this.radius),
+      Math.max(0.95, center.y + Math.sin(this.elevation) * this.radius),
       center.z + Math.cos(this.theta) * ce * this.radius,
     );
 
@@ -450,34 +484,75 @@ export class TownCameraController {
       const step = speed * dt;
       const dx = this.moveVec.x * step;
       const dz = this.moveVec.z * step;
+      const collisionOptions = { eyeHeight: CAMERA_EYE_HEIGHT, stepOverHeight: V21_STEP_OVER_HEIGHT };
       if (this.activeInterior) {
         const room = this.rooms?.[this.activeInterior];
-        const moved = moveCircle(room?.colliders ?? [], this.firstPos.x, this.firstPos.z, dx, dz, PLAYER_RADIUS);
+        const moved = moveCircleV21(
+          room?.colliders ?? [],
+          this.firstPos.x,
+          this.firstPos.z,
+          dx,
+          dz,
+          PLAYER_RADIUS,
+          collisionOptions,
+        );
         this.firstPos.x = moved.x;
         this.firstPos.z = moved.z;
       } else {
-        const moved = moveCircle(this.colliders, this.firstPos.x, this.firstPos.z, dx, dz, PLAYER_RADIUS, this.movementWorld);
+        const moved = moveCircleV21(
+          this.colliders,
+          this.firstPos.x,
+          this.firstPos.z,
+          dx,
+          dz,
+          PLAYER_RADIUS,
+          { ...collisionOptions, world: this.movementWorld },
+        );
         this.firstPos.x = moved.x;
         this.firstPos.z = moved.z;
       }
-      this.updateInteriorTriggers();
-    } else if (this.activeInterior) {
-      this.updateInteriorTriggers();
     }
+    // Check doorway portals every first-person frame, so entering/exiting is
+    // also detected when Alder is placed exactly on a portal point.
+    this.updateInteriorTriggers();
 
     const bob = moving ? Math.sin(performance.now() * 0.009) * 0.025 * Math.min(1, magnitude) : 0;
     this.applyFirstCamera(bob);
   }
 
-  /** Buiten: deurtrigger leidt naar de kamer. Binnen: deurtrigger leidt naar buiten. */
+  /** Buiten: deurportaal leidt naar de kamer. Binnen: portaal leidt naar buiten. */
   private updateInteriorTriggers(): void {
     if (this.activeInterior) {
       const room = this.rooms?.[this.activeInterior];
-      const exit = room?.exit;
+      const portal = this.findPortal(this.activeInterior);
+      const exit = portal ? portal.interior : room?.exit;
       if (!exit) return;
       const dist = Math.hypot(this.firstPos.x - exit.x, this.firstPos.z - exit.z);
       if (dist > exit.radius + 0.25) this.exitArmed = true;
-      if (this.exitArmed && dist <= Math.max(0.45, exit.radius * 0.65)) this.exitInterior();
+      const triggerRadius = portal ? portalTriggerRadius(portal, "interior") : Math.max(0.45, exit.radius * 0.65);
+      if (this.exitArmed && dist <= triggerRadius) {
+        this.exitInterior();
+        return;
+      }
+      return;
+    }
+    if (this.portals.length > 0) {
+      let anyNear = false;
+      for (const portal of this.portals) {
+        const buildingId = this.rooms?.[portal.building_id]
+          ? portal.building_id
+          : this.rooms?.[portal.room_id]
+            ? portal.room_id
+            : null;
+        if (!buildingId) continue;
+        const dist = Math.hypot(this.firstPos.x - portal.exterior.x, this.firstPos.z - portal.exterior.z);
+        if (dist <= portalTriggerRadius(portal, "exterior") && this.doorArmed) {
+          this.enterInterior(buildingId);
+          return;
+        }
+        if (dist <= portal.exterior.radius + 0.72) anyNear = true;
+      }
+      if (!anyNear) this.doorArmed = true;
       return;
     }
     if (this.doors.length === 0) return;

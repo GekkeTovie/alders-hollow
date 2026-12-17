@@ -3,9 +3,10 @@ import * as THREE from "three";
 import townLayout from "../../server/config/town-layout.json";
 import type { TownLayout } from "@alders-hollow/shared";
 import { isWalkable } from "@alders-hollow/shared";
-import { TownCameraController } from "../src/scene/CameraController";
+import { CAMERA_EYE_HEIGHT, TownCameraController } from "../src/scene/CameraController";
 import {
   ALDER_BUBBLE_HEIGHT,
+  WORLD_CAMERA_FOV,
   cameraRadiusLimits,
   clampBubblePosition,
   clampWorldPosition,
@@ -77,7 +78,9 @@ describe("wereldklok en dag/nacht", () => {
   it("gebruikt dag, schemer en nacht volgens dezelfde grenzen als de hemel", () => {
     expect(worldPhase(0).key).toBe("night");
     expect(worldPhase(420).key).toBe("dusk");
-    expect(worldPhase(420).label).toBe("Schemer");
+    expect(worldPhase(420).label).toBe("Dusk");
+    expect(worldPhase(0).label).toBe("Night");
+    expect(worldPhase(700).label).toBe("Day");
     expect(worldPhase(700).key).toBe("day");
     expect(worldPhase(1080).key).toBe("dusk");
     expect(worldPhase(1300).key).toBe("night");
@@ -135,7 +138,9 @@ describe("camera-aansturing", () => {
     expect(controller.getMode()).toBe("first");
     controller.placeFirst(new THREE.Vector3(0, 0, -30));
     controller.update(0.016, new THREE.Vector3(0, 0, -30));
-    expect(camera.position.y).toBeCloseTo(1.72, 2);
+    expect(camera.position.y).toBeCloseTo(CAMERA_EYE_HEIGHT, 2);
+    expect(CAMERA_EYE_HEIGHT).toBeGreaterThan(1.72);
+    expect(WORLD_CAMERA_FOV).toBeGreaterThan(46);
     controller.dispose();
   });
 

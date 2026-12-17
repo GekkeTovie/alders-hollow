@@ -31,8 +31,13 @@ import {
 } from "../lib/interiorsConfig";
 import { loadTrellisAssets, matchAssetLocation } from "./TrellisAssets";
 import { computeSky } from "./WorldProps";
+import { applyItemAssetReadyEvent, itemAssetRegistry } from "./ItemAssets";
+import { createItemDisplay, type DisplayItemInput } from "./ItemDisplay";
+import { V21_PORTALS, getV21Collision, roomDisplayName, v21PortalForBuilding } from "./roomsV21";
+import { SCENE_PALETTE } from "./V21Palette";
 import {
   ALDER_BUBBLE_HEIGHT,
+  WORLD_CAMERA_FOV,
   clampBubblePosition,
   findNearbyLocation,
   formatWorldClock,
@@ -110,17 +115,17 @@ const FALLBACK_NOW: NowResponse = {
   at: "1970-01-01T18:00:00.000Z",
   doing: {
     action: null,
-    label: "Aan het peinzen",
+    label: "Pondering",
     location: TOWN.spawn_location,
     started_at: null,
     ends_at: null,
     progress: null,
     progress_percent: null,
   },
-  thought: "De schemering valt over de Hollow.",
+  thought: "Dusk settles over the Hollow.",
   speech: null,
   speech_expires_at: null,
-  feeling: { mood: 0.2, energy: 0.7, words: "kalm en wakker" },
+  feeling: { mood: 0.2, energy: 0.7, words: "calm and awake" },
   needs: FALLBACK_NEEDS,
   need_meta: buildNeedMeta(FALLBACK_NEEDS, NEEDS_CONFIG),
   missing: sortedMissingNeeds(FALLBACK_NEEDS, NEEDS_CONFIG),
@@ -167,7 +172,26 @@ function clockLabel(snap: NowResponse): string {
 function sceneClockText(now: NowResponse | null | undefined): string {
   const snap = normalizeNow(now, FALLBACK_COMPANION);
   const phase = worldPhase(snap.world.minute);
-  return `Dag ${snap.world.day} · ${clockLabel(snap)} · ${phase.icon} ${phase.label}`;
+  return `Day ${snap.world.day} · ${clockLabel(snap)} · ${phase.icon} ${phase.label}`;
+}
+
+/** WebSocket URL for the scene's own lightweight live-event feed. */
+function sceneWsUrl(): string {
+  if (typeof window === "undefined") return "";
+  const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+  const host = window.location.hostname;
+  const port = window.location.port;
+  if ((host === "localhost" || host === "127.0.0.1") && port === "3000") {
+    return `${protocol}//${host}:8787/ws/world`;
+  }
+  return `${protocol}//${window.location.host}/ws/world`;
+}
+
+/** HTTP API base derived from the WebSocket URL (same origin or local 8787). */
+function sceneApiBase(): string {
+  const ws = sceneWsUrl();
+  if (!ws) return "";
+  return ws.replace(/^ws/i, "http").replace(/\/ws\/world$/, "");
 }
 
 const BUBBLE_BASE_STYLE: React.CSSProperties = {
@@ -341,7 +365,7 @@ export default function TownScene({
       });
     } catch {
       setWebglError(
-        "De 3D-wereld kon niet worden gestart omdat WebGL ontbreekt of is uitgeschakeld. De rest van Alder's Hollow blijft werken.",
+        "The 3D world could not start because WebGL is missing or disabled. The rest of Alder's Hollow keeps working.",
       );
       signalReady();
       return;
@@ -358,10 +382,11 @@ export default function TownScene({
     const fog = new THREE.FogExp2(PALETTE.night_sky, 0.006);
     scene.fog = fog;
 
-    const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 520);
+    const camera = new THREE.PerspectiveCamera(WORLD_CAMERA_FOV, 1, 0.1, 520);
     const initialSnap = normalizeNow(nowRef.current, FALLBACK_COMPANION);
-    camera.position.set(8.1, 8.2, -0.7);
-    camera.lookAt(initialSnap.position.x, 1.5, initialSnap.position.z);
+    // v2.1: slightly higher starting camera above the Hollow.
+    camera.position.set(8.1, 9.2, -0.7);
+    camera.lookAt(initialSnap.position.x, 1.7, initialSnap.position.z);
 
     const hemisphere = new THREE.HemisphereLight(0x94a9cc, 0x1b1d24, 0.55);
     scene.add(hemisphere);
@@ -390,9 +415,137 @@ export default function TownScene({
     const tik = createTikMesh(CHARACTER, PALETTE.dither_color_levels || 6);
     scene.add(tik.group);
 
+    /* --------------------- v2.1 item display & hot-swap feed --------------------- */
+    const itemDisplay = createItemDisplay({ itemSize: 0.22 });
+    scene.add(itemDisplay.group);
+    let inventoryTimer: ReturnType<typeof setTimeout> | null = null;
+    let sceneSocket: WebSocket | null = null;
+    let socketRetry: ReturnType<typeof setTimeout> | null = null;
+    let socketStopped = false;
+    const wsUrl = sceneWsUrl();
+    const apiBase = sceneApiBase();
+
+    const applyInventoryPayload = (payload: unknown): void => {
+      if (disposed || !payload || typeof payload !== "object") return;
+      const record = payload as Record<string, unknown>;
+      if (Array.isArray(record.catalog)) {
+        itemAssetRegistry.registerCatalog(
+          record.catalog
+            .filter((entry): entry is Record<string, unknown> => Boolean(entry) && typeof entry === "object")
+            .filter((entry) => typeof entry.slug === "string") as Array<{ slug: string }>,
+        );
+      }
+      const readItems = (key: string): DisplayItemInput[] => {
+        const raw = Array.isArray(record[key]) ? (record[key] as unknown[]) : [];
+        return raw
+          .filter((entry): entry is Record<string, unknown> => Boolean(entry) && typeof entry === "object")
+          .map((entry) => {
+            const nested = entry.item && typeof entry.item === "object" ? (entry.item as Record<string, unknown>) : {};
+            const placed = entry.placed_pos && typeof entry.placed_pos === "object" ? (entry.placed_pos as Record<string, unknown>) : null;
+            const built: DisplayItemInput = {
+              item_slug: String(entry.item_slug ?? nested.slug ?? ""),
+              storage_slot: String(entry.storage_slot ?? "satchel"),
+              quantity: typeof entry.quantity === "number" ? entry.quantity : 1,
+              placed_pos:
+                placed && typeof placed.x === "number" && typeof placed.z === "number"
+                  ? { x: placed.x, y: typeof placed.y === "number" ? placed.y : 0, z: placed.z }
+                  : null,
+              item: {
+                category: (typeof nested.category === "string" ? nested.category : undefined) as DisplayItemInput["item"] extends { category?: infer C } ? C : never,
+                name: typeof nested.name === "string" ? nested.name : undefined,
+                model_glb_url: typeof nested.model_glb_url === "string" ? nested.model_glb_url : null,
+                photo_url: typeof nested.photo_url === "string" ? nested.photo_url : null,
+                asset_status: (typeof nested.asset_status === "string" ? nested.asset_status : undefined) as DisplayItemInput["item"] extends { asset_status?: infer S } ? S : never,
+              },
+            };
+            return built;
+          })
+          .filter((item) => item.item_slug.length > 0);
+      };
+      const items = [
+        ...readItems("satchel"),
+        ...readItems("roost_shelf"),
+        ...readItems("atelier_bench"),
+        ...readItems("world_placed"),
+      ];
+      itemDisplay.setInventoryItems(items);
+      const effectsRaw = Array.isArray(record.active_effects) ? (record.active_effects as unknown[]) : [];
+      itemDisplay.setActiveEffects(
+        effectsRaw
+          .filter((entry): entry is Record<string, unknown> => Boolean(entry) && typeof entry === "object")
+          .map((entry) => ({
+            effect_key: String(entry.effect_key ?? "effect"),
+            label: typeof entry.label === "string" ? entry.label : undefined,
+            visual_fx: typeof entry.visual_fx === "string" ? entry.visual_fx : null,
+            expires_at: typeof entry.expires_at === "string" ? entry.expires_at : undefined,
+          })),
+      );
+    };
+    const refreshInventory = (): void => {
+      if (disposed || !apiBase) return;
+      void fetch(`${apiBase}/api/v1/inventory`, { cache: "no-store" })
+        .then((response) => (response.ok ? response.json() : null))
+        .then((payload) => applyInventoryPayload(payload))
+        .catch(() => undefined);
+    };
+    const scheduleInventoryRefresh = (): void => {
+      if (inventoryTimer) clearTimeout(inventoryTimer);
+      inventoryTimer = setTimeout(() => {
+        inventoryTimer = null;
+        refreshInventory();
+      }, 250);
+    };
+    const onWindowItemAsset = (event: Event): void => {
+      const detail = (event as CustomEvent).detail;
+      applyItemAssetReadyEvent(detail);
+      scheduleInventoryRefresh();
+    };
+    window.addEventListener("alder:item-asset-ready", onWindowItemAsset);
+    const connectSceneSocket = (): void => {
+      if (disposed || socketStopped || !wsUrl || typeof WebSocket === "undefined") return;
+      if (sceneSocket && (sceneSocket.readyState === WebSocket.OPEN || sceneSocket.readyState === WebSocket.CONNECTING)) return;
+      let socket: WebSocket;
+      try {
+        socket = new WebSocket(wsUrl);
+      } catch {
+        return;
+      }
+      sceneSocket = socket;
+      socket.onmessage = (message) => {
+        try {
+          const parsed = JSON.parse(String(message.data)) as { type?: string; data?: unknown };
+          if (!parsed || typeof parsed.type !== "string") return;
+          if (parsed.type === "item_asset_ready") {
+            applyItemAssetReadyEvent(parsed.data ?? parsed);
+            scheduleInventoryRefresh();
+          } else if (parsed.type === "inventory_updated" || parsed.type === "effect_started") {
+            scheduleInventoryRefresh();
+          }
+        } catch {
+          // Ignore malformed live messages.
+        }
+      };
+      socket.onclose = () => {
+        if (sceneSocket === socket) sceneSocket = null;
+        if (disposed || socketStopped) return;
+        socketRetry = setTimeout(() => connectSceneSocket(), 5000);
+      };
+      socket.onerror = () => undefined;
+    };
+    refreshInventory();
+    connectSceneSocket();
+
     /* --------------------------- Interieurs & colliders --------------------------- */
     const debugColliders = new URLSearchParams(window.location.search).get("debugColliders") === "1";
-    const exteriorDebug = debugColliders ? createColliderDebug(EXTERIOR_COLLIDERS, EXTERIOR_ENTRY_TRIGGERS) : null;
+    const v21Debug = debugColliders ? getV21Collision() : null;
+    const exteriorDebug = debugColliders
+      ? createColliderDebug(EXTERIOR_COLLIDERS, EXTERIOR_ENTRY_TRIGGERS, {
+          portals: V21_PORTALS,
+          portalSide: "exterior",
+          navNodes: v21Debug?.nav_nodes,
+          navEdges: v21Debug?.nav_edges,
+        })
+      : null;
     if (exteriorDebug) scene.add(exteriorDebug);
     const interiorRigs = new Map<string, InteriorRig>();
     const roomInfos: Record<string, CameraRoomInfo> = {};
@@ -430,6 +583,7 @@ export default function TownScene({
       world.group.visible = false;
       alder.group.visible = false;
       tik.group.visible = false;
+      itemDisplay.setInteriorContext(buildingId, room);
       if (exteriorDebug) exteriorDebug.visible = false;
       interiorRig = getRig(buildingId);
       if (interiorRig) {
@@ -441,10 +595,15 @@ export default function TownScene({
           scene.remove(interiorDebug);
           disposeColliderDebug(interiorDebug);
         }
-        interiorDebug = createColliderDebug(interiorColliders(buildingId), [interiorExitTrigger(room)]);
+        const activePortal = v21PortalForBuilding(buildingId);
+        interiorDebug = createColliderDebug(
+          interiorColliders(buildingId),
+          [interiorExitTrigger(room)],
+          activePortal ? { portals: [activePortal], portalSide: "interior" } : {},
+        );
         scene.add(interiorDebug);
       }
-      scene.background = new THREE.Color(room.ambience?.fog_color ?? "#120F18");
+      scene.background = new THREE.Color(room.ambience?.fog_color ?? SCENE_PALETTE.midnight);
       fog.color.set(room.ambience?.fog_color ?? "#120F18");
       fog.density = 0.006;
       hemisphere.intensity = 0.2;
@@ -459,6 +618,7 @@ export default function TownScene({
       activeRoomId = null;
       nearestProp = null;
       interiorSpeechUntil = 0;
+      itemDisplay.setInteriorContext(null, null);
       world.group.visible = true;
       alder.group.visible = true;
       tik.group.visible = true;
@@ -505,6 +665,7 @@ export default function TownScene({
       colliders: EXTERIOR_COLLIDERS,
       doors: EXTERIOR_ENTRY_TRIGGERS,
       rooms: roomInfos,
+      portals: V21_PORTALS,
       onInteriorChange: (buildingId) => {
         if (buildingId) {
           showInterior(buildingId);
@@ -521,8 +682,8 @@ export default function TownScene({
     } else {
       controller.setMode(modeRef.current, initialAlder);
       if (modeRef.current === "follow") {
-        camera.position.set(8.1, 8.2, -0.7);
-        camera.lookAt(initialSnap.position.x, 1.5, initialSnap.position.z);
+        camera.position.set(8.1, 9.2, -0.7);
+        camera.lookAt(initialSnap.position.x, 1.7, initialSnap.position.z);
       }
     }
     canvas.style.cursor = modeRef.current === "first" ? "crosshair" : "grab";
@@ -703,7 +864,7 @@ export default function TownScene({
     const onContextLost = (event: Event): void => {
       event.preventDefault();
       contextLost = true;
-      setWebglError("De 3D-weergave viel onverwacht weg. Herlaad de pagina om de Hollow opnieuw te openen.");
+      setWebglError("The 3D view stopped unexpectedly. Reload the page to open the Hollow again.");
       signalReady();
     };
 
@@ -782,14 +943,15 @@ export default function TownScene({
           }
         }
         nearestProp = best;
-        const titleText = room.name_nl;
+        const titleText = roomDisplayName(room);
         if (titleText !== lastTitleText && interiorTitleRef.current) {
           lastTitleText = titleText;
           interiorTitleRef.current.textContent = titleText;
         }
+        const propName = best ? (best.prop.name ?? best.prop.name_nl ?? best.prop.id) : "";
         const hintText = best
-          ? `${best.prop.name_nl ?? best.prop.name} — ${best.interaction.label} [E]`
-          : "Loop naar de deur om naar buiten te gaan.";
+          ? `${propName} — ${best.interaction.label} [E]`
+          : "Walk to the door to go back outside.";
         if (hintText !== lastHintText && interiorHintRef.current) {
           lastHintText = hintText;
           interiorHintRef.current.textContent = hintText;
@@ -825,6 +987,8 @@ export default function TownScene({
       world.update(dt, elapsed, snap.world.minute, camera.position);
       alder.update(snap, dt, elapsed);
       tik.update(snap.companion ?? FALLBACK_COMPANION, dt, elapsed);
+      itemDisplay.setAlderPosition(alderVec);
+      itemDisplay.update(dt, elapsed);
       controller.update(dt, alderVec);
       camera.updateMatrixWorld();
       applyHover();
@@ -897,7 +1061,7 @@ export default function TownScene({
             hoveredLocationId: hoverId,
             interior:
               activeRoom && activeRoomId
-                ? { building_id: activeRoomId, name_nl: activeRoom.name_nl, prop_id: nearestProp?.prop.id ?? null }
+                ? { building_id: activeRoomId, name_nl: roomDisplayName(activeRoom), prop_id: nearestProp?.prop.id ?? null }
                 : null,
           });
         } catch {
@@ -916,7 +1080,22 @@ export default function TownScene({
     /* ------------------------------- Cleanup ------------------------------- */
     return () => {
       disposed = true;
+      socketStopped = true;
       cancelAnimationFrame(raf);
+      if (inventoryTimer) clearTimeout(inventoryTimer);
+      if (socketRetry) clearTimeout(socketRetry);
+      window.removeEventListener("alder:item-asset-ready", onWindowItemAsset);
+      if (sceneSocket) {
+        sceneSocket.onmessage = null;
+        sceneSocket.onclose = null;
+        sceneSocket.onerror = null;
+        try {
+          sceneSocket.close();
+        } catch {
+          // ignore
+        }
+        sceneSocket = null;
+      }
       window.removeEventListener("keydown", onInteriorKeyDown);
       if (exteriorDebug) {
         scene.remove(exteriorDebug);
@@ -947,6 +1126,7 @@ export default function TownScene({
       world.dispose();
       alder.dispose();
       tik.dispose();
+      itemDisplay.dispose();
       scene.traverse((obj) => {
         const mesh = obj as THREE.Mesh;
         if (mesh.geometry) mesh.geometry.dispose();
@@ -980,7 +1160,7 @@ export default function TownScene({
     >
       <canvas
         ref={canvasRef}
-        aria-label="3D-wereld van Alder's Hollow: een low-poly wereld in de nacht"
+        aria-label="3D world of Alder's Hollow: a low-poly world at night"
         style={{
           display: "block",
           width: "100%",
@@ -993,16 +1173,16 @@ export default function TownScene({
 
       <div ref={bubbleWrapRef} style={BUBBLE_WRAP_STYLE} aria-live="polite" aria-atomic="false">
         <div ref={thoughtBoxRef} style={{ display: "none", ...THOUGHT_BUBBLE_STYLE }}>
-          <span style={BUBBLE_LABEL_STYLE}>Gedachte</span>
+          <span style={BUBBLE_LABEL_STYLE}>Thought</span>
           <span ref={thoughtTextRef} data-testid="alder-bubble-thought" />
         </div>
         <div ref={speechBoxRef} style={{ display: "none", ...SPEECH_BUBBLE_STYLE }}>
-          <span style={SPEECH_LABEL_STYLE}>Alder zegt</span>
+          <span style={SPEECH_LABEL_STYLE}>Alder says</span>
           <span ref={speechTextRef} data-testid="alder-bubble-speech" />
         </div>
       </div>
 
-      <div style={CLOCK_STYLE} aria-label="Wereldklok">
+      <div style={CLOCK_STYLE} aria-label="World clock">
         <span ref={clockTextRef} data-testid="scene-world-clock">
           {sceneClockText(now)}
         </span>
@@ -1088,7 +1268,7 @@ export default function TownScene({
           >
             ◐
           </div>
-          <strong style={{ fontFamily: "Georgia, serif", fontSize: 20, fontWeight: 500 }}>De Hollow blijft donker</strong>
+          <strong style={{ fontFamily: "Georgia, serif", fontSize: 20, fontWeight: 500 }}>The Hollow stays dark</strong>
           <p style={{ maxWidth: 420, margin: 0, fontSize: 14, lineHeight: 1.55, opacity: 0.82 }}>{webglError}</p>
         </div>
       ) : null}

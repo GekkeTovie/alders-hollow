@@ -1,20 +1,94 @@
 import * as THREE from "three";
-import type { Collider2D, DoorTrigger } from "@alders-hollow/shared";
+import {
+  V21_PALETTE,
+  V21_SYNAPSE_ENCODING,
+  colliderDebugHeight,
+  type Collider2D,
+  type DoorTrigger,
+  type DoorwayPortal,
+  type NavEdge,
+  type NavNode,
+} from "@alders-hollow/shared";
 
 /**
- * Wireframe-debug voor colliders en deurtriggers (?debugColliders=1).
- * Groen = muren/gebouwen, cyaan = props/obstakels, oranje = deurtriggers.
+ * v2.1 wireframe debug for colliders, door triggers, doorway portals and the
+ * navigation graph (`?debugColliders=1`). Every element is double encoded:
+ * palette color plus a distinct shape/line pattern:
+ * - walls/buildings: solid amber (#FFB84C)
+ * - props/furniture: solid cyan (#38BDF8)
+ * - doorway portals / doors: copper (#C1762F)
+ * - triggers / prop access: dashed violet (#A78BFA)
+ * - nav paths: solid (outdoor), double (doorway), dashed (prop_access)
  */
 
-function tagColor(tag: string | undefined): number {
-  if (tag === "building" || tag === "wall") return 0x5ce28d;
-  if (tag === "door") return 0xffb84c;
-  if (tag === "trigger") return 0xff7a45;
-  if (tag === "prop" || tag === "furniture") return 0x5cc8ff;
-  return 0xd6c36a;
+export interface ColliderDebugExtras {
+  portals?: DoorwayPortal[];
+  /** Which side of the portal to draw in the current coordinate space. */
+  portalSide?: "exterior" | "interior" | "both";
+  navNodes?: NavNode[];
+  navEdges?: NavEdge[];
 }
 
-export function createColliderDebug(colliders: Collider2D[], triggers: DoorTrigger[] = []): THREE.Group {
+function tagColor(tag: string | undefined): number {
+  if (tag === "building" || tag === "wall") return new THREE.Color(V21_PALETTE.amber).getHex();
+  if (tag === "door") return new THREE.Color(V21_PALETTE.copper).getHex();
+  if (tag === "trigger") return new THREE.Color(V21_PALETTE.violet).getHex();
+  if (tag === "prop" || tag === "furniture") return new THREE.Color(V21_PALETTE.cyan).getHex();
+  if (tag === "lantern") return new THREE.Color(V21_PALETTE.amber).getHex();
+  return new THREE.Color(V21_PALETTE.slate).getHex();
+}
+
+function nodeGeometry(kind: NavNode["kind"]): THREE.BufferGeometry {
+  switch (kind) {
+    case "building_entrance":
+      return new THREE.ConeGeometry(0.32, 0.7, 5);
+    case "door":
+      return new THREE.BoxGeometry(0.42, 0.42, 0.42);
+    case "prop_interact":
+      return new THREE.DodecahedronGeometry(0.3, 0);
+    case "indoor_waypoint":
+      return new THREE.CylinderGeometry(0.24, 0.24, 0.3, 6);
+    case "outdoor_waypoint":
+    default:
+      return new THREE.OctahedronGeometry(0.3, 0);
+  }
+}
+
+function nodeColor(kind: NavNode["kind"]): number {
+  switch (kind) {
+    case "building_entrance":
+      return new THREE.Color(V21_PALETTE.amber).getHex();
+    case "door":
+      return new THREE.Color(V21_PALETTE.copper).getHex();
+    case "prop_interact":
+      return new THREE.Color(V21_PALETTE.violet).getHex();
+    case "indoor_waypoint":
+      return new THREE.Color(V21_PALETTE.cyan).getHex();
+    case "outdoor_waypoint":
+    default:
+      return new THREE.Color(V21_PALETTE.slate).getHex();
+  }
+}
+
+function edgeColor(kind: NavEdge["kind"]): number {
+  switch (kind) {
+    case "doorway":
+      return new THREE.Color(V21_PALETTE.copper).getHex();
+    case "indoor_path":
+      return new THREE.Color(V21_PALETTE.cyan).getHex();
+    case "prop_access":
+      return new THREE.Color(V21_PALETTE.violet).getHex();
+    case "outdoor_path":
+    default:
+      return new THREE.Color(V21_PALETTE.amber).getHex();
+  }
+}
+
+export function createColliderDebug(
+  colliders: Collider2D[],
+  triggers: DoorTrigger[] = [],
+  extras: ColliderDebugExtras = {},
+): THREE.Group {
   const group = new THREE.Group();
   group.name = "collider-debug";
   group.renderOrder = 999;
@@ -22,7 +96,7 @@ export function createColliderDebug(colliders: Collider2D[], triggers: DoorTrigg
   for (const collider of colliders) {
     if (collider.walkable) continue;
     const color = tagColor(collider.tag);
-    const height = Math.max(0.35, Math.min(4, collider.height ?? 1.1));
+    const height = colliderDebugHeight(collider);
     const material = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.85, depthTest: false });
     let mesh: THREE.LineSegments;
     if (collider.type === "circle") {
@@ -45,7 +119,7 @@ export function createColliderDebug(colliders: Collider2D[], triggers: DoorTrigg
 
   for (const trigger of triggers) {
     const material = new THREE.LineBasicMaterial({
-      color: trigger.inside ? 0xff7a45 : 0xffb84c,
+      color: trigger.inside ? new THREE.Color(V21_PALETTE.violet).getHex() : new THREE.Color(V21_PALETTE.copper).getHex(),
       transparent: true,
       opacity: 0.95,
       depthTest: false,
@@ -59,14 +133,113 @@ export function createColliderDebug(colliders: Collider2D[], triggers: DoorTrigg
     group.add(ring);
   }
 
+  /* Doorway portals: copper outer ring, violet inner trigger ring, door frame bar. */
+  const side = extras.portalSide ?? "exterior";
+  for (const portal of extras.portals ?? []) {
+    if (side === "exterior" || side === "both") {
+      addPortalMarker(group, portal.id, "exterior", portal.exterior.x, portal.exterior.z, portal.exterior.radius, portal.door.width);
+    }
+    if (side === "interior") {
+      addPortalMarker(group, portal.id, "interior", portal.interior.x, portal.interior.z, portal.interior.radius, portal.door.width);
+    }
+  }
+
+  /* Navigation graph: nodes + edges with line-style encoding. */
+  const nodes = extras.navNodes ?? [];
+  const edges = extras.navEdges ?? [];
+  const nodeById = new Map(nodes.map((node) => [node.id, node]));
+  for (const edge of edges) {
+    const from = nodeById.get(edge.from);
+    const to = nodeById.get(edge.to);
+    if (!from || !to) continue;
+    const start = new THREE.Vector3(from.position.x, 0.16, from.position.z);
+    const end = new THREE.Vector3(to.position.x, 0.16, to.position.z);
+    const color = edgeColor(edge.kind);
+    const addLine = (offsetX = 0, offsetZ = 0, dashed = false): void => {
+      const geometry = new THREE.BufferGeometry().setFromPoints([
+        start.clone().add(new THREE.Vector3(offsetX, 0, offsetZ)),
+        end.clone().add(new THREE.Vector3(offsetX, 0, offsetZ)),
+      ]);
+      const material = dashed
+        ? new THREE.LineDashedMaterial({ color, transparent: true, opacity: 0.9, depthTest: false, dashSize: 0.32, gapSize: 0.22 })
+        : new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.78, depthTest: false });
+      const line = new THREE.Line(geometry, material);
+      if (dashed) line.computeLineDistances();
+      line.userData = { navEdge: `${edge.from}->${edge.to}`, edgeKind: edge.kind, signal: V21_SYNAPSE_ENCODING.engine.label };
+      group.add(line);
+    };
+    if (edge.kind === "prop_access") {
+      addLine(0, 0, true);
+    } else if (edge.kind === "doorway") {
+      // Double line = doorway link (same secondary style as the cyan double AI call).
+      addLine(-0.08, -0.08, false);
+      addLine(0.08, 0.08, false);
+    } else {
+      addLine();
+    }
+  }
+  for (const node of nodes) {
+    const geometry = nodeGeometry(node.kind);
+    const material = new THREE.LineBasicMaterial({
+      color: nodeColor(node.kind),
+      transparent: true,
+      opacity: 0.95,
+      depthTest: false,
+    });
+    const edgesGeometry = new THREE.EdgesGeometry(geometry);
+    geometry.dispose();
+    const marker = new THREE.LineSegments(edgesGeometry, material);
+    marker.position.set(node.position.x, 0.34, node.position.z);
+    marker.userData = { navNodeId: node.id, navNodeKind: node.kind, roomId: node.room_id, propId: node.prop_id };
+    group.add(marker);
+  }
+
   return group;
+}
+
+function addPortalMarker(
+  group: THREE.Group,
+  id: string,
+  side: "exterior" | "interior",
+  x: number,
+  z: number,
+  radius: number,
+  doorWidth: number,
+): void {
+  const outerMat = new THREE.LineBasicMaterial({
+    color: new THREE.Color(V21_PALETTE.copper).getHex(),
+    transparent: true,
+    opacity: 0.95,
+    depthTest: false,
+  });
+  const outerGeom = new THREE.CylinderGeometry(radius, radius, 0.2, 24, 1, true);
+  const outer = new THREE.LineSegments(new THREE.EdgesGeometry(outerGeom, 1), outerMat);
+  outerGeom.dispose();
+  outer.position.set(x, 0.5, z);
+  outer.userData = { portalId: id, portalSide: side };
+  group.add(outer);
+
+  const frameGeom = new THREE.BoxGeometry(doorWidth, 0.1, 0.2);
+  const inner = new THREE.LineSegments(
+    new THREE.EdgesGeometry(frameGeom),
+    new THREE.LineBasicMaterial({
+      color: new THREE.Color(V21_PALETTE.violet).getHex(),
+      transparent: true,
+      opacity: 0.9,
+      depthTest: false,
+    }),
+  );
+  frameGeom.dispose();
+  inner.position.set(x, 0.62, z);
+  inner.userData = { portalId: id, portalSide: side, doorFrame: true };
+  group.add(inner);
 }
 
 export function disposeColliderDebug(group: THREE.Group): void {
   group.traverse((obj) => {
-    const line = obj as THREE.LineSegments;
-    if (line.geometry) line.geometry.dispose();
-    const mat = line.material as THREE.Material | THREE.Material[] | undefined;
+    const drawable = obj as THREE.LineSegments | THREE.Line;
+    if (drawable.geometry) drawable.geometry.dispose();
+    const mat = drawable.material as THREE.Material | THREE.Material[] | undefined;
     if (Array.isArray(mat)) mat.forEach((m) => m.dispose());
     else if (mat) mat.dispose();
   });

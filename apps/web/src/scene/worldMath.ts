@@ -4,6 +4,7 @@ import { clampToWorldBounds, isWalkable } from "@alders-hollow/shared";
 
 export type WorldPhaseKey = "day" | "dusk" | "night";
 
+
 export interface WorldPhase {
   key: WorldPhaseKey;
   label: string;
@@ -12,6 +13,9 @@ export interface WorldPhase {
 
 /** Hoogte van het punt boven Alder waar de gedachte-/praatbubbel hangt. */
 export const ALDER_BUBBLE_HEIGHT = 4.05;
+
+/** v2.1: wider field of view for the visitor camera (was 46). */
+export const WORLD_CAMERA_FOV = 58;
 
 const DEFAULT_MINUTE = 1080;
 
@@ -30,9 +34,9 @@ export function formatWorldClock(minute: number): string {
 /** Dag/schemer/nacht op basis van dezelfde grenzen als computeSky(). */
 export function worldPhase(minute: number): WorldPhase {
   const t = normalizeWorldMinute(minute);
-  if (t >= 575 && t < 940) return { key: "day", label: "Dag", icon: "☀" };
-  if ((t >= 405 && t < 575) || (t >= 940 && t < 1210)) return { key: "dusk", label: "Schemer", icon: "◐" };
-  return { key: "night", label: "Nacht", icon: "☾" };
+  if (t >= 575 && t < 940) return { key: "day", label: "Day", icon: "☀" };
+  if ((t >= 405 && t < 575) || (t >= 940 && t < 1210)) return { key: "dusk", label: "Dusk", icon: "◐" };
+  return { key: "night", label: "Night", icon: "☾" };
 }
 
 export interface OverlayProjection {

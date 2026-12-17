@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import type { InteriorPropDef, InteriorRoomDef } from "@alders-hollow/shared";
+import { canonicalizeRoomId, type InteriorPropDef, type InteriorRoomDef } from "@alders-hollow/shared";
+import { createV21Material, SCENE_PALETTE } from "./V21Palette";
 
 /**
  * Procedurele kamers en props voor de vijf interieurs.
@@ -15,16 +16,12 @@ export interface InteriorRig {
 }
 
 function material(color: string, options: { rough?: number; emissive?: string; emissiveIntensity?: number } = {}): THREE.MeshStandardMaterial {
-  const mat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color(color),
+  return createV21Material(color, {
     roughness: options.rough ?? 0.85,
     metalness: 0.05,
+    emissive: options.emissive,
+    emissiveIntensity: options.emissiveIntensity,
   });
-  if (options.emissive) {
-    mat.emissive = new THREE.Color(options.emissive);
-    mat.emissiveIntensity = options.emissiveIntensity ?? 0.9;
-  }
-  return mat;
 }
 
 function addBox(
@@ -70,14 +67,14 @@ export function createPropPlaceholder(prop: InteriorPropDef): THREE.Group {
     cloth: material("#7C3E3E"),
     clothBlue: material("#3E5470"),
     metal: material("#7C7F86"),
-    brass: material("#B08A45"),
+    brass: material(SCENE_PALETTE.copper),
     glass: material("#5C8F86", { rough: 0.25 }),
-    glow: material("#FFB84C", { emissive: "#FFB84C", emissiveIntensity: 1.1 }),
+    glow: material(SCENE_PALETTE.amber, { emissive: SCENE_PALETTE.amber, emissiveIntensity: 1.1 }),
     green: material("#4E8C5A"),
-    screen: material("#5CE28D", { emissive: "#3BC472", emissiveIntensity: 0.65 }),
+    screen: material(SCENE_PALETTE.cyan, { emissive: SCENE_PALETTE.cyan, emissiveIntensity: 0.55 }),
     paper: material("#D9CBA8"),
-    stone: material("#6E6A66"),
-    teal: material("#5FD6D0", { emissive: "#2C8F94", emissiveIntensity: 0.75, rough: 0.2 }),
+    stone: material(SCENE_PALETTE.slate),
+    teal: material(SCENE_PALETTE.cyan, { emissive: SCENE_PALETTE.cyan, emissiveIntensity: 0.6, rough: 0.2 }),
   };
   const radius = prop.collider?.radius ?? 0.4;
   const w = prop.collider?.width ?? radius * 2;
@@ -314,6 +311,7 @@ export function createPropPlaceholder(prop: InteriorPropDef): THREE.Group {
 export function createInteriorRoom(room: InteriorRoomDef): InteriorRig {
   const group = new THREE.Group();
   group.name = `interior:${room.building_id}`;
+  group.userData = { buildingId: room.building_id, roomId: canonicalizeRoomId(room.building_id) ?? room.building_id };
   const bounds = room.room_bounds;
   const width = bounds.maxX - bounds.minX;
   const depth = bounds.maxZ - bounds.minZ;
@@ -323,16 +321,16 @@ export function createInteriorRoom(room: InteriorRoomDef): InteriorRig {
   const ambience = room.ambience ?? {
     floor_color: "#352D27",
     wall_color: "#2B2A33",
-    trim_color: "#5C4333",
-    ceiling_color: "#15141B",
-    light_color: "#FFB84C",
+    trim_color: SCENE_PALETTE.copper,
+    ceiling_color: SCENE_PALETTE.obsidian,
+    light_color: SCENE_PALETTE.amber,
   };
   const wallT = 0.28;
 
   const floorMat = material(ambience.floor_color);
   const wallMat = material(ambience.wall_color, { rough: 0.95 });
-  const trimMat = material(ambience.trim_color ?? "#5C4333");
-  const ceilingMat = material(ambience.ceiling_color ?? "#15141B");
+  const trimMat = material(ambience.trim_color ?? SCENE_PALETTE.copper);
+  const ceilingMat = material(ambience.ceiling_color ?? SCENE_PALETTE.obsidian);
 
   addBox(group, width + wallT * 2, 0.12, depth + wallT * 2, floorMat, cx, -0.06, cz);
   addBox(group, width + wallT * 2, 0.1, depth + wallT * 2, ceilingMat, cx, wallHeight + 0.05, cz);
@@ -371,7 +369,7 @@ export function createInteriorRoom(room: InteriorRoomDef): InteriorRig {
       ? room.lights
       : [{ x: cx, y: wallHeight - 0.5, z: cz, color: ambience.light_color, intensity: 14, distance: 10 }];
   for (const def of lightDefs) {
-    const color = def.color ?? ambience.light_color ?? "#FFB84C";
+    const color = def.color ?? ambience.light_color ?? SCENE_PALETTE.amber;
     const light = new THREE.PointLight(new THREE.Color(color), def.intensity ?? 12, def.distance ?? 9, 1.6);
     light.position.set(def.x, def.y, def.z);
     group.add(light);

@@ -20,6 +20,7 @@ export {
 export type { TrellisAssetEntry, TrellisLoadResult } from "./TrellisAssets";
 export {
   ALDER_BUBBLE_HEIGHT,
+  WORLD_CAMERA_FOV,
   cameraRadiusLimits,
   clampBubblePosition,
   clampIslandPosition,
@@ -43,3 +44,56 @@ export {
   updateDither,
 } from "./DitherMaterial";
 export type { DitherOptions } from "./DitherMaterial";
+export { CAMERA_EYE_HEIGHT } from "./CameraController";
+export { createColliderDebug, disposeColliderDebug } from "./ColliderDebug";
+export type { ColliderDebugExtras } from "./ColliderDebug";
+export {
+  SCENE_PALETTE,
+  ITEM_CATEGORY_ENCODING,
+  EFFECT_FX_ENCODING,
+  categorySignal,
+  createSymbolGeometry,
+  createV21Material,
+  effectFxPreset,
+  hasFullV21Palette,
+  synapseSignal,
+} from "./V21Palette";
+export type { EncodedSignal, EffectFxPreset, ShapeSymbol } from "./V21Palette";
+export {
+  ItemAssetRegistry,
+  itemAssetRegistry,
+  applyItemAssetReadyEvent,
+  categoryEncodingTable,
+  createItemPlaceholder,
+  defaultItemAssetUrls,
+  fitItemModel,
+  loadItemModel,
+  parseItemAssetReady,
+  safeItemAssetUrl,
+} from "./ItemAssets";
+export type {
+  GltfLoaderFactory,
+  ItemAssetChange,
+  ItemAssetListener,
+  ItemAssetState,
+  PlaceholderOptions,
+} from "./ItemAssets";
+export { createItemDisplay, toDisplayEffect, toDisplayItem } from "./ItemDisplay";
+export type {
+  DisplayEffectInput,
+  DisplayItemInput,
+  ItemDisplayOptions,
+  ItemDisplayRig,
+  ItemStorageSlot,
+} from "./ItemDisplay";
+export {
+  SCENE_COLLISION_WORLD,
+  SCENE_ROOMS,
+  SCENE_TOWN,
+  V21_PORTALS,
+  canonicalLocationForScene,
+  getV21Collision,
+  roomDisplayName,
+  v21PortalForBuilding,
+  v21RoomForBuilding,
+} from "./roomsV21";
