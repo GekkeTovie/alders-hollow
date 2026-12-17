@@ -11,3 +11,9 @@
 - **Trigger:** een nieuwe publieke hostnaam moet op een bestaande VPS achter Caddy werken terwijl de oude naam nog bestaat.
 - **Les:** kopieer het volledige bestaande siteblok (inclusief `import`s, security headers, SSE-uitsluiting en `flush_interval -1`), maak van de oude host een redirect, zet `WEB_ORIGIN` op de nieuwe origin, herstart de services en controleer extern TLS-uitgever, home, health, SSE met compressie, CORS en WebSocket-Origin.
 - **Bewijs/referentie:** `docs/DEPLOYMENT.md` sectie "Domeinwissel naar `alder.tovie.it.com`"; live metingen op 17 december 2026: Let's Encrypt-certificaat voor `alder.tovie.it.com`, home 200, health `ok:true`, SSE `hello`/`state`, WS 101/403.
+
+## 2026-12-17 — Alder's Hollow wereld-HUD na QA-golf 2
+
+- **Trigger:** een nieuwe 3D-wereld-HUD (zoomknoppen, UI verbergen, scèneklok, mini-kaart, fullscreen-modal) lijkt op aanwezigheid getest, maar gedraagt zich in de praktijk niet.
+- **Les:** test HUD-acties op hun effect, niet alleen op het element: dispatch een synthetic `WheelEvent` met echte `clientX/clientY` in het canvas, controleer `getComputedStyle(...).display` en bounding-box-overlap van klok/toolbar, test mini-kaart-hit-targets via `elementFromPoint`, en verlaat de Fullscreen API vóór een modal die naar `document.body` portalt.
+- **Bewijs/referentie:** lokale browsercheck op 17 december 2026: wheel-log kreeg `delta -140` op canvas-midden `(715,423)`, UI-overlay kreeg `display:none`, klok/toolbar-overlap `false`, Shrine-dialoog zichtbaar met rect `[208,140,1024,621]` na verlaten focusmodus; commit `02a7342`.
