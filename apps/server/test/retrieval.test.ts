@@ -186,7 +186,7 @@ describe("kennis-index (FTS5) en ContextRetriever", () => {
       feeling_words: "rustig en oplettend",
     });
     const query = retriever.buildQuery(ctx);
-    expect(query).toContain("Nachtmarkt");
+    expect(query).toContain("Night Market");
     expect(query.length).toBeLessThanOrEqual(600);
 
     const result = retriever.retrieve(ctx, { memoryLimit: 4, factLimit: 5 });

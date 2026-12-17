@@ -1,81 +1,273 @@
 {
   "version": 1,
-  "note": "Buitenwereld-colliders voor speler en Alder. De vijf interieurgebouwen gebruiken exact de breedte/diepte van room_bounds; de deur in de zuidwand heeft dezelfde breedte en hoogte als de interieurdeur. Niet-interieur props en obstakels houden hun menselijke maat en lokale offset bij hun geschaalde locatie.",
+  "note": "Exterior-world colliders for player and Alder. The five interior buildings use exactly the width/depth of room_bounds; the door in the south wall has the same width and height as the interior door. Non-interior props and obstacles keep their human scale and local offset to their scaled location.",
   "buildings": {
     "roost": {
       "location_id": "roost",
       "building_id": "roost",
-      "label_nl": "De Roost",
-      "footprint": { "minX": -5, "maxX": 5, "minZ": -40.35, "maxZ": -31.35 },
-      "door": { "x": 0, "z": -31.35, "width": 1.7, "height": 2.25 },
+      "label_nl": "The Roost",
+      "footprint": {
+        "minX": -5,
+        "maxX": 5,
+        "minZ": -40.35,
+        "maxZ": -31.35
+      },
+      "door": {
+        "x": 0,
+        "z": -31.35,
+        "width": 1.7,
+        "height": 2.25
+      },
       "wall_thickness": 0.35
     },
     "atelier": {
       "location_id": "atelier",
       "building_id": "atelier",
-      "label_nl": "Alchemie-Atelier",
-      "footprint": { "minX": -30.5, "maxX": -19.5, "minZ": -20.35, "maxZ": -11.35 },
-      "door": { "x": -25, "z": -11.35, "width": 1.7, "height": 2.25 },
+      "label_nl": "Alchemy Atelier",
+      "footprint": {
+        "minX": -30.5,
+        "maxX": -19.5,
+        "minZ": -20.35,
+        "maxZ": -11.35
+      },
+      "door": {
+        "x": -25,
+        "z": -11.35,
+        "width": 1.7,
+        "height": 2.25
+      },
       "wall_thickness": 0.35
     },
     "terminal": {
       "location_id": "terminal",
       "building_id": "terminal",
-      "label_nl": "Oude Terminal",
-      "footprint": { "minX": 20, "maxX": 30, "minZ": -20.35, "maxZ": -11.35 },
-      "door": { "x": 25, "z": -11.35, "width": 1.8, "height": 2.25 },
+      "label_nl": "The Old Terminal",
+      "footprint": {
+        "minX": 20,
+        "maxX": 30,
+        "minZ": -20.35,
+        "maxZ": -11.35
+      },
+      "door": {
+        "x": 25,
+        "z": -11.35,
+        "width": 1.8,
+        "height": 2.25
+      },
       "wall_thickness": 0.35
     },
     "archive": {
       "location_id": "archive",
       "building_id": "archive",
-      "label_nl": "Nachtarchief",
-      "footprint": { "minX": -39.1, "maxX": -29.1, "minZ": 14.35, "maxZ": 23.35 },
-      "door": { "x": -34.1, "z": 23.35, "width": 1.7, "height": 2.25 },
+      "label_nl": "The Ruins / Old Cellar",
+      "footprint": {
+        "minX": -39.1,
+        "maxX": -29.1,
+        "minZ": 14.35,
+        "maxZ": 23.35
+      },
+      "door": {
+        "x": -34.1,
+        "z": 23.35,
+        "width": 1.7,
+        "height": 2.25
+      },
       "wall_thickness": 0.35
     },
     "watchtower": {
       "location_id": "watchtower",
       "building_id": "watchtower",
-      "label_nl": "Houten uitkijktoren",
-      "footprint": { "minX": 33.4, "maxX": 41.4, "minZ": 16.65, "maxZ": 24.65 },
-      "door": { "x": 37.4, "z": 24.65, "width": 1.6, "height": 2.25 },
+      "label_nl": "Wooden Watchtower",
+      "footprint": {
+        "minX": 33.4,
+        "maxX": 41.4,
+        "minZ": 16.65,
+        "maxZ": 24.65
+      },
+      "door": {
+        "x": 37.4,
+        "z": 24.65,
+        "width": 1.6,
+        "height": 2.25
+      },
       "wall_thickness": 0.35
     },
     "payphone": {
       "location_id": "payphone",
       "building_id": null,
-      "label_nl": "De Telefooncel",
-      "footprint": { "minX": 26.45, "maxX": 28.55, "minZ": 14.45, "maxZ": 16.55 }
+      "label_nl": "Phone Booth",
+      "footprint": {
+        "minX": 26.45,
+        "maxX": 28.55,
+        "minZ": 14.45,
+        "maxZ": 16.55
+      }
     },
     "sound_corner": {
       "location_id": "sound_corner",
       "building_id": null,
-      "label_nl": "Klankhoek",
-      "footprint": { "minX": -29.95, "maxX": -25.05, "minZ": 10.85, "maxZ": 14.25 }
+      "label_nl": "Sound Corner",
+      "footprint": {
+        "minX": -29.95,
+        "maxX": -25.05,
+        "minZ": 10.85,
+        "maxZ": 14.25
+      }
     },
     "night_market": {
       "location_id": "night_market",
       "building_id": null,
-      "label_nl": "Nachtmarkt",
-      "footprint": { "minX": -40.8, "maxX": -36.2, "minZ": -16.7, "maxZ": -13.9 }
+      "label_nl": "Night Market",
+      "footprint": {
+        "minX": -40.8,
+        "maxX": -36.2,
+        "minZ": -16.7,
+        "maxZ": -13.9
+      }
     }
   },
   "obstacles": [
-    { "id": "shrine:altar", "type": "circle", "x": 0, "z": 1.5, "radius": 2.75, "height": 4.4, "tag": "obstacle" },
-    { "id": "grove:gate:west", "type": "circle", "x": -1.35, "z": 37.8, "radius": 0.58, "height": 3.6, "tag": "obstacle" },
-    { "id": "grove:gate:east", "type": "circle", "x": 1.35, "z": 37.8, "radius": 0.58, "height": 3.6, "tag": "obstacle" },
-    { "id": "garden:bed:west", "type": "box", "x": 36.05, "z": -18.05, "halfW": 1.3, "halfD": 0.75, "height": 0.9, "tag": "obstacle" },
-    { "id": "garden:bed:east", "type": "box", "x": 38.65, "z": -18.05, "halfW": 1.3, "halfD": 0.75, "height": 0.9, "tag": "obstacle" },
-    { "id": "garden:bed:front", "type": "box", "x": 37.25, "z": -16.05, "halfW": 1.3, "halfD": 0.75, "height": 0.9, "tag": "obstacle" },
-    { "id": "garden:fence", "type": "box", "x": 36.9, "z": -14.75, "halfW": 2.2, "halfD": 0.1, "height": 0.95, "tag": "fence" },
-    { "id": "garden:basket", "type": "circle", "x": 40.15, "z": -15.95, "radius": 0.45, "height": 0.5, "tag": "obstacle" },
-    { "id": "garden:bucket", "type": "circle", "x": 39.95, "z": -16.9, "radius": 0.32, "height": 0.5, "tag": "obstacle" },
-    { "id": "lookout:rail:front", "type": "box", "x": 15, "z": 35.86, "halfW": 2.5, "halfD": 0.12, "height": 1.5, "tag": "fence" },
-    { "id": "lookout:rail:west", "type": "box", "x": 12.7, "z": 34.05, "halfW": 0.1, "halfD": 1.65, "height": 1.5, "tag": "fence" },
-    { "id": "lookout:rail:east", "type": "box", "x": 17.3, "z": 34.05, "halfW": 0.1, "halfD": 1.65, "height": 1.5, "tag": "fence" },
-    { "id": "lookout:telescope", "type": "circle", "x": 16.05, "z": 35.05, "radius": 0.36, "height": 2.1, "tag": "obstacle" },
-    { "id": "lookout:signpost", "type": "circle", "x": 13.05, "z": 34.55, "radius": 0.22, "height": 1.9, "tag": "obstacle" },
-    { "id": "lookout:crate", "type": "circle", "x": 13.32, "z": 33.75, "radius": 0.46, "height": 0.8, "tag": "obstacle" }
+    {
+      "id": "shrine:altar",
+      "type": "circle",
+      "x": 0,
+      "z": 1.5,
+      "radius": 2.75,
+      "height": 4.4,
+      "tag": "obstacle"
+    },
+    {
+      "id": "grove:gate:west",
+      "type": "circle",
+      "x": -1.35,
+      "z": 37.8,
+      "radius": 0.58,
+      "height": 3.6,
+      "tag": "obstacle"
+    },
+    {
+      "id": "grove:gate:east",
+      "type": "circle",
+      "x": 1.35,
+      "z": 37.8,
+      "radius": 0.58,
+      "height": 3.6,
+      "tag": "obstacle"
+    },
+    {
+      "id": "garden:bed:west",
+      "type": "box",
+      "x": 36.05,
+      "z": -18.05,
+      "halfW": 1.3,
+      "halfD": 0.75,
+      "height": 0.9,
+      "tag": "obstacle"
+    },
+    {
+      "id": "garden:bed:east",
+      "type": "box",
+      "x": 38.65,
+      "z": -18.05,
+      "halfW": 1.3,
+      "halfD": 0.75,
+      "height": 0.9,
+      "tag": "obstacle"
+    },
+    {
+      "id": "garden:bed:front",
+      "type": "box",
+      "x": 37.25,
+      "z": -16.05,
+      "halfW": 1.3,
+      "halfD": 0.75,
+      "height": 0.9,
+      "tag": "obstacle"
+    },
+    {
+      "id": "garden:fence",
+      "type": "box",
+      "x": 36.9,
+      "z": -14.75,
+      "halfW": 2.2,
+      "halfD": 0.1,
+      "height": 0.95,
+      "tag": "fence"
+    },
+    {
+      "id": "garden:basket",
+      "type": "circle",
+      "x": 40.15,
+      "z": -15.95,
+      "radius": 0.45,
+      "height": 0.5,
+      "tag": "obstacle"
+    },
+    {
+      "id": "garden:bucket",
+      "type": "circle",
+      "x": 39.95,
+      "z": -16.9,
+      "radius": 0.32,
+      "height": 0.5,
+      "tag": "obstacle"
+    },
+    {
+      "id": "lookout:rail:front",
+      "type": "box",
+      "x": 15,
+      "z": 35.86,
+      "halfW": 2.5,
+      "halfD": 0.12,
+      "height": 1.5,
+      "tag": "fence"
+    },
+    {
+      "id": "lookout:rail:west",
+      "type": "box",
+      "x": 12.7,
+      "z": 34.05,
+      "halfW": 0.1,
+      "halfD": 1.65,
+      "height": 1.5,
+      "tag": "fence"
+    },
+    {
+      "id": "lookout:rail:east",
+      "type": "box",
+      "x": 17.3,
+      "z": 34.05,
+      "halfW": 0.1,
+      "halfD": 1.65,
+      "height": 1.5,
+      "tag": "fence"
+    },
+    {
+      "id": "lookout:telescope",
+      "type": "circle",
+      "x": 16.05,
+      "z": 35.05,
+      "radius": 0.36,
+      "height": 2.1,
+      "tag": "obstacle"
+    },
+    {
+      "id": "lookout:signpost",
+      "type": "circle",
+      "x": 13.05,
+      "z": 34.55,
+      "radius": 0.22,
+      "height": 1.9,
+      "tag": "obstacle"
+    },
+    {
+      "id": "lookout:crate",
+      "type": "circle",
+      "x": 13.32,
+      "z": 33.75,
+      "radius": 0.46,
+      "height": 0.8,
+      "tag": "obstacle"
+    }
   ]
 }

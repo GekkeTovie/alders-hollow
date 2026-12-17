@@ -45,11 +45,11 @@ interface TierState {
 }
 
 /**
- * Kleine OpenAI-compatibele client voor de Pi (Ollama/llama.cpp) of een ander LAN/cloud-endpoint.
- * - non-blocking fetch met AbortController-timeout
- * - aparte small/big endpoints
- * - begrensde circuit breaker zodat een offline Pi de simulatie niet vertraagt
- * - nooit API-sleutels in fouten of status
+ * Small OpenAI-compatible client for the Pi (Ollama/llama.cpp) or another LAN/cloud endpoint.
+ * - non-blocking fetch with AbortController timeout
+ * - separate small/big endpoints
+ * - bounded circuit breaker so an offline Pi never stalls the simulation
+ * - never exposes API keys in errors or status
  */
 export class LlmClient implements LlmClientPort {
   private readonly config: AppConfig;
@@ -72,7 +72,7 @@ export class LlmClient implements LlmClientPort {
     return tier === "big" ? this.config.llm.big : this.config.llm.small;
   }
 
-  /** Creative zonder eigen env deelt de big-endpoint/circuit; een expliciete creative tier is geïsoleerd. */
+  /** Creative without its own env shares the big endpoint/circuit; an explicit creative tier stays isolated. */
   private stateFor(tier: LlmTier): TierState {
     const key: LlmTier = tier === "creative" && !this.config.llm.creative.configured ? "big" : tier;
     return this.tierStates[key];
@@ -100,11 +100,11 @@ export class LlmClient implements LlmClientPort {
 
   async chat(request: ChatRequest): Promise<ChatResult> {
     if (!this.config.llm.enabled) {
-      throw new LlmError("LLM staat uit (LLM_ENABLED=false)", "disabled");
+      throw new LlmError("LLM is disabled (LLM_ENABLED=false)", "disabled");
     }
     if (this.isCircuitOpen(request.tier)) {
       const retryAfterMs = Math.max(0, this.stateFor(request.tier).circuitOpenUntil - this.nowMs());
-      throw new LlmError("LLM-circuit is tijdelijk open na herhaalde fouten", "circuit_open", { retryAfterMs });
+      throw new LlmError("LLM circuit is temporarily open after repeated failures", "circuit_open", { retryAfterMs });
     }
 
     const endpoint = this.endpointFor(request.tier);
@@ -141,7 +141,7 @@ export class LlmClient implements LlmClientPort {
 
     try {
       if (controller.signal.aborted) {
-        throw new LlmError("LLM-aanroep afgebroken", externallyAborted ? "aborted" : "timeout", {
+        throw new LlmError("LLM call aborted", externallyAborted ? "aborted" : "timeout", {
           latencyMs: this.nowMs() - started,
         });
       }
@@ -157,7 +157,7 @@ export class LlmClient implements LlmClientPort {
         const safeSnippet = text.replace(/\s+/g, " ").slice(0, 240);
         this.stateFor(request.tier).lastLatencyMs = Math.round(latencyMs);
         this.recordFailure(request.tier);
-        throw new LlmError(`LLM gaf HTTP ${response.status}${safeSnippet ? `: ${safeSnippet}` : ""}`, "http", {
+        throw new LlmError(`LLM returned HTTP ${response.status}${safeSnippet ? `: ${safeSnippet}` : ""}`, "http", {
           status: response.status,
           latencyMs,
         });
@@ -167,12 +167,12 @@ export class LlmClient implements LlmClientPort {
         parsed = JSON.parse(text) as ChatCompletionResponse;
       } catch {
         this.recordFailure(request.tier);
-        throw new LlmError("LLM-antwoord is geen geldige JSON-envelope", "bad_response", { latencyMs });
+        throw new LlmError("LLM response is not a valid JSON envelope", "bad_response", { latencyMs });
       }
       const content = parsed.choices?.[0]?.message?.content;
       if (typeof content !== "string" || content.trim() === "") {
         this.recordFailure(request.tier);
-        throw new LlmError("LLM-antwoord bevat geen tekstinhoud", "bad_response", { latencyMs });
+        throw new LlmError("LLM response contains no text content", "bad_response", { latencyMs });
       }
       const result: ChatResult = {
         content,
@@ -189,14 +189,14 @@ export class LlmClient implements LlmClientPort {
       this.stateFor(request.tier).lastLatencyMs = Math.round(latencyMs);
       if (timedOut) {
         this.recordFailure(request.tier);
-        throw new LlmError(`LLM time-out na ${endpoint.timeoutMs} ms`, "timeout", { latencyMs });
+        throw new LlmError(`LLM timeout after ${endpoint.timeoutMs} ms`, "timeout", { latencyMs });
       }
       if (externallyAborted) {
-        throw new LlmError("LLM-aanroep afgebroken", "aborted", { latencyMs });
+        throw new LlmError("LLM call aborted", "aborted", { latencyMs });
       }
       this.recordFailure(request.tier);
-      const cause = error instanceof Error ? error.message : "onbekende fout";
-      throw new LlmError(`LLM niet bereikbaar: ${cause.slice(0, 180)}`, "network", { latencyMs });
+      const cause = error instanceof Error ? error.message : "unknown error";
+      throw new LlmError(`LLM unreachable: ${cause.slice(0, 180)}`, "network", { latencyMs });
     } finally {
       clearTimeout(timer);
       if (request.signal) request.signal.removeEventListener("abort", onExternalAbort);
@@ -235,7 +235,7 @@ export class LlmClient implements LlmClientPort {
     };
   }
 
-  /** Echte health-check: een korte chat-completion via het small-endpoint. */
+  /** Real health check: a short chat completion via the small endpoint. */
   async healthCheck(timeoutMs?: number): Promise<{ ok: boolean; latencyMs: number | null; model: string; error?: string }> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs ?? this.config.llm.small.timeoutMs);
@@ -244,7 +244,7 @@ export class LlmClient implements LlmClientPort {
       const result = await this.chat({
         tier: "small",
         messages: [
-          { role: "system", content: "Antwoord uitsluitend met het woord OK." },
+          { role: "system", content: "Reply with only the word OK." },
           { role: "user", content: "Health check." },
         ],
         maxTokens: 8,
@@ -257,7 +257,7 @@ export class LlmClient implements LlmClientPort {
         ok: false,
         latencyMs: error instanceof LlmError && error.latencyMs > 0 ? Math.round(error.latencyMs) : Math.round(this.nowMs() - started),
         model: this.config.llm.small.model,
-        error: error instanceof Error ? error.message : "onbekende fout",
+        error: error instanceof Error ? error.message : "unknown error",
       };
     } finally {
       clearTimeout(timer);

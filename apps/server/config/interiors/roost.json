@@ -1,7 +1,7 @@
 {
   "building_id": "roost",
   "location_id": "roost",
-  "name_nl": "De Roost",
+  "name_nl": "The Roost",
   "has_interior": true,
   "room_bounds": {
     "minX": -5,
@@ -65,8 +65,8 @@
   "props": [
     {
       "id": "roost_desk",
-      "name": "Schrijftafel",
-      "name_nl": "Schrijftafel",
+      "name": "Writing table",
+      "name_nl": "Writing table",
       "model": "assets/models/interiors/roost/roost_desk.glb",
       "position": [
         -2.6,
@@ -99,7 +99,7 @@
       "interactions": [
         {
           "action": "inspect_notes",
-          "label": "Lees je oude aantekeningen",
+          "label": "Read your old notes",
           "duration_sec": 10,
           "mood_effect": "focused",
           "need_deltas": {
@@ -107,14 +107,14 @@
             "curiosity": 0.06
           },
           "reactions_nl": [
-            "Mijn eigen krabbels lezen vreemd terug.",
-            "Eén zin blijft hangen. Ik denk erover na.",
-            "De inkt is oud. De vraag niet."
+            "My own scribbles read strangely.",
+            "One sentence sticks. I'm thinking about it.",
+            "The ink is old. Not the question."
           ]
         },
         {
           "action": "write_note",
-          "label": "Schrijf een korte notitie",
+          "label": "Write a short note",
           "duration_sec": 14,
           "mood_effect": "calm",
           "need_deltas": {
@@ -122,17 +122,17 @@
             "quiet": 0.05
           },
           "reactions_nl": [
-            "Drie regels, en toch klopt het.",
-            "Eerst de datum. De rest volgt.",
-            "Schrijven maakt de gedachte smaller."
+            "Three lines, and yet it's correct.",
+            "First the date. The rest follows.",
+            "Writing narrows the thought."
           ]
         }
       ]
     },
     {
       "id": "roost_chair",
-      "name": "Houten stoel",
-      "name_nl": "Houten stoel",
+      "name": "Wooden chair",
+      "name_nl": "Wooden chair",
       "model": "assets/models/interiors/roost/roost_chair.glb",
       "position": [
         -0.8,
@@ -165,7 +165,7 @@
       "interactions": [
         {
           "action": "sit_at_desk",
-          "label": "Ga even aan je bureau zitten",
+          "label": "Sit at your desk for a moment",
           "duration_sec": 12,
           "mood_effect": "calm",
           "need_deltas": {
@@ -173,17 +173,17 @@
             "quiet": 0.06
           },
           "reactions_nl": [
-            "Even zitten. De kamer wordt stil.",
-            "De stoel kraakt op dezelfde plek als altijd.",
-            "Vanaf hier ziet de kamer er kleiner uit."
+            "Sit down for a moment. The room becomes silent.",
+            "The chair creaks in the same place as always.",
+            "From here the room looks smaller."
           ]
         }
       ]
     },
     {
       "id": "roost_bookshelf",
-      "name": "Boekenkast met perkament",
-      "name_nl": "Boekenkast met perkament",
+      "name": "Bookcase with parchment",
+      "name_nl": "Bookcase with parchment",
       "model": "assets/models/interiors/roost/roost_bookshelf.glb",
       "position": [
         1.4,
@@ -216,7 +216,7 @@
       "interactions": [
         {
           "action": "browse_parchment",
-          "label": "Blader door je perkament",
+          "label": "Flip through your parchment",
           "duration_sec": 12,
           "mood_effect": "curious",
           "need_deltas": {
@@ -224,17 +224,17 @@
             "quiet": 0.04
           },
           "reactions_nl": [
-            "Een rol die ik vergeten was.",
-            "De rand is gekruld. De woorden nog niet.",
-            "Elke keer staat er iets anders."
+            "A role I had forgotten.",
+            "The edge is curled. The words not yet.",
+            "There is something different every time."
           ]
         }
       ]
     },
     {
       "id": "roost_nest",
-      "name": "Slaapnest",
-      "name_nl": "Slaapnest",
+      "name": "Sleeping nest",
+      "name_nl": "Sleeping nest",
       "model": "assets/models/interiors/roost/roost_nest.glb",
       "position": [
         3.4,
@@ -267,7 +267,7 @@
       "interactions": [
         {
           "action": "rest_in_nest",
-          "label": "Rust even in je nest",
+          "label": "Rest in your nest for a while",
           "duration_sec": 30,
           "mood_effect": "rested",
           "need_deltas": {
@@ -275,14 +275,14 @@
             "quiet": 0.1
           },
           "reactions_nl": [
-            "Zachte takken. Mijn ogen worden zwaar.",
-            "Even liggen. De nacht wacht wel.",
-            "Mijn nest is warm. Ik laat de stilte binnen."
+            "Soft branches. My eyes become heavy.",
+            "Lie down for a moment. The night will wait.",
+            "My nest is warm. I let the silence in."
           ]
         },
         {
           "action": "tidy_nest",
-          "label": "Leg het nest netjes",
+          "label": "Arrange the nest neatly",
           "duration_sec": 14,
           "mood_effect": "calm",
           "need_deltas": {
@@ -290,17 +290,17 @@
             "expression": 0.04
           },
           "reactions_nl": [
-            "Elk takje op zijn plek.",
-            "Een opgeruimd nest, een rustiger hoofd.",
-            "Ik schik de bladeren tot het klopt."
+            "Every branch in its place.",
+            "A tidy nest, a calmer mind.",
+            "I arrange the leaves until it is correct."
           ]
         }
       ]
     },
     {
       "id": "roost_lantern",
-      "name": "Staande lantaarn",
-      "name_nl": "Staande lantaarn",
+      "name": "Standing lantern",
+      "name_nl": "Standing lantern",
       "model": "assets/models/interiors/roost/roost_lantern.glb",
       "position": [
         -4.2,
@@ -332,7 +332,7 @@
       "interactions": [
         {
           "action": "check_lantern",
-          "label": "Controleer de lantaarn",
+          "label": "Check the lantern",
           "duration_sec": 8,
           "mood_effect": "calm",
           "need_deltas": {
@@ -340,17 +340,17 @@
             "curiosity": 0.03
           },
           "reactions_nl": [
-            "De vlam staat recht. Goed.",
-            "Het koper is warm aan mijn vleugel.",
-            "Nog genoeg olie voor de nacht."
+            "The flame is straight. Good.",
+            "The brass is warm on my wing.",
+            "Still enough oil for the night."
           ]
         }
       ]
     },
     {
       "id": "roost_rug",
-      "name": "Vloerkleed",
-      "name_nl": "Vloerkleed",
+      "name": "Rug",
+      "name_nl": "Rug",
       "model": "assets/models/interiors/roost/roost_rug.glb",
       "position": [
         -0.6,
@@ -383,7 +383,7 @@
       "interactions": [
         {
           "action": "straighten_rug",
-          "label": "Trek het vloerkleed recht",
+          "label": "Straighten the rug",
           "duration_sec": 8,
           "mood_effect": "calm",
           "need_deltas": {
@@ -391,9 +391,9 @@
             "expression": 0.02
           },
           "reactions_nl": [
-            "Recht is beter dan bijna recht.",
-            "De franje ligt weer in een rij.",
-            "Kleine dingen, kleine orde."
+            "Straight is better than almost straight.",
+            "The fringe is lined up again.",
+            "Small things, small order."
           ]
         }
       ]

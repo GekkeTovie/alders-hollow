@@ -46,7 +46,7 @@ describe("Pathfinder", () => {
     ]);
     // Waypoints zijn ook knopen met een positie en naam.
     expect(pathfinder.getNode("bridge_mid")).toMatchObject({ id: "bridge_mid", isLocation: false, isOpen: true });
-    expect(pathfinder.getNode("bridge_mid").name).toBe("Brug midden");
+    expect(pathfinder.getNode("bridge_mid").name).toBe("Mid-Bridge");
     expect(pathfinder.getNode("old_bridge").isLocation).toBe(true);
     expect(pathfinder.allNodeIds()).toHaveLength(33);
     expect(pathfinder.allLocationIds()).toHaveLength(14);

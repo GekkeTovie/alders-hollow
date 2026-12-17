@@ -34,7 +34,7 @@ class FakeEngine implements WorldEnginePort {
       at: "2026-12-16T12:00:00.000Z",
       doing: {
         action: "draw_in_atelier",
-        label: "Een alchemie-schets of tekening maken",
+        label: "Create an alchemy sketch or drawing",
         location: "atelier",
         started_at: "2026-12-16T11:59:00.000Z",
         ends_at: "2026-12-16T12:00:30.000Z",
@@ -47,7 +47,7 @@ class FakeEngine implements WorldEnginePort {
       feeling: { mood: 0.35, energy: 0.55, words: "rustig en oplettend" },
       needs: { rest: 0.3, curiosity: 0.2, social: 0.4, expression: 0.15, quiet: 0.25, food: 0.55, stimulation: 0.45 },
       need_meta: [
-        { key: "food", label: "Voeding", short: "voeding", value: 0.55, percent: 55, threshold: 0.35, missing: false, speech: "Ik heb honger." },
+        { key: "food", label: "Food", short: "food", value: 0.55, percent: 55, threshold: 0.35, missing: false, speech: "I am hungry." },
       ],
       missing: [],
       help_actions: [],
@@ -245,7 +245,7 @@ describe("REST API /api/v1", () => {
     expect(body.doing.action).toBe("draw_in_atelier");
     expect(body.doing.progress_percent).toBe(66);
     expect(body.needs.food).toBe(0.55);
-    expect(body.need_meta[0].label).toBe("Voeding");
+    expect(body.need_meta[0].label).toBe("Food");
     expect(body.missing).toEqual([]);
     expect(body.help_actions).toEqual([]);
     expect(body.speech_expires_at).toBe("2026-12-16T12:00:25.000Z");
@@ -303,13 +303,13 @@ describe("REST API /api/v1", () => {
     const body = json(res);
     expect(body.count).toBe(3);
     expect(body.items[0].action_type).toBe("help_food");
-    expect(body.items[0].text).toBe("Alder eet bij de voedselhoek");
+    expect(body.items[0].text).toBe("Alder eats at the food corner");
     expect(body.items[1].action_type).toBe("draw_in_atelier");
-    expect(body.items[1].text).toBe("Een alchemie-schets of tekening maken");
+    expect(body.items[1].text).toBe("Create an alchemy sketch or drawing");
     expect(body.items[1].source).toBe("queued");
     expect(body.items[1].why).toBe("Iets tastbaars maken.");
     expect(body.items[1].payload).toEqual({ outcome: { mood_delta: 0.2 } });
-    expect(body.items[2].text).toBe("Naar De Vijver");
+    expect(body.items[2].text).toBe("Naar The Pond & Waterwheel");
 
     const limited = await h.app.inject({ method: "GET", url: "/api/v1/feed?limit=1" });
     expect(json(limited).count).toBe(1);
@@ -377,7 +377,7 @@ describe("REST API /api/v1", () => {
     expect(who.statusCode).toBe(200);
     const whoBody = json(who);
     expect(whoBody.name).toBe("Alder");
-    expect(whoBody.species).toBe("Alchemie-Uil");
+    expect(whoBody.species).toBe("Alchemy Owl");
     expect(whoBody.core).toHaveLength(h.config.character.character_sheet_locked.core.length);
     expect(whoBody.sheet_locked).toHaveLength(16);
     expect(whoBody.sheet_locked.some((l: { section: string }) => l.section === "fears")).toBe(true);
@@ -521,11 +521,11 @@ describe("REST API /api/v1", () => {
     expect(listBody.actions[0]).toMatchObject({
       kind: "food",
       action_id: "help_food",
-      label: "Eten brengen",
+      label: "Bring food",
       target_location: "kitchen_garden",
       cooldown_remaining_sec: 0,
       reason: null,
-      action_label: "Alder eet bij de voedselhoek",
+      action_label: "Alder eats at the food corner",
     });
     expect(listBody.tasks.map((t: { id: string }) => t.id)).toEqual(["water_plants", "check_lantern", "sort_archives"]);
     expect(listBody.projects[0]).toMatchObject({ id: "atelier_project", progress: 0, steps: 4 });
@@ -645,7 +645,7 @@ describe("REST API /api/v1", () => {
     expect(taskAction.target_location).toBe("kitchen_garden");
     expect(typeof taskAction.payload.visitor_task_id).toBe("number");
     const taskStatus = json(await h.app.inject({ method: "GET", url: `/api/v1/help/actions/${taskAction.id}` }));
-    expect(taskStatus.visitor_task).toMatchObject({ kind: "task", title: "Planten water geven", status: "queued" });
+    expect(taskStatus.visitor_task).toMatchObject({ kind: "task", title: "Watering plants", status: "queued" });
 
     const project = await h.app.inject({
       method: "POST",

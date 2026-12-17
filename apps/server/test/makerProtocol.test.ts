@@ -2,21 +2,11 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import {
-  MakerRequestsFileSchema,
-  type CharacterCoreWithExtensions,
-  type CuriosityEngineConfig,
-} from "@alders-hollow/shared";
-import { loadConfig } from "../src/config";
-import {
-  CuriosityEngine,
-  analyzeRepetition,
-  mediumOfItem,
-  patternOfItem,
-  type CuriositySource,
-} from "../src/maker/CuriosityEngine";
-import { MakerRequestStore } from "../src/maker/MakerRequestStore";
+import type { CharacterCoreWithExtensions } from "@alders-hollow/shared";
+import { loadConfig, type AppConfig } from "../src/config";
+import { AppDatabase } from "../src/db/Database";
 import { DecisionWorker } from "../src/brain/DecisionWorker";
+import { MakerProtocolManager, escalationForRequest, makerToneForEscalation } from "../src/brain/MakerProtocolManager";
 import { PromptBuilder } from "../src/brain/PromptBuilder";
 import {
   FakeEngine,
@@ -24,17 +14,16 @@ import {
   chatResult,
   makeConfig,
   makeContext,
-  makeStore,
   waitFor,
 } from "./helpers/brainTestUtils";
 
 const ROOT_DIR = "C:/Users/TovieIT/Projects/alders-hollow";
 const tmpDirs: string[] = [];
 
-function tempFile(): string {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "alders-maker-test-"));
+function tempDir(): string {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "alders-maker-v21-test-"));
   tmpDirs.push(dir);
-  return path.join(dir, "maker-requests.json");
+  return dir;
 }
 
 afterEach(() => {
@@ -45,296 +34,40 @@ afterEach(() => {
 });
 
 const DRAFT = {
-  type: "building" as const,
-  title: "De Glazen Kas",
-  channel: "offer_altaar" as const,
-  reason_boredom: "Mijn CSS-sterren beginnen op elkaar te lijken. Ik mis levende, organische patronen.",
-  first_experiment: "Een zaadje kweken dat alleen 's nachts bloeit en elke nacht een ander symbool tekent.",
-  world_fit: "Ten oosten van de Toren, zodat er genoeg maanlicht op valt.",
+  request_type: "building" as const,
+  title: "The Glasshouse",
+  channel: "offering_altar" as const,
+  reason_boredom: "My star patterns begin to look alike; I miss living, organic forms.",
+  first_experiment: "Grow a seed that blooms only at night and draws a new symbol each time.",
+  world_fit: "East of the tower, where enough moonlight falls on it.",
 };
 
-describe("character-core.json uitbreiding", () => {
-  it("bevat de curiosity_engine- en maker_protocol-blokken uit de spec naast de bestaande eigenschappen", () => {
-    const config = loadConfig({ rootDir: ROOT_DIR, doNotLoadEnvFile: true });
-    const character = config.character as CharacterCoreWithExtensions;
-    expect(character.name).toBe("Alder");
-    expect(character.character_sheet_locked.core.length).toBeGreaterThan(0);
-    expect(character.evolution_rules.max_long_term_memories).toBe(50);
-
-    expect(character.curiosity_engine?.anti_repetition.saturation_threshold).toBe(3);
-    expect(character.curiosity_engine?.anti_repetition.rule).toContain("sterren-chains");
-    expect(character.curiosity_engine?.interest_evolution.current_craft).toEqual(["tekenen", "klank-experimenten", "code-alchemie"]);
-    expect(character.curiosity_engine?.interest_evolution.latent_sparks).toContain("cartografie en kaarten maken");
-    expect(character.curiosity_engine?.interest_evolution.discovery_rule).toContain("nieuwe interesses");
-
-    expect(character.maker_protocol?.address_as).toBe("de Maker");
-    expect(character.maker_protocol?.cooldown_cycles).toBe(5);
-    expect(character.maker_protocol?.max_open_requests).toBe(2);
-    expect(character.maker_protocol?.required_fields.join(" ")).toContain("first_experiment");
-  });
-});
-
-describe("maker-requests.json schema", () => {
-  it("accepteert de voorbeeldstructuur uit de spec", () => {
-    const example = {
-      meta: { last_request_cycle: 0, cooldown_cycles: 5, max_open_requests: 2 },
-      requests: [
-        {
-          id: "req-001",
-          timestamp: "2026-12-17T23:14:00Z",
-          type: "building",
-          title: "De Glazen Kas",
-          channel: "offer_altaar",
-          reason_boredom: "Mijn CSS-sterren beginnen op elkaar te lijken.",
-          first_experiment: "Een zaadje kweken dat alleen 's nachts bloeit.",
-          world_fit: "Ten oosten van de Toren.",
-          status: "pending",
-          maker_note: "",
-          acknowledged_by_alder: false,
-        },
-      ],
-    };
-    const parsed = MakerRequestsFileSchema.safeParse(example);
-    expect(parsed.success).toBe(true);
-  });
-
-  it("wijst een onbekende status of ontbrekend veld af", () => {
-    const bad = MakerRequestsFileSchema.safeParse({
-      meta: { last_request_cycle: 0, cooldown_cycles: 5, max_open_requests: 2 },
-      requests: [{ id: "req-001", status: "misschien" }],
-    });
-    expect(bad.success).toBe(false);
-  });
-});
-
-describe("MakerRequestStore", () => {
-  it("dient verzoeken in met oplopende id en houdt max_open_requests en cooldown_cycles bij", () => {
-    const filePath = tempFile();
-    const store = new MakerRequestStore({
-      filePath,
-      limits: { cooldownCycles: 5, maxOpenRequests: 2 },
-      nowMs: () => Date.parse("2026-12-17T23:14:00Z"),
-    });
-
-    expect(store.status(1)).toMatchObject({
-      pending_count: 0,
-      unacknowledged_count: 0,
-      can_submit: true,
-      cooldown_remaining_cycles: 0,
-      open_slots: 2,
-    });
-
-    const first = store.submitRequest(DRAFT, 10);
-    expect(first.ok).toBe(true);
-    if (!first.ok) return;
-    expect(first.request).toMatchObject({
-      id: "req-001",
-      timestamp: "2026-12-17T23:14:00.000Z",
-      type: "building",
-      title: "De Glazen Kas",
-      channel: "offer_altaar",
-      status: "pending",
-      maker_note: "",
-      acknowledged_by_alder: false,
-    });
-    expect(first.file.meta.last_request_cycle).toBe(10);
-
-    // Tweede open verzoek mag nog (max 2), maar door de cooldown niet in dezelfde cyclus.
-    const blockedByCooldown = store.submitRequest({ ...DRAFT, title: "De Klokkenmakerij" }, 11);
-    expect(blockedByCooldown).toMatchObject({ ok: false, reason: "cooldown", cooldown_remaining_cycles: 4 });
-
-    const onDisk = JSON.parse(fs.readFileSync(filePath, "utf8")) as { meta: { last_request_cycle: number }; requests: unknown[] };
-    expect(onDisk.requests).toHaveLength(1);
-    expect(onDisk.meta.last_request_cycle).toBe(10);
-  });
-
-  it("weigert een derde open verzoek ook na de cooldown en telt open slots", () => {
-    const filePath = tempFile();
-    const store = new MakerRequestStore({ filePath, limits: { cooldownCycles: 5, maxOpenRequests: 2 } });
-    expect(store.submitRequest(DRAFT, 10).ok).toBe(true);
-    // Zelfde cyclus geblokkeerd door cooldown; zet last_request_cycle terug naar 0 om alleen max_open te testen.
-    const file = JSON.parse(fs.readFileSync(filePath, "utf8"));
-    file.meta.last_request_cycle = 0;
-    file.requests.push({
-      ...file.requests[0],
-      id: "req-002",
-      title: "De Sterrenwacht",
-    });
-    fs.writeFileSync(filePath, JSON.stringify(file));
-    expect(store.status(10)).toMatchObject({ pending_count: 2, open_slots: 0, can_submit: false });
-    const third = store.submitRequest({ ...DRAFT, title: "De Drukkerij" }, 10);
-    expect(third).toMatchObject({ ok: false, reason: "max_open_requests", pending_count: 2, max_open_requests: 2 });
-  });
-
-  it("valideert verplichte velden", () => {
-    const store = new MakerRequestStore({ filePath: tempFile() });
-    const invalid = store.submitRequest({ type: "tool", title: "X" }, 1);
-    expect(invalid.ok).toBe(false);
-    if (invalid.ok) return;
-    expect(invalid.reason).toBe("validation");
-    if (invalid.reason !== "validation") return;
-    expect(invalid.issues.map((i) => i.path)).toEqual(expect.arrayContaining(["title", "reason_boredom", "first_experiment", "world_fit"]));
-    expect(store.listRequests()).toEqual([]);
-  });
-
-  it("verwerkt granted/declined antwoorden, acknowledge en nieuwe cooldown", () => {
-    const filePath = tempFile();
-    const store = new MakerRequestStore({ filePath, limits: { cooldownCycles: 5, maxOpenRequests: 2 } });
-    store.submitRequest(DRAFT, 10);
-    const file = JSON.parse(fs.readFileSync(filePath, "utf8"));
-    file.meta.last_request_cycle = 0;
-    fs.writeFileSync(filePath, JSON.stringify(file));
-    expect(store.submitRequest({ ...DRAFT, title: "De Sterrenwacht" }, 10).ok).toBe(true);
-
-    // Pending verzoek kan niet worden geacknowledgeed.
-    expect(store.acknowledgeRequest("req-001")).toMatchObject({ ok: false, reason: "not_resolved" });
-
-    const granted = store.reviewRequest("req-001", { status: "granted", makerNote: "De kas staat. Probeer maar." });
-    expect(granted).toMatchObject({ ok: true, request: { status: "granted", maker_note: "De kas staat. Probeer maar.", acknowledged_by_alder: false } });
-    expect(store.unacknowledgedResponses().map((r) => r.id)).toEqual(["req-001"]);
-
-    const ack = store.acknowledgeRequest("req-001");
-    expect(ack).toMatchObject({ ok: true, changed: true, request: { acknowledged_by_alder: true } });
-    expect(store.acknowledgeRequest("req-001")).toMatchObject({ ok: true, changed: false });
-    expect(store.unacknowledgedResponses()).toEqual([]);
-
-    const declined = store.reviewRequest("req-002", { status: "declined", makerNote: "Nog geen middelen. Gebruik eerst de terminal." });
-    expect(declined).toMatchObject({ ok: true, request: { status: "declined", acknowledged_by_alder: false } });
-    expect(store.unacknowledgedResponses().map((r) => r.id)).toEqual(["req-002"]);
-    expect(store.acknowledgeRequest("req-002")).toMatchObject({ ok: true, changed: true });
-    expect(store.reviewRequest("req-002", { status: "pending" as "granted", makerNote: "x" })).toMatchObject({ ok: false, reason: "invalid_status" });
-    expect(store.reviewRequest("req-999", { status: "granted", makerNote: "x" })).toMatchObject({ ok: false, reason: "not_found" });
-
-    // Na twee afgehandelde verzoeken zijn er weer open plekken, maar de cooldown loopt nog.
-    expect(store.status(11)).toMatchObject({ pending_count: 0, can_submit: false, cooldown_remaining_cycles: 4 });
-    const third = store.submitRequest({ ...DRAFT, title: "De Drukkerij" }, 11);
-    expect(third).toMatchObject({ ok: false, reason: "cooldown", cooldown_remaining_cycles: 4 });
-    // De cooldown loopt vanaf de laatste indiening in het bestand (cyclus 10).
-    expect(store.status(15)).toMatchObject({ can_submit: true, cooldown_remaining_cycles: 0 });
-    expect(store.submitRequest({ ...DRAFT, title: "De Drukkerij" }, 15).ok).toBe(true);
-  });
-
-  it("geeft een duidelijke fout bij kapotte JSON en herstelt de standaard-meta als het bestand ontbreekt", () => {
-    const filePath = tempFile();
-    const store = new MakerRequestStore({ filePath });
-    expect(store.readFile()).toEqual({
-      meta: { last_request_cycle: 0, cooldown_cycles: 5, max_open_requests: 2 },
-      requests: [],
-    });
-    fs.writeFileSync(filePath, "{nope");
-    expect(() => store.readFile()).toThrow(/geen geldige JSON/);
-    fs.writeFileSync(filePath, JSON.stringify({ meta: {}, requests: [] }));
-    expect(() => store.readFile()).toThrow(/voldoet niet aan het schema/);
-  });
-});
-
-describe("CuriosityEngine", () => {
-  const config: CuriosityEngineConfig = {
-    anti_repetition: {
-      rule: "Voer nooit twee keer achter elkaar een vergelijkbaar project uit.",
-      saturation_threshold: 3,
-      boredom_response: "Benoem je verveling droog en analytisch.",
+function makeDb(): { config: AppConfig; db: AppDatabase; cleanup: () => void } {
+  const dir = tempDir();
+  const config = loadConfig({
+    rootDir: ROOT_DIR,
+    doNotLoadEnvFile: true,
+    env: {
+      ...process.env,
+      DATA_DIR: dir,
+      DB_PATH: path.join(dir, "maker.db"),
+      LLM_ENABLED: "false",
     },
-    interest_evolution: {
-      current_craft: ["tekenen"],
-      latent_sparks: ["cartografie en kaarten maken", "mechanica en uurwerken"],
-      discovery_rule: "Nieuwe interesses mogen.",
+  });
+  const db = new AppDatabase(config);
+  db.initLockedSheet(config.character.character_sheet_locked);
+  return {
+    config,
+    db,
+    cleanup: () => {
+      try {
+        db.close();
+      } catch {
+        // already closed
+      }
     },
   };
-
-  const starCode = (title: string) =>
-    JSON.stringify({
-      v: 1,
-      type: "code",
-      title,
-      description: "Een sterren-chain van CSS-punten.",
-      html: "<div class='stars'></div><style>.stars{box-shadow:0 0 2px #fff}.star{background:radial-gradient(#fff,transparent)}</style>",
-    });
-
-  it("herkent herhaalde sterren-chains en herhaalde media in de laatste drie creaties", () => {
-    const report = analyzeRepetition(
-      [
-        { kind: "code", title: "Sterrenhemel I", content: starCode("Sterrenhemel I") },
-        { kind: "code", title: "Sterrenhemel II", content: starCode("Sterrenhemel II") },
-        { kind: "drawing", title: "Schets: de oude brug", content: JSON.stringify({ motif: "de oude brug" }) },
-      ],
-      config,
-    );
-    expect(report.window).toBe(3);
-    expect(report.checked).toBe(3);
-    expect(report.saturated).toBe(true);
-    expect(report.repeated_pattern).toBe("code:sterren-chain");
-    expect(report.repeated_medium).toBe("code-brouwsel");
-    expect(report.guidance).toContain("Benoem je verveling");
-    expect(report.latent_sparks).toEqual(["cartografie en kaarten maken", "mechanica en uurwerken"]);
-  });
-
-  it("herkent hetzelfde motief en hetzelfde muziekje", () => {
-    const sameMotif = analyzeRepetition(
-      [
-        { kind: "drawing", title: "Schets: maan", content: JSON.stringify({ motif: "Maan" }) },
-        { kind: "drawing", title: "Schets: de maan", content: JSON.stringify({ motif: "de maan" }) },
-      ],
-      config,
-    );
-    expect(sameMotif.saturated).toBe(true);
-    expect(sameMotif.repeated_pattern).toBe("tekening:maan");
-
-    const sameTune = analyzeRepetition(
-      [
-        { kind: "music_patch", title: "Klankpatch: nacht I", content: JSON.stringify({ root: "D", scale: "minor", wave: "sine", bpm: 62 }) },
-        { kind: "music_patch", title: "Klankpatch: nacht II", content: JSON.stringify({ root: "d", scale: "minor", wave: "sine", bpm: 65 }) },
-      ],
-      config,
-    );
-    expect(sameTune.saturated).toBe(true);
-    expect(sameTune.repeated_pattern).toBe("klank:d-minor-sine-60");
-  });
-
-  it("geeft geen verzadiging bij drie verschillende media zonder herhaald patroon", () => {
-    const report = analyzeRepetition(
-      [
-        { kind: "drawing", title: "Schets: de vijver", content: JSON.stringify({ motif: "de vijver" }) },
-        { kind: "code", title: "Klokhuis", content: JSON.stringify({ title: "Klokhuis", description: "een uurwerk met tandwielen", html: "<canvas></canvas>" }) },
-        { kind: "music_patch", title: "Klankpatch: mist", content: JSON.stringify({ root: "A", scale: "dorian", wave: "triangle", bpm: 84 }) },
-      ],
-      config,
-    );
-    expect(report.saturated).toBe(false);
-    expect(report.repeated_medium).toBeNull();
-    expect(report.repeated_pattern).toBeNull();
-    expect(report.guidance).toBeNull();
-  });
-
-  it("classificeert media en patronen ook zonder geldige JSON", () => {
-    expect(mediumOfItem({ kind: "draw_in_atelier", title: "iets" })).toBe("tekening");
-    expect(mediumOfItem({ kind: "diary", title: "dagboek" })).toBeNull();
-    expect(patternOfItem({ kind: "drawing", title: "Schets: de toren", content: "geen json" })).toBe("tekening:toren");
-    expect(patternOfItem({ kind: "code", title: "Code: floppy", content: "geen json" })).toBe("code:floppy");
-  });
-
-  it("verzamelt recente creaties uit de store en vult aan uit het log", () => {
-    const source: CuriositySource = {
-      listArtifacts: () => [
-        { kind: "code", title: "Sterrenhemel", content: starCode("Sterrenhemel") },
-        { kind: "diary", title: "Dagboek 3", content: "tekst" },
-      ],
-      listActionLogs: () => [
-        { action_type: "write_mini_code", payload_json: JSON.stringify({ idea: "sterren" }), created_at: "2026-12-17T22:00:00Z" },
-        { action_type: "draw_in_atelier", payload_json: JSON.stringify({ motif: "maan" }), created_at: "2026-12-17T21:00:00Z" },
-        { action_type: "speak_aloud", payload_json: null, created_at: "2026-12-17T20:00:00Z" },
-      ],
-    };
-    const engine = new CuriosityEngine(config);
-    const items = engine.recentItems(source);
-    expect(items).toHaveLength(3);
-    expect(items.map((i) => i.kind)).toEqual(["code", "write_mini_code", "draw_in_atelier"]);
-    const report = engine.inspect(source);
-    expect(report.saturated).toBe(true);
-    expect(report.repeated_medium).toBe("code-brouwsel");
-    expect(engine.guidance(report)).toContain("Herhaling gezien");
-  });
-});
+}
 
 class MakerFakeEngine extends FakeEngine {
   makerResponses: { requestId: string; status: "granted" | "declined"; text: string }[] = [];
@@ -345,147 +78,241 @@ class MakerFakeEngine extends FakeEngine {
   }
 }
 
-describe("PromptBuilder en DecisionWorker: Anti-Herhaling en Maker Protocol", () => {
+describe("v2.1 English character-core Maker blocks", () => {
+  it("contains the curiosity_engine and maker_protocol blocks in English", () => {
+    const config = loadConfig({ rootDir: ROOT_DIR, doNotLoadEnvFile: true });
+    const character = config.character as CharacterCoreWithExtensions;
+    expect(character.name).toBe("Alder");
+    expect(character.character_sheet_locked.core.length).toBeGreaterThan(0);
+    expect(character.evolution_rules.max_long_term_memories).toBe(50);
+
+    expect(character.curiosity_engine?.anti_repetition.saturation_threshold).toBe(3);
+    expect(character.curiosity_engine?.anti_repetition.rule).toContain("star-chains");
+    expect(character.curiosity_engine?.interest_evolution.current_craft).toEqual([
+      "drawing",
+      "sound experiments",
+      "code alchemy",
+    ]);
+    expect(character.curiosity_engine?.interest_evolution.latent_sparks).toContain("cartography and mapmaking");
+    expect(character.curiosity_engine?.interest_evolution.discovery_rule).toContain("new interests");
+
+    expect(character.maker_protocol?.address_as).toBe("the Maker");
+    expect(character.maker_protocol?.cooldown_cycles).toBe(5);
+    expect(character.maker_protocol?.max_open_requests).toBe(2);
+    expect(character.maker_protocol?.required_fields.join(" ")).toContain("first_experiment");
+  });
+});
+
+describe("MakerProtocolManager (SQLite v2.1)", () => {
+  it("submits requests, enforces cooldown/max-open limits, resolves answers and opens a brain thread", () => {
+    const { db, cleanup } = makeDb();
+    try {
+      const manager = new MakerProtocolManager(db, { cooldownCycles: 5, maxOpenRequests: 2 });
+      expect(manager.status(1)).toMatchObject({
+        pending_count: 0,
+        can_submit: true,
+        cooldown_remaining_cycles: 0,
+        open_slots: 2,
+      });
+
+      const first = manager.submit(DRAFT, 10);
+      expect(first.ok).toBe(true);
+      expect(first.request).toMatchObject({
+        title: "The Glasshouse",
+        request_type: "building",
+        channel: "offering_altar",
+        status: "pending",
+        escalation_level: 0,
+      });
+      expect(db.listBrainThreads({ status: ["open"], limit: 10 }).some((t) => t.title === "The Glasshouse")).toBe(true);
+
+      const blocked = manager.submit({ ...DRAFT, title: "The Clockmaker's Shop" }, 11);
+      expect(blocked).toMatchObject({ ok: false, reason: "cooldown" });
+
+      expect(manager.status(14).cooldown_remaining_cycles).toBe(1);
+      expect(manager.status(15).can_submit).toBe(true);
+      expect(manager.submit({ ...DRAFT, title: "The Clockmaker's Shop" }, 15).ok).toBe(true);
+
+      const resolved = manager.resolve(first.request!.id, "granted", "The glasshouse stands ready.");
+      expect(resolved).toMatchObject({ status: "granted", maker_note: "The glasshouse stands ready." });
+      expect(manager.list({ status: "granted" }).map((r) => r.title)).toEqual(["The Glasshouse"]);
+      const thread = db.listBrainThreads({ status: ["completed", "open"], limit: 20 }).find((t) => t.title === "The Glasshouse");
+      expect(thread?.status).toBe("completed");
+    } finally {
+      cleanup();
+    }
+  });
+
+  it("escalates pending requests dryly over time instead of whining", () => {
+    const base = { status: "pending" as const, created_day: 2, escalation_level: 0 };
+    expect(escalationForRequest(base, 2)).toBe(0);
+    expect(escalationForRequest(base, 3)).toBe(1);
+    expect(escalationForRequest(base, 5)).toBe(2);
+    expect(escalationForRequest(base, 8)).toBe(3);
+    expect(makerToneForEscalation(3)).toContain("impatient");
+    const { db, cleanup } = makeDb();
+    try {
+      const manager = new MakerProtocolManager(db);
+      const created = manager.submit(DRAFT, 2).request!;
+      expect(manager.refreshEscalations(8)).toBe(1);
+      const pending = manager.pending(8).find((r) => r.id === created.id);
+      expect(pending?.escalation_level).toBe(3);
+      expect(makerToneForEscalation(pending?.escalation_level ?? 0)).toContain("impatient");
+    } finally {
+      cleanup();
+    }
+  });
+});
+
+describe("PromptBuilder and DecisionWorker: anti-repetition and Maker Protocol", () => {
   const starHtml = JSON.stringify({
     v: 1,
     type: "code",
-    title: "Sterrenhemel",
-    description: "Een sterren-chain van CSS-punten.",
+    title: "Star Sky",
+    description: "A chain of CSS star points.",
     html: "<style>.star{background:radial-gradient(#fff,transparent);box-shadow:0 0 2px #fff}</style>",
   });
 
-  it("neemt de Anti-Herhaling-regel, verzadiging en Maker-status op in de prompt", () => {
-    const config = makeConfig();
-    const store = makeStore(config);
-    const maker = new MakerRequestStore({ filePath: tempFile(), limits: { cooldownCycles: 5, maxOpenRequests: 2 } });
-    expect(maker.submitRequest(DRAFT, 2).ok).toBe(true);
-    store.insertArtifact({ kind: "code", title: "Sterrenhemel I", content: starHtml, world_day: 3 });
-    store.insertArtifact({ kind: "code", title: "Sterrenhemel II", content: starHtml, world_day: 3 });
+  it("includes repetition guidance, saturation and live Maker status in the English prompt", () => {
+    const { config, db, cleanup } = makeDb();
+    try {
+      const manager = new MakerProtocolManager(db);
+      expect(manager.submit(DRAFT, 2).ok).toBe(true);
+      db.insertArtifact({ kind: "code", title: "Star Sky I", content: starHtml, world_day: 3 });
+      db.insertArtifact({ kind: "code", title: "Star Sky II", content: starHtml, world_day: 3 });
+      db.insertArtifact({ kind: "code", title: "Star Sky III", content: starHtml, world_day: 3 });
 
-    const builder = new PromptBuilder(config, store, { makerRequests: maker });
-    const ctx = makeContext(config);
-    const messages = builder.buildDecisionMessages(ctx);
-    const system = messages[0]?.content ?? "";
-    expect(system).toContain("## Reflectie voor actie (Anti-Herhaling)");
-    expect(system).toContain("sterren-chains");
-    expect(system).toContain("## Maker Protocol");
-    expect(system).toContain("de Maker");
-    expect(system).toContain("maker_request");
+      const builder = new PromptBuilder(config, db);
+      const ctx = { ...makeContext(config), world_day: 3 };
+      const messages = builder.buildDecisionMessages(ctx);
+      const system = messages[0]?.content ?? "";
+      expect(system).toContain("## Craft, repetition & Maker");
+      expect(system).toContain("star-chains");
+      expect(system).toContain("the Maker");
+      expect(system).toContain("maker_request");
+      expect(system).not.toMatch(/\b(ik|het|een|niet|van|voor|maar)\b/i);
 
-    const payload = JSON.parse(messages[1]?.content ?? "{}") as {
-      reflectie: { verzadigd: boolean; herhaling: string | null; latent_sparks: string[]; laatste_3: { soort: string }[] };
-      maker: { open: number; mag_indienen: boolean; cooldown_rest: number; openstaande_verzoeken: { id: string; titel: string }[] };
-    };
-    expect(payload.reflectie.verzadigd).toBe(true);
-    expect(payload.reflectie.herhaling).toBe("code:sterren-chain");
-    expect(payload.reflectie.latent_sparks).toContain("cartografie en kaarten maken");
-    expect(payload.reflectie.laatste_3.length).toBeGreaterThan(0);
-    expect(payload.maker.open).toBe(1);
-    expect(payload.maker.mag_indienen).toBe(false);
-    expect(payload.maker.cooldown_rest).toBe(4);
-    expect(payload.maker.openstaande_verzoeken[0]).toMatchObject({ id: "req-001", titel: "De Glazen Kas" });
+      const payload = JSON.parse(messages[1]?.content ?? "{}") as {
+        reflectie: { saturated: boolean; repetition: string | null; latent_sparks: string[]; last_three: { kind: string }[] };
+        maker: {
+          open: number;
+          can_submit: boolean;
+          cooldown_remaining_cycles: number;
+          pending_requests: { id: string; title: string; tone: string }[];
+        };
+      };
+      expect(payload.reflectie.saturated).toBe(true);
+      expect(payload.reflectie.repetition).toContain("same medium (code)");
+      expect(payload.reflectie.latent_sparks).toContain("cartography and mapmaking");
+      expect(payload.reflectie.last_three.length).toBeGreaterThan(0);
+      expect(payload.maker.open).toBe(1);
+      expect(payload.maker.can_submit).toBe(false);
+      expect(payload.maker.cooldown_remaining_cycles).toBe(4);
+      expect(payload.maker.pending_requests[0]).toMatchObject({ title: "The Glasshouse" });
+    } finally {
+      cleanup();
+    }
   });
 
-  it("verwerkt granted/declined antwoorden aan het begin van de cyclus en acknowledgeert ze", async () => {
-    const config = makeConfig();
-    const maker = new MakerRequestStore({
-      filePath: tempFile(),
-      limits: { cooldownCycles: 5, maxOpenRequests: 2 },
-      nowMs: () => Date.parse("2026-12-17T23:00:00Z"),
-    });
-    expect(maker.submitRequest(DRAFT, 1).ok).toBe(true);
-    expect(maker.reviewRequest("req-001", { status: "granted", makerNote: "De kas staat klaar." }).ok).toBe(true);
+  it("processes granted/declined answers at the start of the cycle in English and acknowledges them", async () => {
+    const { db, cleanup } = makeDb();
+    try {
+      const manager = new MakerProtocolManager(db);
+      const request = manager.submit(DRAFT, 1).request!;
+      manager.resolve(request.id, "granted", "The glasshouse stands ready.");
+      const config = makeConfig({ LLM_ENABLED: "true", LLM_SMALL_MODEL: "mock-small" });
+      const engine = new MakerFakeEngine(config);
+      const llm = new FakeLlm(() => chatResult(JSON.stringify({
+        feeling_words: "dry and calm",
+        thought: "The glasshouse is waiting.",
+        moves: [{ action: "walk_to_room", target: "roost", params: { room_id: "roost" }, why: "I will begin.", speech: null }],
+      })));
+      const worker = new DecisionWorker({
+        config,
+        store: db,
+        engine,
+        llmClient: llm,
+        sleepConsolidator: { consolidate: async () => ({}) },
+      });
+      worker.start();
+      worker.requestDecision("startup");
+      await waitFor(() => engine.applyDecisionCalls.length === 1 && engine.makerResponses.length === 1, 2500, "maker-ack");
+      await waitFor(() => !worker.isBusy());
 
-    const engine = new MakerFakeEngine(config);
-    const llm = new FakeLlm(() =>
-      chatResult(
-        JSON.stringify({
-          feeling_words: "droog en rustig",
-          thought: "De kas wacht.",
-          moves: [{ action: "stare_at_pond", target: "pond", params: {}, why: "Ik begin.", speech: "De kas wacht." }],
-        }),
-      ),
-    );
-    const worker = new DecisionWorker({
-      config,
-      store: makeStore(config),
-      engine,
-      llmClient: llm,
-      makerRequests: maker,
-      sleepConsolidator: { consolidate: async () => ({}) },
-    });
-    worker.start();
-    worker.requestDecision("startup");
-    await waitFor(() => engine.applyDecisionCalls.length === 1 && maker.listRequests()[0]?.acknowledged_by_alder === true, 2500, "maker-ack");
-
-    expect(engine.makerResponses).toHaveLength(1);
-    expect(engine.makerResponses[0]).toMatchObject({ requestId: "req-001", status: "granted" });
-    expect(engine.makerResponses[0]?.text).toContain("De Maker keurde");
-    expect(engine.makerResponses[0]?.text).toContain("De kas staat klaar.");
-    expect(maker.unacknowledgedResponses()).toEqual([]);
-    const payload = JSON.parse(llm.calls[0]?.messages[1]?.content ?? "{}") as {
-      maker: { antwoorden: { id: string; status: string; maker_note: string; gelezen: boolean }[] };
-    };
-    expect(payload.maker.antwoorden[0]).toMatchObject({
-      id: "req-001",
-      status: "granted",
-      maker_note: "De kas staat klaar.",
-      gelezen: true,
-    });
-    worker.stop();
+      expect(engine.makerResponses).toHaveLength(1);
+      expect(engine.makerResponses[0]).toMatchObject({ requestId: String(request.id), status: "granted" });
+      expect(engine.makerResponses[0]?.text).toContain("The Maker granted");
+      expect(engine.makerResponses[0]?.text).toContain("The glasshouse stands ready.");
+      expect(JSON.parse(db.getKv("maker_ack_ids") ?? "[]")).toContain(request.id);
+      const payload = JSON.parse(llm.calls[0]?.messages[1]?.content ?? "{}") as {
+        maker: { recent_answers: { id: string; status: string; maker_note: string; tone: string }[] };
+      };
+      expect(payload.maker.recent_answers[0]).toMatchObject({
+        id: request.id,
+        status: "granted",
+        maker_note: "The glasshouse stands ready.",
+      });
+      worker.stop();
+    } finally {
+      cleanup();
+    }
   });
 
-  it("dient een maker_request uit de beslissing in en respecteert de cooldown daarna", async () => {
-    const config = makeConfig();
-    const maker = new MakerRequestStore({ filePath: tempFile(), limits: { cooldownCycles: 5, maxOpenRequests: 2 } });
-    const decision = {
-      feeling_words: "droog en rustig",
-      thought: "Ik vraag de Maker om een kas.",
-      moves: [
-        { action: "stare_at_pond", target: "pond", params: {}, why: "Ik wil iets nieuws.", speech: "Ik vraag de Maker om een kas." },
-      ],
-      maker_request: DRAFT,
-    };
-    const engine = new MakerFakeEngine(config);
-    const llm = new FakeLlm(() => chatResult(JSON.stringify(decision)));
-    const worker = new DecisionWorker({
-      config,
-      store: makeStore(config),
-      engine,
-      llmClient: llm,
-      makerRequests: maker,
-      sleepConsolidator: { consolidate: async () => ({}) },
-    });
-    worker.start();
-    worker.requestDecision("startup");
-    await waitFor(() => maker.listRequests().length === 1 && engine.applyDecisionCalls.length === 1, 2500, "maker-submit");
-    expect(maker.listRequests()[0]).toMatchObject({
-      id: "req-001",
-      title: "De Glazen Kas",
-      status: "pending",
-      channel: "offer_altaar",
-    });
-    expect(maker.readFile().meta.last_request_cycle).toBe(3);
-    worker.stop();
+  it("submits a maker_request from the decision and enforces cooldown afterwards", async () => {
+    const { config, db, cleanup } = makeDb();
+    try {
+      const engine = new MakerFakeEngine(config);
+      const decision = {
+        feeling_words: "dry and calm",
+        thought: "I will ask the Maker for a glasshouse.",
+        moves: [
+          { action: "submit_maker_request", target: "offering_altar", params: DRAFT, why: "I want something new.", speech: null },
+        ],
+        maker_request: DRAFT,
+      };
+      const llm = new FakeLlm(() => chatResult(JSON.stringify(decision)));
+      const worker = new DecisionWorker({
+        config,
+        store: db,
+        engine,
+        llmClient: llm,
+        sleepConsolidator: { consolidate: async () => ({}) },
+      });
+      worker.start();
+      worker.requestDecision("startup");
+      await waitFor(() => db.listMakerRequests().length === 1 && engine.applyDecisionCalls.length === 1, 2500, "maker-submit");
+      await waitFor(() => !worker.isBusy());
+      const saved = db.listMakerRequests();
+      expect(saved).toHaveLength(1);
+      expect(saved[0]).toMatchObject({
+        title: "The Glasshouse",
+        status: "pending",
+        channel: "offering_altar",
+        created_day: 3,
+      });
+      worker.stop();
 
-    // Tweede beslissing in dezelfde cyclus: de cooldown blokkeert een nieuw verzoek.
-    const engine2 = new MakerFakeEngine(config);
-    const llm2 = new FakeLlm(() =>
-      chatResult(JSON.stringify({ ...decision, maker_request: { ...DRAFT, title: "De Sterrenwacht" } })),
-    );
-    const worker2 = new DecisionWorker({
-      config,
-      store: makeStore(config),
-      engine: engine2,
-      llmClient: llm2,
-      makerRequests: maker,
-      sleepConsolidator: { consolidate: async () => ({}) },
-    });
-    worker2.start();
-    worker2.requestDecision("startup");
-    await waitFor(() => engine2.applyDecisionCalls.length === 1, 2500, "tweede beslissing");
-    expect(maker.listRequests()).toHaveLength(1);
-    expect(maker.listRequests()[0]?.title).toBe("De Glazen Kas");
-    worker2.stop();
+      // A second decision on the same day cannot bypass the 5-cycle cooldown.
+      const engine2 = new MakerFakeEngine(config);
+      const llm2 = new FakeLlm(() => chatResult(JSON.stringify({
+        ...decision,
+        maker_request: { ...DRAFT, title: "The Observatory" },
+      })));
+      const worker2 = new DecisionWorker({
+        config,
+        store: db,
+        engine: engine2,
+        llmClient: llm2,
+        sleepConsolidator: { consolidate: async () => ({}) },
+      });
+      worker2.start();
+      worker2.requestDecision("startup");
+      await waitFor(() => engine2.applyDecisionCalls.length === 1, 2500, "second-decision");
+      expect(db.listMakerRequests()).toHaveLength(1);
+      expect(db.listMakerRequests()[0]?.title).toBe("The Glasshouse");
+      worker2.stop();
+    } finally {
+      cleanup();
+    }
   });
 });

@@ -3,6 +3,20 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import Database from "better-sqlite3";
 import type {
+  ActiveEffect,
+  AlchemyRecipe,
+  CraftingStation,
+  EffectModifiers,
+  InventoryItem,
+  InventorySource,
+  ItemCatalogEntry,
+  ItemCategory,
+  MakerRequestV21Draft,
+  MemoryPartition,
+  StorageSlot,
+  TrellisAssetJob,
+  TrellisJobStatus,
+  TrellisTargetType,
   ActionLogRecord,
   ArtifactKind,
   ArtifactRecord,
@@ -30,10 +44,19 @@ import type {
 import type {
   ActionLogInput,
   ActionLogQuery,
+  BrainThreadRecord,
+  HobbySkillRecord,
   KnowledgeHit,
   KnowledgeKind,
   LlmCallInput,
+  MakerRequestRecordV21,
+  MakerRequestStatus,
+  MemoryEvictionRecord,
   MemoryInput,
+  MemoryRecordV21,
+  V21Store,
+  VisitorPromiseRecord,
+  WishRecord,
   WorldStore,
 } from "../contracts";
 import { findProjectRoot, type AppConfig } from "../config";
@@ -45,6 +68,24 @@ type Row = Record<string, unknown>;
 function nowIso(): string {
   return new Date().toISOString();
 }
+
+function parseJson<T>(text: unknown, fallback: T): T {
+  if (typeof text !== "string" || !text.trim()) return fallback;
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+const MEMORY_PARTITIONS_ALL: MemoryPartition[] = ["episodic", "social", "creation", "discovery", "maker_interaction"];
+const MEMORY_PARTITION_LIMITS_LOCAL: Record<MemoryPartition, number> = {
+  episodic: 15,
+  social: 10,
+  creation: 10,
+  discovery: 10,
+  maker_interaction: 5,
+};
 
 function findSchemaPath(rootDir: string, explicit?: string): string {
   const candidates = [
@@ -344,6 +385,9 @@ const KNOWLEDGE_STOPWORDS = new Set([
   "door", "over", "tot", "zo", "kan", "kon", "moet", "mag", "wil", "word", "wordt", "zijn", "heeft", "hebben", "had",
   "was", "waren", "ben", "bent", "dit", "deze", "wat", "wie", "hoe", "waar", "waarom", "wanneer", "weer",
   "mij", "mijn", "jou", "jouw", "zich", "hem", "haar", "ons", "onze", "jullie", "hun", "al", "na",
+  "the", "and", "for", "with", "that", "this", "from", "into", "were", "are", "has", "have", "but", "not",
+  "you", "your", "they", "them", "then", "than", "when", "where", "what", "which", "who", "how", "why",
+  "or", "near", "all", "any", "can", "could", "would", "should", "will", "just", "about", "under", "again",
 ]);
 
 function summarizeKnowledge(text: string, max = 180): string {
@@ -370,7 +414,7 @@ function buildFtsMatch(query: string): string {
  * SQLite-opslag (WAL) die WorldStore volledig implementeert.
  * Kan met een AppConfig of met een los db-pad worden gemaakt.
  */
-export class AppDatabase implements WorldStore {
+export class AppDatabase implements WorldStore, V21Store {
   public readonly raw: Database.Database;
   public readonly dbPath: string;
   public readonly rootDir: string;
@@ -794,7 +838,7 @@ export class AppDatabase implements WorldStore {
       section: r.section as CharacterSheetLine["section"],
       text: String(r.text),
       locked: Number(r.locked),
-      evidence_nights: Number(r.evidence_nights),
+      evidence_nights: Math.max(Number(r.evidence_nights ?? 0), Number(r.evidence_cycles ?? 0)),
       last_confirmed_day: r.last_confirmed_day === null || r.last_confirmed_day === undefined ? null : Number(r.last_confirmed_day),
       created_at: String(r.created_at),
       active: Number(r.active),
@@ -817,20 +861,24 @@ export class AppDatabase implements WorldStore {
     text: string;
     locked?: boolean;
     evidence_nights?: number;
+    evidence_cycles?: number;
     last_confirmed_day?: number | null;
     active?: boolean;
     created_at?: string;
   }): CharacterSheetLine {
+    const cycles = input.evidence_cycles ?? input.evidence_nights ?? 0;
+    const nights = input.evidence_nights ?? cycles;
     const info = this.raw
       .prepare(
-        `INSERT INTO character_sheet_lines (section, text, locked, evidence_nights, last_confirmed_day, created_at, active)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO character_sheet_lines (section, text, locked, evidence_nights, evidence_cycles, last_confirmed_day, created_at, active)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         input.section,
         input.text.trim(),
         input.locked ? 1 : 0,
-        input.evidence_nights ?? 0,
+        nights,
+        cycles,
         input.last_confirmed_day ?? null,
         input.created_at ?? nowIso(),
         input.active === false ? 0 : 1,
@@ -843,9 +891,12 @@ export class AppDatabase implements WorldStore {
 
   updateSheetLine(
     id: number,
-    patch: Partial<Pick<CharacterSheetLine, "evidence_nights" | "last_confirmed_day" | "active" | "text">>,
+    patch: Partial<Pick<CharacterSheetLine, "evidence_nights" | "last_confirmed_day" | "active" | "text">> & { evidence_cycles?: number },
   ): void {
-    const allowed = ["evidence_nights", "last_confirmed_day", "active", "text"];
+    const p = patch as Record<string, unknown>;
+    if (p.evidence_cycles !== undefined && p.evidence_nights === undefined) p.evidence_nights = p.evidence_cycles;
+    if (p.evidence_nights !== undefined && p.evidence_cycles === undefined) p.evidence_cycles = p.evidence_nights;
+    const allowed = ["evidence_nights", "evidence_cycles", "last_confirmed_day", "active", "text"];
     const clean: Record<string, unknown> = {};
     for (const key of allowed) {
       if (key in patch && (patch as Record<string, unknown>)[key] !== undefined) clean[key] = (patch as Record<string, unknown>)[key];
@@ -858,11 +909,16 @@ export class AppDatabase implements WorldStore {
 
   /* --------------------------------- Memories -------------------------------- */
 
-  private mapMemory(r: Row): MemoryRecord {
+  private mapMemory(r: Row): MemoryRecordV21 {
+    const kind = r.kind as MemoryRecord["kind"];
+    const partition = MEMORY_PARTITIONS_ALL.includes(r.partition as MemoryPartition)
+      ? (r.partition as MemoryPartition)
+      : (kind as unknown as MemoryPartition);
     return {
       id: Number(r.id),
       text: String(r.text),
-      kind: r.kind as MemoryRecord["kind"],
+      kind,
+      partition,
       strength: Number(r.strength),
       recalled: Number(r.recalled),
       created_day: Number(r.created_day),
@@ -896,8 +952,8 @@ export class AppDatabase implements WorldStore {
   insertMemory(input: MemoryInput): MemoryRecord {
     const info = this.raw
       .prepare(
-        `INSERT INTO memories (text, kind, strength, recalled, created_day, created_at, last_recalled_at, archived, archived_at, meta_json)
-         VALUES (?, ?, ?, 0, ?, ?, NULL, 0, NULL, ?)`,
+        `INSERT INTO memories (text, kind, strength, recalled, created_day, created_at, last_recalled_at, archived, archived_at, meta_json, partition)
+         VALUES (?, ?, ?, 0, ?, ?, NULL, 0, NULL, ?, ?)`,
       )
       .run(
         input.text.trim(),
@@ -906,6 +962,7 @@ export class AppDatabase implements WorldStore {
         input.created_day,
         input.created_at ?? nowIso(),
         input.meta_json ?? null,
+        input.partition ?? input.kind,
       );
     const row = this.raw.prepare("SELECT * FROM memories WHERE id = ?").get(Number(info.lastInsertRowid)) as Row;
     const memory = this.mapMemory(row);
@@ -1719,6 +1776,892 @@ export class AppDatabase implements WorldStore {
     values.push(nowIso());
     this.raw.prepare(`UPDATE visitor_tasks SET ${sets.join(", ")} WHERE id = ?`).run(...values, id);
     return this.getVisitorTask(id);
+  }
+
+  /* ------------------------------- v2.1 storage ------------------------------- */
+
+  private mapEviction(row: Row): MemoryEvictionRecord {
+    return {
+      id: Number(row.id),
+      evicted_memory_id: Number(row.evicted_memory_id),
+      partition: row.partition as MemoryPartition,
+      evicted_text: String(row.evicted_text),
+      final_score: Number(row.final_score),
+      replaced_by_memory_id: row.replaced_by_memory_id === null || row.replaced_by_memory_id === undefined ? null : Number(row.replaced_by_memory_id),
+      world_day: Number(row.world_day),
+      evicted_at: String(row.evicted_at),
+    };
+  }
+
+  getMemoryPartition(partition: MemoryPartition): MemoryRecordV21[] {
+    const rows = this.raw
+      .prepare(
+        `SELECT * FROM memories
+         WHERE archived = 0 AND (partition = ? OR (partition IS NULL AND kind = ?))
+         ORDER BY strength DESC, id DESC`,
+      )
+      .all(partition, partition) as Row[];
+    return rows.map((r) => this.mapMemory(r));
+  }
+
+  getMemoryPartitionCounts(): Record<MemoryPartition, number> {
+    const counts = Object.fromEntries(MEMORY_PARTITIONS_ALL.map((p) => [p, 0])) as Record<MemoryPartition, number>;
+    const rows = this.raw
+      .prepare("SELECT COALESCE(partition, kind) AS p, COUNT(*) AS c FROM memories WHERE archived = 0 GROUP BY COALESCE(partition, kind)")
+      .all() as Row[];
+    for (const row of rows) {
+      const key = String(row.p) as MemoryPartition;
+      if (MEMORY_PARTITIONS_ALL.includes(key)) counts[key] = Number(row.c);
+    }
+    return counts;
+  }
+
+  recordMemoryRecall(memoryId: number, worldDay: number, count = 1): void {
+    const day = Math.max(1, Math.trunc(worldDay));
+    const amount = Math.max(1, Math.trunc(count));
+    this.raw
+      .prepare(
+        `INSERT INTO memory_recalls_daily (memory_id, world_day, recall_count)
+         VALUES (?, ?, ?)
+         ON CONFLICT(memory_id, world_day) DO UPDATE SET recall_count = recall_count + excluded.recall_count`,
+      )
+      .run(memoryId, day, amount);
+  }
+
+  getMemoryRecallStrip(memoryId: number, endDay: number, days = 30): number[] {
+    const span = Math.max(1, Math.trunc(days));
+    const end = Math.max(1, Math.trunc(endDay));
+    const start = end - span + 1;
+    const rows = this.raw
+      .prepare("SELECT world_day, recall_count FROM memory_recalls_daily WHERE memory_id = ? AND world_day BETWEEN ? AND ?")
+      .all(memoryId, start, end) as Row[];
+    const strip = new Array<number>(span).fill(0);
+    for (const row of rows) {
+      const index = Number(row.world_day) - start;
+      if (index >= 0 && index < span) strip[index] = Number(row.recall_count);
+    }
+    return strip;
+  }
+
+  getLastMemoryRecallDay(memoryId: number): number | null {
+    const row = this.raw.prepare("SELECT MAX(world_day) AS d FROM memory_recalls_daily WHERE memory_id = ?").get(memoryId) as Row | undefined;
+    return row && row.d !== null && row.d !== undefined ? Number(row.d) : null;
+  }
+
+  insertMemoryEviction(input: {
+    evicted_memory_id: number;
+    partition: MemoryPartition;
+    evicted_text: string;
+    final_score: number;
+    replaced_by_memory_id?: number | null;
+    world_day: number;
+    evicted_at?: string;
+  }): MemoryEvictionRecord {
+    const info = this.raw
+      .prepare(
+        `INSERT INTO memory_evictions (evicted_memory_id, partition, evicted_text, final_score, replaced_by_memory_id, world_day, evicted_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        input.evicted_memory_id,
+        input.partition,
+        input.evicted_text,
+        input.final_score,
+        input.replaced_by_memory_id ?? null,
+        input.world_day,
+        input.evicted_at ?? nowIso(),
+      );
+    const row = this.raw.prepare("SELECT * FROM memory_evictions WHERE id = ?").get(Number(info.lastInsertRowid)) as Row;
+    return this.mapEviction(row);
+  }
+
+  listMemoryEvictions(limit = 50): MemoryEvictionRecord[] {
+    const rows = this.raw
+      .prepare("SELECT * FROM memory_evictions ORDER BY id DESC LIMIT ?")
+      .all(Math.max(0, limit)) as Row[];
+    return rows.map((r) => this.mapEviction(r));
+  }
+
+  private mapHobbySkill(row: Row): HobbySkillRecord {
+    return {
+      topic: String(row.topic),
+      skill_tier: Number(row.skill_tier),
+      xp: Number(row.xp),
+      taste_notes: String(row.taste_notes ?? ""),
+      last_self_critique: (row.last_self_critique as string | null) ?? null,
+      updated_at: String(row.updated_at),
+    };
+  }
+
+  getHobbySkills(): HobbySkillRecord[] {
+    const rows = this.raw.prepare("SELECT * FROM hobby_skills ORDER BY xp DESC, topic ASC").all() as Row[];
+    return rows.map((r) => this.mapHobbySkill(r));
+  }
+
+  getHobbySkill(topic: string): HobbySkillRecord | null {
+    const row = this.raw.prepare("SELECT * FROM hobby_skills WHERE topic = ?").get(topic.trim().toLowerCase()) as Row | undefined;
+    return row ? this.mapHobbySkill(row) : null;
+  }
+
+  upsertHobbySkill(input: {
+    topic: string;
+    skill_tier?: number;
+    xp?: number;
+    taste_notes?: string;
+    last_self_critique?: string | null;
+    updated_at?: string;
+  }): HobbySkillRecord {
+    const topic = input.topic.trim().toLowerCase();
+    const existing = this.getHobbySkill(topic);
+    const xp = Math.max(0, input.xp ?? existing?.xp ?? 0);
+    const derivedTier = xp >= 200 ? 5 : xp >= 100 ? 4 : xp >= 50 ? 3 : xp >= 20 ? 2 : 1;
+    const tier = Math.min(5, Math.max(1, Math.round(input.skill_tier ?? existing?.skill_tier ?? derivedTier)));
+    const taste = input.taste_notes ?? existing?.taste_notes ?? "";
+    const critique = input.last_self_critique !== undefined ? input.last_self_critique : existing?.last_self_critique ?? null;
+    const updatedAt = input.updated_at ?? nowIso();
+    this.raw
+      .prepare(
+        `INSERT INTO hobby_skills (topic, skill_tier, xp, taste_notes, last_self_critique, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT(topic) DO UPDATE SET
+           skill_tier = excluded.skill_tier, xp = excluded.xp, taste_notes = excluded.taste_notes,
+           last_self_critique = excluded.last_self_critique, updated_at = excluded.updated_at`,
+      )
+      .run(topic, tier, xp, taste, critique, updatedAt);
+    return this.getHobbySkill(topic) as HobbySkillRecord;
+  }
+
+  private mapThread(row: Row): BrainThreadRecord {
+    return {
+      id: Number(row.id),
+      kind: row.kind as BrainThreadRecord["kind"],
+      title: String(row.title),
+      summary: String(row.summary ?? ""),
+      status: row.status as BrainThreadRecord["status"],
+      priority: Number(row.priority ?? 0),
+      created_day: Number(row.created_day),
+      updated_at: String(row.updated_at),
+    };
+  }
+
+  listBrainThreads(opts: { status?: BrainThreadRecord["status"] | BrainThreadRecord["status"][]; limit?: number } = {}): BrainThreadRecord[] {
+    const clauses: string[] = [];
+    const params: unknown[] = [];
+    if (opts.status) {
+      const statuses = Array.isArray(opts.status) ? opts.status : [opts.status];
+      if (statuses.length > 0) {
+        clauses.push(`status IN (${statuses.map(() => "?").join(", ")})`);
+        params.push(...statuses);
+      }
+    }
+    const where = clauses.length > 0 ? `WHERE ${clauses.join(" AND ")}` : "";
+    const limit = opts.limit === undefined ? 50 : Math.max(0, opts.limit);
+    const rows = this.raw
+      .prepare(`SELECT * FROM brain_threads ${where} ORDER BY priority DESC, id DESC LIMIT ?`)
+      .all(...params, limit) as Row[];
+    return rows.map((r) => this.mapThread(r));
+  }
+
+  insertBrainThread(input: {
+    kind: BrainThreadRecord["kind"];
+    title: string;
+    summary?: string;
+    status?: BrainThreadRecord["status"];
+    priority?: number;
+    created_day: number;
+    updated_at?: string;
+  }): BrainThreadRecord {
+    const now = input.updated_at ?? nowIso();
+    const info = this.raw
+      .prepare(
+        `INSERT INTO brain_threads (kind, title, summary, status, priority, created_day, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        input.kind,
+        input.title.trim(),
+        (input.summary ?? "").trim(),
+        input.status ?? "open",
+        Math.trunc(input.priority ?? 0),
+        input.created_day,
+        now,
+      );
+    const row = this.raw.prepare("SELECT * FROM brain_threads WHERE id = ?").get(Number(info.lastInsertRowid)) as Row;
+    return this.mapThread(row);
+  }
+
+  updateBrainThread(id: number, patch: Partial<Pick<BrainThreadRecord, "title" | "summary" | "status" | "priority">>): BrainThreadRecord | null {
+    const clean: Record<string, unknown> = {};
+    for (const key of ["title", "summary", "status", "priority"] as const) {
+      if (patch[key] !== undefined) clean[key] = patch[key];
+    }
+    clean.updated_at = nowIso();
+    const update = buildUpdate(clean);
+    if (update) this.raw.prepare(`UPDATE brain_threads SET ${update.sql} WHERE id = ?`).run(...update.values, id);
+    const row = this.raw.prepare("SELECT * FROM brain_threads WHERE id = ?").get(id) as Row | undefined;
+    return row ? this.mapThread(row) : null;
+  }
+
+  private mapPromise(row: Row): VisitorPromiseRecord {
+    return {
+      id: Number(row.id),
+      offering_id: row.offering_id === null || row.offering_id === undefined ? null : Number(row.offering_id),
+      visitor_name: String(row.visitor_name),
+      promise_text: String(row.promise_text),
+      recalled_count: Number(row.recalled_count ?? 0),
+      status: row.status as VisitorPromiseRecord["status"],
+      created_at: String(row.created_at),
+    };
+  }
+
+  listVisitorPromises(opts: { status?: VisitorPromiseRecord["status"]; limit?: number } = {}): VisitorPromiseRecord[] {
+    const where = opts.status ? "WHERE status = ?" : "";
+    const params: unknown[] = opts.status ? [opts.status] : [];
+    const limit = opts.limit === undefined ? 50 : Math.max(0, opts.limit);
+    const rows = this.raw
+      .prepare(`SELECT * FROM visitor_promises ${where} ORDER BY id DESC LIMIT ?`)
+      .all(...params, limit) as Row[];
+    return rows.map((r) => this.mapPromise(r));
+  }
+
+  insertVisitorPromise(input: {
+    offering_id?: number | null;
+    visitor_name: string;
+    promise_text: string;
+    status?: VisitorPromiseRecord["status"];
+    created_at?: string;
+  }): VisitorPromiseRecord {
+    const info = this.raw
+      .prepare(
+        `INSERT INTO visitor_promises (offering_id, visitor_name, promise_text, recalled_count, status, created_at)
+         VALUES (?, ?, ?, 0, ?, ?)`,
+      )
+      .run(
+        input.offering_id ?? null,
+        input.visitor_name.trim(),
+        input.promise_text.trim(),
+        input.status ?? "open",
+        input.created_at ?? nowIso(),
+      );
+    const row = this.raw.prepare("SELECT * FROM visitor_promises WHERE id = ?").get(Number(info.lastInsertRowid)) as Row;
+    return this.mapPromise(row);
+  }
+
+  updateVisitorPromise(id: number, patch: Partial<Pick<VisitorPromiseRecord, "status" | "promise_text" | "recalled_count">>): VisitorPromiseRecord | null {
+    const clean: Record<string, unknown> = {};
+    for (const key of ["status", "promise_text", "recalled_count"] as const) {
+      if (patch[key] !== undefined) clean[key] = patch[key];
+    }
+    const update = buildUpdate(clean);
+    if (update) this.raw.prepare(`UPDATE visitor_promises SET ${update.sql} WHERE id = ?`).run(...update.values, id);
+    const row = this.raw.prepare("SELECT * FROM visitor_promises WHERE id = ?").get(id) as Row | undefined;
+    return row ? this.mapPromise(row) : null;
+  }
+
+  incrementPromiseRecalled(id: number): VisitorPromiseRecord | null {
+    this.raw.prepare("UPDATE visitor_promises SET recalled_count = recalled_count + 1 WHERE id = ?").run(id);
+    const row = this.raw.prepare("SELECT * FROM visitor_promises WHERE id = ?").get(id) as Row | undefined;
+    return row ? this.mapPromise(row) : null;
+  }
+
+  private mapMakerRequest(row: Row): MakerRequestRecordV21 {
+    return {
+      id: Number(row.id),
+      request_type: row.request_type as MakerRequestRecordV21["request_type"],
+      title: String(row.title),
+      channel: row.channel as MakerRequestRecordV21["channel"],
+      reason_boredom: String(row.reason_boredom),
+      first_experiment: String(row.first_experiment),
+      world_fit: String(row.world_fit),
+      status: row.status as MakerRequestRecordV21["status"],
+      maker_note: String(row.maker_note ?? ""),
+      escalation_level: Number(row.escalation_level ?? 0),
+      created_day: Number(row.created_day),
+      created_at: String(row.created_at),
+      resolved_at: (row.resolved_at as string | null) ?? null,
+    };
+  }
+
+  listMakerRequests(opts: { status?: MakerRequestRecordV21["status"]; limit?: number } = {}): MakerRequestRecordV21[] {
+    const where = opts.status ? "WHERE status = ?" : "";
+    const params: unknown[] = opts.status ? [opts.status] : [];
+    const limit = opts.limit === undefined ? 50 : Math.max(0, opts.limit);
+    const rows = this.raw
+      .prepare(`SELECT * FROM maker_requests ${where} ORDER BY id DESC LIMIT ?`)
+      .all(...params, limit) as Row[];
+    return rows.map((r) => this.mapMakerRequest(r));
+  }
+
+  createMakerRequest(draft: MakerRequestV21Draft, createdDay: number, createdAt?: string): MakerRequestRecordV21 {
+    const info = this.raw
+      .prepare(
+        `INSERT INTO maker_requests (request_type, title, channel, reason_boredom, first_experiment, world_fit, status, maker_note, escalation_level, created_day, created_at, resolved_at)
+         VALUES (?, ?, ?, ?, ?, ?, 'pending', '', 0, ?, ?, NULL)`,
+      )
+      .run(
+        draft.request_type,
+        draft.title.trim(),
+        draft.channel ?? "offering_altar",
+        draft.reason_boredom.trim(),
+        draft.first_experiment.trim(),
+        draft.world_fit.trim(),
+        createdDay,
+        createdAt ?? nowIso(),
+      );
+    const row = this.raw.prepare("SELECT * FROM maker_requests WHERE id = ?").get(Number(info.lastInsertRowid)) as Row;
+    return this.mapMakerRequest(row);
+  }
+
+  updateMakerRequest(
+    id: number,
+    patch: Partial<Pick<MakerRequestRecordV21, "status" | "maker_note" | "escalation_level" | "resolved_at">>,
+  ): MakerRequestRecordV21 | null {
+    const clean: Record<string, unknown> = {};
+    for (const key of ["status", "maker_note", "escalation_level", "resolved_at"] as const) {
+      if (patch[key] !== undefined) clean[key] = patch[key];
+    }
+    if ((patch.status === "granted" || patch.status === "declined") && patch.resolved_at === undefined) {
+      clean.resolved_at = nowIso();
+    }
+    const update = buildUpdate(clean);
+    if (update) this.raw.prepare(`UPDATE maker_requests SET ${update.sql} WHERE id = ?`).run(...update.values, id);
+    const row = this.raw.prepare("SELECT * FROM maker_requests WHERE id = ?").get(id) as Row | undefined;
+    return row ? this.mapMakerRequest(row) : null;
+  }
+
+  getMakerRequestStatus(cycle: number, limits: { cooldownCycles: number; maxOpenRequests: number }): MakerRequestStatus {
+    const all = this.listMakerRequests({ limit: 500 });
+    const pending = all.filter((r) => r.status === "pending").length;
+    const lastCycle = all.reduce((max, r) => Math.max(max, r.created_day), 0);
+    const cooldown = Math.max(0, Math.trunc(limits.cooldownCycles));
+    const maxOpen = Math.max(1, Math.trunc(limits.maxOpenRequests));
+    const elapsed = lastCycle > 0 ? Math.max(0, cycle - lastCycle) : cooldown;
+    const cooldownRemaining = lastCycle > 0 ? Math.max(0, cooldown - elapsed) : 0;
+    return {
+      meta: { last_request_cycle: lastCycle, cooldown_cycles: cooldown, max_open_requests: maxOpen },
+      pending_count: pending,
+      open_slots: Math.max(0, maxOpen - pending),
+      can_submit: pending < maxOpen && cooldownRemaining === 0,
+      cooldown_remaining_cycles: cooldownRemaining,
+    };
+  }
+
+  private mapWish(row: Row): WishRecord {
+    return {
+      id: Number(row.id),
+      npc_event_id: String(row.npc_event_id),
+      wish_text: String(row.wish_text),
+      fixation_topic: String(row.fixation_topic),
+      fulfilled_object_id: (row.fulfilled_object_id as string | null) ?? null,
+      status: row.status as WishRecord["status"],
+      created_day: Number(row.created_day),
+    };
+  }
+
+  listWishes(opts: { status?: WishRecord["status"]; limit?: number } = {}): WishRecord[] {
+    const where = opts.status ? "WHERE status = ?" : "";
+    const params: unknown[] = opts.status ? [opts.status] : [];
+    const limit = opts.limit === undefined ? 50 : Math.max(0, opts.limit);
+    const rows = this.raw.prepare(`SELECT * FROM wishes ${where} ORDER BY id DESC LIMIT ?`).all(...params, limit) as Row[];
+    return rows.map((r) => this.mapWish(r));
+  }
+
+  insertWish(input: { npc_event_id: string; wish_text: string; fixation_topic: string; status?: WishRecord["status"]; created_day: number }): WishRecord {
+    const info = this.raw
+      .prepare(
+        `INSERT INTO wishes (npc_event_id, wish_text, fixation_topic, fulfilled_object_id, status, created_day)
+         VALUES (?, ?, ?, NULL, ?, ?)`,
+      )
+      .run(input.npc_event_id.trim(), input.wish_text.trim(), input.fixation_topic.trim(), input.status ?? "pending", input.created_day);
+    const row = this.raw.prepare("SELECT * FROM wishes WHERE id = ?").get(Number(info.lastInsertRowid)) as Row;
+    return this.mapWish(row);
+  }
+
+  updateWish(id: number, patch: Partial<Pick<WishRecord, "status" | "fulfilled_object_id">>): WishRecord | null {
+    const clean: Record<string, unknown> = {};
+    if (patch.status !== undefined) clean.status = patch.status;
+    if (patch.fulfilled_object_id !== undefined) clean.fulfilled_object_id = patch.fulfilled_object_id;
+    const update = buildUpdate(clean);
+    if (update) this.raw.prepare(`UPDATE wishes SET ${update.sql} WHERE id = ?`).run(...update.values, id);
+    const row = this.raw.prepare("SELECT * FROM wishes WHERE id = ?").get(id) as Row | undefined;
+    return row ? this.mapWish(row) : null;
+  }
+
+  updateOfferingSorter(id: number, score: number, status: "passed" | "filtered_noise"): void {
+    this.raw.prepare("UPDATE shrine_offerings SET sorter_score = ?, sorter_status = ? WHERE id = ?").run(score, status, id);
+  }
+
+  private mapCatalogRow(row: Row): ItemCatalogEntry {
+    return {
+      slug: String(row.slug),
+      name: String(row.name),
+      category: row.category as ItemCategory,
+      description: String(row.description ?? ""),
+      alchemy_tags: parseJson<string[]>(row.alchemy_tags_json, []),
+      effects: parseJson<EffectModifiers>(row.effects_json, {}),
+      is_custom_invented: Number(row.is_custom_invented ?? 0) === 1,
+      invented_by: (row.invented_by as string | null) ?? null,
+      trellis_prompt: (row.trellis_prompt as string | null) ?? null,
+      model_glb_url: (row.model_glb_url as string | null) ?? null,
+      photo_url: (row.photo_url as string | null) ?? null,
+      asset_status: (row.asset_status as ItemCatalogEntry["asset_status"]) ?? "placeholder",
+      created_day: Number(row.created_day),
+      created_at: String(row.created_at),
+    };
+  }
+
+  getItemCatalogEntry(slug: string): ItemCatalogEntry | null {
+    const row = this.raw.prepare("SELECT * FROM item_catalog WHERE slug = ?").get(slug) as Row | undefined;
+    return row ? this.mapCatalogRow(row) : null;
+  }
+
+  listItemCatalog(opts: { category?: ItemCategory; limit?: number } = {}): ItemCatalogEntry[] {
+    const where = opts.category ? "WHERE category = ?" : "";
+    const params: unknown[] = opts.category ? [opts.category] : [];
+    const limit = opts.limit === undefined ? -1 : Math.max(0, opts.limit);
+    const rows = this.raw.prepare(`SELECT * FROM item_catalog ${where} ORDER BY name ASC, slug ASC LIMIT ?`).all(...params, limit) as Row[];
+    return rows.map((r) => this.mapCatalogRow(r));
+  }
+
+  upsertItemCatalog(input: {
+    slug: string;
+    name: string;
+    category: ItemCategory;
+    description: string;
+    alchemy_tags: string[];
+    effects: EffectModifiers;
+    is_custom_invented?: boolean;
+    invented_by?: string | null;
+    trellis_prompt?: string | null;
+    model_glb_url?: string | null;
+    photo_url?: string | null;
+    asset_status?: ItemCatalogEntry["asset_status"];
+    created_day: number;
+    created_at?: string;
+  }): ItemCatalogEntry {
+    const existing = this.getItemCatalogEntry(input.slug);
+    const createdAt = existing?.created_at ?? input.created_at ?? nowIso();
+    const createdDay = existing?.created_day ?? input.created_day;
+    this.raw
+      .prepare(
+        `INSERT INTO item_catalog (
+           slug, name, category, description, alchemy_tags_json, effects_json, is_custom_invented, invented_by,
+           trellis_prompt, model_glb_url, photo_url, asset_status, created_day, created_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(slug) DO UPDATE SET
+           name = excluded.name, category = excluded.category, description = excluded.description,
+           alchemy_tags_json = excluded.alchemy_tags_json, effects_json = excluded.effects_json,
+           is_custom_invented = excluded.is_custom_invented, invented_by = excluded.invented_by,
+           trellis_prompt = excluded.trellis_prompt,
+           model_glb_url = COALESCE(excluded.model_glb_url, item_catalog.model_glb_url),
+           photo_url = COALESCE(excluded.photo_url, item_catalog.photo_url),
+           asset_status = excluded.asset_status`,
+      )
+      .run(
+        input.slug,
+        input.name.trim(),
+        input.category,
+        input.description.trim(),
+        JSON.stringify(input.alchemy_tags ?? []),
+        JSON.stringify(input.effects ?? {}),
+        input.is_custom_invented === undefined ? existing?.is_custom_invented ? 1 : 0 : input.is_custom_invented ? 1 : 0,
+        input.invented_by !== undefined ? input.invented_by : existing?.invented_by ?? null,
+        input.trellis_prompt !== undefined ? input.trellis_prompt : existing?.trellis_prompt ?? null,
+        input.model_glb_url !== undefined ? input.model_glb_url : existing?.model_glb_url ?? null,
+        input.photo_url !== undefined ? input.photo_url : existing?.photo_url ?? null,
+        input.asset_status ?? existing?.asset_status ?? "placeholder",
+        createdDay,
+        createdAt,
+      );
+    return this.getItemCatalogEntry(input.slug) as ItemCatalogEntry;
+  }
+
+  updateItemAsset(slug: string, patch: Partial<Pick<ItemCatalogEntry, "asset_status" | "model_glb_url" | "photo_url">>): ItemCatalogEntry | null {
+    const clean: Record<string, unknown> = {};
+    for (const key of ["asset_status", "model_glb_url", "photo_url"] as const) {
+      if (patch[key] !== undefined) clean[key] = patch[key];
+    }
+    const update = buildUpdate(clean);
+    if (update) this.raw.prepare(`UPDATE item_catalog SET ${update.sql} WHERE slug = ?`).run(...update.values, slug);
+    return this.getItemCatalogEntry(slug);
+  }
+
+  private mapInventoryRow(row: Row, item: ItemCatalogEntry): InventoryItem {
+    return {
+      id: Number(row.id),
+      item_slug: String(row.item_slug),
+      quantity: Number(row.quantity),
+      storage_slot: row.storage_slot as StorageSlot,
+      placed_pos: parseJson<InventoryItem["placed_pos"]>(row.placed_pos_json, null),
+      source: row.source as InventorySource,
+      source_note: (row.source_note as string | null) ?? null,
+      acquired_day: Number(row.acquired_day),
+      updated_at: String(row.updated_at),
+      item,
+    };
+  }
+
+  listInventory(opts: { slot?: StorageSlot } = {}): InventoryItem[] {
+    const where = opts.slot ? "WHERE i.storage_slot = ?" : "";
+    const params: unknown[] = opts.slot ? [opts.slot] : [];
+    const rows = this.raw
+      .prepare(`SELECT i.* FROM inventory_items i ${where} ORDER BY i.storage_slot ASC, i.id ASC`)
+      .all(...params) as Row[];
+    const result: InventoryItem[] = [];
+    const cache = new Map<string, ItemCatalogEntry>();
+    for (const row of rows) {
+      const slug = String(row.item_slug);
+      let item = cache.get(slug);
+      if (!item) {
+        const found = this.getItemCatalogEntry(slug);
+        if (!found) continue;
+        item = found;
+        cache.set(slug, item);
+      }
+      result.push(this.mapInventoryRow(row, item));
+    }
+    return result;
+  }
+
+  private joinedInventoryById(id: number): InventoryItem | null {
+    const row = this.raw.prepare("SELECT * FROM inventory_items WHERE id = ?").get(id) as Row | undefined;
+    if (!row) return null;
+    const item = this.getItemCatalogEntry(String(row.item_slug));
+    return item ? this.mapInventoryRow(row, item) : null;
+  }
+
+  addInventoryItem(input: {
+    item_slug: string;
+    quantity?: number;
+    storage_slot?: StorageSlot;
+    placed_pos?: { x: number; y: number; z: number } | null;
+    source: InventorySource;
+    source_note?: string | null;
+    acquired_day: number;
+  }): InventoryItem {
+    const item = this.getItemCatalogEntry(input.item_slug);
+    if (!item) throw new Error(`Unknown item catalog slug: ${input.item_slug}`);
+    const qty = Math.max(1, Math.trunc(input.quantity ?? 1));
+    const slot = input.storage_slot ?? "satchel";
+    const now = nowIso();
+    const existing = this.raw
+      .prepare("SELECT * FROM inventory_items WHERE item_slug = ? AND storage_slot = ? LIMIT 1")
+      .get(input.item_slug, slot) as Row | undefined;
+    let rowId: number;
+    if (existing) {
+      const nextQty = Number(existing.quantity) + qty;
+      this.raw
+        .prepare("UPDATE inventory_items SET quantity = ?, updated_at = ? WHERE id = ?")
+        .run(nextQty, now, Number(existing.id));
+      rowId = Number(existing.id);
+    } else {
+      const info = this.raw
+        .prepare(
+          `INSERT INTO inventory_items (item_slug, quantity, storage_slot, placed_pos_json, source, source_note, acquired_day, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .run(
+          input.item_slug,
+          qty,
+          slot,
+          input.placed_pos ? JSON.stringify(input.placed_pos) : null,
+          input.source,
+          input.source_note ?? null,
+          input.acquired_day,
+          now,
+        );
+      rowId = Number(info.lastInsertRowid);
+    }
+    this.ensureTrellisItemJob(input.item_slug);
+    return this.joinedInventoryById(rowId) as InventoryItem;
+  }
+
+  consumeInventoryItem(itemSlug: string, quantity = 1, slot?: StorageSlot): boolean {
+    const qty = Math.max(1, Math.trunc(quantity));
+    const row = this.raw
+      .prepare(
+        slot
+          ? "SELECT * FROM inventory_items WHERE item_slug = ? AND storage_slot = ? AND quantity > 0 ORDER BY id ASC LIMIT 1"
+          : "SELECT * FROM inventory_items WHERE item_slug = ? AND quantity > 0 ORDER BY CASE storage_slot WHEN 'satchel' THEN 0 ELSE 1 END, id ASC LIMIT 1",
+      )
+      .get(...(slot ? [itemSlug, slot] : [itemSlug])) as Row | undefined;
+    if (!row || Number(row.quantity) < qty) return false;
+    const remaining = Number(row.quantity) - qty;
+    if (remaining <= 0) this.raw.prepare("DELETE FROM inventory_items WHERE id = ?").run(Number(row.id));
+    else this.raw.prepare("UPDATE inventory_items SET quantity = ?, updated_at = ? WHERE id = ?").run(remaining, nowIso(), Number(row.id));
+    return true;
+  }
+
+  moveInventoryItem(
+    itemSlug: string,
+    toSlot: StorageSlot,
+    placedPos?: { x: number; y: number; z: number } | null,
+    quantity?: number,
+  ): InventoryItem | null {
+    if (toSlot === "satchel") return null;
+    const source = this.raw
+      .prepare("SELECT * FROM inventory_items WHERE item_slug = ? AND storage_slot = 'satchel' AND quantity > 0 ORDER BY id ASC LIMIT 1")
+      .get(itemSlug) as Row | undefined;
+    if (!source) return null;
+    const available = Number(source.quantity);
+    const qty = Math.min(available, Math.max(1, Math.trunc(quantity ?? available)));
+    const now = nowIso();
+    if (qty >= available) this.raw.prepare("DELETE FROM inventory_items WHERE id = ?").run(Number(source.id));
+    else this.raw.prepare("UPDATE inventory_items SET quantity = quantity - ?, updated_at = ? WHERE id = ?").run(qty, now, Number(source.id));
+    const target = this.raw
+      .prepare("SELECT * FROM inventory_items WHERE item_slug = ? AND storage_slot = ? LIMIT 1")
+      .get(itemSlug, toSlot) as Row | undefined;
+    let rowId: number;
+    if (target) {
+      this.raw
+        .prepare("UPDATE inventory_items SET quantity = quantity + ?, placed_pos_json = COALESCE(?, placed_pos_json), updated_at = ? WHERE id = ?")
+        .run(qty, placedPos ? JSON.stringify(placedPos) : null, now, Number(target.id));
+      rowId = Number(target.id);
+    } else {
+      const info = this.raw
+        .prepare(
+          `INSERT INTO inventory_items (item_slug, quantity, storage_slot, placed_pos_json, source, source_note, acquired_day, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .run(itemSlug, qty, toSlot, placedPos ? JSON.stringify(placedPos) : null, String(source.source), (source.source_note as string | null) ?? null, Number(source.acquired_day), now);
+      rowId = Number(info.lastInsertRowid);
+    }
+    return this.joinedInventoryById(rowId);
+  }
+
+  private mapTrellisJob(row: Row): TrellisAssetJob {
+    return {
+      id: Number(row.id),
+      target_type: row.target_type as TrellisTargetType,
+      target_slug: String(row.target_slug),
+      prompt: String(row.prompt ?? ""),
+      status: row.status as TrellisJobStatus,
+      claimed_by: (row.claimed_by as string | null) ?? null,
+      glb_path: (row.glb_path as string | null) ?? null,
+      photo_path: (row.photo_path as string | null) ?? null,
+      error_msg: (row.error_msg as string | null) ?? null,
+      created_at: String(row.created_at),
+      completed_at: (row.completed_at as string | null) ?? null,
+    };
+  }
+
+  ensureTrellisItemJob(itemSlug: string): TrellisAssetJob | null {
+    const item = this.getItemCatalogEntry(itemSlug);
+    if (!item) return null;
+    const existing = this.raw
+      .prepare("SELECT * FROM trellis_asset_jobs WHERE target_type = 'item' AND target_slug = ?")
+      .get(itemSlug) as Row | undefined;
+    if (item.asset_status === "ready") return existing ? this.mapTrellisJob(existing) : null;
+    if (!existing) {
+      const prompt =
+        item.trellis_prompt?.trim() ||
+        `Low-poly alchemy game item: ${item.name} (${item.category}) — ${item.description}`.slice(0, 1000);
+      this.raw
+        .prepare(
+          `INSERT OR IGNORE INTO trellis_asset_jobs (target_type, target_slug, prompt, status, created_at)
+           VALUES ('item', ?, ?, 'queued', ?)`,
+        )
+        .run(itemSlug, prompt, nowIso());
+    }
+    if (item.asset_status === "placeholder") this.updateItemAsset(itemSlug, { asset_status: "queued" });
+    const row = this.raw
+      .prepare("SELECT * FROM trellis_asset_jobs WHERE target_type = 'item' AND target_slug = ?")
+      .get(itemSlug) as Row | undefined;
+    return row ? this.mapTrellisJob(row) : null;
+  }
+
+  private mapRecipeRow(row: Row): AlchemyRecipe {
+    const resultSlug = String(row.result_item_slug);
+    const result = this.getItemCatalogEntry(resultSlug);
+    if (!result) throw new Error(`Recipe ${row.id} refers to unknown item ${resultSlug}`);
+    return {
+      id: Number(row.id),
+      ingredients: parseJson<string[]>(row.ingredients_json, []),
+      station: row.station as CraftingStation,
+      result_item_slug: resultSlug,
+      discovery_note: String(row.discovery_note ?? ""),
+      times_crafted: Number(row.times_crafted ?? 1),
+      discovered_day: Number(row.discovered_day),
+      result_item: result,
+    };
+  }
+
+  listAlchemyRecipes(): AlchemyRecipe[] {
+    const rows = this.raw.prepare("SELECT * FROM alchemy_recipes ORDER BY discovered_day DESC, id DESC").all() as Row[];
+    const recipes: AlchemyRecipe[] = [];
+    for (const row of rows) {
+      try {
+        recipes.push(this.mapRecipeRow(row));
+      } catch {
+        // catalog row may be missing in hand-edited data; skip it
+      }
+    }
+    return recipes;
+  }
+
+  findAlchemyRecipe(ingredients: string[], station: CraftingStation): AlchemyRecipe | null {
+    const wanted = [...new Set(ingredients.map((i) => i.trim()).filter(Boolean))].sort().join("|");
+    const rows = this.raw.prepare("SELECT * FROM alchemy_recipes WHERE station = ? ORDER BY id ASC").all(station) as Row[];
+    for (const row of rows) {
+      const stored = parseJson<string[]>(row.ingredients_json, []);
+      const key = [...new Set(stored)].sort().join("|");
+      if (key === wanted) {
+        try {
+          return this.mapRecipeRow(row);
+        } catch {
+          return null;
+        }
+      }
+    }
+    return null;
+  }
+
+  upsertAlchemyRecipe(input: {
+    ingredients: string[];
+    station: CraftingStation;
+    result_item_slug: string;
+    discovery_note?: string;
+    discovered_day: number;
+    increment?: boolean;
+  }): AlchemyRecipe {
+    const ingredients = [...new Set(input.ingredients.map((i) => i.trim()).filter(Boolean))].sort();
+    const existing = this.findAlchemyRecipe(ingredients, input.station);
+    if (existing) {
+      if (input.increment) {
+        this.raw.prepare("UPDATE alchemy_recipes SET times_crafted = times_crafted + 1 WHERE id = ?").run(existing.id);
+      }
+      const row = this.raw.prepare("SELECT * FROM alchemy_recipes WHERE id = ?").get(existing.id) as Row;
+      return this.mapRecipeRow(row);
+    }
+    const info = this.raw
+      .prepare(
+        `INSERT INTO alchemy_recipes (ingredients_json, station, result_item_slug, discovery_note, times_crafted, discovered_day)
+         VALUES (?, ?, ?, ?, 1, ?)`,
+      )
+      .run(JSON.stringify(ingredients), input.station, input.result_item_slug, (input.discovery_note ?? "").trim(), input.discovered_day);
+    const row = this.raw.prepare("SELECT * FROM alchemy_recipes WHERE id = ?").get(Number(info.lastInsertRowid)) as Row;
+    return this.mapRecipeRow(row);
+  }
+
+  private mapActiveEffect(row: Row): ActiveEffect {
+    return {
+      id: Number(row.id),
+      effect_key: String(row.effect_key),
+      source_item_slug: (row.source_item_slug as string | null) ?? null,
+      label: String(row.label),
+      modifiers: parseJson<EffectModifiers>(row.modifiers_json, {}),
+      visual_fx: (row.visual_fx as string | null) ?? null,
+      started_at: String(row.started_at),
+      expires_at: String(row.expires_at),
+    };
+  }
+
+  listActiveEffects(nowIsoValue?: string): ActiveEffect[] {
+    const now = nowIsoValue ?? nowIso();
+    const rows = this.raw
+      .prepare("SELECT * FROM active_effects WHERE expires_at > ? ORDER BY id DESC")
+      .all(now) as Row[];
+    return rows.map((r) => this.mapActiveEffect(r));
+  }
+
+  insertActiveEffect(input: {
+    effect_key: string;
+    source_item_slug?: string | null;
+    label: string;
+    modifiers: EffectModifiers;
+    visual_fx?: string | null;
+    started_at: string;
+    expires_at: string;
+  }): ActiveEffect {
+    const info = this.raw
+      .prepare(
+        `INSERT INTO active_effects (effect_key, source_item_slug, label, modifiers_json, visual_fx, started_at, expires_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        input.effect_key,
+        input.source_item_slug ?? null,
+        input.label,
+        JSON.stringify(input.modifiers ?? {}),
+        input.visual_fx ?? null,
+        input.started_at,
+        input.expires_at,
+      );
+    const row = this.raw.prepare("SELECT * FROM active_effects WHERE id = ?").get(Number(info.lastInsertRowid)) as Row;
+    return this.mapActiveEffect(row);
+  }
+
+  removeActiveEffect(id: number): void {
+    this.raw.prepare("DELETE FROM active_effects WHERE id = ?").run(id);
+  }
+
+  expireActiveEffects(nowIsoValue?: string): number {
+    const now = nowIsoValue ?? nowIso();
+    const info = this.raw.prepare("DELETE FROM active_effects WHERE expires_at <= ?").run(now);
+    return info.changes;
+  }
+
+  listTrellisJobs(opts: { status?: TrellisJobStatus; target_type?: TrellisTargetType; limit?: number } = {}): TrellisAssetJob[] {
+    const clauses: string[] = [];
+    const params: unknown[] = [];
+    if (opts.status) {
+      clauses.push("status = ?");
+      params.push(opts.status);
+    }
+    if (opts.target_type) {
+      clauses.push("target_type = ?");
+      params.push(opts.target_type);
+    }
+    const where = clauses.length > 0 ? `WHERE ${clauses.join(" AND ")}` : "";
+    const limit = opts.limit === undefined ? 100 : Math.max(0, opts.limit);
+    const rows = this.raw.prepare(`SELECT * FROM trellis_asset_jobs ${where} ORDER BY id DESC LIMIT ?`).all(...params, limit) as Row[];
+    return rows.map((r) => this.mapTrellisJob(r));
+  }
+
+  getTrellisJob(id: number): TrellisAssetJob | null {
+    const row = this.raw.prepare("SELECT * FROM trellis_asset_jobs WHERE id = ?").get(id) as Row | undefined;
+    return row ? this.mapTrellisJob(row) : null;
+  }
+
+  claimNextTrellisJob(workerId: string): TrellisAssetJob | null {
+    const tx = this.raw.transaction(() => {
+      const row = this.raw.prepare("SELECT * FROM trellis_asset_jobs WHERE status = 'queued' ORDER BY id ASC LIMIT 1").get() as Row | undefined;
+      if (!row) return null;
+      this.raw
+        .prepare("UPDATE trellis_asset_jobs SET status = 'claimed', claimed_by = ? WHERE id = ? AND status = 'queued'")
+        .run(workerId, Number(row.id));
+      if (row.target_type === "item") this.updateItemAsset(String(row.target_slug), { asset_status: "processing" });
+      const updated = this.raw.prepare("SELECT * FROM trellis_asset_jobs WHERE id = ?").get(Number(row.id)) as Row;
+      return this.mapTrellisJob(updated);
+    });
+    return tx();
+  }
+
+  completeTrellisJob(
+    id: number,
+    patch: Partial<Pick<TrellisAssetJob, "status" | "glb_path" | "photo_path" | "error_msg" | "completed_at">>,
+  ): TrellisAssetJob | null {
+    const clean: Record<string, unknown> = {};
+    for (const key of ["status", "glb_path", "photo_path", "error_msg", "completed_at"] as const) {
+      if (patch[key] !== undefined) clean[key] = patch[key];
+    }
+    if (patch.status === "completed" && patch.completed_at === undefined) clean.completed_at = nowIso();
+    const update = buildUpdate(clean);
+    if (update) this.raw.prepare(`UPDATE trellis_asset_jobs SET ${update.sql} WHERE id = ?`).run(...update.values, id);
+    const job = this.getTrellisJob(id);
+    if (job && job.target_type === "item" && patch.status) {
+      if (patch.status === "completed") {
+        const item = this.getItemCatalogEntry(job.target_slug);
+        this.updateItemAsset(job.target_slug, {
+          asset_status: "ready",
+          model_glb_url: patch.glb_path ?? item?.model_glb_url ?? `/models/items/${job.target_slug}.glb`,
+          photo_url: patch.photo_path ?? item?.photo_url ?? `/images/items/${job.target_slug}.webp`,
+        });
+      } else if (patch.status === "failed") {
+        this.updateItemAsset(job.target_slug, { asset_status: "failed" });
+      }
+    }
+    return job;
   }
 
   close(): void {

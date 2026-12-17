@@ -1,7 +1,7 @@
 {
   "building_id": "atelier",
   "location_id": "atelier",
-  "name_nl": "Alchemie-Atelier",
+  "name_nl": "Alchemy Atelier",
   "has_interior": true,
   "room_bounds": {
     "minX": -5.5,
@@ -65,8 +65,8 @@
   "props": [
     {
       "id": "atelier_workbench",
-      "name": "Alchemie-werkbank",
-      "name_nl": "Alchemie-werkbank",
+      "name": "Alchemy workbench",
+      "name_nl": "Alchemy workbench",
       "model": "assets/models/interiors/atelier/atelier_workbench.glb",
       "position": [
         0,
@@ -99,7 +99,7 @@
       "interactions": [
         {
           "action": "mix_flasks",
-          "label": "Meng een paar gloeiende flasks",
+          "label": "Mix up some glowing flasks",
           "duration_sec": 12,
           "mood_effect": "curious",
           "need_deltas": {
@@ -107,14 +107,14 @@
             "curiosity": 0.1
           },
           "reactions_nl": [
-            "Diep blauw met een vleugje koper.",
-            "De inkt ruikt naar een nieuw begin.",
-            "Roeren tot de kleur klopt."
+            "Deep blue with a hint of copper.",
+            "The ink smells of a new beginning.",
+            "Stir until the color is correct."
           ]
         },
         {
           "action": "inspect_notes",
-          "label": "Bestudeer oude alchemie-aantekeningen",
+          "label": "Study ancient alchemy notes",
           "duration_sec": 10,
           "mood_effect": "focused",
           "need_deltas": {
@@ -122,17 +122,17 @@
             "quiet": 0.04
           },
           "reactions_nl": [
-            "Elk teken heeft een rand die ik mis.",
-            "Deze cirkel lijkt op iets van gisteren.",
-            "Ik teken het na in mijn hoofd."
+            "Each character has an edge that I'm missing.",
+            "This circle looks like something from yesterday.",
+            "I draw it in my head."
           ]
         }
       ]
     },
     {
       "id": "atelier_flask_rack",
-      "name": "Rek met glazen flacons",
-      "name_nl": "Rek met glazen flacons",
+      "name": "Rack with glass vials",
+      "name_nl": "Rack with glass vials",
       "model": "assets/models/interiors/atelier/atelier_flask_rack.glb",
       "position": [
         -4.4,
@@ -165,7 +165,7 @@
       "interactions": [
         {
           "action": "inspect_flasks",
-          "label": "Bekijk de flacons tegen het licht",
+          "label": "Examine the vials against the light",
           "duration_sec": 9,
           "mood_effect": "curious",
           "need_deltas": {
@@ -173,17 +173,17 @@
             "quiet": 0.03
           },
           "reactions_nl": [
-            "Deze is bijna leeg. Of bijna vol.",
-            "Groen, amber, en één kleur zonder naam.",
-            "Het glas houdt het licht vast."
+            "This one is almost empty. Or almost full.",
+            "Green, amber, and one color without a name.",
+            "The glass holds the light."
           ]
         }
       ]
     },
     {
       "id": "atelier_alembic",
-      "name": "Destilleerkolf",
-      "name_nl": "Destilleerkolf",
+      "name": "Distilling flask",
+      "name_nl": "Distilling flask",
       "model": "assets/models/interiors/atelier/atelier_alembic.glb",
       "position": [
         3.9,
@@ -215,7 +215,7 @@
       "interactions": [
         {
           "action": "distill_essence",
-          "label": "Laat een druppel essence vallen",
+          "label": "Let a drop of essence fall",
           "duration_sec": 14,
           "mood_effect": "focused",
           "need_deltas": {
@@ -223,17 +223,17 @@
             "quiet": 0.05
           },
           "reactions_nl": [
-            "Eén druppel. Het duurt een eeuwigheid.",
-            "De kolf zingt zachtjes als hij warm wordt.",
-            "Rustig nu. Eerst de volgende druppel."
+            "One drop. It takes forever.",
+            "The butt sings softly as it warms up.",
+            "Calm down now. First the next drop."
           ]
         }
       ]
     },
     {
       "id": "atelier_crystal_stand",
-      "name": "Kristallen op standaard",
-      "name_nl": "Kristallen op standaard",
+      "name": "Crystals on stand",
+      "name_nl": "Crystals on stand",
       "model": "assets/models/interiors/atelier/atelier_crystal_stand.glb",
       "position": [
         4.2,
@@ -265,7 +265,7 @@
       "interactions": [
         {
           "action": "examine_crystals",
-          "label": "Bekijk de kristallen",
+          "label": "Look at the crystals",
           "duration_sec": 8,
           "mood_effect": "curious",
           "need_deltas": {
@@ -273,17 +273,17 @@
             "stimulation": 0.04
           },
           "reactions_nl": [
-            "De kristallen kaatsen de vlam in drie kleuren.",
-            "Koud, en toch lijkt het te ademen.",
-            "Ik tel zes vlakken. Er zijn er meer."
+            "The crystals reflect the flame in three colors.",
+            "Cold, and yet it seems to breathe.",
+            "I count six faces. There are more."
           ]
         }
       ]
     },
     {
       "id": "atelier_cauldron",
-      "name": "Borrelende ketel",
-      "name_nl": "Borrelende ketel",
+      "name": "Bubbling cauldron",
+      "name_nl": "Bubbling cauldron",
       "model": "assets/models/interiors/atelier/atelier_cauldron.glb",
       "position": [
         -4,
@@ -315,7 +315,7 @@
       "interactions": [
         {
           "action": "stir_cauldron",
-          "label": "Roer in de borrelende ketel",
+          "label": "Stir the bubbling cauldron",
           "duration_sec": 11,
           "mood_effect": "curious",
           "need_deltas": {
@@ -323,17 +323,17 @@
             "expression": 0.05
           },
           "reactions_nl": [
-            "De ketel borrelt op zijn eigen tempo.",
-            "Groene damp, en een geur van regen.",
-            "Nog even roeren. Dan wachten."
+            "The cauldron bubbles at its own pace.",
+            "Green vapor, and a smell of rain.",
+            "Stir some more. Then wait."
           ]
         }
       ]
     },
     {
       "id": "atelier_stool",
-      "name": "Houten kruk",
-      "name_nl": "Houten kruk",
+      "name": "Wooden stool",
+      "name_nl": "Wooden stool",
       "model": "assets/models/interiors/atelier/atelier_stool.glb",
       "position": [
         1.5,
@@ -365,7 +365,7 @@
       "interactions": [
         {
           "action": "sit_on_stool",
-          "label": "Ga op de kruk zitten",
+          "label": "Sit on the stool",
           "duration_sec": 10,
           "mood_effect": "calm",
           "need_deltas": {
@@ -373,9 +373,9 @@
             "quiet": 0.04
           },
           "reactions_nl": [
-            "Vanaf de kruk lijken de flessen groter.",
-            "Even zitten. De werkbank wacht.",
-            "De kruk wiebelt een beetje. Net als ik."
+            "From the stool the bottles appear larger.",
+            "Sit down for a moment. The workbench awaits.",
+            "The stool wobbles a little. Just like me."
           ]
         }
       ]

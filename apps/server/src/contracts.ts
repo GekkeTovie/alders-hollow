@@ -1,4 +1,21 @@
 import type {
+  ActiveEffect,
+  AlchemyRecipe,
+  CraftingStation,
+  EffectModifiers,
+  InventoryItem,
+  InventorySource,
+  ItemCatalogEntry,
+  ItemCategory,
+  MakerRequestV21Draft,
+  MemoryPartition,
+  StorageSlot,
+  TrellisAssetJob,
+  TrellisJobStatus,
+  TrellisTargetType,
+  WantChannel,
+  WantRequestType,
+  WantStatus,
   ActionLogRecord,
   ArtifactKind,
   ArtifactRecord,
@@ -53,6 +70,203 @@ export interface MemoryInput {
   created_day: number;
   created_at?: string;
   meta_json?: string | null;
+  /** v2.1 hard partition. When omitted the legacy memory kind is used. */
+  partition?: MemoryPartition;
+}
+
+export interface MemoryRecordV21 extends MemoryRecord {
+  partition: MemoryPartition;
+}
+
+export interface MemoryEvictionRecord {
+  id: number;
+  evicted_memory_id: number;
+  partition: MemoryPartition;
+  evicted_text: string;
+  final_score: number;
+  replaced_by_memory_id: number | null;
+  world_day: number;
+  evicted_at: string;
+}
+
+export interface HobbySkillRecord {
+  topic: string;
+  skill_tier: number;
+  xp: number;
+  taste_notes: string;
+  last_self_critique: string | null;
+  updated_at: string;
+}
+
+export interface BrainThreadRecord {
+  id: number;
+  kind: "intention" | "question" | "visitor_request" | "maker_request";
+  title: string;
+  summary: string;
+  status: "open" | "active" | "completed" | "rejected" | "faded";
+  priority: number;
+  created_day: number;
+  updated_at: string;
+}
+
+export interface VisitorPromiseRecord {
+  id: number;
+  offering_id: number | null;
+  visitor_name: string;
+  promise_text: string;
+  recalled_count: number;
+  status: "open" | "fulfilled" | "faded";
+  created_at: string;
+}
+
+export interface MakerRequestRecordV21 {
+  id: number;
+  request_type: WantRequestType;
+  title: string;
+  channel: WantChannel;
+  reason_boredom: string;
+  first_experiment: string;
+  world_fit: string;
+  status: WantStatus;
+  maker_note: string;
+  escalation_level: number;
+  created_day: number;
+  created_at: string;
+  resolved_at: string | null;
+}
+
+export interface WishRecord {
+  id: number;
+  npc_event_id: string;
+  wish_text: string;
+  fixation_topic: string;
+  fulfilled_object_id: string | null;
+  status: "pending" | "granted" | "expired";
+  created_day: number;
+}
+
+export interface MakerRequestStatus {
+  meta: { last_request_cycle: number; cooldown_cycles: number; max_open_requests: number };
+  pending_count: number;
+  open_slots: number;
+  can_submit: boolean;
+  cooldown_remaining_cycles: number;
+}
+
+/**
+ * v2.1 storage extensions implemented by AppDatabase. All methods are optional on
+ * WorldStore so lightweight test doubles stay valid; brain code checks availability.
+ */
+export interface V21Store {
+  getMemoryPartition(partition: MemoryPartition): MemoryRecordV21[];
+  getMemoryPartitionCounts(): Record<MemoryPartition, number>;
+  recordMemoryRecall(memoryId: number, worldDay: number, count?: number): void;
+  getMemoryRecallStrip(memoryId: number, endDay: number, days?: number): number[];
+  getLastMemoryRecallDay(memoryId: number): number | null;
+  insertMemoryEviction(input: {
+    evicted_memory_id: number;
+    partition: MemoryPartition;
+    evicted_text: string;
+    final_score: number;
+    replaced_by_memory_id?: number | null;
+    world_day: number;
+    evicted_at?: string;
+  }): MemoryEvictionRecord;
+  listMemoryEvictions(limit?: number): MemoryEvictionRecord[];
+
+  getHobbySkills(): HobbySkillRecord[];
+  getHobbySkill(topic: string): HobbySkillRecord | null;
+  upsertHobbySkill(input: {
+    topic: string;
+    skill_tier?: number;
+    xp?: number;
+    taste_notes?: string;
+    last_self_critique?: string | null;
+    updated_at?: string;
+  }): HobbySkillRecord;
+
+  listBrainThreads(opts?: { status?: BrainThreadRecord["status"] | BrainThreadRecord["status"][]; limit?: number }): BrainThreadRecord[];
+  insertBrainThread(input: {
+    kind: BrainThreadRecord["kind"];
+    title: string;
+    summary?: string;
+    status?: BrainThreadRecord["status"];
+    priority?: number;
+    created_day: number;
+    updated_at?: string;
+  }): BrainThreadRecord;
+  updateBrainThread(id: number, patch: Partial<Pick<BrainThreadRecord, "title" | "summary" | "status" | "priority">>): BrainThreadRecord | null;
+
+  listVisitorPromises(opts?: { status?: VisitorPromiseRecord["status"]; limit?: number }): VisitorPromiseRecord[];
+  insertVisitorPromise(input: { offering_id?: number | null; visitor_name: string; promise_text: string; status?: VisitorPromiseRecord["status"]; created_at?: string }): VisitorPromiseRecord;
+  updateVisitorPromise(id: number, patch: Partial<Pick<VisitorPromiseRecord, "status" | "promise_text" | "recalled_count">>): VisitorPromiseRecord | null;
+  incrementPromiseRecalled(id: number): VisitorPromiseRecord | null;
+
+  listMakerRequests(opts?: { status?: WantStatus; limit?: number }): MakerRequestRecordV21[];
+  createMakerRequest(draft: MakerRequestV21Draft, createdDay: number, createdAt?: string): MakerRequestRecordV21;
+  updateMakerRequest(id: number, patch: Partial<Pick<MakerRequestRecordV21, "status" | "maker_note" | "escalation_level" | "resolved_at">>): MakerRequestRecordV21 | null;
+  getMakerRequestStatus(cycle: number, limits: { cooldownCycles: number; maxOpenRequests: number }): MakerRequestStatus;
+
+  listWishes(opts?: { status?: WishRecord["status"]; limit?: number }): WishRecord[];
+  insertWish(input: { npc_event_id: string; wish_text: string; fixation_topic: string; status?: WishRecord["status"]; created_day: number }): WishRecord;
+  updateWish(id: number, patch: Partial<Pick<WishRecord, "status" | "fulfilled_object_id">>): WishRecord | null;
+
+  updateOfferingSorter(id: number, score: number, status: "passed" | "filtered_noise"): void;
+
+  getItemCatalogEntry(slug: string): ItemCatalogEntry | null;
+  listItemCatalog(opts?: { category?: ItemCategory; limit?: number }): ItemCatalogEntry[];
+  upsertItemCatalog(input: {
+    slug: string;
+    name: string;
+    category: ItemCategory;
+    description: string;
+    alchemy_tags: string[];
+    effects: EffectModifiers;
+    is_custom_invented?: boolean;
+    invented_by?: string | null;
+    trellis_prompt?: string | null;
+    model_glb_url?: string | null;
+    photo_url?: string | null;
+    asset_status?: ItemCatalogEntry["asset_status"];
+    created_day: number;
+    created_at?: string;
+  }): ItemCatalogEntry;
+  updateItemAsset(slug: string, patch: Partial<Pick<ItemCatalogEntry, "asset_status" | "model_glb_url" | "photo_url">>): ItemCatalogEntry | null;
+  listInventory(opts?: { slot?: StorageSlot }): InventoryItem[];
+  addInventoryItem(input: {
+    item_slug: string;
+    quantity?: number;
+    storage_slot?: StorageSlot;
+    placed_pos?: { x: number; y: number; z: number } | null;
+    source: InventorySource;
+    source_note?: string | null;
+    acquired_day: number;
+  }): InventoryItem;
+  consumeInventoryItem(itemSlug: string, quantity?: number, slot?: StorageSlot): boolean;
+  moveInventoryItem(itemSlug: string, toSlot: StorageSlot, placedPos?: { x: number; y: number; z: number } | null, quantity?: number): InventoryItem | null;
+  ensureTrellisItemJob(itemSlug: string): TrellisAssetJob | null;
+
+  listAlchemyRecipes(): AlchemyRecipe[];
+  findAlchemyRecipe(ingredients: string[], station: CraftingStation): AlchemyRecipe | null;
+  upsertAlchemyRecipe(input: { ingredients: string[]; station: CraftingStation; result_item_slug: string; discovery_note?: string; discovered_day: number; increment?: boolean }): AlchemyRecipe;
+
+  listActiveEffects(nowIso?: string): ActiveEffect[];
+  insertActiveEffect(input: {
+    effect_key: string;
+    source_item_slug?: string | null;
+    label: string;
+    modifiers: EffectModifiers;
+    visual_fx?: string | null;
+    started_at: string;
+    expires_at: string;
+  }): ActiveEffect;
+  removeActiveEffect(id: number): void;
+  expireActiveEffects(nowIso?: string): number;
+
+  listTrellisJobs(opts?: { status?: TrellisJobStatus; target_type?: TrellisTargetType; limit?: number }): TrellisAssetJob[];
+  getTrellisJob(id: number): TrellisAssetJob | null;
+  claimNextTrellisJob(workerId: string): TrellisAssetJob | null;
+  completeTrellisJob(id: number, patch: Partial<Pick<TrellisAssetJob, "status" | "glb_path" | "photo_path" | "error_msg" | "completed_at">>): TrellisAssetJob | null;
 }
 
 export interface ActionLogInput {

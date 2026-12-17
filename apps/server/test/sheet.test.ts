@@ -24,7 +24,7 @@ describe("CharacterSheetManager (6/30-regels)", () => {
     const manager = new CharacterSheetManager(store, config.character.evolution_rules);
     const result = manager.applyProposal("Ik zoek rust bij het water als het druk wordt.", 5, 1);
     expect(result.action).toBe("rejected");
-    expect(result.reason).toBe("onvoldoende_bewijs");
+    expect(result.reason).toBe("insufficient_evidence");
     expect(manager.activeSelfAddedCount()).toBe(0);
     expect(store.getSheetLines({ activeOnly: false }).filter((l) => l.section === "self_added")).toHaveLength(0);
   });

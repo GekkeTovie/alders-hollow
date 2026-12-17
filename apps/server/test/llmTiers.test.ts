@@ -299,11 +299,11 @@ describe("callStructured fallback en creative beslissingen", () => {
     const llm = new FakeLlm(() =>
       chatResult(
         JSON.stringify({
-          diary_entry: "Dag 3. Ik zat bij de vijver en dacht aan de briefjes bij het altaar. Morgen kijk ik weer rustig rond.",
-          new_memories: [{ text: "Het water bracht rust.", kind: "discovery", strength: 0.7 }],
-          belief_updates: [{ text: "Stilte helpt me denken.", confidence: 0.6, evidence_delta: 1 }],
+          diary_entry: "Day 3. I sat by the pond and thought about the notes at the altar. Tomorrow I will look around quietly again.",
+          new_memories: [{ partition: "discovery", text: "The water at the pond brought calm.", strength: 0.7 }],
+          belief_updates: [{ text: "Silence helps me think.", confidence: 0.6, evidence_delta: 1 }],
           sheet_proposal: null,
-          compass_update: "Waarom keer ik terug naar het water?",
+          compass_update: "Why do I return to the water?",
         }),
         { model: "nim-creative" },
       ),
@@ -323,23 +323,23 @@ describe("callStructured fallback en creative beslissingen", () => {
     expect(store.llmCalls[0]).toMatchObject({ tier: "big", model_name: "nim-creative", outcome: "consolidated", ok: 1 });
   });
 
-  it("prompt bevat creative hints, recente creaties en interesses binnen het tokenbudget", () => {
+  it("prompt bevat creative hints, recente creaties en interesses binnen het 2200-tokenbudget", () => {
     const config = makeConfig();
     const store = makeStore(config);
-    store.insertArtifact({ kind: "drawing", title: "Schets: de maan boven de vijver", content: "{}", world_day: 2 });
-    store.upsertInterest({ topic: "tekenen", stage: "hobby", momentum: 0.6, last_touched_day: 3, history_json: "[]" });
+    store.insertArtifact({ kind: "drawing", title: "Sketch: the moon above the pond", content: "{}", world_day: 2 });
+    store.upsertInterest({ topic: "drawing", stage: "hobby", momentum: 0.6, last_touched_day: 3, history_json: "[]" });
     const builder = new PromptBuilder(config, store);
     const messages = builder.buildDecisionMessages({
       ...new FakeEngine(config).getDecisionContext("startup"),
     });
     const system = messages[0]?.content ?? "";
     const user = messages[1]?.content ?? "";
-    expect(system).toContain("[idea,name]");
-    expect(system).toContain("recente_creaties");
-    expect(user).toContain("recente_creaties");
-    expect(user).toContain("interesses");
-    expect(user).toContain("tekenen");
-    expect(user).toContain("kaart");
-    expect(builder.estimateTokens(messages)).toBeLessThan(5000);
+    expect(system).toContain("maker_request");
+    expect(system).toContain("Latent sparks");
+    expect(user).toContain("recent_creations");
+    expect(user).toContain("active_obsessions");
+    expect(user).toContain("drawing");
+    expect(user).toContain("cartography");
+    expect(builder.estimateTokens(messages)).toBeLessThan(2200);
   });
 });

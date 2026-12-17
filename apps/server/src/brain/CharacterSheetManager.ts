@@ -12,7 +12,7 @@ export interface SheetProposalResult {
 function normalizeText(text: string): string {
   return text
     .toLowerCase()
-    .replace(/[^a-zà-ÿ0-9\s]/gi, " ")
+    .replace(/[^a-z0-9\s]/gi, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -33,10 +33,15 @@ function similarity(a: string, b: string): number {
   return intersection / (ta.size + tb.size - intersection);
 }
 
+type SheetStore = WorldStore & {
+  updateSheetLine(id: number, patch: Record<string, unknown>): void;
+  insertSheetLine(input: Record<string, unknown>): CharacterSheetLine;
+};
+
 /**
- * Beheert de gelockte regels en de zelf-toegevoegde regels (max 15).
- * 6/30-regels: een self-added regel wordt pas actief na >= 6 bevestigde cycli en
- * wordt gepruned na 30 cycli zonder bevestiging.
+ * Manages locked seed traits and self-added adaptive traits (max 15).
+ * 6/30 rule: self-added traits need >= 6 confirmed cycles and are pruned after
+ * 30 unconfirmed cycles. Writes both evidence_cycles and legacy evidence_nights.
  */
 export class CharacterSheetManager {
   private readonly store: WorldStore;
@@ -51,6 +56,10 @@ export class CharacterSheetManager {
 
   private nowIso(): string {
     return new Date(this.nowMs()).toISOString();
+  }
+
+  private sheetStore(): SheetStore {
+    return this.store as SheetStore;
   }
 
   lockedLines(): CharacterSheetLine[] {
@@ -77,20 +86,22 @@ export class CharacterSheetManager {
   }
 
   /**
-   * Verwerk een slaapvoorstel. Alleen bij >= min_evidence_cycles_to_add_trait (6) wordt
-   * een bestaande regel bevestigd of een nieuwe regel toegevoegd (max 15 actief).
+   * Processes a sleep proposal. Only at >= min_evidence_cycles_to_add_trait (6)
+   * is an existing rule confirmed or a new rule added (max 15 active).
    */
   applyProposal(text: string, evidenceCycles: number, day: number): SheetProposalResult {
     const clean = text.replace(/\s+/g, " ").trim().slice(0, 180);
-    if (clean.length < 5) return { action: "rejected", reason: "tekst_te_kort" };
+    if (clean.length < 5) return { action: "rejected", reason: "text_too_short" };
     if (!Number.isFinite(evidenceCycles) || evidenceCycles < this.rules.min_evidence_cycles_to_add_trait) {
-      return { action: "rejected", reason: "onvoldoende_bewijs" };
+      return { action: "rejected", reason: "insufficient_evidence" };
     }
+    const cycles = Math.max(1, Math.round(evidenceCycles));
     const active = this.selfAddedLines({ activeOnly: true });
     const existingActive = this.findSimilar(clean, active);
     if (existingActive) {
-      this.store.updateSheetLine(existingActive.id, {
-        evidence_nights: Math.max(existingActive.evidence_nights, Math.round(evidenceCycles)),
+      this.sheetStore().updateSheetLine(existingActive.id, {
+        evidence_nights: Math.max(existingActive.evidence_nights, cycles),
+        evidence_cycles: Math.max(existingActive.evidence_nights, cycles),
         last_confirmed_day: day,
       });
       const updated = this.store.getSheetLines({ activeOnly: true }).find((l) => l.id === existingActive.id);
@@ -106,21 +117,23 @@ export class CharacterSheetManager {
       .filter((l) => l.section === "self_added" && l.locked === 0 && l.active === 0);
     const previous = this.findSimilar(clean, inactive);
     if (previous) {
-      this.store.updateSheetLine(previous.id, {
+      this.sheetStore().updateSheetLine(previous.id, {
         text: clean,
         active: 1,
-        evidence_nights: Math.max(previous.evidence_nights, Math.round(evidenceCycles)),
+        evidence_nights: Math.max(previous.evidence_nights, cycles),
+        evidence_cycles: Math.max(previous.evidence_nights, cycles),
         last_confirmed_day: day,
       });
       const updated = this.store.getSheetLines({ activeOnly: true }).find((l) => l.id === previous.id);
       return { action: "added", line: updated ?? previous };
     }
 
-    const inserted = this.store.insertSheetLine({
+    const inserted = this.sheetStore().insertSheetLine({
       section: "self_added",
       text: clean,
       locked: false,
-      evidence_nights: Math.round(evidenceCycles),
+      evidence_nights: cycles,
+      evidence_cycles: cycles,
       last_confirmed_day: day,
       active: true,
       created_at: this.nowIso(),
@@ -128,19 +141,22 @@ export class CharacterSheetManager {
     return { action: "added", line: inserted };
   }
 
-  /** Bevestig een bestaande actieve self-added regel expliciet. */
+  /** Explicitly confirm an existing active self-added rule. */
   confirmExisting(lineId: number, day: number, evidenceCycles?: number): SheetProposalResult {
     const line = this.store.getSheetLines({ activeOnly: true }).find((l) => l.id === lineId && l.section === "self_added" && l.locked === 0);
-    if (!line) return { action: "rejected", reason: "niet_gevonden" };
-    this.store.updateSheetLine(lineId, {
+    if (!line) return { action: "rejected", reason: "not_found" };
+    const cycles =
+      evidenceCycles === undefined ? line.evidence_nights : Math.max(line.evidence_nights, Math.round(evidenceCycles));
+    this.sheetStore().updateSheetLine(lineId, {
       last_confirmed_day: day,
-      evidence_nights: evidenceCycles === undefined ? line.evidence_nights : Math.max(line.evidence_nights, Math.round(evidenceCycles)),
+      evidence_nights: cycles,
+      evidence_cycles: cycles,
     });
     const updated = this.store.getSheetLines({ activeOnly: true }).find((l) => l.id === lineId);
     return { action: "confirmed", line: updated ?? line };
   }
 
-  /** Prune actieve self-added regels die 30 cycli niet zijn bevestigd. */
+  /** Prune active self-added rules unconfirmed for 30 cycles. */
   pruneUnconfirmed(currentDay: number): CharacterSheetLine[] {
     const pruned: CharacterSheetLine[] = [];
     for (const line of this.selfAddedLines({ activeOnly: true })) {

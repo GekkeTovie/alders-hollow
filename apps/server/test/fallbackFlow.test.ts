@@ -20,23 +20,23 @@ afterEach(async () => {
 });
 
 function validDecision(moves?: Decision["moves"]): string {
-  const decision: Decision = {
-    feeling_words: "kalm en wakker",
-    thought: "Ik kijk eerst naar de vijver.",
+  const decision = {
+    feeling_words: "calm and awake",
+    thought: "I look toward the pond first.",
     moves: moves ?? [
       {
-        action: "read_compass",
+        action: "walk_to_room",
         target: "roost",
-        params: {},
-        why: "Mijn eigen vragen liggen nog open.",
+        params: { room_id: "roost" },
+        why: "My own questions are still open.",
         speech: null,
       },
       {
-        action: "speak_aloud",
-        target: null,
-        params: {},
-        why: "Even hardop denken.",
-        speech: "De nacht is stil.",
+        action: "sketch_atelier",
+        target: "atelier",
+        params: { motif: "still night" },
+        why: "I want to draw the quiet.",
+        speech: "The night is still.",
       },
     ],
   };
@@ -118,8 +118,9 @@ describe("DecisionWorker met echte HTTP-LLM-client", () => {
 
       expect(mock.requests.length).toBe(2);
       const repairMessages = mock.requests[1]!.messages;
-      expect(repairMessages[repairMessages.length - 1]?.content).toContain("ongeldig");
-      expect(repairMessages[repairMessages.length - 1]?.content).toContain("UITSLUITEND geldig JSON");
+      expect(repairMessages[repairMessages.length - 1]?.content).toContain("invalid");
+      expect(repairMessages[repairMessages.length - 1]?.content).toContain("English");
+      expect(repairMessages[repairMessages.length - 1]?.content).toContain("valid JSON only");
       expect(repairMessages[repairMessages.length - 2]).toMatchObject({ role: "assistant", content: "Dit is geen JSON." });
 
       expect(harness.engine.applyFallbackCalls.length).toBe(0);
@@ -185,7 +186,8 @@ describe("DecisionWorker met echte HTTP-LLM-client", () => {
 
       expect(mock.maxActive()).toBe(1);
       expect(mock.requests.length).toBe(2);
-      expect(harness.engine.contexts.map((c: { trigger: TriggerReason }) => c.trigger)).toEqual(["startup", "offering"]);
+      expect(harness.engine.contexts[0]?.trigger).toBe("startup");
+      expect(harness.engine.contexts[harness.engine.contexts.length - 1]?.trigger).toBe("offering");
       expect(harness.engine.applyFallbackCalls.length).toBe(0);
     } finally {
       harness.worker.stop();

@@ -66,11 +66,17 @@ function makeHarness(handler: FakeLlmHandler) {
 
 const VALID_SLEEP = {
   diary_entry:
-    "Dag 3. Ik zat lang bij de vijver en dacht aan de briefjes bij het altaar. Morgen kijk ik weer rustig rond.",
-  new_memories: [{ text: "Het water bij de vijver bracht rust.", kind: "discovery", strength: 0.8 }],
-  belief_updates: [{ text: "Stilte bij water helpt me denken.", confidence: 0.7, evidence_delta: 2 }],
-  sheet_proposal: { text: "Ik zoek rust bij water als het druk wordt.", evidence_cycles: 6 },
-  compass_update: "Waarom keer ik terug naar het water? Wat wil ik daar eigenlijk horen?",
+    "Day 3. I sat by the pond for a long time and thought about the notes at the altar. Tomorrow I will look around quietly again.",
+  new_memories: [{ partition: "discovery", text: "The water at the pond brought calm.", strength: 0.8 }],
+  belief_updates: [{ text: "Silence by water helps me think.", confidence: 0.7, evidence_delta: 2 }],
+  sheet_proposal: { text: "I seek quiet by water when things get busy.", evidence_cycles: 6 },
+  cross_pollination: {
+    title: "Luminous metronome",
+    hypothesis: "Clockwork and sound could share a steady, glowing pulse.",
+    first_experiment: "Wire a small light to the metronome beat.",
+    source_interests: ["clockwork", "sound"],
+  },
+  compass_update: "Why do I return to the water? What do I really hope to hear there?",
 };
 
 describe("parseOutcome", () => {
@@ -140,16 +146,19 @@ describe("SleepConsolidator", () => {
     expect(result.causalUpdated).toBe(1);
     expect(result.sheetOutcome).toBe("added");
     expect(result.pruned).toBe(0);
+    expect(result.crossPollination).toBe("Luminous metronome");
 
     expect(llm.calls).toHaveLength(1);
     expect(llm.calls[0]?.tier).toBe("big");
-    expect(llm.calls[0]?.maxTokens).toBeGreaterThanOrEqual(600);
+    expect(llm.calls[0]?.maxTokens).toBeGreaterThanOrEqual(200);
+    expect(llm.calls[0]?.maxTokens).toBeLessThanOrEqual(350);
     expect(llm.calls[0]?.messages[0]?.content).toContain("sheet_proposal");
+    expect(llm.calls[0]?.messages[0]?.content).toContain("cross_pollination");
 
     const diary = store.getLatestArtifact("diary");
     const compass = store.getLatestArtifact("compass");
-    expect(diary).toMatchObject({ kind: "diary", title: "Dagboek — dag 3", content: VALID_SLEEP.diary_entry, world_day: 3 });
-    expect(compass).toMatchObject({ kind: "compass", title: "Kompas — dag 3", content: VALID_SLEEP.compass_update });
+    expect(diary).toMatchObject({ kind: "diary", title: "Diary — Day 3", content: VALID_SLEEP.diary_entry, world_day: 3 });
+    expect(compass).toMatchObject({ kind: "compass", title: "Compass — Day 3", content: VALID_SLEEP.compass_update });
     expect(events.filter((e) => e.type === "artifact")).toHaveLength(2);
 
     const memories = store.getMemories();
@@ -167,13 +176,13 @@ describe("SleepConsolidator", () => {
     expect(pond!.avg_mood_delta).toBeCloseTo(0.188, 3);
     expect(pond!.avg_energy_delta).toBeCloseTo(0.037, 3);
     expect(pond!.borne_out_count).toBe(1);
-    expect(pond!.effect_summary).toContain("omhoog");
+    expect(pond!.effect_summary).toContain("lifts");
 
-    const water = store.getInterests().find((i) => i.topic === "water");
-    expect(water).toBeDefined();
-    expect(water!.last_touched_day).toBe(3);
-    expect(["interest", "hobby"]).toContain(water!.stage);
-    expect(store.getInterests().some((i) => i.topic === "bezoekers")).toBe(true);
+    const pondInterest = store.getInterests().find((i) => i.topic === "pond");
+    expect(pondInterest).toBeDefined();
+    expect(pondInterest!.last_touched_day).toBe(3);
+    expect(["interest", "hobby"]).toContain(pondInterest!.stage);
+    expect(store.getInterests().some((i) => i.topic === "visitor notes")).toBe(true);
 
     const selfAdded = store.getSheetLines({ activeOnly: true }).filter((l) => l.section === "self_added");
     expect(selfAdded).toHaveLength(1);
@@ -206,7 +215,7 @@ describe("SleepConsolidator", () => {
 
     const diary = store.getLatestArtifact("diary");
     const compass = store.getLatestArtifact("compass");
-    expect(diary?.content).toContain("Dag 3");
+    expect(diary?.content).toContain("Day 3");
     expect(diary?.content.length).toBeGreaterThanOrEqual(20);
     expect(compass?.content.endsWith("?")).toBe(true);
     expect(store.getMemories().length).toBeGreaterThanOrEqual(1);
@@ -226,7 +235,7 @@ describe("SleepConsolidator", () => {
     const result = await consolidator.consolidate(3);
     expect(result.source).toBe("big_model");
     expect(llm.calls).toHaveLength(2);
-    expect(llm.calls[1]?.messages[llm.calls[1]!.messages.length - 1]?.content).toContain("ongeldig");
+    expect(llm.calls[1]?.messages[llm.calls[1]!.messages.length - 1]?.content).toContain("invalid");
     expect(store.llmCalls.map((c) => c.outcome)).toEqual(["invalid_output", "consolidated"]);
     expect(store.llmCalls.map((c) => c.ok)).toEqual([0, 1]);
   });
@@ -264,10 +273,10 @@ describe("SleepConsolidator", () => {
     expect(day10.sheetOutcome).toBe("added");
     let selfAdded = store.getSheetLines({ activeOnly: true }).filter((l) => l.section === "self_added");
     expect(selfAdded).toHaveLength(1);
-    expect(selfAdded[0]?.text).toContain("gewoonte");
+    expect(selfAdded[0]?.text).toContain("habit");
     expect(selfAdded[0]?.evidence_nights).toBe(6);
     expect(selfAdded[0]?.last_confirmed_day).toBe(10);
-    expect(store.getLatestArtifact("diary")?.title).toBe("Dagboek — dag 10");
+    expect(store.getLatestArtifact("diary")?.title).toBe("Diary — Day 10");
 
     const day40 = await consolidator.consolidate(40);
     expect(day40.pruned).toBe(1);
@@ -292,8 +301,8 @@ describe("SleepConsolidator", () => {
           ...VALID_SLEEP,
           sheet_proposal: null,
           new_memories: [
-            { text: "Nieuwe herinnering A over de vijver.", kind: "discovery", strength: 0.8 },
-            { text: "Nieuwe herinnering B over de maan.", kind: "creation", strength: 0.7 },
+            { partition: "episodic", text: "New memory A about the pond.", strength: 0.8 },
+            { partition: "episodic", text: "New memory B about the moon.", strength: 0.7 },
           ],
         }),
       ),
@@ -304,7 +313,9 @@ describe("SleepConsolidator", () => {
     }
     addOutcomeLog(store, { world_day: 3, world_minute: 20 * 60, action_type: "run_floppy", target_location: "terminal", moodDelta: 0.04, energyDelta: 0.01 });
     await consolidator.consolidate(3);
-    expect(store.getMemories().length).toBe(config.character.evolution_rules.max_long_term_memories);
+    expect(store.countActiveMemories()).toBeLessThanOrEqual(config.character.evolution_rules.max_long_term_memories);
+    const episodic = store.getMemories().filter((m) => m.kind === "episodic");
+    expect(episodic.length).toBeLessThanOrEqual(15);
     expect(store.countArchivedMemories()).toBeGreaterThanOrEqual(1);
   });
 });

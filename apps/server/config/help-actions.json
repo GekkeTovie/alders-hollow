@@ -6,139 +6,155 @@
     "food": {
       "kind": "food",
       "action_id": "help_food",
-      "label_nl": "Eten brengen",
-      "description_nl": "Breng iets te eten naar de voedselhoek; Alder gaat er rustig bij zitten.",
-      "effect_summary_nl": "Voeding +45%, Sociaal +5%",
+      "label_nl": "Bring food",
+      "description_nl": "Bring something to eat to the food corner; Alder sits down quietly.",
+      "effect_summary_nl": "Food +45%, Social +5%",
       "target_location": "kitchen_garden",
       "duration_sec": 20,
       "cooldown_sec": 90,
-      "need_deltas": { "food": 0.45, "social": 0.05 },
-      "action_label_nl": "Alder eet bij de voedselhoek",
+      "need_deltas": {
+        "food": 0.45,
+        "social": 0.05
+      },
+      "action_label_nl": "Alder eats at the food corner",
       "reaction_nl": [
-        "Je bracht me brood. Ik eet het langzaam op.",
-        "Het ruikt naar warm brood. Dank je.",
-        "Even eten. Daarna zie ik de nacht weer helder."
+        "You brought me bread. I eat it slowly.",
+        "It smells like warm bread. Thank you.",
+        "Let's eat. Then I see the night clearly again."
       ],
-      "memory_template_nl": "{actor} bracht me eten bij de voedselhoek. Ik heb gegeten."
+      "memory_template_nl": "{actor} brought me food at the food corner. I ate."
     },
     "gift": {
       "kind": "gift",
       "action_id": "help_gift",
-      "label_nl": "Iets tegen verveling geven",
-      "description_nl": "Geef een klein voorwerp of idee waar Alder iets mee kan.",
-      "effect_summary_nl": "Prikkels +40%, Nieuwsgierigheid +10%",
+      "label_nl": "Give something against boredom",
+      "description_nl": "Provide a small object or idea that Alder can use.",
+      "effect_summary_nl": "Stimulation +40%, Curiosity +10%",
       "target_location": "$alder",
       "duration_sec": 30,
       "cooldown_sec": 90,
-      "need_deltas": { "stimulation": 0.4, "curiosity": 0.1 },
-      "action_label_nl": "Alder bekijkt je cadeau",
+      "need_deltas": {
+        "stimulation": 0.4,
+        "curiosity": 0.1
+      },
+      "action_label_nl": "Alder looks at your gift",
       "reaction_nl": [
-        "Wat een vreemd ding. Ik draai het eens om.",
-        "Dit houdt mijn aandacht wel even vast.",
-        "Koper, hout en een beetje raadsel. Mooi."
+        "What a strange thing. Let me turn it around.",
+        "This will hold my attention for a while.",
+        "Copper, wood and a bit of mystery. Nice."
       ],
-      "memory_template_nl": "{actor} gaf me iets om mee te spelen: {note}. Het houdt me bezig."
+      "memory_template_nl": "{actor} gave me something to play with: {note}. It keeps me busy."
     },
     "message": {
       "kind": "message",
       "action_id": "help_message",
-      "label_nl": "Boodschap achterlaten",
-      "description_nl": "Laat een briefje bij het Offer-Altaar; Alder leest het zodra hij kan.",
-      "effect_summary_nl": "Sociaal +20%",
+      "label_nl": "Leave a message",
+      "description_nl": "Leave a note at the Offering Altar; Alder reads it as soon as he can.",
+      "effect_summary_nl": "Social +20%",
       "target_location": "shrine",
       "duration_sec": 40,
       "cooldown_sec": 30,
-      "need_deltas": { "social": 0.2 },
-      "action_label_nl": "Alder leest je boodschap bij het altaar",
+      "need_deltas": {
+        "social": 0.2
+      },
+      "action_label_nl": "Alder reads your message at the altar",
       "reaction_nl": [
-        "Ik heb je woorden gelezen. Ze blijven even hangen.",
-        "Een briefje op de koude steen. Dank je.",
-        "Ik neem je boodschap mee de nacht in."
+        "I have read your words. They linger for a while.",
+        "A note on the cold stone. Thank you.",
+        "I'll take your message into the night."
       ],
-      "memory_template_nl": "{actor} liet een boodschap achter: {note}"
+      "memory_template_nl": "{actor} left a message: {note}"
     },
     "task": {
       "kind": "task",
       "action_id": "help_task",
-      "label_nl": "Taakje klaarzetten",
-      "description_nl": "Geef Alder een klein klusje in de wereld.",
-      "effect_summary_nl": "Prikkels +20%, Expressie +10%",
+      "label_nl": "Set a small task",
+      "description_nl": "Give Alder a little job in the world.",
+      "effect_summary_nl": "Stimulation +20%, Expression +10%",
       "target_location": "$task",
       "duration_sec": 60,
       "cooldown_sec": 90,
-      "need_deltas": { "stimulation": 0.2, "expression": 0.1 },
-      "action_label_nl": "Alder voert je taakje uit",
+      "need_deltas": {
+        "stimulation": 0.2,
+        "expression": 0.1
+      },
+      "action_label_nl": "Alder does your little task",
       "reaction_nl": [
-        "Dat klusje is zo klaar. Het houdt me bezig.",
-        "Even de handen uit de mouwen.",
-        "Gedaan. Kleine dingen tellen ook."
+        "That job will be done in no time. It keeps me busy.",
+        "Just roll up your sleeves.",
+        "Done. Little things count too."
       ],
-      "memory_template_nl": "{actor} liet me een taakje doen: {note}. Het was zo klaar."
+      "memory_template_nl": "{actor} made me do a task: {note}. It was ready in no time."
     },
     "company": {
       "kind": "company",
       "action_id": "help_company",
-      "label_nl": "Gezelschap houden",
-      "description_nl": "Blijf even bij Alder in de buurt; hij merkt dat je er bent.",
-      "effect_summary_nl": "Sociaal +30%",
+      "label_nl": "Keep Alder company",
+      "description_nl": "Stay near Alder for a while; he notices you're there.",
+      "effect_summary_nl": "Social +30%",
       "target_location": "$alder",
       "duration_sec": 50,
       "cooldown_sec": 120,
-      "need_deltas": { "social": 0.3 },
-      "action_label_nl": "Alder geniet even van je gezelschap",
+      "need_deltas": {
+        "social": 0.3
+      },
+      "action_label_nl": "Alder enjoys your company for a moment",
       "reaction_nl": [
-        "Blijf nog even. De stilte is minder leeg zo.",
-        "Ik wist niet dat ik gezelschap miste tot je bleef.",
-        "Twee stiltekens naast elkaar. Dat is genoeg."
+        "Stay a while. The silence is less empty this way.",
+        "I didn't know I missed company until you stayed.",
+        "Two silence signs next to each other. That's enough."
       ],
-      "memory_template_nl": "{actor} bleef even bij me zitten. De stilte voelde minder leeg."
+      "memory_template_nl": "{actor} sat with me for a moment. The silence felt less empty."
     },
     "project": {
       "kind": "project",
       "action_id": "help_project",
-      "label_nl": "Helpen bij een project",
-      "description_nl": "Draag een steentje bij aan het lopende atelierproject.",
-      "effect_summary_nl": "Expressie +25%, Sociaal +10%",
+      "label_nl": "Help with a project",
+      "description_nl": "Contribute to the ongoing Atelier project.",
+      "effect_summary_nl": "Expression +25%, Social +10%",
       "target_location": "atelier",
       "duration_sec": 70,
       "cooldown_sec": 120,
-      "need_deltas": { "expression": 0.25, "social": 0.1 },
-      "action_label_nl": "Alder werkt verder aan het atelierproject",
+      "need_deltas": {
+        "expression": 0.25,
+        "social": 0.1
+      },
+      "action_label_nl": "Alder continues to work on the Atelier project",
       "reaction_nl": [
-        "We schoten weer wat op met het project.",
-        "Jouw hand maakte het lichter.",
-        "Het atelierproject krijgt langzaam vorm."
+        "We made some progress on the Atelier project again.",
+        "Your hand made it lighter.",
+        "The Atelier project is slowly taking shape."
       ],
-      "memory_template_nl": "{actor} hielp me bij het atelierproject. We schoten weer wat op."
+      "memory_template_nl": "{actor} helped me with the studio project. We made some progress again."
     }
   },
   "tasks": [
     {
       "id": "water_plants",
-      "label_nl": "Planten water geven",
+      "label_nl": "Watering plants",
       "location": "kitchen_garden",
-      "note_nl": "de moestuinplanten water geven",
+      "note_nl": "watering the vegetable garden plants",
       "duration_sec": 60
     },
     {
       "id": "check_lantern",
-      "label_nl": "Lantaarns controleren",
+      "label_nl": "Check lanterns",
       "location": "night_market",
-      "note_nl": "de lantaarns op de nachtmarkt controleren",
+      "note_nl": "check the lanterns at the night market",
       "duration_sec": 55
     },
     {
       "id": "sort_archives",
-      "label_nl": "Archief ordenen",
+      "label_nl": "Organize archive",
       "location": "archive",
-      "note_nl": "de losse papieren in het archief ordenen",
+      "note_nl": "organize the loose papers in the archive",
       "duration_sec": 75
     }
   ],
   "projects": [
     {
       "id": "atelier_project",
-      "label_nl": "Het atelierproject: een koperen sterrenkaart",
+      "label_nl": "The Atelier project: a copper star map",
       "location": "atelier",
       "steps": 4,
       "step_delta": 0.25

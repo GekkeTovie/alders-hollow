@@ -158,8 +158,8 @@ describe("NeedsSystem (7 behoeftes, vervulling 0..1)", () => {
     const meta = buildNeedMeta(needs, rules);
     expect(meta).toHaveLength(7);
     expect(meta.map((m) => m.key)).toEqual(NEED_KEYS);
-    expect(meta.find((m) => m.key === "rest")).toMatchObject({ label: "Rust", short: "rust", percent: 25, threshold: 0.3, missing: true });
-    expect(meta.find((m) => m.key === "food")).toMatchObject({ label: "Voeding", short: "voeding", percent: 20, threshold: 0.35, missing: true });
+    expect(meta.find((m) => m.key === "rest")).toMatchObject({ label: "Rest", short: "rest", percent: 25, threshold: 0.3, missing: true });
+    expect(meta.find((m) => m.key === "food")).toMatchObject({ label: "Food", short: "food", percent: 20, threshold: 0.35, missing: true });
     expect(meta.find((m) => m.key === "quiet")).toMatchObject({ percent: 30, threshold: 0.25, missing: false });
     expect(meta.find((m) => m.key === "curiosity")).toMatchObject({ missing: false });
     expect(buildNeedMeta(needs, rules)).toEqual(buildNeedMetaShared(needs, rules));
@@ -172,9 +172,9 @@ describe("NeedsSystem (7 behoeftes, vervulling 0..1)", () => {
     const needs: Needs = { rest: 0.25, curiosity: 0.5, social: 0.1, expression: 0.65, quiet: 0.3, food: 0.2, stimulation: 0.34 };
     const missing = missingNeeds(needs, rules);
     expect(missing.map((m) => m.key)).toEqual(["social", "food", "rest", "stimulation"]);
-    expect(missing[0]).toMatchObject({ label: "Sociaal", value: 0.1, percent: 10, threshold: 0.3, speech: "Ik mis bezoek." });
-    expect(missing.find((m) => m.key === "food")?.speech).toBe("Ik heb honger.");
-    expect(missing.find((m) => m.key === "stimulation")?.speech).toBe("Ik verveel me.");
+    expect(missing[0]).toMatchObject({ label: "Social", value: 0.1, percent: 10, threshold: 0.3, speech: "I miss visitors." });
+    expect(missing.find((m) => m.key === "food")?.speech).toBe("I am hungry.");
+    expect(missing.find((m) => m.key === "stimulation")?.speech).toBe("I am bored.");
     expect(missing.find((m) => m.key === "rest")?.shortage).toBeCloseTo(0.05, 8);
     expect(missingNeeds(full(), rules)).toEqual([]);
     expect(sortedMissingNeeds(needs, rules)).toEqual(missing);

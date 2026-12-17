@@ -6,3 +6,7 @@ export * from "./CharacterSheetManager";
 export * from "./InterestManager";
 export * from "./SleepConsolidator";
 export * from "./DecisionWorker";
+export * from "./rhythm";
+export * from "./HobbySkillManager";
+export * from "./MakerProtocolManager";
+export * from "./AlchemyEngine";

@@ -1,7 +1,7 @@
 {
   "building_id": "terminal",
   "location_id": "terminal",
-  "name_nl": "Oude Terminal",
+  "name_nl": "The Old Terminal",
   "has_interior": true,
   "room_bounds": {
     "minX": -5,
@@ -65,8 +65,8 @@
   "props": [
     {
       "id": "terminal_computer_desk",
-      "name": "Retro computerdesk",
-      "name_nl": "Retro computerdesk",
+      "name": "Retro computer desk",
+      "name_nl": "Retro computer desk",
       "model": "assets/models/interiors/terminal/terminal_computer_desk.glb",
       "position": [
         0,
@@ -99,7 +99,7 @@
       "interactions": [
         {
           "action": "run_floppy",
-          "label": "Start een oude floppy",
+          "label": "Boot an old floppy",
           "duration_sec": 12,
           "mood_effect": "curious",
           "need_deltas": {
@@ -107,14 +107,14 @@
             "stimulation": 0.05
           },
           "reactions_nl": [
-            "De floppy draait. Iets ouds zingt zachtjes mee.",
-            "Groene letters op een zwart scherm. Vertrouwd.",
-            "Misschien staat er ergens nog een antwoord."
+            "The floppy is spinning. Something old is singing along softly.",
+            "Green letters on a black screen. Trusted.",
+            "Maybe there is an answer somewhere."
           ]
         },
         {
           "action": "check_signal",
-          "label": "Controleer het signaal",
+          "label": "Check the signal",
           "duration_sec": 8,
           "mood_effect": "curious",
           "need_deltas": {
@@ -122,17 +122,17 @@
             "stimulation": 0.04
           },
           "reactions_nl": [
-            "Het lampje knippert ongeduldig.",
-            "Er is ruis, maar ook iets anders.",
-            "Signaal gevonden. Wat doe ik ermee?"
+            "The light blinks impatiently.",
+            "There is noise, but also something else.",
+            "Signal found. What do I do with it?"
           ]
         }
       ]
     },
     {
       "id": "terminal_crt_monitor",
-      "name": "CRT-monitor",
-      "name_nl": "CRT-monitor",
+      "name": "CRT monitor",
+      "name_nl": "CRT monitor",
       "model": "assets/models/interiors/terminal/terminal_crt_monitor.glb",
       "position": [
         0.15,
@@ -165,7 +165,7 @@
       "interactions": [
         {
           "action": "read_screen",
-          "label": "Lees de groene regels op het scherm",
+          "label": "Read the green lines on the screen",
           "duration_sec": 10,
           "mood_effect": "focused",
           "need_deltas": {
@@ -173,17 +173,17 @@
             "quiet": 0.04
           },
           "reactions_nl": [
-            "Iemand schreef hier ooit iets kleins.",
-            "De datum zegt weinig, de toon des te meer.",
-            "Een bericht blijft langer dan de afzender."
+            "Someone once wrote something small here.",
+            "The date says little, the tone all the more.",
+            "A message remains longer than the sender."
           ]
         }
       ]
     },
     {
       "id": "terminal_chair",
-      "name": "Bureaustoel",
-      "name_nl": "Bureaustoel",
+      "name": "Office chair",
+      "name_nl": "Office chair",
       "model": "assets/models/interiors/terminal/terminal_chair.glb",
       "position": [
         1.5,
@@ -215,7 +215,7 @@
       "interactions": [
         {
           "action": "sit_at_terminal",
-          "label": "Ga achter de terminal zitten",
+          "label": "Sit behind the terminal",
           "duration_sec": 14,
           "mood_effect": "focused",
           "need_deltas": {
@@ -223,17 +223,17 @@
             "rest": 0.05
           },
           "reactions_nl": [
-            "De stoel draait een tikje als ik ga zitten.",
-            "Vanaf hier zoemt het scherm harder.",
-            "Mijn vleugels passen net aan weerszijden."
+            "The chair turns slightly when I sit down.",
+            "From here the screen buzzes louder.",
+            "My wings just fit on either side."
           ]
         }
       ]
     },
     {
       "id": "terminal_mug",
-      "name": "Koffiemok en theepot",
-      "name_nl": "Koffiemok en theepot",
+      "name": "Coffee mug and teapot",
+      "name_nl": "Coffee mug and teapot",
       "model": "assets/models/interiors/terminal/terminal_mug.glb",
       "position": [
         1.65,
@@ -266,7 +266,7 @@
       "interactions": [
         {
           "action": "sip_tea",
-          "label": "Neem een slok uit de mok",
+          "label": "Take a sip from the mug",
           "duration_sec": 7,
           "mood_effect": "calm",
           "need_deltas": {
@@ -274,17 +274,17 @@
             "quiet": 0.04
           },
           "reactions_nl": [
-            "Lauw, maar het telt.",
-            "De mok is nog warm aan de rand.",
-            "Een slok, dan weer naar het scherm."
+            "Lukewarm, but it counts.",
+            "The mug is still warm around the edge.",
+            "A sip, then back to the screen."
           ]
         }
       ]
     },
     {
       "id": "terminal_pinboard",
-      "name": "Prikbord met kabels",
-      "name_nl": "Prikbord met kabels",
+      "name": "Notice board with cables",
+      "name_nl": "Notice board with cables",
       "model": "assets/models/interiors/terminal/terminal_pinboard.glb",
       "position": [
         4.72,
@@ -317,7 +317,7 @@
       "interactions": [
         {
           "action": "inspect_pinboard",
-          "label": "Bekijk het prikbord met kabels",
+          "label": "View the notice board with cables",
           "duration_sec": 9,
           "mood_effect": "curious",
           "need_deltas": {
@@ -325,17 +325,17 @@
             "stimulation": 0.04
           },
           "reactions_nl": [
-            "Elke kabel eindigt ergens anders.",
-            "Een kaartje met een pijl. Geen woorden.",
-            "Iemand probeerde hier orde te maken."
+            "Every cable ends somewhere different.",
+            "A card with an arrow. No words.",
+            "Someone tried to bring order here."
           ]
         }
       ]
     },
     {
       "id": "terminal_plant",
-      "name": "Kleine plant",
-      "name_nl": "Kleine plant",
+      "name": "Small plant",
+      "name_nl": "Small plant",
       "model": "assets/models/interiors/terminal/terminal_plant.glb",
       "position": [
         -4.2,
@@ -367,7 +367,7 @@
       "interactions": [
         {
           "action": "water_plant",
-          "label": "Geef de plant een beetje water",
+          "label": "Give the plant a little water",
           "duration_sec": 8,
           "mood_effect": "calm",
           "need_deltas": {
@@ -375,9 +375,9 @@
             "expression": 0.03
           },
           "reactions_nl": [
-            "De blaadjes drinken langzaam.",
-            "Groen tussen al het grijs.",
-            "Eén scheutje. Niet te veel."
+            "The leaves drink slowly.",
+            "Green among all the gray.",
+            "One dash. Not too much."
           ]
         }
       ]

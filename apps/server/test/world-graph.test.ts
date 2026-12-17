@@ -350,9 +350,9 @@ describe("needs- en hulpconfig", () => {
     }
     expect(weightSum).toBeCloseTo(1, 6);
     expect(config.needs.needs.rest.recovery_per_sec_sleeping).toBeGreaterThan(0);
-    expect(config.needs.needs.rest.shortage_speech_nl).toBe("Ik ben moe.");
-    expect(config.needs.needs.food.shortage_speech_nl).toBe("Ik heb honger.");
-    expect(config.needs.needs.stimulation.shortage_speech_nl).toBe("Ik verveel me.");
+    expect(config.needs.needs.rest.shortage_speech_nl).toBe("I am tired.");
+    expect(config.needs.needs.food.shortage_speech_nl).toBe("I am hungry.");
+    expect(config.needs.needs.stimulation.shortage_speech_nl).toBe("I am bored.");
     expect(config.character.speech_ttl_sec).toBe(25);
   });
 

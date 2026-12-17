@@ -43,8 +43,8 @@
   "locations": [
     {
       "id": "roost",
-      "name_nl": "De Roost (Toren)",
-      "description_nl": "Alders thuisbasis op een kleine verhoging, met een nest, lantaarn en zijn kompas-dagboek.",
+      "name_nl": "The Roost",
+      "description_nl": "Alder's home base on a small rise, with a nest, lantern and his compass diary.",
       "position": {
         "x": 0,
         "y": 0,
@@ -69,86 +69,86 @@
       "actions": [
         {
           "id": "rest_at_roost",
-          "label": "Rusten / Slapen in De Roost",
+          "label": "Rest / Sleep in the Roost",
           "duration_sec": 120,
           "need_deltas": {
             "rest": 0.45,
             "quiet": 0.25
           },
           "reactions_nl": [
-            "Even mijn ogen sluiten. De nacht wacht wel.",
-            "Mijn nest is warm. Ik laat de stilte binnen.",
-            "Rustig ademen. Straks denk ik weer verder."
+            "Just close my eyes. The night will wait.",
+            "My nest is warm. I let the silence in.",
+            "Breathe calmly. I'll think about it again soon."
           ]
         },
         {
           "id": "read_compass",
-          "label": "Het kompas en dagboek nalezen",
+          "label": "Read the compass and diary",
           "duration_sec": 45,
           "need_deltas": {
             "quiet": 0.15,
             "curiosity": 0.1
           },
           "reactions_nl": [
-            "Het kompas wijst ergens heen. Niet per se vooruit.",
-            "De notities van gisteren lezen vreemd terug.",
-            "Even tellen hoeveel vragen ik meeneem."
+            "The compass points somewhere. Not necessarily forward.",
+            "Yesterday's notes read strangely.",
+            "Let's count how many questions I bring with me."
           ]
         },
         {
           "id": "polish_monocle",
-          "label": "Mijn monocle oppoetsen",
+          "label": "Polish my monocle",
           "duration_sec": 30,
           "need_deltas": {
             "quiet": 0.08,
             "curiosity": 0.04
           },
           "reactions_nl": [
-            "Het koper glimt weer. De wereld wordt scherper.",
-            "Een beetje stof, een beetje geduld.",
-            "Zo zie ik de kleine dingen beter."
+            "The copper shines again. The world is getting sharper.",
+            "A little dust, a little patience.",
+            "This way I see the little things better."
           ]
         },
         {
           "id": "tidy_nest",
-          "label": "Het nest netjes leggen",
+          "label": "Tidy up the nest",
           "duration_sec": 40,
           "need_deltas": {
             "quiet": 0.1,
             "expression": 0.05
           },
           "reactions_nl": [
-            "Elk takje op zijn plek. Dat lucht op.",
-            "Een opgeruimd nest, een rustiger hoofd.",
-            "Ik schik de bladeren tot het klopt."
+            "Every branch in its place. That's a relief.",
+            "A tidy nest, a calmer mind.",
+            "I arrange the leaves until it is correct."
           ]
         },
         {
           "id": "study_old_notes",
-          "label": "Oude aantekeningen bestuderen",
+          "label": "Study old notes",
           "duration_sec": 60,
           "need_deltas": {
             "curiosity": 0.12,
             "stimulation": 0.06
           },
           "reactions_nl": [
-            "Daar staat iets wat ik nog niet snap.",
-            "Mijn eigen krabbels lezen vreemd terug.",
-            "Eén zin blijft hangen. Ik denk erover na."
+            "There's something there that I don't understand yet.",
+            "My own scribbles read strangely.",
+            "One sentence sticks. I'm thinking about it."
           ]
         },
         {
           "id": "listen_roof_rain",
-          "label": "Luisteren naar de regen op het dak",
+          "label": "Listen to the rain on the roof",
           "duration_sec": 45,
           "need_deltas": {
             "quiet": 0.12,
             "rest": 0.04
           },
           "reactions_nl": [
-            "De druppels tikken een traag ritme.",
-            "Even niets doen, alleen luisteren.",
-            "Het dak praat zachtjes tegen de nacht."
+            "The drops tap a slow rhythm.",
+            "Do nothing for a moment, just listen.",
+            "The roof speaks softly to the night."
           ]
         }
       ],
@@ -156,8 +156,8 @@
     },
     {
       "id": "atelier",
-      "name_nl": "Alchemie-Atelier",
-      "description_nl": "Een knusse werkplaats vol inktpotjes, papier, symbolen en schetsen.",
+      "name_nl": "Alchemy Atelier",
+      "description_nl": "A cozy workshop full of inkwells, paper, symbols and sketches.",
       "position": {
         "x": -25,
         "y": 0,
@@ -182,7 +182,7 @@
       "actions": [
         {
           "id": "draw_in_atelier",
-          "label": "Een alchemie-schets of tekening maken",
+          "label": "Create an alchemy sketch or drawing",
           "duration_sec": 90,
           "creates_artifact": "drawing",
           "need_deltas": {
@@ -191,42 +191,42 @@
             "rest": -0.08
           },
           "reactions_nl": [
-            "De lijnen willen nog niet sluiten.",
-            "Eerst de schaduw, dan pas de vorm.",
-            "Inkt op papier maakt de gedachte stiller."
+            "The lines don't want to close yet.",
+            "First the shadow, then the shape.",
+            "Ink on paper quiets the thought."
           ]
         },
         {
           "id": "mix_ink",
-          "label": "Inkt mengen",
+          "label": "Mix ink",
           "duration_sec": 30,
           "need_deltas": {
             "expression": 0.08,
             "curiosity": 0.05
           },
           "reactions_nl": [
-            "Diep blauw met een vleugje koper.",
-            "De inkt ruikt naar een nieuw begin.",
-            "Roeren tot de kleur klopt."
+            "Deep blue with a hint of copper.",
+            "The ink smells of a new beginning.",
+            "Stir until the color is correct."
           ]
         },
         {
           "id": "study_symbols",
-          "label": "Alchemistische symbolen bestuderen",
+          "label": "Study alchemical symbols",
           "duration_sec": 50,
           "need_deltas": {
             "curiosity": 0.12,
             "quiet": 0.04
           },
           "reactions_nl": [
-            "Elk teken heeft een rand die ik mis.",
-            "Deze cirkel lijkt op iets van gisteren.",
-            "Ik teken het na in mijn hoofd."
+            "Each character has an edge that I'm missing.",
+            "This circle looks like something from yesterday.",
+            "I draw it in my head."
           ]
         },
         {
           "id": "draw_blueprint",
-          "label": "Een schetsplan maken",
+          "label": "Create a sketch plan",
           "duration_sec": 80,
           "creates_artifact": "drawing",
           "need_deltas": {
@@ -234,37 +234,37 @@
             "curiosity": 0.06
           },
           "reactions_nl": [
-            "Lijnen, maten, een beetje hoop.",
-            "Het plan wordt pas echt als het staat.",
-            "Eerst de vorm, dan de rest."
+            "Lines, sizes, a little hope.",
+            "The plan only becomes real when it is in place.",
+            "First the shape, then the rest."
           ]
         },
         {
           "id": "clean_brushes",
-          "label": "Kwetspotten en penselen spoelen",
+          "label": "Wash pots and brushes",
           "duration_sec": 35,
           "need_deltas": {
             "quiet": 0.08,
             "expression": 0.04
           },
           "reactions_nl": [
-            "Schoon water, schone kwasten.",
-            "De verf lost op in het kommetje.",
-            "Straks kan ik weer beginnen."
+            "Clean water, clean brushes.",
+            "The paint dissolves in the bowl.",
+            "I can start again soon."
           ]
         },
         {
           "id": "sketch_floor_plan",
-          "label": "De indeling van het atelier schetsen",
+          "label": "Sketch the layout of the studio",
           "duration_sec": 70,
           "need_deltas": {
             "expression": 0.12,
             "stimulation": 0.06
           },
           "reactions_nl": [
-            "Als de tafel daar staat, past de rest.",
-            "Een plattegrond in ruwe lijnen.",
-            "Ik zie de kamer ineens van boven."
+            "Once the table is there, everything else fits.",
+            "A map in rough lines.",
+            "I suddenly see the room from above."
           ]
         }
       ],
@@ -272,8 +272,8 @@
     },
     {
       "id": "terminal",
-      "name_nl": "Oude Terminal (Internet Café)",
-      "description_nl": "Een hoekje met een zoemende CRT-monitor, stapels floppy disks en een klikkend toetsenbord.",
+      "name_nl": "The Old Terminal (Internet Cafe)",
+      "description_nl": "A corner with a buzzing CRT monitor, stacks of floppy disks and a clicking keyboard.",
       "position": {
         "x": 25,
         "y": 0,
@@ -298,21 +298,21 @@
       "actions": [
         {
           "id": "run_floppy",
-          "label": "Een oude floppy disk draaien",
+          "label": "Spinning an old floppy disk",
           "duration_sec": 60,
           "need_deltas": {
             "curiosity": 0.35,
             "rest": -0.05
           },
           "reactions_nl": [
-            "De floppy draait. Iets ouds zingt zachtjes mee.",
-            "Groene letters op een zwart scherm. Vertrouwd.",
-            "Misschien staat er ergens nog een antwoord."
+            "The floppy is spinning. Something old is singing along softly.",
+            "Green letters on a black screen. Trusted.",
+            "Maybe there is an answer somewhere."
           ]
         },
         {
           "id": "write_mini_code",
-          "label": "Een klein code-brouwsel schrijven",
+          "label": "Write a small code brew",
           "duration_sec": 100,
           "creates_artifact": "code",
           "need_deltas": {
@@ -321,56 +321,56 @@
             "rest": -0.1
           },
           "reactions_nl": [
-            "Een klein brouwsel. Kijken of het ademt.",
-            "Code is alchemie met strengere regels.",
-            "Eén functie. Meer heb ik niet nodig."
+            "A small brew. See if it's breathing.",
+            "Code is alchemy with stricter rules.",
+            "One function. That's all I need."
           ]
         },
         {
           "id": "read_old_mail",
-          "label": "Oude berichten op het scherm lezen",
+          "label": "Read old messages on the screen",
           "duration_sec": 45,
           "need_deltas": {
             "curiosity": 0.12,
             "social": 0.05
           },
           "reactions_nl": [
-            "Iemand schreef hier ooit iets kleins.",
-            "De datum zegt weinig, de toon des te meer.",
-            "Een bericht blijft langer dan de afzender."
+            "Someone once wrote something small here.",
+            "The date says little, the tone all the more.",
+            "A message remains longer than the sender."
           ]
         },
         {
           "id": "check_signal",
-          "label": "Het signaal van de terminal controleren",
+          "label": "Check the signal from the terminal",
           "duration_sec": 30,
           "need_deltas": {
             "curiosity": 0.08,
             "stimulation": 0.08
           },
           "reactions_nl": [
-            "Het lampje knippert ongeduldig.",
-            "Er is ruis, maar ook iets anders.",
-            "Signaal gevonden. Wat doe ik ermee?"
+            "The light blinks impatiently.",
+            "There is noise, but also something else.",
+            "Signal found. What do I do with it?"
           ]
         },
         {
           "id": "organize_floppies",
-          "label": "Floppy's op jaar sorteren",
+          "label": "Sort floppies by year",
           "duration_sec": 40,
           "need_deltas": {
             "quiet": 0.07,
             "stimulation": 0.05
           },
           "reactions_nl": [
-            "Labels, jaartallen, eenzaam stof.",
-            "Deze stapel wordt eindelijk een rij.",
-            "Ouderdom ruikt naar warm plastic."
+            "Labels, years, lonely dust.",
+            "This pile finally becomes a row.",
+            "Old age smells like warm plastic."
           ]
         },
         {
           "id": "write_tiny_script",
-          "label": "Een klein script schrijven",
+          "label": "Write a small script",
           "duration_sec": 90,
           "creates_artifact": "code",
           "need_deltas": {
@@ -378,9 +378,9 @@
             "curiosity": 0.08
           },
           "reactions_nl": [
-            "Tien regels die iets kleins doen.",
-            "Een foutmelding is ook een gesprek.",
-            "Het werkt bijna. Ik zie waarom."
+            "Ten lines that do something small.",
+            "An error message is also a conversation.",
+            "It almost works. I see why."
           ]
         }
       ],
@@ -388,8 +388,8 @@
     },
     {
       "id": "shrine",
-      "name_nl": "Het Offer-Altaar (Shrine)",
-      "description_nl": "Een stenen altaar met kleine kaarsjes waar bezoekers briefjes en verzoeken achterlaten.",
+      "name_nl": "Offering Altar",
+      "description_nl": "A stone altar with small candles where visitors leave notes and requests.",
       "position": {
         "x": 0,
         "y": 0,
@@ -415,7 +415,7 @@
       "actions": [
         {
           "id": "inspect_shrine",
-          "label": "Briefjes bij het Offer-Altaar bekijken",
+          "label": "Inspect notes at the Offering Altar",
           "duration_sec": 45,
           "need_deltas": {
             "social": 0.3,
@@ -423,14 +423,14 @@
             "quiet": -0.08
           },
           "reactions_nl": [
-            "Er ligt weer een briefje bij de kaarsen.",
-            "De woorden van bezoekers ruiken naar buiten.",
-            "Ik lees langzaam. Sommige zinnen blijven hangen."
+            "There is another note near the candles.",
+            "The words of visitors smell outside.",
+            "I read slowly. Some sentences stick."
           ]
         },
         {
           "id": "reply_to_offering",
-          "label": "Antwoorden op een bezoekersbriefje",
+          "label": "Reply to a visitor's note",
           "requires_pending_offering": true,
           "duration_sec": 60,
           "need_deltas": {
@@ -439,51 +439,51 @@
             "quiet": -0.1
           },
           "reactions_nl": [
-            "Ik heb je briefje gelezen. Ik neem het mee.",
-            "Een antwoord in mijn eigen woorden, kort.",
-            "Je vraag heeft een plek gekregen."
+            "I read your note. I'll take it.",
+            "An answer in my own words, short.",
+            "Your question has been answered."
           ]
         },
         {
           "id": "light_candle",
-          "label": "Een kaarsje aansteken",
+          "label": "Light a candle",
           "duration_sec": 25,
           "need_deltas": {
             "quiet": 0.1,
             "social": 0.05
           },
           "reactions_nl": [
-            "Het vlammetje aarzelt, dan blijft het.",
-            "Een beetje licht voor wie straks komt.",
-            "De was geurt naar bijna vergeten zomer."
+            "The flame hesitates, then it remains.",
+            "A little light for those who come later.",
+            "The laundry smells of almost forgotten summer."
           ]
         },
         {
           "id": "tidy_altar",
-          "label": "Het altaar netjes leggen",
+          "label": "Tidy up the altar",
           "duration_sec": 40,
           "need_deltas": {
             "quiet": 0.08,
             "expression": 0.06
           },
           "reactions_nl": [
-            "De steentjes weer in een rij.",
-            "Opgeruimd staat vriendelijker.",
-            "Elk briefje krijgt zijn eigen plek."
+            "The stones in a row again.",
+            "Tidy is friendlier.",
+            "Each note gets its own place."
           ]
         },
         {
           "id": "sit_in_silence",
-          "label": "In stilte bij het altaar zitten",
+          "label": "Sit in silence at the altar",
           "duration_sec": 50,
           "need_deltas": {
             "quiet": 0.14,
             "rest": 0.05
           },
           "reactions_nl": [
-            "Geen woorden nodig, even niet.",
-            "De nacht ademt mee.",
-            "Stilte is ook een vorm van antwoord."
+            "No words needed, not for a moment.",
+            "The night breathes with you.",
+            "Silence is also a form of response."
           ]
         }
       ],
@@ -491,8 +491,8 @@
     },
     {
       "id": "payphone",
-      "name_nl": "De Telefooncel",
-      "description_nl": "Een verweerde koperkleurige telefooncel die af en toe zacht kraakt met signalen van buiten.",
+      "name_nl": "Phone Booth",
+      "description_nl": "A weathered copper-colored telephone booth that occasionally creaks softly with signals from outside.",
       "position": {
         "x": 27.5,
         "y": 0,
@@ -517,72 +517,72 @@
       "actions": [
         {
           "id": "use_payphone",
-          "label": "Luisteren naar de telefooncel",
+          "label": "Listen to the phone booth",
           "duration_sec": 55,
           "need_deltas": {
             "social": 0.35,
             "curiosity": 0.2
           },
           "reactions_nl": [
-            "De hoorn kraakt. Iemand is ver weg.",
-            "Signalen van buiten de rand. Vaag maar echt.",
-            "Ik luister naar de ruis tussen de woorden."
+            "The horn cracks. Someone is far away.",
+            "Signals from outside the edge. Vague but real.",
+            "I listen to the noise between the words."
           ]
         },
         {
           "id": "check_dial_tone",
-          "label": "De kiestoon controleren",
+          "label": "Check the dial tone",
           "duration_sec": 25,
           "need_deltas": {
             "curiosity": 0.08,
             "stimulation": 0.06
           },
           "reactions_nl": [
-            "Een lange toon, geduldig en vreemd.",
-            "De hoorn voelt koud aan mijn wang.",
-            "Ik luister of er iets doorheen glipt."
+            "A long tone, patient and strange.",
+            "The receiver feels cold on my cheek.",
+            "I listen for anything slipping through."
           ]
         },
         {
           "id": "leave_voice_note",
-          "label": "Een kort spraakbericht achterlaten",
+          "label": "Leave a short voice message",
           "duration_sec": 40,
           "need_deltas": {
             "social": 0.12,
             "expression": 0.08
           },
           "reactions_nl": [
-            "Ik was hier, deze nacht.",
-            "Mijn stem klinkt kleiner in de hoorn.",
-            "Misschien hoort iemand het ooit."
+            "I was here, this night.",
+            "My voice sounds smaller in the receiver.",
+            "Maybe someone will hear it someday."
           ]
         },
         {
           "id": "listen_static",
-          "label": "Naar de ruis in de hoorn luisteren",
+          "label": "Listen to the static in the receiver",
           "duration_sec": 35,
           "need_deltas": {
             "quiet": 0.08,
             "curiosity": 0.07
           },
           "reactions_nl": [
-            "Tussen het ruisen zit een liedje.",
-            "Geen stem, maar wel iets.",
-            "De lijn zingt zachtjes voor zich uit."
+            "There is a song among the rustling.",
+            "No voice, but something.",
+            "The line sings softly to itself."
           ]
         },
         {
           "id": "wipe_receiver",
-          "label": "De hoorn schoonvegen",
+          "label": "Wipe the receiver clean",
           "duration_sec": 20,
           "need_deltas": {
             "quiet": 0.05,
             "social": 0.04
           },
           "reactions_nl": [
-            "Een doekje langs het koper.",
-            "Schone hoorn, dun gespreksstof.",
-            "Klaar voor het volgende gesprek."
+            "A cloth along the copper.",
+            "Clean receiver, thin conversation material.",
+            "Ready for the next conversation."
           ]
         }
       ],
@@ -590,8 +590,8 @@
     },
     {
       "id": "sound_corner",
-      "name_nl": "Klankhoek (Synth & Piano)",
-      "description_nl": "Een oude staande piano naast een kleine modulaire synth onder een lantaarnpaal.",
+      "name_nl": "Sound Corner (Synth & Piano)",
+      "description_nl": "An old upright piano next to a small modular synth under a lamppost.",
       "position": {
         "x": -27.5,
         "y": 0,
@@ -616,21 +616,21 @@
       "actions": [
         {
           "id": "play_piano",
-          "label": "Rustige akkoorden op de piano spelen",
+          "label": "Play quiet chords on the piano",
           "duration_sec": 75,
           "need_deltas": {
             "expression": 0.35,
             "quiet": 0.2
           },
           "reactions_nl": [
-            "Een paar akkoorden. De kamer wordt groter.",
-            "De toetsen zijn koud, de klank niet.",
-            "Dit akkoord blijft net lang genoeg hangen."
+            "A few chords. The room gets bigger.",
+            "The keys are cold, the sound is not.",
+            "This chord lingers just long enough."
           ]
         },
         {
           "id": "patch_synth",
-          "label": "Nieuwe klanken patchen op de synth",
+          "label": "Patching new sounds on the synth",
           "duration_sec": 80,
           "creates_artifact": "music_patch",
           "need_deltas": {
@@ -638,42 +638,42 @@
             "curiosity": 0.15
           },
           "reactions_nl": [
-            "Draaien aan de knoppen. De toon kantelt.",
-            "Een nieuwe klank zoekt een vorm.",
-            "Dit geluid had ik nog niet gehoord."
+            "Turn the knobs. The tone shifts.",
+            "A new sound seeks a form.",
+            "I had never heard this sound before."
           ]
         },
         {
           "id": "hum_with_synth",
-          "label": "Meeneuriën met de synth",
+          "label": "Hum along with the synth",
           "duration_sec": 35,
           "need_deltas": {
             "expression": 0.1,
             "quiet": 0.06
           },
           "reactions_nl": [
-            "De toon en ik vinden elkaar.",
-            "Een laagje klank onder mijn adem.",
-            "Bijna een wijsje, nog niet helemaal."
+            "The tone and I find each other.",
+            "A layer of sound under my breath.",
+            "Almost a tune, not quite."
           ]
         },
         {
           "id": "tune_strings",
-          "label": "De piano stemmen",
+          "label": "Tune the piano",
           "duration_sec": 45,
           "need_deltas": {
             "expression": 0.08,
             "quiet": 0.05
           },
           "reactions_nl": [
-            "De noot zit nog een kier naast waar hij moet.",
-            "Voorzichtig draaien aan de pin.",
-            "Nu klinkt de kamer weer in het gareel."
+            "The nut is still a bit off where it should be.",
+            "Turn the pin carefully.",
+            "Now the room sounds back in order."
           ]
         },
         {
           "id": "write_lullaby",
-          "label": "Een slaapliedje voor Tik maken",
+          "label": "Make a lullaby for Tik",
           "duration_sec": 85,
           "creates_artifact": "music_patch",
           "need_deltas": {
@@ -681,23 +681,23 @@
             "quiet": 0.08
           },
           "reactions_nl": [
-            "Vier noten die langzaam zakken.",
-            "Een wijsje voor een kevertje van koper.",
-            "Zacht genoeg om zelf bij weg te dromen."
+            "Four notes that slowly descend.",
+            "A tune for a copper beetle.",
+            "Soft enough to daydream about."
           ]
         },
         {
           "id": "tap_rhythm",
-          "label": "Een ritme op de synthkast tikken",
+          "label": "Tapping a rhythm on the synth cabinet",
           "duration_sec": 25,
           "need_deltas": {
             "stimulation": 0.1,
             "expression": 0.06
           },
           "reactions_nl": [
-            "Tik, tik, tada. Daar komt beweging in.",
-            "Mijn vleugels doen mee met de maat.",
-            "Een simpel ritme, maar het leeft."
+            "Tap, tap, tada. There is movement.",
+            "My wings move in time.",
+            "A simple rhythm, but it is alive."
           ]
         }
       ],
@@ -705,8 +705,8 @@
     },
     {
       "id": "pond",
-      "name_nl": "De Vijver",
-      "description_nl": "Stil donker water dat de maan en lantaarns weerspiegelt.",
+      "name_nl": "The Pond & Waterwheel",
+      "description_nl": "Still dark water reflecting the moon and lanterns.",
       "position": {
         "x": -12.5,
         "y": 0,
@@ -731,72 +731,72 @@
       "actions": [
         {
           "id": "stare_at_pond",
-          "label": "Stil bij de vijver zitten staren",
+          "label": "Sitting quietly by the pond and staring",
           "duration_sec": 70,
           "need_deltas": {
             "quiet": 0.45,
             "rest": 0.1
           },
           "reactions_nl": [
-            "Het water houdt de maan vast zonder te grijpen.",
-            "Rimpels verdwijnen sneller dan gedachten.",
-            "Stil kijken. Dat is genoeg."
+            "The water holds the moon without grabbing it.",
+            "Wrinkles disappear faster than thoughts.",
+            "Watch quietly. That's enough."
           ]
         },
         {
           "id": "skip_stones",
-          "label": "Steentjes over het water laten springen",
+          "label": "Skip pebbles across the water",
           "duration_sec": 35,
           "need_deltas": {
             "quiet": 0.08,
             "stimulation": 0.08
           },
           "reactions_nl": [
-            "Plons, en nog een kring.",
-            "Drie sprongen. Vier is voor later.",
-            "Het water sluit zich weer boven de steen."
+            "Splash, and another circle.",
+            "Three jumps. Four is for later.",
+            "The water closes again above the stone."
           ]
         },
         {
           "id": "watch_reflections",
-          "label": "Naar de weerspiegeling kijken",
+          "label": "Watch the reflection",
           "duration_sec": 45,
           "need_deltas": {
             "quiet": 0.12,
             "curiosity": 0.06
           },
           "reactions_nl": [
-            "Het licht breekt in stukjes op het water.",
-            "Mijn spiegelbeeld knipoogt niet terug.",
-            "De vorm van de vijver lijkt op een oog."
+            "The light breaks into pieces on the water.",
+            "My reflection doesn't wink back.",
+            "The shape of the pond resembles an eye."
           ]
         },
         {
           "id": "listen_reeds",
-          "label": "Luisteren naar het riet",
+          "label": "Listen to the reeds",
           "duration_sec": 40,
           "need_deltas": {
             "quiet": 0.14,
             "rest": 0.04
           },
           "reactions_nl": [
-            "Het riet fluistert iets wat geen woord is.",
-            "Een zachte ademhaling langs de oever.",
-            "Even vergeet ik de tijd."
+            "The reed whispers something that is not a word.",
+            "Soft breathing along the shore.",
+            "For a moment I forget the time."
           ]
         },
         {
           "id": "observe_ripples",
-          "label": "Kringen op het water bestuderen",
+          "label": "Study ripples on the water",
           "duration_sec": 50,
           "need_deltas": {
             "curiosity": 0.1,
             "quiet": 0.08
           },
           "reactions_nl": [
-            "Eén druppel maakt de hele vijver wakker.",
-            "De kringen weten precies hoe ze groeien.",
-            "Waar de kringen wegvallen, blijft het water kalm."
+            "One drop wakes up the entire pond.",
+            "The circles know exactly how they grow.",
+            "Where the circles disappear, the water remains calm."
           ]
         }
       ],
@@ -804,8 +804,8 @@
     },
     {
       "id": "lookout",
-      "name_nl": "Het Uitkijkpunt (De Rand)",
-      "description_nl": "Een houten reling aan het uiterste puntje van het stadje, uitkijkend over de leegte.",
+      "name_nl": "The Edge / Lookout",
+      "description_nl": "A wooden railing at the very tip of the town, looking out over the void.",
       "position": {
         "x": 15,
         "y": 0,
@@ -830,72 +830,72 @@
       "actions": [
         {
           "id": "observe_edge",
-          "label": "Over de rand van de wereld turen",
+          "label": "Peering over the edge of the world",
           "duration_sec": 65,
           "need_deltas": {
             "curiosity": 0.25,
             "quiet": 0.3
           },
           "reactions_nl": [
-            "Voorbij de reling houdt het op. Of begint het.",
-            "De rand is dichterbij dan gisteren.",
-            "Ik tuur naar wat er niet meer is."
+            "Beyond the railing it ends. Or does it start.",
+            "The edge is closer than yesterday.",
+            "I stare at what is no longer there."
           ]
         },
         {
           "id": "watch_horizon",
-          "label": "De horizon afspeuren",
+          "label": "Scanning the horizon",
           "duration_sec": 55,
           "need_deltas": {
             "quiet": 0.12,
             "curiosity": 0.08
           },
           "reactions_nl": [
-            "Daar houdt de wereld op, of begint ze?",
-            "De leegte is minder leeg dan ik dacht.",
-            "Ergens pinkt een lichtje dat ik niet ken."
+            "That's where the world ends, or does it begin?",
+            "The void is less empty than I thought.",
+            "Somewhere there is a light that I don't know."
           ]
         },
         {
           "id": "count_distant_lights",
-          "label": "Verre lichtjes tellen",
+          "label": "Counting distant lights",
           "duration_sec": 45,
           "need_deltas": {
             "curiosity": 0.1,
             "stimulation": 0.06
           },
           "reactions_nl": [
-            "Zeven lichtjes, en nog een flauwe.",
-            "Ik tel ze tot ze stoppen met tellen.",
-            "Elk lichtje heeft een verhaal dat ik niet hoor."
+            "Seven lights, and another dim one.",
+            "I count them until they stop counting.",
+            "Every light has a story that I don't hear."
           ]
         },
         {
           "id": "lean_on_railing",
-          "label": "Over de reling leunen en uitkijken",
+          "label": "Lean over the railing and look out",
           "duration_sec": 35,
           "need_deltas": {
             "quiet": 0.1,
             "rest": 0.05
           },
           "reactions_nl": [
-            "De wind draagt de geur van verre plekken mee.",
-            "Mijn vleugels voelen even lichter.",
-            "Alleen kijken is genoeg."
+            "The wind carries the scent of distant places.",
+            "My wings feel lighter for a moment.",
+            "Just watching is enough."
           ]
         },
         {
           "id": "map_landmarks",
-          "label": "Herkenningstekens in de verte tekenen",
+          "label": "Sketch distant landmarks",
           "duration_sec": 70,
           "need_deltas": {
             "curiosity": 0.12,
             "expression": 0.06
           },
           "reactions_nl": [
-            "Die bocht onthoud ik. En dat licht.",
-            "Mijn eigen kaart in de lucht geschreven.",
-            "Straks vind ik de weg terug."
+            "I remember that bend. And that light.",
+            "My own card written in the sky.",
+            "I'll soon find my way back."
           ]
         }
       ],
@@ -903,8 +903,8 @@
     },
     {
       "id": "night_market",
-      "name_nl": "Nachtmarkt",
-      "description_nl": "Een kleine markt met linnen zeilen, kramen vol kruiden en overal zacht brandende lantaarns.",
+      "name_nl": "Night Market",
+      "description_nl": "A small market with linen sails, stalls full of spices and softly burning lanterns everywhere.",
       "position": {
         "x": -38.5,
         "y": 0,
@@ -929,7 +929,7 @@
       "actions": [
         {
           "id": "browse_stall",
-          "label": "Langs de kramen van de nachtmarkt slenteren",
+          "label": "Stroll past the stalls of the night market",
           "duration_sec": 45,
           "night_only": true,
           "need_deltas": {
@@ -937,14 +937,14 @@
             "stimulation": 0.18
           },
           "reactions_nl": [
-            "De markt ruikt naar koper, kruiden en olie.",
-            "Elke kraam vertelt een ander verhaal.",
-            "Even langs de zeilen lopen. De nacht is rijk."
+            "The market smells of copper, spices and oil.",
+            "Each stall tells a different story.",
+            "Just walk along the sails. The night is rich."
           ]
         },
         {
           "id": "count_lanterns",
-          "label": "De lantaarns op de nachtmarkt tellen",
+          "label": "Counting the lanterns at the night market",
           "duration_sec": 40,
           "night_only": true,
           "need_deltas": {
@@ -952,65 +952,65 @@
             "curiosity": 0.1
           },
           "reactions_nl": [
-            "Ik tel de lantaarns. Zeventien, als ik goed kijk.",
-            "Elk lichtje houdt de duisternis een stap terug.",
-            "Tellen maakt de markt overzichtelijk."
+            "I count the lanterns. Seventeen, if I look closely.",
+            "Every light keeps the darkness one step back.",
+            "Counting makes the market clear."
           ]
         },
         {
           "id": "taste_spice",
-          "label": "Aan een specerij ruiken en proeven",
+          "label": "Smell and taste a spice",
           "duration_sec": 25,
           "need_deltas": {
             "food": 0.15,
             "curiosity": 0.08
           },
           "reactions_nl": [
-            "Pittig, warm, een beetje zoet.",
-            "De geur alleen al maakt honger wakker.",
-            "Eén snufje op mijn tong. Genoeg."
+            "Spicy, warm, a little sweet.",
+            "The smell alone wakes up hunger.",
+            "One pinch on my tongue. Enough."
           ]
         },
         {
           "id": "haggle_with_echo",
-          "label": "Met de marktkoopman in mijn hoofd onderhandelen",
+          "label": "Negotiating with the market vendor in my head",
           "duration_sec": 40,
           "need_deltas": {
             "social": 0.1,
             "stimulation": 0.08
           },
           "reactions_nl": [
-            "Te duur, zeg ik, en hij lacht.",
-            "Voor de helft en een goed verhaal.",
-            "Ik win het gesprek dat niemand hoort."
+            "Too expensive, I say, and he laughs.",
+            "Half price and a good story.",
+            "I win the conversation that no one hears."
           ]
         },
         {
           "id": "fold_cloth",
-          "label": "Gevouwen stof op de kraam ordenen",
+          "label": "Arrange folded cloth on the stall",
           "duration_sec": 35,
           "need_deltas": {
             "quiet": 0.06,
             "expression": 0.06
           },
           "reactions_nl": [
-            "Strepen recht, randen netjes.",
-            "De stof valt zacht over mijn klauwen.",
-            "Een kraam is pas mooi als het klopt."
+            "Stripes straight, edges neat.",
+            "The fabric falls softly over my claws.",
+            "A stall is only beautiful if it is right."
           ]
         },
         {
           "id": "watch_lamps",
-          "label": "De lantaarns van de markt bekijken",
+          "label": "Watch the market lanterns",
           "duration_sec": 45,
           "need_deltas": {
             "quiet": 0.08,
             "curiosity": 0.06
           },
           "reactions_nl": [
-            "Elke lamp zwaait een beetje in de wind.",
-            "Koper licht op als het leeft.",
-            "Het donker tussen de lampen is net zo mooi."
+            "Each lamp sways slightly in the wind.",
+            "Copper lights up when it's alive.",
+            "The darkness between the lamps is just as beautiful."
           ]
         }
       ],
@@ -1018,8 +1018,8 @@
     },
     {
       "id": "old_bridge",
-      "name_nl": "Oude brug",
-      "description_nl": "Een oude stenen brug over de vijver, met mos tussen de voegen en uitzicht op het donkere water.",
+      "name_nl": "Old Bridge",
+      "description_nl": "An old stone bridge over the pond, with moss between the joints and a view of the dark water.",
       "position": {
         "x": -8.75,
         "y": 0,
@@ -1045,77 +1045,77 @@
       "actions": [
         {
           "id": "watch_water",
-          "label": "Vanaf de oude brug naar het water kijken",
+          "label": "Watch the water from the old bridge",
           "duration_sec": 40,
           "need_deltas": {
             "quiet": 0.1,
             "rest": 0.05
           },
           "reactions_nl": [
-            "Onder de brug beweegt het water traag.",
-            "De stenen dragen de nacht zonder klagen.",
-            "Ik luister naar de vijver vanaf de brug."
+            "The water moves slowly under the bridge.",
+            "The stones carry the night without complaint.",
+            "I listen to the pond from the bridge."
           ]
         },
         {
           "id": "listen_under_bridge",
-          "label": "Luisteren naar de echo onder de brug",
+          "label": "Listening to the echo under the bridge",
           "duration_sec": 50,
           "need_deltas": {
             "quiet": 0.14,
             "curiosity": 0.08
           },
           "reactions_nl": [
-            "De brug echoot kleine geluiden terug.",
-            "Onder de stenen zingt water iets ouds.",
-            "Even stil. De brug vertelt de rest."
+            "The bridge echoes back small sounds.",
+            "Under the stones, water sings something old.",
+            "Just a moment of silence. The bridge tells the rest."
           ]
         },
         {
           "id": "trail_hand_on_rail",
-          "label": "Met mijn vleugel langs de stenen leuning strijken",
+          "label": "Rubbing my wing against the stone railing",
           "duration_sec": 30,
           "need_deltas": {
             "quiet": 0.08,
             "rest": 0.04
           },
           "reactions_nl": [
-            "Koud, ruw, en toch bijna vertrouwd.",
-            "De stenen kennen het water.",
-            "Mijn vleugel voelt elke kier."
+            "Cold, rough, and yet almost familiar.",
+            "The stones know the water.",
+            "My wing feels every crack."
           ]
         },
         {
           "id": "count_bridge_stones",
-          "label": "De stenen van de brug tellen",
+          "label": "Count the stones of the bridge",
           "duration_sec": 50,
           "need_deltas": {
             "curiosity": 0.1,
             "stimulation": 0.06
           },
           "reactions_nl": [
-            "Zesenveertig. Of opnieuw, want een steen ontbreekt.",
-            "Elke steen ligt er al langer dan ik.",
-            "Tellen kalmeert de gedachten."
+            "Forty-six. Or again, because a stone is missing.",
+            "Every stone has been there longer than me.",
+            "Counting calms the thoughts."
           ]
         },
         {
           "id": "drop_pebble",
-          "label": "Een steentje in het water laten vallen",
+          "label": "Drop a pebble into the water",
           "duration_sec": 25,
           "need_deltas": {
             "quiet": 0.06,
             "stimulation": 0.06
           },
           "reactions_nl": [
-            "Eén tik, dan stilte.",
-            "Het geluid reist als een klein geheim.",
-            "De brug trilt even mee."
+            "One tap, then silence.",
+            "The sound travels like a little secret.",
+            "The bridge shakes for a moment."
           ]
         },
         {
           "id": "sketch_arch",
-          "label": "De boog van de brug schetsen",
+          "label": "Sketching the arch of the bridge",
           "duration_sec": 65,
           "creates_artifact": "drawing",
           "need_deltas": {
@@ -1123,9 +1123,9 @@
             "quiet": 0.05
           },
           "reactions_nl": [
-            "De boog is sterker dan hij lijkt.",
-            "Eerst de curve, dan de schaduw.",
-            "Steen en water in één lijn."
+            "The bow is stronger than it seems.",
+            "First the curve, then the shadow.",
+            "Stone and water in one line."
           ]
         }
       ],
@@ -1133,8 +1133,8 @@
     },
     {
       "id": "kitchen_garden",
-      "name_nl": "Moestuin en voedselhoek",
-      "description_nl": "Kruidentuinen, groentebedden en een mand met brood bij de rand van de Hollow.",
+      "name_nl": "Kitchen Garden & Food Corner",
+      "description_nl": "Herb gardens, vegetable beds and a basket of bread at the edge of the Hollow.",
       "position": {
         "x": 37.4,
         "y": 0,
@@ -1159,21 +1159,21 @@
       "actions": [
         {
           "id": "eat_snack",
-          "label": "Iets eten in de voedselhoek",
+          "label": "Eat something at the food corner",
           "duration_sec": 20,
           "need_deltas": {
             "food": 0.45,
             "social": 0.05
           },
           "reactions_nl": [
-            "Brood en iets warms. Mijn maag is weer stil.",
-            "Eten hoort ook bij alchemie.",
-            "Even kauwen. Daarna denk ik scherper."
+            "Bread and something warm. My stomach is quiet again.",
+            "Food is also part of alchemy.",
+            "Just chew. After that I think more sharply."
           ]
         },
         {
           "id": "tend_garden",
-          "label": "De moestuin verzorgen",
+          "label": "Tend the kitchen garden",
           "duration_sec": 90,
           "need_deltas": {
             "expression": 0.1,
@@ -1181,14 +1181,14 @@
             "food": 0.05
           },
           "reactions_nl": [
-            "De planten drinken langzaam. Ik geef ze tijd.",
-            "Onkruid tussen de rijen. Mijn handen weten de weg.",
-            "De moestuin ruikt naar natte aarde."
+            "The plants drink slowly. I give them time.",
+            "Weeds between the rows. My hands know the way.",
+            "The vegetable garden smells of wet earth."
           ]
         },
         {
           "id": "water_herbs",
-          "label": "De kruiden water geven",
+          "label": "Water the herbs",
           "duration_sec": 40,
           "need_deltas": {
             "expression": 0.08,
@@ -1196,51 +1196,51 @@
             "quiet": 0.05
           },
           "reactions_nl": [
-            "De blaadjes drinken gretig.",
-            "Een geur van munt en natte aarde.",
-            "Voorzichtig, ze zijn nog klein."
+            "The leaves drink eagerly.",
+            "A scent of mint and wet earth.",
+            "Be careful, they are still small."
           ]
         },
         {
           "id": "pick_beans",
-          "label": "Wortelbonen plukken",
+          "label": "Pick the runner beans",
           "duration_sec": 45,
           "need_deltas": {
             "food": 0.12,
             "stimulation": 0.06
           },
           "reactions_nl": [
-            "Zeven bonen in mijn mandje.",
-            "Ze zijn zwaar en glad.",
-            "Het loof ruikt naar zomer."
+            "Seven beans in my basket.",
+            "They are heavy and slippery.",
+            "The foliage smells of summer."
           ]
         },
         {
           "id": "smell_soil",
-          "label": "Aan de aarde ruiken",
+          "label": "Smell the earth",
           "duration_sec": 25,
           "need_deltas": {
             "quiet": 0.06,
             "curiosity": 0.06
           },
           "reactions_nl": [
-            "Donker, vochtig, levend.",
-            "Wortels huizen hieronder.",
-            "De aarde ruikt naar geduld."
+            "Dark, moist, alive.",
+            "Roots houses below.",
+            "The earth smells of patience."
           ]
         },
         {
           "id": "arrange_basket",
-          "label": "Het oogstmandje ordenen",
+          "label": "Arrange the harvest basket",
           "duration_sec": 50,
           "need_deltas": {
             "food": 0.08,
             "quiet": 0.07
           },
           "reactions_nl": [
-            "Rood bij rood, groen bij groen.",
-            "Een volle mand is een rustige gedachte.",
-            "Zonder iets weg te gooien."
+            "Red with red, green with green.",
+            "A full basket is a peaceful thought.",
+            "Without throwing anything away."
           ]
         }
       ],
@@ -1248,8 +1248,8 @@
     },
     {
       "id": "archive",
-      "name_nl": "Nachtarchief",
-      "description_nl": "Een stille kamer vol boekenplanken, archiefkasten en stapels papieren die naar stof en geduld ruiken.",
+      "name_nl": "The Ruins / Old Cellar",
+      "description_nl": "A quiet room full of bookshelves, filing cabinets and piles of papers that smell of dust and patience.",
       "position": {
         "x": -34.1,
         "y": 0,
@@ -1274,7 +1274,7 @@
       "actions": [
         {
           "id": "read_archive",
-          "label": "In het nachtarchief lezen",
+          "label": "Read in the night archive",
           "duration_sec": 90,
           "need_deltas": {
             "curiosity": 0.2,
@@ -1282,79 +1282,79 @@
             "quiet": 0.05
           },
           "reactions_nl": [
-            "Het archief bewaart wat de nacht vergat.",
-            "Oude papieren ruiken naar stof en geduld.",
-            "Ik lees langzaam. Elke regel is een laag."
+            "The archive preserves what the night forgot.",
+            "Old papers smell of dust and patience.",
+            "I read slowly. Each line is a layer."
           ]
         },
         {
           "id": "study_patterns",
-          "label": "Patronen in oude papieren bestuderen",
+          "label": "Study patterns in old papers",
           "duration_sec": 80,
           "need_deltas": {
             "curiosity": 0.18,
             "expression": 0.08
           },
           "reactions_nl": [
-            "Patronen in de kantlijn. Ik tel ze nog eens.",
-            "Tussen twee regels staat meer dan er staat.",
-            "Dit patroon komt terug. Ik noteer het."
+            "Patterns in the margin. I count them again.",
+            "There is more between two lines than is stated.",
+            "This pattern is recurring. I'll note it down."
           ]
         },
         {
           "id": "copy_passage",
-          "label": "Een passage overschrijven",
+          "label": "Copy a passage",
           "duration_sec": 70,
           "need_deltas": {
             "expression": 0.1,
             "quiet": 0.06
           },
           "reactions_nl": [
-            "Mijn letters worden met de minuut rustiger.",
-            "De zin staat nu ook in mijn schrift.",
-            "Schrijven is langzamer lezen."
+            "My letters are getting calmer by the minute.",
+            "The sentence is now also in my notebook.",
+            "Writing is slower reading."
           ]
         },
         {
           "id": "sort_shelf",
-          "label": "Een plank op onderwerp sorteren",
+          "label": "Sort a shelf by topic",
           "duration_sec": 55,
           "need_deltas": {
             "quiet": 0.08,
             "stimulation": 0.07
           },
           "reactions_nl": [
-            "Alles over sterren naar links.",
-            "De plank krijgt een nieuwe ordening.",
-            "Sommige boeken protesteren zachtjes."
+            "Everything about stars to the left.",
+            "The shelf is given a new order.",
+            "Some books protest quietly."
           ]
         },
         {
           "id": "chase_marginalia",
-          "label": "Kanttekeningen in oude boeken najagen",
+          "label": "Chase marginal notes in old books",
           "duration_sec": 60,
           "need_deltas": {
             "curiosity": 0.14,
             "stimulation": 0.08
           },
           "reactions_nl": [
-            "Iemand schreef dit in de marge. Wie?",
-            "De grijze potloodlijnen leiden naar meer.",
-            "Een kleine pijl wijst naar een vergeten bladzijde."
+            "Someone wrote this in the margin. Who?",
+            "The gray pencil lines lead to more.",
+            "A small arrow points to a forgotten page."
           ]
         },
         {
           "id": "read_aloud_softly",
-          "label": "Zachtjes een alinea voorlezen",
+          "label": "Read a paragraph softly",
           "duration_sec": 45,
           "need_deltas": {
             "social": 0.1,
             "expression": 0.06
           },
           "reactions_nl": [
-            "Mijn stem vult het stof.",
-            "De woorden klinken hier anders.",
-            "Alsof de kast meeluistert."
+            "My voice fills the dust.",
+            "The words sound different here.",
+            "As if the cupboard is listening."
           ]
         }
       ],
@@ -1362,8 +1362,8 @@
     },
     {
       "id": "watchtower",
-      "name_nl": "Houten uitkijktoren",
-      "description_nl": "Een hoge houten uitkijktoren met uitzicht over de paden, de vijver en de sterren daarboven.",
+      "name_nl": "Wooden Watchtower",
+      "description_nl": "A tall wooden lookout tower with views over the paths, the pond and the stars above.",
       "position": {
         "x": 37.4,
         "y": 0,
@@ -1389,7 +1389,7 @@
       "actions": [
         {
           "id": "observe_sky",
-          "label": "Vanaf de uitkijktoren de hemel observeren",
+          "label": "Observe the sky from the watchtower",
           "duration_sec": 60,
           "night_only": true,
           "need_deltas": {
@@ -1398,14 +1398,14 @@
             "quiet": 0.06
           },
           "reactions_nl": [
-            "Vanaf de toren is de hemel een open boek.",
-            "De sterren staan anders dan gisteren.",
-            "De wind draagt de geur van de vijver mee."
+            "From the tower, heaven is an open book.",
+            "The stars are different than yesterday.",
+            "The wind carries the scent of the pond."
           ]
         },
         {
           "id": "map_stars",
-          "label": "De sterren in kaart brengen",
+          "label": "Map the stars",
           "duration_sec": 70,
           "night_only": true,
           "need_deltas": {
@@ -1413,42 +1413,42 @@
             "expression": 0.1
           },
           "reactions_nl": [
-            "Ik verbind de sterren tot een kaart.",
-            "Deze lijn hoort bij het sterrenbeeld daarboven.",
-            "Even de hemel ordenen op papier."
+            "I connect the stars into a map.",
+            "This line belongs to the constellation above it.",
+            "Just organize the sky on paper."
           ]
         },
         {
           "id": "count_roofs",
-          "label": "De daken van het dorp tellen",
+          "label": "Count the roofs of the village",
           "duration_sec": 45,
           "need_deltas": {
             "curiosity": 0.1,
             "stimulation": 0.06
           },
           "reactions_nl": [
-            "Elk dak vertelt wie er woont.",
-            "Van boven is alles overzichtelijk.",
-            "Dertig daken, en één toren."
+            "Every roof tells who lives there.",
+            "Everything is clear from above.",
+            "Thirty roofs, and one tower."
           ]
         },
         {
           "id": "listen_wind_vane",
-          "label": "Naar de windvaan luisteren",
+          "label": "Listen to the weather vane",
           "duration_sec": 40,
           "need_deltas": {
             "quiet": 0.1,
             "rest": 0.04
           },
           "reactions_nl": [
-            "Het koper piept op het ritme van de wind.",
-            "De wind draait en de vaan volgt.",
-            "Even lijkt de toren te zingen."
+            "The copper squeaks to the rhythm of the wind.",
+            "The wind turns and the vane follows.",
+            "For a moment the tower seems to sing."
           ]
         },
         {
           "id": "sketch_sky_chart",
-          "label": "Een sterrenkaart schetsen",
+          "label": "Sketch a star chart",
           "duration_sec": 80,
           "creates_artifact": "drawing",
           "need_deltas": {
@@ -1456,23 +1456,23 @@
             "curiosity": 0.1
           },
           "reactions_nl": [
-            "De zevende ster van links ontbreekt.",
-            "Lijnen tussen lichtjes vormen een dier.",
-            "Mijn kaart is niet wetenschappelijk, maar klopt."
+            "The seventh star from the left is missing.",
+            "Lines between lights form an animal.",
+            "My map is not scientific, but it is correct."
           ]
         },
         {
           "id": "descend_slowly",
-          "label": "Rustig de trap afdalen",
+          "label": "Descend the stairs slowly",
           "duration_sec": 30,
           "need_deltas": {
             "quiet": 0.06,
             "rest": 0.05
           },
           "reactions_nl": [
-            "Eén trede tegelijk.",
-            "Mijn veren voelen lichter dan boven.",
-            "De benedenwereld wacht geduldig."
+            "One step at a time.",
+            "My feathers feel lighter than above.",
+            "The lower world waits patiently."
           ]
         }
       ],
@@ -1480,8 +1480,8 @@
     },
     {
       "id": "dark_grove",
-      "name_nl": "Donker bosje",
-      "description_nl": "Een dicht bosje aan de rand van de Hollow waar de paden smaller worden en de stilte dieper is.",
+      "name_nl": "Dark Grove",
+      "description_nl": "A dense grove on the edge of the Hollow where the paths become narrower and the silence is deeper.",
       "position": {
         "x": 0,
         "y": 0,
@@ -1506,86 +1506,86 @@
       "actions": [
         {
           "id": "explore_grove",
-          "label": "Het donkere bosje verkennen",
+          "label": "Explore the dark grove",
           "duration_sec": 75,
           "need_deltas": {
             "curiosity": 0.18,
             "quiet": -0.04
           },
           "reactions_nl": [
-            "Het bosje is donkerder dan de rest van de Hollow.",
-            "Tussen de bomen houdt de wereld haar adem in.",
-            "Elk takje kraakt op een eigen toon."
+            "The grove is darker than the rest of the Hollow.",
+            "Between the trees the world holds its breath.",
+            "Each twig crackles in its own tone."
           ]
         },
         {
           "id": "listen_owls",
-          "label": "Luisteren naar de uilen in het bosje",
+          "label": "Listen to the owls in the grove",
           "duration_sec": 55,
           "need_deltas": {
             "quiet": 0.12,
             "social": 0.06
           },
           "reactions_nl": [
-            "In het bosje roept een andere uil. Ver weg.",
-            "Ik luister. Misschien antwoordt er iets.",
-            "Het donker is niet leeg, alleen stil."
+            "Another owl calls in the grove. Far away.",
+            "I listen. Maybe something will answer.",
+            "The dark is not empty, only silent."
           ]
         },
         {
           "id": "follow_fireflies",
-          "label": "De glimwormen volgen",
+          "label": "Follow the glowworms",
           "duration_sec": 50,
           "need_deltas": {
             "curiosity": 0.12,
             "stimulation": 0.08
           },
           "reactions_nl": [
-            "Een groen stipje, dan nog een.",
-            "Ze leiden me naar nergens bijzonders.",
-            "Mijn snavel wijst naar het volgende licht."
+            "A green dot, then another.",
+            "They lead me to nowhere in particular.",
+            "My beak points to the next light."
           ]
         },
         {
           "id": "touch_bark",
-          "label": "De bast van een oude boom voelen",
+          "label": "Feel the bark of an old tree",
           "duration_sec": 30,
           "need_deltas": {
             "quiet": 0.08,
             "curiosity": 0.05
           },
           "reactions_nl": [
-            "Koud en vol geulen.",
-            "Deze stam stond hier al voor het dorp.",
-            "Mijn klauw vindt een oude knoest."
+            "Cold and full of gullies.",
+            "This tribe was already here in front of the village.",
+            "My claw finds an old knot."
           ]
         },
         {
           "id": "collect_leaf",
-          "label": "Een bijzonder blad oprapen",
+          "label": "Pick up a remarkable leaf",
           "duration_sec": 25,
           "need_deltas": {
             "curiosity": 0.06,
             "expression": 0.05
           },
           "reactions_nl": [
-            "Nog niet bruin, nog niet groen.",
-            "Dit blad bewaar ik.",
-            "De rand is gaaf, de nerf fijn."
+            "Not yet brown, not yet green.",
+            "I keep this sheet.",
+            "The edge is intact, the grain is fine."
           ]
         },
         {
           "id": "sit_between_roots",
-          "label": "Tussen de wortels zitten",
+          "label": "Sit among the roots",
           "duration_sec": 55,
           "need_deltas": {
             "quiet": 0.14,
             "rest": 0.05
           },
           "reactions_nl": [
-            "De aarde is koel en stil.",
-            "Even hoor ik alleen mijn adem.",
-            "De bomen praten niet, maar ze zijn er."
+            "The earth is cool and still.",
+            "For a moment I only hear my breathing.",
+            "The trees don't talk, but they are there."
           ]
         }
       ],
@@ -1595,7 +1595,7 @@
   "waypoints": [
     {
       "id": "market_junction",
-      "name_nl": "Marktkruising",
+      "name_nl": "Market Junction",
       "position": {
         "x": -18.75,
         "y": 0,
@@ -1607,7 +1607,7 @@
     },
     {
       "id": "archive_steps",
-      "name_nl": "Archieftrap",
+      "name_nl": "Archive Steps",
       "position": {
         "x": -36.5,
         "y": 0,
@@ -1619,7 +1619,7 @@
     },
     {
       "id": "bridge_south",
-      "name_nl": "Brug zuid",
+      "name_nl": "South Bridge",
       "position": {
         "x": -12.5,
         "y": 0,
@@ -1631,7 +1631,7 @@
     },
     {
       "id": "bridge_mid",
-      "name_nl": "Brug midden",
+      "name_nl": "Mid-Bridge",
       "position": {
         "x": -9.5,
         "y": 0,
@@ -1643,7 +1643,7 @@
     },
     {
       "id": "bridge_north",
-      "name_nl": "Brug noord",
+      "name_nl": "North Bridge",
       "position": {
         "x": -6,
         "y": 0,
@@ -1655,7 +1655,7 @@
     },
     {
       "id": "tower_base",
-      "name_nl": "Voet van de toren",
+      "name_nl": "Tower Base",
       "position": {
         "x": 30.5,
         "y": 0,
@@ -1667,7 +1667,7 @@
     },
     {
       "id": "tower_top",
-      "name_nl": "Torenpad",
+      "name_nl": "Tower Path",
       "position": {
         "x": 35,
         "y": 0,
@@ -1679,7 +1679,7 @@
     },
     {
       "id": "grove_gate",
-      "name_nl": "Bosjespoort",
+      "name_nl": "Grove Gate",
       "position": {
         "x": 13.75,
         "y": 0,
@@ -1691,7 +1691,7 @@
     },
     {
       "id": "grove_inner",
-      "name_nl": "Hart van het bosje",
+      "name_nl": "Grove Heart",
       "position": {
         "x": 3.75,
         "y": 0,
@@ -1703,7 +1703,7 @@
     },
     {
       "id": "west_meadow",
-      "name_nl": "Westweide",
+      "name_nl": "West Meadow",
       "position": {
         "x": -67.5,
         "y": 0,
@@ -1715,7 +1715,7 @@
     },
     {
       "id": "north_fields",
-      "name_nl": "Noordvelden",
+      "name_nl": "North Fields",
       "position": {
         "x": 0,
         "y": 0,
@@ -1727,7 +1727,7 @@
     },
     {
       "id": "north_east_turn",
-      "name_nl": "Noordoostbocht",
+      "name_nl": "Northeast Turn",
       "position": {
         "x": 55,
         "y": 0,
@@ -1739,7 +1739,7 @@
     },
     {
       "id": "east_fields",
-      "name_nl": "Oostvelden",
+      "name_nl": "East Fields",
       "position": {
         "x": 67.5,
         "y": 0,
@@ -1751,7 +1751,7 @@
     },
     {
       "id": "south_shore",
-      "name_nl": "Zuidelijke Oever",
+      "name_nl": "South Shore",
       "position": {
         "x": 20,
         "y": 0,
@@ -1763,7 +1763,7 @@
     },
     {
       "id": "southwest_turn",
-      "name_nl": "Zuidwestbocht",
+      "name_nl": "Southwest Turn",
       "position": {
         "x": -60,
         "y": 0,
@@ -1775,7 +1775,7 @@
     },
     {
       "id": "orchard_gate",
-      "name_nl": "Toegang tot de Boomgaard",
+      "name_nl": "Orchard Gate",
       "position": {
         "x": -80,
         "y": 0,
@@ -1787,7 +1787,7 @@
     },
     {
       "id": "clock_yard",
-      "name_nl": "Poort van het Klokkenmakerserf",
+      "name_nl": "Clockmaker's Yard Gate",
       "position": {
         "x": 80,
         "y": 0,
@@ -1799,7 +1799,7 @@
     },
     {
       "id": "marsh_edge",
-      "name_nl": "Rand van het Rietmoeras",
+      "name_nl": "Reed Marsh Edge",
       "position": {
         "x": -80,
         "y": 0,
@@ -1811,7 +1811,7 @@
     },
     {
       "id": "ridge_path",
-      "name_nl": "Pad naar de Sterrenkam",
+      "name_nl": "Path to the Observatory Ridge",
       "position": {
         "x": 80,
         "y": 0,
@@ -1825,7 +1825,7 @@
   "global_actions": [
     {
       "id": "help_tik",
-      "label": "Tik het koperen kevertje weer rechtop zetten",
+      "label": "Set the copper beetle back on its feet",
       "requires_companion_flipped": true,
       "duration_sec": 20,
       "need_deltas": {
@@ -1833,78 +1833,78 @@
         "quiet": 0.1
       },
       "reactions_nl": [
-        "Tik ligt weer op zijn rug. Ik zet hem recht.",
-        "Voorzichtig. Zijn veer is kwetsbaar.",
-        "Daar rolt hij weer. Goed zo."
+        "Tik is on his back again. I'll straighten him out.",
+        "Carefully. His feather is fragile.",
+        "There he rolls again. Well done."
       ]
     },
     {
       "id": "speak_aloud",
-      "label": "Hardop een korte gedachte uitspreken",
+      "label": "Say a short thought out loud",
       "duration_sec": 15,
       "need_deltas": {
         "expression": 0.1
       },
       "reactions_nl": [
-        "Hardop gezegd klinkt het anders.",
-        "De nacht hoort me toch.",
-        "Een gedachte krijgt pas gewicht als ze klinkt."
+        "Said out loud it sounds different.",
+        "The night hears me anyway.",
+        "A thought only gains weight when it is heard."
       ]
     },
     {
       "id": "stretch_wings",
-      "label": "Mijn vleugels even strekken",
+      "label": "Stretch my wings",
       "duration_sec": 15,
       "need_deltas": {
         "rest": 0.04,
         "quiet": 0.03
       },
       "reactions_nl": [
-        "Nog even voelen of ze goed zitten.",
-        "Een rukje en mijn schouders zakken.",
-        "Tijd voor een beetje lucht."
+        "Just feel if they fit properly.",
+        "One tug and my shoulders drop.",
+        "Time for some air."
       ]
     },
     {
       "id": "hum_low",
-      "label": "Zachtjes een wijsje neuriën",
+      "label": "Hum a tune softly",
       "duration_sec": 15,
       "need_deltas": {
         "expression": 0.06,
         "quiet": 0.03
       },
       "reactions_nl": [
-        "Drie noten, meer heb ik niet nodig.",
-        "Het wijsje danst vanzelf verder.",
-        "In mijn eentje klinkt het eerlijk."
+        "Three notes, that's all I need.",
+        "The tune continues to dance by itself.",
+        "On my own it sounds fair."
       ]
     },
     {
       "id": "tidy_pouch",
-      "label": "Mijn leren buidel leegmaken en ordenen",
+      "label": "Empty and sort my leather pouch",
       "duration_sec": 20,
       "need_deltas": {
         "quiet": 0.05,
         "stimulation": 0.03
       },
       "reactions_nl": [
-        "Wat een rommel, en zoveel goed spul.",
-        "Elk ding terug op zijn plek.",
-        "Mijn buidel voelt weer licht."
+        "What a mess, and so much good stuff.",
+        "Every thing back in its place.",
+        "My pouch feels light again."
       ]
     },
     {
       "id": "watch_sky_briefly",
-      "label": "Even omhoog kijken naar de lucht",
+      "label": "Just look up at the sky",
       "duration_sec": 15,
       "need_deltas": {
         "quiet": 0.05,
         "curiosity": 0.03
       },
       "reactions_nl": [
-        "De lucht is een groot, rustig blad.",
-        "Geen sterren vallen. Gelukkig maar.",
-        "Even alleen kijken en niets vragen."
+        "The sky is a large, calm leaf.",
+        "No stars fall. Good thing, too.",
+        "Just look and don't ask anything."
       ]
     }
   ],
@@ -2067,8 +2067,8 @@
   "zones": [
     {
       "id": "hearth_ring",
-      "name_nl": "De Binnenring",
-      "description_nl": "Het open hart van de Hollow: alle veertien plekken en de paden eromheen.",
+      "name_nl": "The Hearth Ring",
+      "description_nl": "The open heart of the Hollow: all fourteen places and the paths around them.",
       "unlocked": true,
       "future_interest": null,
       "center": {
@@ -2080,10 +2080,10 @@
     },
     {
       "id": "sunken_orchard",
-      "name_nl": "De Verzonken Boomgaard",
-      "description_nl": "Een oude boomgaard in de westelijke uithoek, nog afgesloten tot iemand er iets om geeft.",
+      "name_nl": "The Sunken Orchard",
+      "description_nl": "An old orchard in the western corner, still closed off until someone cares.",
       "unlocked": false,
-      "future_interest": "tuinieren en planten",
+      "future_interest": "gardening and plants",
       "center": {
         "x": -80,
         "y": 0,
@@ -2093,10 +2093,10 @@
     },
     {
       "id": "clockmaker_yard",
-      "name_nl": "Het Klokkenmakerserf",
-      "description_nl": "Een stil erf met raderen en wijzers in de noordoosthoek, wachtend op een nieuwsgierige geest.",
+      "name_nl": "The Clockmaker's Yard",
+      "description_nl": "A quiet yard with wheels and hands in the northeast corner, waiting for a curious mind.",
       "unlocked": false,
-      "future_interest": "uurwerken en mechanica",
+      "future_interest": "clockwork and mechanics",
       "center": {
         "x": 80,
         "y": 0,
@@ -2106,10 +2106,10 @@
     },
     {
       "id": "reed_marsh",
-      "name_nl": "Het Rietmoeras",
-      "description_nl": "Drassige oevers en fluisterend riet in de zuidwesthoek, nog niet vrijgegeven.",
+      "name_nl": "The Reed Marsh",
+      "description_nl": "Boggy banks and whispering reeds in the southwest corner, not yet released.",
       "unlocked": false,
-      "future_interest": "water, vogels en muziek",
+      "future_interest": "water, birds and music",
       "center": {
         "x": -80,
         "y": 0,
@@ -2119,10 +2119,10 @@
     },
     {
       "id": "observatory_ridge",
-      "name_nl": "De Sterrenkam",
-      "description_nl": "Een verre heuvelrug in de zuidoosthoek waar de lucht het donkerst is.",
+      "name_nl": "The Observatory Ridge",
+      "description_nl": "A distant ridge in the southeast corner where the sky is darkest.",
       "unlocked": false,
-      "future_interest": "sterrenkunde en navigatie",
+      "future_interest": "astronomy and navigation",
       "center": {
         "x": 80,
         "y": 0,

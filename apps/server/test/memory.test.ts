@@ -6,7 +6,7 @@ const FIXED_NOW = 1_700_000_000_000;
 const nowIso = (ms = FIXED_NOW) => new Date(ms).toISOString();
 
 describe("MemoryManager", () => {
-  it("berekent de evictiescore als strength * recency_decay + ln(recalled + 1)", () => {
+  it("berekent de v2.1 retentiescore als 0.45*strength + 0.35*ln(recalled+1) + 0.20*exp(-0.08*days)", () => {
     const store = new FakeBrainStore();
     const manager = new MemoryManager(store, 50);
     const memory = {
@@ -19,44 +19,42 @@ describe("MemoryManager", () => {
       created_at: nowIso(),
       last_recalled_at: null,
     };
-    const expected = 0.8 * Math.exp(-14 / 14) + Math.log(3 + 1);
+    const expected = 0.45 * 0.8 + 0.35 * Math.log(4) + 0.2 * Math.exp(-0.08 * 14);
     expect(manager.score(memory, 24)).toBeCloseTo(expected, 10);
-    expect(manager.score({ ...memory, created_day: 24 }, 24)).toBeCloseTo(0.8 + Math.log(4), 10);
+    expect(manager.score({ ...memory, created_day: 24 }, 24)).toBeCloseTo(0.45 * 0.8 + 0.35 * Math.log(4) + 0.2, 10);
   });
 
-  it("houdt maximaal 50 actieve herinneringen en archiveert de zwakste", () => {
+  it("houdt per partitie het v2.1-slot en archiveert de zwakste in die partitie", () => {
     const store = new FakeBrainStore();
     const manager = new MemoryManager(store, 50, { nowMs: () => FIXED_NOW });
-    const weak = manager.add({ text: "Zwakke oude herinnering bij de poort.", kind: "episodic", strength: 0.05, created_day: 1 });
-    for (let i = 0; i < 49; i += 1) {
-      manager.add({ text: `Sterke herinnering nummer ${i} over de vijver.`, kind: "discovery", strength: 0.9, created_day: 50 });
+    const weak = manager.add({ text: "Weak old memory at the gate.", kind: "episodic", strength: 0.05, created_day: 1 });
+    for (let i = 0; i < 14; i += 1) {
+      manager.add({ text: `Strong memory number ${i} about the pond.`, kind: "episodic", strength: 0.9, created_day: 50 });
     }
-    expect(store.countActiveMemories()).toBe(50);
-
-    const strong = manager.add({ text: "Nieuwe sterke herinnering over de maan.", kind: "creation", strength: 0.8, created_day: 50 });
-    expect(store.countActiveMemories()).toBe(50);
+    expect(store.countActiveMemories()).toBe(15);
+    const strong = manager.add({ text: "New strong memory about the moon.", partition: "episodic", kind: "episodic", strength: 0.8, created_day: 50 });
+    expect(store.countActiveMemories()).toBe(15);
     expect(store.countArchivedMemories()).toBe(1);
-
     const all = store.getMemories({ includeArchived: true });
-    const weakRow = all.find((m) => m.id === weak.id);
-    expect(weakRow?.archived).toBe(1);
-    expect(weakRow?.archived_at).toBeTruthy();
+    expect(all.find((m) => m.id === weak.id)?.archived).toBe(1);
+    expect(all.find((m) => m.id === weak.id)?.archived_at).toBeTruthy();
     expect(store.getMemories().some((m) => m.id === strong.id)).toBe(true);
-    expect(all).toHaveLength(51);
+    expect(manager.partitionCounts().episodic).toBe(15);
   });
 
-  it("archiveert de nieuwe herinnering zelf als die zwakker is dan alle bestaande", () => {
+  it("laat een nieuwe herinnering niet toe als die zwakker is dan alle in de volle partitie", () => {
     const store = new FakeBrainStore();
     const manager = new MemoryManager(store, 50, { nowMs: () => FIXED_NOW });
     const ids: number[] = [];
-    for (let i = 0; i < 50; i += 1) {
-      const m = manager.add({ text: `Bestaande sterke herinnering ${i}.`, kind: "discovery", strength: 1, created_day: 50 });
+    for (let i = 0; i < 15; i += 1) {
+      const m = manager.add({ text: `Existing strong memory ${i}.`, kind: "episodic", strength: 1, created_day: 50 });
       ids.push(m.id);
       store.updateMemory(m.id, { recalled: 5 });
     }
-    const fresh = manager.add({ text: "Bijna vergeten droom.", kind: "episodic", strength: 0.01, created_day: 50 });
-    expect(store.countActiveMemories()).toBe(50);
-    expect(store.getMemories({ includeArchived: true }).find((m) => m.id === fresh.id)?.archived).toBe(1);
+    const fresh = manager.add({ text: "A nearly forgotten dream.", partition: "episodic", kind: "episodic", strength: 0.01, created_day: 50 });
+    expect(fresh.id).toBe(0);
+    expect(store.countActiveMemories()).toBe(15);
+    expect(store.getMemories({ includeArchived: true }).find((m) => m.id === fresh.id)).toBeUndefined();
     const activeIds = new Set(store.getMemories().map((m) => m.id));
     for (const id of ids) expect(activeIds.has(id)).toBe(true);
   });
@@ -64,8 +62,8 @@ describe("MemoryManager", () => {
   it("verhoogt recalled en last_recalled_at bij recall, één keer per unieke id", () => {
     const store = new FakeBrainStore();
     const manager = new MemoryManager(store, 50, { nowMs: () => FIXED_NOW });
-    const a = manager.add({ text: "Herinnering A.", kind: "episodic", strength: 0.5, created_day: 1 });
-    const b = manager.add({ text: "Herinnering B.", kind: "social", strength: 0.5, created_day: 1 });
+    const a = manager.add({ text: "Memory A.", kind: "episodic", strength: 0.5, created_day: 1 });
+    const b = manager.add({ text: "Memory B.", kind: "social", strength: 0.5, created_day: 1 });
     const stamp = nowIso(FIXED_NOW + 5000);
     manager.recall([a.id, a.id, b.id, 99999], stamp);
     const rows = store.getMemories();
@@ -77,17 +75,17 @@ describe("MemoryManager", () => {
   it("selecteert top-relevante herinneringen voor de prompt en markeert ze als recalled", () => {
     const store = new FakeBrainStore();
     const manager = new MemoryManager(store, 50, { nowMs: () => FIXED_NOW });
-    manager.add({ text: "De vijver was rustig vanavond.", kind: "discovery", strength: 0.6, created_day: 9 });
-    manager.add({ text: "De piano maakte een zachte toon.", kind: "creation", strength: 0.7, created_day: 9 });
-    manager.add({ text: "Een bezoeker vroeg naar de maan.", kind: "social", strength: 0.6, created_day: 9 });
-    const best = manager.add({ text: "De vijver weerspiegelde de maan.", kind: "discovery", strength: 0.5, created_day: 10 });
+    manager.add({ text: "The pond was quiet tonight.", kind: "discovery", strength: 0.6, created_day: 9 });
+    manager.add({ text: "The piano made a soft tone.", kind: "creation", strength: 0.7, created_day: 9 });
+    manager.add({ text: "A visitor asked about the moon.", kind: "social", strength: 0.6, created_day: 9 });
+    const best = manager.add({ text: "The pond reflected the moon.", kind: "discovery", strength: 0.5, created_day: 10 });
     const stamp = nowIso(FIXED_NOW + 9000);
 
-    const picked = manager.selectRelevant("vijver maan", 10, 3, stamp);
+    const picked = manager.selectRelevant("pond moon", 10, 3, stamp);
     expect(picked).toHaveLength(3);
     expect(picked[0]?.id).toBe(best.id);
-    expect(picked[0]?.text).toContain("vijver");
-    expect(picked[0]?.text).toContain("maan");
+    expect(picked[0]?.text).toContain("pond");
+    expect(picked[0]?.text).toContain("moon");
     expect(picked[0]?.recalled).toBe(1);
     expect(picked[0]?.last_recalled_at).toBe(stamp);
     const storedBest = store.getMemories().find((m) => m.id === best.id);
@@ -99,9 +97,9 @@ describe("MemoryManager", () => {
     const store = new FakeBrainStore();
     const manager = new MemoryManager(store, 50, { nowMs: () => FIXED_NOW });
     for (let i = 0; i < 12; i += 1) {
-      manager.add({ text: `Algemene herinnering ${i} over de nacht.`, kind: "episodic", strength: 0.4, created_day: 5 });
+      manager.add({ text: `A general memory ${i} about the night.`, kind: "episodic", strength: 0.4, created_day: 5 });
     }
-    const picked = manager.selectRelevant("nacht", 5, 5);
+    const picked = manager.selectRelevant("night", 5, 5);
     expect(picked).toHaveLength(5);
   });
 });

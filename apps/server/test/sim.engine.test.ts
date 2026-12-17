@@ -592,7 +592,7 @@ describe("WorldEngine", () => {
     expect(now.doing.progress).toBeNull();
     expect(now.doing.progress_percent).toBeNull();
     expect(now.need_meta).toHaveLength(7);
-    expect(now.need_meta.find((m) => m.key === "food")).toMatchObject({ label: "Voeding", percent: 70, missing: false });
+    expect(now.need_meta.find((m) => m.key === "food")).toMatchObject({ label: "Food", percent: 70, missing: false });
     expect(now.missing).toEqual([]);
     expect(now.help_actions).toEqual([]);
     expect(now.speech_expires_at).toBeNull();

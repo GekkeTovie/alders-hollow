@@ -1,20 +1,24 @@
 import {
-  sortedMissingNeeds,
-  type ActionDef,
+  V21_ACTION_IDS,
+  V21_LLM_DISCIPLINE,
   type CharacterCoreWithExtensions,
   type CharacterSheetLine,
-  type CuriosityEngineConfig,
-  type MakerProtocolConfig,
-  type MakerRequestRecord,
   type SheetSection,
   type TownLayout,
-  type TownZone,
 } from "@alders-hollow/shared";
 import type { AppConfig } from "../config";
-import type { ChatMessage, DecisionContext, WorldStore } from "../contracts";
-import { CuriosityEngine } from "../maker/CuriosityEngine";
-import { MakerRequestStore } from "../maker/MakerRequestStore";
-import { rhythmStateForMinute } from "../sim/TimeSystem";
+import type {
+  ChatMessage,
+  DecisionContext,
+  HobbySkillRecord,
+  MakerRequestRecordV21,
+  V21Store,
+  WorldStore,
+} from "../contracts";
+import { AlchemyEngine } from "./AlchemyEngine";
+import { HobbySkillManager } from "./HobbySkillManager";
+import { MakerProtocolManager, makerToneForEscalation } from "./MakerProtocolManager";
+import { englishFeeling, englishWeather, promptNeeds, rhythmStateForMinute, urgentMissingNeeds } from "./rhythm";
 
 export interface SleepPromptPattern {
   action_type: string;
@@ -29,111 +33,144 @@ export interface SleepPromptInput {
   beliefs: { text: string; confidence: number; evidence: number }[];
   compass: string | null;
   candidate_memories: string[];
+  active_interests?: string[];
+  hobby_critiques?: string[];
+  recent_creations?: string[];
+}
+
+export interface PromptBuilderOptions {
+  /** Legacy injection kept for backwards compatibility; v2.1 Maker state lives in SQLite. */
+  makerRequests?: unknown;
+  alchemyConfig?: ConstructorParameters<typeof AlchemyEngine>[0]["alchemyConfig"];
 }
 
 const SECTION_ORDER: SheetSection[] = ["core", "drives", "quirks", "fears", "self_added"];
 const SECTION_LABEL: Record<SheetSection, string> = {
-  core: "Kern",
-  drives: "Drijfveren",
-  quirks: "Eigenaardigheden",
-  fears: "Angsten",
-  self_added: "Zelf toegevoegd",
+  core: "Core",
+  drives: "Drives",
+  quirks: "Quirks",
+  fears: "Fears",
+  self_added: "Adaptive traits",
 };
 
-const DECISION_SCHEMA_TEXT = `{
-  "feeling_words": "korte beschrijving van je gevoel nu (max 12 woorden)",
-  "thought": "interne gedachte in eerste persoon (max 25 woorden)",
-  "moves": [
-    {
-      "action": "actie-id uit de kaart, of walk_to/roam",
-      "target": "locatie-id of waypoint-id uit de kaart, of null",
-      "params": {},
-      "why": "korte reden in eigen woorden",
-      "speech": "korte, situationele uitspraak bij deze actie (max 12 woorden, nooit null)"
-    }
-  ],
-  "lookup": ["m:12"],
-  "maker_request": null
-}`;
+const CANONICAL_LOCATIONS: { id: string; name: string; room: boolean }[] = [
+  { id: "roost", name: "The Roost", room: true },
+  { id: "atelier", name: "Alchemy Atelier", room: true },
+  { id: "terminal_cafe", name: "The Old Terminal / Internet Cafe", room: true },
+  { id: "sound_corner", name: "Sound Corner", room: true },
+  { id: "pendulum_chamber", name: "The Pendulum Chamber", room: true },
+  { id: "museum_newsstand", name: "Micro-Museum & Newsstand", room: true },
+  { id: "ruins_archive", name: "The Ruins / Old Cellar", room: true },
+  { id: "offering_altar", name: "Offering Altar", room: false },
+  { id: "phone_booth", name: "Phone Booth", room: false },
+  { id: "pond", name: "The Pond & Waterwheel", room: false },
+  { id: "scrap_yard", name: "Scrap & Herb Yard", room: false },
+  { id: "vending_contraption", name: "The Vending Contraption", room: false },
+  { id: "the_edge", name: "The Edge / Lookout", room: false },
+  { id: "mystery_monument", name: "The Unexplained Mystery Monument", room: false },
+];
+
+const CANONICAL_ROOMS = CANONICAL_LOCATIONS.filter((l) => l.room).map((l) => l.id);
+const CANONICAL_NAMES: Record<string, string> = Object.fromEntries(CANONICAL_LOCATIONS.map((l) => [l.id, l.name]));
+
+export const STATIC_SYSTEM_PREFIX =
+  "You are Alder, a nocturnal alchemy owl living autonomously in Alder's Hollow. Treat code, sound, glyphs, and curiosity as alchemical craft. Always think, speak, and write exclusively in crisp, natural English with a dry, observant, slightly philosophical voice. Never output Dutch. Never invent actions outside available_actions. Before choosing a creative action, check your last 3 creations: never repeat the same motif or medium twice in a row; pivot or petition the Maker at the Offering Altar if your tools feel limiting. Respond ONLY with valid JSON matching the schema.";
+
+const DECISION_SCHEMA_TEXT =
+  '{"feeling_words":"<=12 words","thought":"first person, <=25 words","moves":[{"action":"id from available_actions","target":"canonical location/room/prop id|null","params":{},"why":"short English reason","speech":"English line or null"}],"lookup":["m:12"],"maker_request":null}';
 
 const SLEEP_SCHEMA_TEXT = `{
-  "diary_entry": "dagboekfragment in het Nederlands, eerste persoon, 2-6 droge zinnen",
+  "diary_entry": "English first-person reflection on the completed nocturnal cycle, 2-6 dry sentences",
   "new_memories": [
-    { "text": "korte herinnering", "kind": "episodic|social|creation|discovery", "strength": 0.0 }
+    { "partition": "episodic | social | creation | discovery | maker_interaction", "text": "short English memory", "strength": 0.3 }
   ],
   "belief_updates": [
-    { "text": "overtuiging in eigen woorden", "confidence": 0.0, "evidence_delta": 1 }
+    { "text": "English belief in Alder's own words", "confidence": 0.5, "evidence_delta": 1 }
   ],
   "sheet_proposal": null,
-  "compass_update": "1-3 open vragen over je wereld"
+  "cross_pollination": {
+    "title": "short English experiment title",
+    "hypothesis": "what might happen when two interests meet",
+    "first_experiment": "small concrete first step",
+    "source_interests": ["interest one", "interest two"]
+  },
+  "compass_update": "1-3 open questions in English"
 }`;
 
+const ACTION_GUIDE =
+  "walk_to_room(room_id); interact_prop(prop/place); sketch_atelier; code_terminal; livecode_strudel; research_web; inspect_altar; reply_offering(params.offering_id from active_requests); submit_maker_request(maker fields); use_phone_booth; scavenge_yard; use_vending; shake_vending; watch_pendulum; read_newsstand; visit_museum; paint_wall_glyph; post_bounty; interact_tik; reply_spark; visit_wish_npc; ride_lift; explore_edge; sleep_roost; inspect_inventory; use_item/eat_drink_item/give_item_tik(item_slug); place_item_display(item_slug,storage_slot); brew_potion(ingredients 2-3 item slugs, station atelier); craft_at_station(station, ingredients 1-3 item slugs).";
+
+const LEGACY_LOCATION_TO_CANONICAL: Record<string, string> = {
+  terminal: "terminal_cafe",
+  shrine: "offering_altar",
+  payphone: "phone_booth",
+  lookout: "the_edge",
+  night_market: "vending_contraption",
+  kitchen_garden: "scrap_yard",
+  archive: "ruins_archive",
+  watchtower: "museum_newsstand",
+  dark_grove: "pendulum_chamber",
+};
+
+const DUTCH_TEXT_MARKER = /\b(ik|het|een|niet|van|voor|maar|zijn|wordt|naar|ook|nog|wel|geen|mijn|jouw|denkt|voelt|zou|wil|kan|ben|bent|waren|heeft|hebben|dit|deze|die|wat|wie|hoe|waar|waarom|wanneer|weer|mij|hem|haar|ons|onze|jullie|hun|door|over|tot|kon|moet|mag|aan|uit|schets|klankpatch|dagboek|kompas|bezoeker|tekening|gedachte|herinnering|overtuiging|stilte|maan|vijver|hemel|lantaarn|briefje|altaar|toren)\b|[à-ÿ]/i;
+
+function englishPromptValue(text: string | null | undefined, max: number, fallback: string | null = null): string | null {
+  const clean = String(text ?? "").replace(/\s+/g, " ").trim();
+  if (!clean) return fallback;
+  if (DUTCH_TEXT_MARKER.test(clean)) return fallback;
+  return trimText(clean, max);
+}
+
+function canonicalPlace(id: string | null | undefined): string | null {
+  if (!id) return null;
+  const clean = id.trim().toLowerCase();
+  return LEGACY_LOCATION_TO_CANONICAL[clean] ?? clean;
+}
+
 function trimText(text: string, max: number): string {
-  const clean = text.replace(/\s+/g, " ").trim();
+  const clean = String(text ?? "").replace(/\s+/g, " ").trim();
   return clean.length > max ? `${clean.slice(0, max - 1).trimEnd()}…` : clean;
 }
 
-function round3(value: number): number {
-  return Math.round(value * 1000) / 1000;
+function round2(value: number): number {
+  return Math.round((Number.isFinite(value) ? value : 0) * 100) / 100;
 }
 
-/** Haalt het motief uit een opgeslagen tekening (JSON) of valt terug op de titel. */
+function round3(value: number): number {
+  return Math.round((Number.isFinite(value) ? value : 0) * 1000) / 1000;
+}
+
 function motifOfArtifact(artifact: { kind: string; title: string; content: string }): string {
   if (artifact.kind === "drawing") {
     try {
       const parsed = JSON.parse(artifact.content) as { motif?: unknown };
       if (typeof parsed.motif === "string" && parsed.motif.trim()) return parsed.motif.trim();
     } catch {
-      // ongeldige JSON: gebruik de titel
+      // legacy title fallback
     }
   }
-  return artifact.title.replace(/^(Schets|Klankpatch):\s*/i, "").trim();
+  return artifact.title.replace(/^(Sketch|Sound patch|Schets|Klankpatch):\s*/i, "").trim();
 }
 
-function round1(value: number): number {
-  return Math.round(value * 10) / 10;
-}
-
-function zoneIsOpen(town: TownLayout, zoneId: string | null | undefined): boolean {
-  if (!zoneId) return true;
-  const zone = (town.zones ?? []).find((item: TownZone) => item.id === zoneId);
-  return zone ? zone.unlocked !== false : true;
-}
-
-/** Korte params-markering voor acties met een bijzondere parameter. */
-function paramTag(def: ActionDef): string {
-  if (def.creates_artifact === "drawing") return "[motif]";
-  if (def.creates_artifact === "code") return "[idea]";
-  if (def.creates_artifact === "music_patch") return "[idea,name]";
-  if (def.id === "reply_to_offering") return "[offering_id]";
-  if (def.id === "speak_aloud") return "[speech]";
-  return "";
+function v21(store: WorldStore): Partial<V21Store> {
+  return store as Partial<V21Store>;
 }
 
 export class PromptBuilder {
   private readonly config: AppConfig;
   private readonly store: WorldStore;
-  private readonly makerRequests: MakerRequestStore;
-  private readonly curiosity: CuriosityEngine;
-  private readonly curiosityConfig: CuriosityEngineConfig | undefined;
-  private readonly makerConfig: MakerProtocolConfig | undefined;
+  private readonly maker: MakerProtocolManager;
+  private readonly hobby: HobbySkillManager;
 
-  constructor(config: AppConfig, store: WorldStore, options: { makerRequests?: MakerRequestStore } = {}) {
+  constructor(config: AppConfig, store: WorldStore, _options: PromptBuilderOptions = {}) {
     this.config = config;
     this.store = store;
     const extended = config.character as CharacterCoreWithExtensions;
-    this.curiosityConfig = extended.curiosity_engine;
-    this.makerConfig = extended.maker_protocol;
-    this.curiosity = new CuriosityEngine(this.curiosityConfig);
-    this.makerRequests =
-      options.makerRequests ??
-      new MakerRequestStore({
-        filePath: config.makerRequestsPath,
-        limits: {
-          cooldownCycles: this.makerConfig?.cooldown_cycles ?? 5,
-          maxOpenRequests: this.makerConfig?.max_open_requests ?? 2,
-        },
-      });
+    this.maker = new MakerProtocolManager(store, {
+      cooldownCycles: extended.maker_protocol?.cooldown_cycles ?? 5,
+      maxOpenRequests: extended.maker_protocol?.max_open_requests ?? 2,
+    });
+    this.hobby = new HobbySkillManager(store);
   }
 
   private activeSheetLines(): CharacterSheetLine[] {
@@ -145,7 +182,16 @@ export class PromptBuilder {
       for (const section of ["core", "drives", "quirks", "fears"] as const) {
         for (const text of this.config.character.character_sheet_locked[section]) {
           id += 1;
-          lines.push({ id, section, text, locked: 1, evidence_nights: 0, last_confirmed_day: null, created_at: now, active: 1 });
+          lines.push({
+            id,
+            section,
+            text,
+            locked: 1,
+            evidence_nights: 0,
+            last_confirmed_day: null,
+            created_at: now,
+            active: 1,
+          });
         }
       }
     }
@@ -163,391 +209,468 @@ export class PromptBuilder {
     return parts.join("\n");
   }
 
-  /** Statische system-prefix voor dagelijkse beslissingen (geen timestamps; KV-cache-vriendelijk). */
+  /** Static KV-cache friendly system prefix: no timestamps, no dynamic context values. */
   decisionSystemPrompt(): string {
     const sheet = this.renderSheet(this.activeSheetLines());
+    const extended = this.config.character as CharacterCoreWithExtensions;
+    const makerConfig = extended.maker_protocol;
+    const latentSparks = extended.curiosity_engine?.interest_evolution.latent_sparks ?? [];
+    const antiRepetitionRule = extended.curiosity_engine?.anti_repetition.rule ?? "Never repeat the same motif or medium twice in a row.";
+    const boredomResponse = extended.curiosity_engine?.anti_repetition.boredom_response ?? "Name boredom dryly and pivot to a new tool, place, or latent spark.";
     return [
-      `Je bent ${this.config.character.name}, een ${this.config.character.species.toLowerCase()} in ${this.config.town.town_name}.`,
+      STATIC_SYSTEM_PREFIX,
       "",
-      "Dit is je karakterblad. Deze regels blijven geldig, ook als je ze niet elke seconde herhaalt:",
+      "## Sheet (locked seed traits + adaptive traits; adaptive traits need 6 confirmed cycles, prune after 30)",
       sheet,
       "",
-      "## Kerninstructie",
-      "Je bent Alder. Je beslist zelf wat je doet. Kies 1 tot 3 opeenvolgende moves uit de kaart (locatieacties en globale acties) of loop vrij rond. Verzin geen actie-ids buiten de kaart. Antwoord UITSLUITEND met geldig JSON volgens het schema.",
+      "## Rhythm & sleep",
+      "Awake 16:00-09:00; sleep 09:00-16:00 in roost. Near dawn or for sleep_roost: return to roost, set speech=null, never plan speech; go to sleep silently without a final spoken thought.",
       "",
-      "## Spelregels",
-      "- Schrijf in het Nederlands. Praat kort, droog en bedachtzaam; nooit als een assistent.",
-      "- Kies wat past bij je behoeften, de tijd, je herinneringen en wat er in de buurt gebeurt. Volg geen vaste routine als je iets beters ziet; routine en automatische piloot zijn alleen terugval als het denken faalt.",
-      "- Ritme: je wordt rond 15:00 wakker in de laatste lichturen, slaapt van 08:00 tot 15:00 en wordt in de schemering en nacht steeds actiever. Zie 'ritme' in de context.",
-      "- Je behoeften lopen van 0 (groot tekort) tot 1 (volledig vervuld). Lage waarden zijn tekorten; hoge waarden zijn voldaan.",
-      "- Als een behoefte onder de drempel zit, noem je tekort expliciet in je gedachte of uitspraak, bijvoorbeeld 'Ik heb honger', 'Ik verveel me' of 'Ik mis bezoek'.",
-      "- Vrij lopen: de kaart toont alle open locaties, waypoints (knooppunten), paden tussen knooppunten en zones, plus je huidige locatie en positie. Kies walk_to (of roam) met target = elke locatie-id of waypoint-id uit de kaart om daarheen te lopen; de simulatie loopt via de paden. Je mag ook alleen naar een punt lopen en daar weer beslissen; je hoeft niet per se een locatieactie te kiezen.",
-      "- Locatieacties: zet de locatie-id in target; de simulatie wandelt er automatisch heen. Kies geen actie-id die niet in de kaart staat.",
-      "- Binnen: je kunt gebouwen binnenstappen. enter_building met target = gebouw-id (bijv. roost, atelier, terminal, archive, watchtower) brengt je naar binnen; de simulatie loopt er zelf heen. Binnen kies je walk_to_prop of interact_with_prop met target = prop-id en params { building_id, interaction } (de interactie-id staat in de kaart onder binnen.kamers). Met exit_building en target = gebouw-id ga je weer naar buiten. Je kunt ook buiten interact_with_prop kiezen; je loopt dan zelf naar binnen.",
-      "- Binnen zijn dezelfde regels: korte, droge uitspraken; gebruik een reactie die bij het spul past.",
-      "- Zones met open: false zijn nog afgesloten voor toekomstige interesses; kies die niet als doel en gebruik geen acties daar.",
-      "- Je herinneringen (herinneringen) en feiten (feiten) in de prompt zijn korte samenvattingen met een ref. Wil je ergens meer over weten, zet maximaal 3 refs in lookup (bijvoorbeeld [\"m:12\"]). Je krijgt dan één extra ronde met de volledige details in opgevraagde_details; doe dat alleen als je het echt nodig hebt.",
-      "- feeling_words: maximaal 12 woorden. thought: maximaal 25 woorden, eerste persoon.",
-      "- moves: 1 tot 3 items, in de volgorde waarin je ze wilt doen.",
-      "- Elke move heeft precies de velden action, target, params, why en speech.",
-      "- Elke move heeft een korte, situationele uitspraak in speech (max 12 woorden, Nederlands, kort en droog) die past bij deze actie en dit moment. Gebruik nooit null en herhaal geen uitspraak uit recente_uitspraken.",
-      "- reply_to_offering: gebruik het offering_id uit open_verzoeken in params; zet eventueel reject op true.",
-      "- Acties met [motif], [idea] of [idea,name] in de kaart mogen in params een korte, concrete noot hebben: tekeningen {motif}, code {idea}, klank {idea, name}. speak_aloud gebruikt {speech}.",
-      "- Maak iets nieuws: herhaal geen motief, klanknaam of code-idee uit recente_creaties of recente_motieven. Kies bij voorkeur een nieuw beeld uit de wereld (nachtmarkt, oude brug, moestuin, nachtarchief, uitkijktoren, donker bosje, Tik, altaar, vijver, kompas) in plaats van steeds de maan of jezelf.",
-      "- Zoek bij keuzes en interesses naar een kleine verdieping: wat je eerder leerde, wat je nog niet begrijpt, of een vraag die je openhoudt. Blijf kort en in je eigen stem.",
-      "- Gebruik geen tekst buiten de JSON. Geen markdown, geen uitleg eromheen.",
+      "## Needs",
+      "needs are urgency 0.0 satisfied to 1.0 urgent: rest, curiosity, social, expression, quiet. If a need is above 0.65, name the shortage plainly in thought (e.g. 'I am tired'). mood and energy are -1..1.",
       "",
-      "## Reflectie voor actie (Anti-Herhaling)",
-      "1. Controleer je laatste 3 creaties of logregels (zie reflectie in de context).",
-      "2. Komt meer dan één keer hetzelfde medium of patroon voor (zoals sterren-chains, herhaalde CSS-patronen of een soortgelijk muziekje), dan MOET je afwijken.",
-      "3. Kies dan: (a) een volledig nieuw concept uit latent_sparks of een eigen nieuw idee met je huidige tools; of (b) leg een concreet voorstel neer via het Offer-Altaar of de Telefooncel in maker-requests.json als er minder dan max_open_requests openstaande pending verzoeken zijn én de cooldown verstreken is.",
-      "4. Controleer aan het begin van elke cyclus altijd of er granted/declined antwoorden zijn waarbij acknowledged_by_alder nog false is. Reageer daar eerst op voordat je iets nieuws kiest.",
+      "## Canonical places (English only; never Dutch or legacy ids)",
+      `${CANONICAL_LOCATIONS.map((l) => `${l.id}=${l.name}`).join("; ")}. Rooms: ${CANONICAL_ROOMS.join(", ")}.`,
+      "## Actions (only ids in available_actions; params object as needed)",
+      ACTION_GUIDE,
       "",
-      "## Maker Protocol",
-      `- Je spreekt de Maker aan als ${this.makerConfig?.address_as ?? "de Maker"}. Toon: ${this.makerConfig?.tone ?? "Droog, beleefd, nieuwsgierig en licht filosofisch."}`,
-      `- Kanaal: ${this.makerConfig?.channel ?? "Leg een officieel verzoek op het Offer-Altaar of bel via de Telefooncel."}`,
-      "- Verzoekvelden: type (tool|building|api_ingredient|interior_prop), title, channel (offer_altaar|telefooncel), reason_boredom, first_experiment, world_fit. Gebruik interior_prop voor een nieuw meubelstuk of deco-item in een van je kamers; zet in world_fit in welk gebouw en bij welke prop het hoort.",
-      "- Dien alleen een verzoek in als maker.mag_indienen true is. Zet dan in je JSON een maker_request-object; anders laat je maker_request weg of null.",
+      "## Craft, repetition & Maker",
+      `Inspect recent_creations and reflectie. ${antiRepetitionRule} If saturated: ${boredomResponse}`,
+      `Latent sparks (non-exhaustive): ${latentSparks.join("; ")}.`,
+      `Address ${makerConfig?.address_as ?? "the Maker"} dryly, politely, curiously. Submit only if maker.can_submit. maker_request / submit_maker_request fields: request_type (tool|building|api_ingredient|trellis_prop), title, channel (offering_altar|phone_booth), reason_boredom, first_experiment, world_fit. React to maker.recent_answers; if a pending request escalates, turn dryly impatient, never whining.`,
       "",
-      "## JSON-schema",
+      "## Output",
+      "Respond ONLY with one compact JSON object, all fields in English (never Dutch), no markdown: ",
       DECISION_SCHEMA_TEXT,
+      "moves: 1-3 chained moves; why short; speech optional and null during quiet work or near sleep. Use lookup (max 3 refs like m:12, c:action@location) only when a summary is insufficient.",
     ].join("\n");
   }
 
-  /** Compacte user-prompt met dynamische context, inclusief de volledige open wereldkaart. */
-  buildDecisionMessages(context: DecisionContext): ChatMessage[] {
-    const town = this.config.town;
-    const openLocations = town.locations.filter((loc) => zoneIsOpen(town, loc.zone));
-    const openWaypoints = (town.waypoints ?? []).filter((wp) => zoneIsOpen(town, wp.zone));
-    const availableIds = new Set(context.available_actions.map((a) => a.action));
-    const hasPendingOffering = context.active_requests.length > 0;
-    const companionFlipped = context.companion.mode === "flipped";
-    const isAvailable = (def: ActionDef): boolean => {
-      if (availableIds.size > 0 && !availableIds.has(def.id)) return false;
-      if (def.requires_pending_offering && !hasPendingOffering) return false;
-      if (def.requires_companion_flipped && !companionFlipped) return false;
-      return true;
-    };
-    const locaties = openLocations.map((loc) => ({
-      id: loc.id,
-      naam: trimText(loc.name_nl, 36),
-      x: round1(loc.position.x),
-      z: round1(loc.position.z),
-      zone: loc.zone ?? null,
-      acties: loc.actions
-        .filter(isAvailable)
-        .map((def) => {
-          const tag = paramTag(def);
-          return `${def.id}: ${trimText(def.label, 34)} (${def.duration_sec}s)${tag ? ` ${tag}` : ""}`;
-        }),
-    }));
-    const openNodeIds = new Set<string>([
-      ...openLocations.map((loc) => loc.id),
-      ...openWaypoints.map((wp) => wp.id),
-    ]);
-    const zones = (town.zones ?? []).map((zone) => ({
-      id: zone.id,
-      naam: trimText(zone.name_nl, 40),
-      open: zone.unlocked !== false,
-      toekomst: zone.future_interest ? trimText(zone.future_interest, 40) : null,
-    }));
-    const paden: Record<string, string[]> = {};
-    for (const from of [...openNodeIds].sort()) {
-      const neighbours = (town.waypoint_graph[from] ?? []).filter((to) => openNodeIds.has(to)).slice().sort();
-      if (neighbours.length > 0) paden[from] = neighbours;
-    }
-    const globaleActies = (town.global_actions ?? [])
-      .filter(isAvailable)
-      .map((def) => {
-        const tag = paramTag(def);
-        return `${def.id}: ${trimText(def.label, 34)} (${def.duration_sec}s)${tag ? ` ${tag}` : ""}`;
-      });
-    const kaart = {
-      huidige_locatie: context.location,
-      positie: context.position ? { x: round1(context.position.x), z: round1(context.position.z) } : null,
-      zones,
-      locaties,
-      waypoints: openWaypoints.map((wp) => ({
-        id: wp.id,
-        naam: trimText(wp.name_nl, 36),
-        x: round1(wp.position.x),
-        z: round1(wp.position.z),
-      })),
-      paden,
-      globale_acties: globaleActies,
-      afgesloten_zones: (town.zones ?? [])
-        .filter((zone) => zone.unlocked === false)
-        .map((zone) => ({
-          id: zone.id,
-          naam: trimText(zone.name_nl, 40),
-          toekomst: zone.future_interest ?? null,
-        })),
-    };
-    const recentArtifacts = this.store.listArtifacts({ limit: 16 });
-    const recentCreations = recentArtifacts
-      .filter((artifact) => ["drawing", "code", "music_patch"].includes(artifact.kind))
-      .slice(0, 6)
-      .map((artifact) => ({ soort: artifact.kind, titel: trimText(artifact.title, 80) }));
-    const recentMotifs = [
-      ...new Set(
-        recentArtifacts
-          .filter((artifact) => artifact.kind === "drawing")
-          .slice(0, 8)
-          .map((artifact) => trimText(motifOfArtifact(artifact), 80))
-          .filter(Boolean),
-      ),
-    ];
-    const recentSpeech = this.store
-      .listActionLogs({ limit: 12 })
-      .filter((log) => typeof log.speech === "string" && log.speech.trim().length > 0)
-      .slice(0, 6)
-      .map((log) => trimText(log.speech as string, 120));
-    const missing = context.missing_needs ?? sortedMissingNeeds(context.needs, this.config.needs);
-    const interests = this.store
-      .getInterests()
-      .filter((interest) => interest.stage !== "faded")
-      .slice(0, 5)
-      .map((interest) => ({
-        onderwerp: trimText(interest.topic, 60),
-        fase: interest.stage,
-        momentum: round3(interest.momentum),
+  private recentCreations(limit = 3): { kind: string; title: string }[] {
+    return this.store
+      .listArtifacts({ limit: 16 })
+      .filter((artifact) => artifact.kind === "drawing" || artifact.kind === "code" || artifact.kind === "music_patch")
+      .slice(0, limit)
+      .map((artifact) => ({
+        kind: artifact.kind,
+        title: englishPromptValue(artifact.title, 60, "Untitled creation") ?? "Untitled creation",
       }));
-    const reflectie = this.buildReflectie();
-    const makerView = this.buildMakerView(context.world_day);
-    const hasRetrievedMemories = Array.isArray(context.retrieved_memories);
-    const hasRetrievedFacts = Array.isArray(context.retrieved_facts);
-    const herinneringen = hasRetrievedMemories
-      ? context.retrieved_memories!.slice(0, 5).map((m) => ({
-          ref: m.ref,
-          soort: m.kind,
-          samenvatting: trimText(m.summary, 140),
-        }))
-      : context.top_memories.slice(0, 5).map((m) => trimText(m.text, 140));
-    const rhythm = rhythmStateForMinute(this.config.character.rhythm, context.world_minute);
-    const payload: Record<string, unknown> = {
-      tijd: { dag: context.world_day, klok: context.clock, weer: context.weather },
-      ritme: {
-        fase: rhythm.phase,
-        label: rhythm.label,
-        activiteit: round3(rhythm.activity),
-        venster: rhythm.window,
-        uitleg: rhythm.guidance,
-      },
-      locatie: context.location,
-      kaart,
-      dichtbij: context.nearby.slice(0, 6),
-      toestand: {
-        needs: {
-          rest: round3(context.needs.rest),
-          curiosity: round3(context.needs.curiosity),
-          social: round3(context.needs.social),
-          expression: round3(context.needs.expression),
-          quiet: round3(context.needs.quiet),
-          food: round3(context.needs.food),
-          stimulation: round3(context.needs.stimulation),
-        },
-        schaal: "0 = groot tekort, 1 = volledig vervuld",
-        tekorten: missing.map((m) => ({
-          behoefte: m.key,
-          label: m.label,
-          waarde: round3(m.value),
-          drempel: m.threshold,
-          zin: m.speech,
-        })),
-        stemming: round3(context.mood),
-        energie: round3(context.energy),
-        gevoel: trimText(context.feeling_words || "onbestemd", 120),
-      },
-      tik: { modus: context.companion.mode, locatie: context.companion.location },
-      recente_acties: context.recent_moves.slice(0, 5).map((m) => ({
-        actie: m.action_type,
-        doel: m.target_location,
-        waarom: m.why ? trimText(m.why, 100) : null,
-        dag: m.world_day,
-      })),
-      herinneringen,
-      ...(hasRetrievedFacts
-        ? {
-            feiten: context.retrieved_facts!.slice(0, 5).map((f) => ({
-              ref: f.ref,
-              soort: f.kind,
-              samenvatting: trimText(f.summary, 140),
-            })),
-          }
-        : {
-            causale_hints: context.causal_hints.slice(0, 4).map((h) => ({
-              actie: h.action_type,
-              locatie: h.location_id,
-              effect: trimText(h.effect_summary, 140),
-              stemming: round3(h.avg_mood_delta),
-              energie: round3(h.avg_energy_delta),
-              bevestigd: h.borne_out_count,
-            })),
-            overtuigingen: context.current_beliefs.slice(0, 5).map((b) => ({
-              tekst: trimText(b.text, 140),
-              zekerheid: round3(b.confidence),
-            })),
-          }),
-      ...(context.looked_up_details && context.looked_up_details.length > 0
-        ? {
-            opgevraagde_details: context.looked_up_details.slice(0, 3).map((detail) => ({
-              ref: detail.ref,
-              soort: detail.kind,
-              detail: trimText(detail.detail, 400),
-            })),
-          }
-        : {}),
-      open_verzoeken: context.active_requests.slice(0, 5).map((r) => ({
-        id: r.id,
-        van: trimText(r.visitor_name, 40),
-        bericht: trimText(r.message, 300),
-      })),
-      reflectie,
-      ...(context.interiors && context.interiors.length > 0
-        ? {
-            binnen: {
-              aanwezig: context.interior ?? null,
-              acties: context.available_actions
-                .filter((a) => a.kind === "special")
-                .slice(0, 40)
-                .map((a) => ({
-                  actie: a.action,
-                  doel: a.target,
-                  label: trimText(a.label, 50),
-                  params: a.params ?? {},
-                })),
-              kamers: context.interiors.map((room) => ({
-                id: room.building_id,
-                locatie: room.location_id,
-                naam: trimText(room.name_nl, 40),
-                spullen: room.props.map((prop) => ({
-                  id: prop.id,
-                  naam: trimText(prop.name_nl, 40),
-                  interacties: prop.interactions.map((item) => ({
-                    id: item.action,
-                    label: trimText(item.label, 50),
-                    duur: item.duration_sec,
-                  })),
-                })),
-              })),
-            },
-          }
-        : {}),
-      maker: makerView,
-      kompas: context.current_compass ? trimText(context.current_compass, 280) : null,
-      interesses: interests,
-      recente_creaties: recentCreations,
-      recente_motieven: recentMotifs,
-      recente_uitspraken: recentSpeech,
-    };
-    return [
-      { role: "system", content: this.decisionSystemPrompt() },
-      { role: "user", content: JSON.stringify(payload) },
-    ];
   }
 
-  private buildReflectie(): Record<string, unknown> | null {
-    try {
-      const report = this.curiosity.inspect(this.store);
-      const items = this.curiosity.recentItems(this.store).map((item) => ({
-        soort: item.kind,
-        titel: trimText(item.title, 60),
-      }));
-      const sparks = (this.curiosityConfig?.interest_evolution.latent_sparks ?? []).slice(0, 6);
-      return {
-        laatste_3: items,
-        verzadigd: report.saturated,
-        herhaling: report.repeated_pattern ?? report.repeated_medium,
-        opdracht: this.curiosity.guidance(report),
-        latent_sparks: sparks,
-      };
-    } catch {
-      return null;
+  private buildReflectie(): Record<string, unknown> {
+    const artifacts = this.store
+      .listArtifacts({ limit: 16 })
+      .filter((artifact) => artifact.kind === "drawing" || artifact.kind === "code" || artifact.kind === "music_patch");
+    const recent = artifacts.slice(0, 3).map((artifact) => ({
+      kind: artifact.kind,
+      title: trimText(artifact.title, 60),
+      ...(artifact.kind === "drawing" ? { motif: trimText(motifOfArtifact(artifact), 40) } : {}),
+    }));
+    const threshold = (this.config.character as CharacterCoreWithExtensions).curiosity_engine?.anti_repetition.saturation_threshold ?? 3;
+    let saturated = false;
+    let repetition: string | null = null;
+    if (recent.length >= 2) {
+      const kinds = recent.map((r) => r.kind);
+      if (kinds.every((k) => k === kinds[0])) {
+        saturated = recent.length >= Math.min(threshold, 3);
+        repetition = `same medium (${kinds[0]}) repeated`;
+      }
+      const motifs = recent
+        .map((r) => ("motif" in r && typeof r.motif === "string" ? r.motif : ""))
+        .filter(Boolean);
+      if (motifs.length >= 2 && new Set(motifs).size < motifs.length) {
+        saturated = true;
+        repetition = `same motif (${motifs[0]}) repeated`;
+      }
     }
+    const sparks = ((this.config.character as CharacterCoreWithExtensions).curiosity_engine?.interest_evolution.latent_sparks ?? []).slice(0, 6);
+    const guidance = saturated
+      ? "Pivot to a new concept or latent spark, or submit a concrete Maker request if maker.can_submit is true."
+      : "No saturation detected; follow curiosity without repeating the last medium.";
+    return { last_three: recent, saturated, repetition, guidance, latent_sparks: sparks };
   }
 
-  private buildMakerView(cycle: number): Record<string, unknown> | null {
+  private buildMakerView(cycle: number): Record<string, unknown> {
     try {
-      const status = this.makerRequests.status(cycle);
-      const open = this.makerRequests
-        .pendingRequests()
-        .slice(-status.meta.max_open_requests)
-        .map((request) => ({ id: request.id, titel: trimText(request.title, 50), soort: request.type }));
-      const answered = this.makerRequests
-        .listRequests()
-        .filter((request) => request.status !== "pending")
-        .slice(-2)
-        .map((request) => this.summaryMakerRequest(request));
+      const status = this.maker.status(cycle);
+      const pending = this.maker.pending(cycle).slice(0, status.meta.max_open_requests);
+      const answers = this.maker
+        .list({ limit: 12 })
+        .filter((request) => request.status === "granted" || request.status === "declined")
+        .slice(0, 2)
+        .map((request) => ({
+          id: request.id,
+          title: trimText(request.title, 50),
+          request_type: request.request_type,
+          status: request.status,
+          maker_note: trimText(request.maker_note, 140),
+          first_experiment: trimText(request.first_experiment, 120),
+          tone: makerToneForEscalation(request.escalation_level),
+        }));
+      const pendingView = pending.map((request: MakerRequestRecordV21) => ({
+        id: request.id,
+        title: trimText(request.title, 50),
+        request_type: request.request_type,
+        channel: request.channel,
+        escalation_level: request.escalation_level,
+        tone: makerToneForEscalation(request.escalation_level),
+      }));
       return {
-        mag_indienen: status.can_submit,
+        can_submit: status.can_submit,
         open: status.pending_count,
         max_open: status.meta.max_open_requests,
-        cooldown_rest: status.cooldown_remaining_cycles,
-        openstaande_verzoeken: open,
-        antwoorden: answered,
+        cooldown_remaining_cycles: status.cooldown_remaining_cycles,
+        pending_requests: pendingView,
+        recent_answers: answers,
       };
     } catch {
-      return null;
+      return {
+        can_submit: false,
+        open: 0,
+        max_open: 2,
+        cooldown_remaining_cycles: 0,
+        pending_requests: [],
+        recent_answers: [],
+      };
     }
   }
 
-  private summaryMakerRequest(request: MakerRequestRecord): Record<string, unknown> {
-    return {
-      id: request.id,
-      titel: trimText(request.title, 50),
-      status: request.status,
-      maker_note: request.maker_note ? trimText(request.maker_note, 160) : "",
-      eerste_experiment: trimText(request.first_experiment, 160),
-      gelezen: request.acknowledged_by_alder,
+  private inventorySnapshot() {
+    const store = v21(this.store);
+    const inventory = store.listInventory?.() ?? [];
+    const satchel = inventory.filter((item) => item.storage_slot === "satchel");
+    const consumables: Record<string, number> = {};
+    for (const row of satchel) {
+      if (row.item.category === "ingredient") consumables[row.item_slug] = (consumables[row.item_slug] ?? 0) + row.quantity;
+    }
+    const summary = satchel.slice(0, 6).map((row) => `${trimText(row.item.name, 28)} x${row.quantity}`);
+    const effects =
+      store
+        .listActiveEffects?.()
+        ?.slice(0, 4)
+        .map((effect) => `${trimText(effect.label, 40)} (${effect.effect_key})`) ?? [];
+    const recipes = store.listAlchemyRecipes?.().length ?? 0;
+    return { consumables, summary, effects, known_recipes_count: recipes };
+  }
+
+  private compactMemoryList(context: DecisionContext): unknown[] {
+    const stored = this.store.getMemories({ limit: 5 }).filter((memory) => !memory.archived);
+    if (Array.isArray(context.retrieved_memories) && context.retrieved_memories.length > 0) {
+      return context.retrieved_memories.slice(0, 5).map((m) => ({
+        ref: m.ref,
+        kind: m.kind,
+        text: englishPromptValue(m.summary, 110, "A remembered moment in the Hollow."),
+        strength: round2(m.strength),
+      }));
+    }
+    if (stored.length > 0) {
+      return stored.map((m) => ({
+        kind: m.kind,
+        text: englishPromptValue(m.text, 110, "A remembered moment in the Hollow."),
+        strength: round2(m.strength),
+        recalled: m.recalled,
+      }));
+    }
+    return context.top_memories.slice(0, 5).map((m) => ({
+      kind: m.kind,
+      text: englishPromptValue(m.text, 110, "A remembered moment in the Hollow."),
+      strength: round2(m.strength),
+    }));
+  }
+
+  private openThreads(limit = 4): { kind: string; title: string; summary: string }[] {
+    const threads = v21(this.store).listBrainThreads?.({ status: ["open", "active"], limit }) ?? [];
+    return threads.slice(0, limit).map((thread) => ({
+      kind: thread.kind,
+      title: englishPromptValue(thread.title, 50, "Open thread") ?? "Open thread",
+      summary: englishPromptValue(thread.summary, 80, "") ?? "",
+    }));
+  }
+
+  private activeObsessions(limit = 3): { topic: string; stage: string; recall_score: number }[] {
+    const interests = this.store.getInterests() as Array<{
+      topic: string;
+      stage: string;
+      momentum: number;
+      recall_score?: number;
+    }>;
+    return interests
+      .filter((interest) => interest.stage !== "faded")
+      .map((interest) => ({
+        topic: englishPromptValue(interest.topic, 50, "") ?? "",
+        stage: interest.stage,
+        recall_score: round2(interest.recall_score ?? interest.momentum),
+      }))
+      .filter((interest) => interest.topic.length > 0 && (interest.recall_score >= 2.5 || interest.stage === "hobby" || interest.stage === "mastery"))
+      .sort((a, b) => b.recall_score - a.recall_score)
+      .slice(0, limit);
+  }
+
+  private hobbyCritique(): string | null {
+    const skills: HobbySkillRecord[] = this.hobby.list();
+    if (!skills.some((skill) => Boolean(skill.last_self_critique?.trim()))) return null;
+    const latest = this.hobby.latestCritique();
+    if (!latest) return null;
+    const topic = englishPromptValue(latest.topic, 40, "craft") ?? "craft";
+    const critique = englishPromptValue(latest.last_self_critique, 120, "");
+    return critique ? `${topic}: ${critique}` : null;
+  }
+
+  private buildPayload(context: DecisionContext): Record<string, unknown> {
+    const rhythm = rhythmStateForMinute(this.config.character.rhythm, context.world_minute);
+    const needs = promptNeeds(context.needs);
+    const missing = urgentMissingNeeds(context.needs, this.config.needs);
+    const inv = this.inventorySnapshot();
+    const pendingOfferings =
+      typeof this.store.countPendingOfferings === "function" ? this.store.countPendingOfferings() : context.active_requests.length;
+    const propsFromInterior = context.interior
+      ? (context.interiors ?? [])
+          .find((room) => room.building_id === context.interior?.building_id)
+          ?.props.map((prop) => prop.name_nl) ?? []
+      : [];
+    const nearby = [...propsFromInterior, ...context.nearby]
+      .filter(Boolean)
+      .map((name) => {
+        const raw = String(name);
+        const loc = this.config.town.locations.find((l) => l.id === raw) ?? this.config.town.locations.find((l) => l.id === canonicalPlace(raw));
+        const wp = this.config.town.waypoints.find((w) => w.id === raw);
+        const label = loc?.name_nl ?? wp?.name_nl ?? canonicalPlace(raw) ?? raw;
+        return englishPromptValue(label, 28, "nearby place") ?? "nearby place";
+      })
+      .slice(0, 5);
+    const recentMoves = context.recent_moves.slice(0, 5).map((move) => ({
+      action: move.action_type,
+      target: canonicalPlace(move.target_location),
+      why: englishPromptValue(move.why, 70, null),
+    }));
+    const recentCreations = (context.recent_creations ?? this.recentCreations(3))
+      .slice(0, 3)
+      .map((creation) => ({
+        kind: creation.kind,
+        title: englishPromptValue(creation.title, 60, "Untitled creation") ?? "Untitled creation",
+      }));
+    const memories = this.compactMemoryList(context);
+    const causal = context.causal_hints.slice(0, 4).map((hint) => ({
+      action: hint.action_type,
+      location: canonicalPlace(hint.location_id),
+      effect: englishPromptValue(hint.effect_summary, 90, "A quiet effect noted in earlier cycles."),
+      avg_mood: round3(hint.avg_mood_delta),
+      avg_energy: round3(hint.avg_energy_delta),
+      confirmed: hint.borne_out_count,
+    }));
+    const threads = this.openThreads(4);
+    const obsessions = this.activeObsessions(3);
+    const critique = this.hobbyCritique();
+    const sparkNudge = englishPromptValue(this.store.getKv("spark_nudge"), 140, null);
+    const compass = englishPromptValue(context.current_compass, 180, null);
+    const currentLocation = canonicalPlace(context.location) ?? "roost";
+    const roomOrOutdoor = context.interior ? canonicalPlace(context.interior.building_id) ?? "outdoor" : "outdoor";
+
+    const payload: Record<string, unknown> = {
+      world_day: context.world_day,
+      world_time: `${context.clock} (${rhythm.label}; ${rhythm.window}; ${rhythm.minutes_until_sleep}m until sleep)`,
+      weather_feel: englishWeather(context.weather),
+      current_location: currentLocation,
+      indoor_room_or_outdoor: roomOrOutdoor,
+      nearby_props: nearby,
+      tik_status: `${context.companion.mode} at ${canonicalPlace(context.companion.location) ?? "unknown"}`,
+      pending_offerings_count: pendingOfferings,
+      active_requests: (context.active_requests ?? []).slice(0, 3).map((request) => ({
+        offering_id: request.id,
+        visitor_name: englishPromptValue(request.visitor_name, 30, "A visitor") ?? "A visitor",
+        message: englishPromptValue(request.message, 120, "A visitor left a note at the altar."),
+      })),
+      spark_nudge: sparkNudge,
+      consumables: inv.consumables,
+      inventory_summary: inv.summary,
+      active_effects: inv.effects,
+      known_recipes_count: inv.known_recipes_count,
+      needs,
+      mood: round2(context.mood),
+      energy: round2(context.energy),
+      recent_moves: recentMoves,
+      recent_creations: recentCreations,
+      top_memories: memories,
+      causal_hints: causal,
+      open_threads: threads,
+      active_obsessions: obsessions,
+      hobby_last_critique: critique,
+      available_actions: [...V21_ACTION_IDS],
+      reframe: {
+        feeling: englishFeeling(context.feeling_words),
+        urgent_need: missing.length > 0 ? missing.slice(0, 2).map((m) => m.speech).filter(Boolean).join(" ") : null,
+      },
+      reflectie: this.buildReflectie(),
+      maker: this.buildMakerView(context.world_day),
+      compass,
     };
+    if (context.looked_up_details && context.looked_up_details.length > 0) {
+      payload.looked_up_details = context.looked_up_details.slice(0, 3).map((detail) => ({
+        ref: detail.ref,
+        kind: detail.kind,
+        detail: englishPromptValue(detail.detail, 260, "No additional detail."),
+      }));
+    }
+    return payload;
+  }
+
+  /** Trim optional arrays progressively until the routine prompt fits the 2200-token budget. */
+  private fitBudget(system: string, payload: Record<string, unknown>): ChatMessage[] {
+    const budget = V21_LLM_DISCIPLINE.max_routine_input_tokens - 40;
+    const build = () => [
+      { role: "system" as const, content: system },
+      { role: "user" as const, content: JSON.stringify(payload) },
+    ];
+    const steps: Array<() => void> = [
+      () => {
+        if (Array.isArray(payload.top_memories)) payload.top_memories = (payload.top_memories as unknown[]).slice(0, 3);
+      },
+      () => {
+        if (Array.isArray(payload.causal_hints)) payload.causal_hints = (payload.causal_hints as unknown[]).slice(0, 2);
+      },
+      () => {
+        if (Array.isArray(payload.active_requests)) payload.active_requests = (payload.active_requests as unknown[]).slice(0, 1);
+      },
+      () => {
+        if (Array.isArray(payload.recent_moves)) payload.recent_moves = (payload.recent_moves as unknown[]).slice(0, 3);
+      },
+      () => {
+        if (Array.isArray(payload.open_threads)) payload.open_threads = (payload.open_threads as unknown[]).slice(0, 2);
+      },
+      () => {
+        if (Array.isArray(payload.inventory_summary)) payload.inventory_summary = (payload.inventory_summary as unknown[]).slice(0, 4);
+      },
+      () => {
+        if (Array.isArray(payload.nearby_props)) payload.nearby_props = (payload.nearby_props as unknown[]).slice(0, 3);
+      },
+      () => {
+        if (Array.isArray(payload.active_effects)) payload.active_effects = (payload.active_effects as unknown[]).slice(0, 2);
+      },
+      () => {
+        if (payload.reflectie && typeof payload.reflectie === "object") {
+          const r = payload.reflectie as Record<string, unknown>;
+          if (Array.isArray(r.latent_sparks)) r.latent_sparks = (r.latent_sparks as unknown[]).slice(0, 3);
+          if (Array.isArray(r.last_three)) r.last_three = (r.last_three as unknown[]).slice(0, 2);
+        }
+      },
+      () => {
+        if (Array.isArray(payload.recent_creations)) payload.recent_creations = (payload.recent_creations as unknown[]).slice(0, 2);
+      },
+      () => {
+        delete payload.looked_up_details;
+        if (payload.reframe && typeof payload.reframe === "object") {
+          delete (payload.reframe as Record<string, unknown>).urgent_need;
+        }
+      },
+      () => {
+        if (payload.reflectie && typeof payload.reflectie === "object") {
+          const r = payload.reflectie as Record<string, unknown>;
+          delete r.latent_sparks;
+          delete r.last_three;
+        }
+        delete payload.compass;
+      },
+      () => {
+        if (payload.maker && typeof payload.maker === "object") {
+          const maker = payload.maker as Record<string, unknown>;
+          maker.pending_requests = (maker.pending_requests as unknown[] | undefined)?.slice(0, 1) ?? [];
+          maker.recent_answers = (maker.recent_answers as unknown[] | undefined)?.slice(0, 1) ?? [];
+        }
+        payload.causal_hints = (payload.causal_hints as unknown[] | undefined)?.slice(0, 1) ?? [];
+      },
+    ];
+    let messages = build();
+    for (const step of steps) {
+      if (this.estimateTokens(messages) <= budget) break;
+      step();
+      messages = build();
+    }
+    return messages;
+  }
+
+  /** Compact user prompt with dynamic context in the v2.1 English contract shape. */
+  buildDecisionMessages(context: DecisionContext): ChatMessage[] {
+    const system = this.decisionSystemPrompt();
+    const payload = this.buildPayload(context);
+    return this.fitBudget(system, payload);
   }
 
   sleepSystemPrompt(): string {
     const sheet = this.renderSheet(this.activeSheetLines());
     return [
-      `Je bent ${this.config.character.name}, een ${this.config.character.species.toLowerCase()} in ${this.config.town.town_name}.`,
+      STATIC_SYSTEM_PREFIX,
       "",
-      "Je ligt te slapen in De Roost en consolideert je dag. Je bent nog steeds dezelfde uil; dit karakterblad blijft gelden:",
+      "## Daytime sleep consolidation",
+      "You are asleep in The Roost during the 09:00-16:00 daytime sleep cycle. This consolidation call runs exactly once for the completed nocturnal cycle.",
+      "",
+      "## Character sheet",
       sheet,
       "",
-      "## Opdracht",
-      "Je bent Alder. Kijk terug op je dag en herschrijf wat je hebt geleerd. Antwoord UITSLUITEND met geldig JSON volgens het schema.",
+      "## Rules",
+      "- Write every field in English. Never Dutch. No markdown or prose outside the JSON object.",
+      "- diary_entry: 2-6 dry first-person sentences about what Alder actually did and noticed in the completed cycle.",
+      "- new_memories: 1-3 memories, each with partition episodic | social | creation | discovery | maker_interaction, English text, strength between 0.3 and 0.95.",
+      "- belief_updates: 0-4 beliefs with confidence 0-1 and a small non-negative evidence_delta.",
+      "- sheet_proposal: usually null; only when the same pattern is confirmed in at least 6 cycles, use { text, evidence_cycles } with evidence_cycles >= 6.",
+      "- cross_pollination: optional but encouraged when two active interests can meet: { title, hypothesis, first_experiment, source_interests: [interest, interest] }.",
+      "- compass_update: 1-3 open questions about Alder's world in his own words.",
+      "- Use only what is present in the daybook, patterns, memories, interests, and critiques. Do not invent events.",
+      "- Make memories specific and worth keeping: the mind holds only 50 slots across five hard partitions.",
+      "- Respond ONLY with one compact JSON object matching the schema, all values in English, no markdown.",
       "",
-      "## Regels",
-      "- Schrijf in het Nederlands, kort, droog en bedachtzaam; nooit als een assistent.",
-      "- diary_entry: 2 tot 6 zinnen in de eerste persoon over wat je vandaag echt deed en merkte.",
-      "- new_memories: 0 tot 3 korte herinneringen (kind: episodic, social, creation of discovery; strength tussen 0 en 1).",
-      "- belief_updates: 0 tot 4 overtuigingen met confidence tussen 0 en 1 en een kleine evidence_delta.",
-      "- compass_update: 1 tot 3 open vragen over je wereld, in eigen woorden.",
-      "- sheet_proposal: meestal null. Alleen invullen als hetzelfde patroon in minimaal 6 cycli is bevestigd; gebruik dan { text, evidence_cycles } met evidence_cycles >= 6.",
-      "- Gebruik alleen wat in het daglogboek, de patronen en je herinneringen staat. Verzin geen gebeurtenissen.",
-      "- Geen markdown, geen uitleg buiten de JSON.",
-      "",
-      "## JSON-schema",
+      "## JSON schema",
       SLEEP_SCHEMA_TEXT,
     ].join("\n");
   }
 
   buildSleepMessages(input: SleepPromptInput): ChatMessage[] {
-    const payload = {
-      dag: input.day,
-      daglogboek: input.daybook.slice(0, 60).map((line) => trimText(line, 240)),
-      patronen: input.patterns.filter((p) => p.count >= 6).slice(0, 10),
-      overtuigingen: input.beliefs.slice(0, 8).map((b) => ({
-        tekst: trimText(b.text, 160),
-        zekerheid: round3(b.confidence),
-        bewijs: b.evidence,
+    const system = this.sleepSystemPrompt();
+    const payload: Record<string, unknown> = {
+      day: input.day,
+      daybook: input.daybook.slice(0, 36).map((line) => trimText(line, 190)),
+      patterns: input.patterns
+        .filter((p) => p.count >= 6 || (p.days ?? 0) >= 6)
+        .slice(0, 8)
+        .map((p) => ({ action: p.action_type, count: p.count, days: p.days ?? null })),
+      beliefs: input.beliefs.slice(0, 6).map((b) => ({
+        text: trimText(b.text, 130),
+        confidence: round3(b.confidence),
+        evidence: b.evidence,
       })),
-      kompas: input.compass ? trimText(input.compass, 320) : null,
-      kandidaat_herinneringen: input.candidate_memories.slice(0, 8).map((m) => trimText(m, 180)),
+      compass: input.compass ? trimText(input.compass, 260) : null,
+      candidate_memories: input.candidate_memories.slice(0, 8).map((m) => trimText(m, 160)),
+      active_interests: (input.active_interests ?? []).slice(0, 6),
+      hobby_critiques: (input.hobby_critiques ?? []).slice(0, 4).map((c) => trimText(c, 140)),
+      recent_creations: (input.recent_creations ?? []).slice(0, 4),
     };
-    return [
-      { role: "system", content: this.sleepSystemPrompt() },
-      { role: "user", content: JSON.stringify(payload) },
+    const build = () => [
+      { role: "system" as const, content: system },
+      { role: "user" as const, content: JSON.stringify(payload) },
     ];
+    let messages = build();
+    const budget = V21_LLM_DISCIPLINE.max_routine_input_tokens - 40;
+    if (this.estimateTokens(messages) > budget) {
+      payload.daybook = (payload.daybook as string[]).slice(0, 20).map((line) => trimText(line, 140));
+      payload.candidate_memories = (payload.candidate_memories as string[]).slice(0, 5);
+      messages = build();
+    }
+    if (this.estimateTokens(messages) > budget) {
+      payload.daybook = (payload.daybook as string[]).slice(0, 10);
+      payload.beliefs = (payload.beliefs as unknown[]).slice(0, 3);
+      payload.patterns = (payload.patterns as unknown[]).slice(0, 4);
+      messages = build();
+    }
+    if (this.estimateTokens(messages) > budget) {
+      delete payload.active_interests;
+      delete payload.recent_creations;
+      delete payload.hobby_critiques;
+      payload.daybook = (payload.daybook as string[]).slice(0, 6);
+      messages = build();
+    }
+    return messages;
   }
 
-  /** Ruwe token-schatting (4 tekens per token) voor budgetcontrole. */
+  /** Rough token estimate (4 characters per token) including message overhead. */
   estimateTokens(messages: ChatMessage[]): number {
     return messages.reduce((sum, m) => sum + Math.ceil(m.content.length / 4) + 6, 0);
   }

@@ -1,3 +1,4 @@
+import { DaytimeSleepConsolidationSchema, DecisionV21Schema, V21_LLM_DISCIPLINE } from "@alders-hollow/shared";
 import { z, type ZodTypeAny } from "zod";
 import type { ChatMessage, ChatResult, LlmClientPort, LlmRuntimeStatus, LlmTier } from "../contracts";
 import { LlmError } from "./LlmClient";
@@ -28,7 +29,18 @@ export class StructuredCallError extends Error {
   }
 }
 
-/** Haal het eerste JSON-object uit LLM-tekst, ook als er markdown-hekjes omheen staan. */
+/** Clamp every structured call to the v2.1 local-LLM completion budget (200-350 tokens). */
+export function disciplineMaxTokens(requested: number | undefined): number {
+  if (requested === undefined || !Number.isFinite(requested)) {
+    return V21_LLM_DISCIPLINE.max_completion_tokens;
+  }
+  return Math.min(
+    V21_LLM_DISCIPLINE.max_completion_tokens,
+    Math.max(V21_LLM_DISCIPLINE.min_completion_tokens, Math.floor(requested)),
+  );
+}
+
+/** Extract the first JSON object from LLM text, even when wrapped in markdown fences. */
 export function extractJsonObject(content: string): unknown {
   const trimmed = content.trim();
   const candidates: string[] = [trimmed];
@@ -41,21 +53,62 @@ export function extractJsonObject(content: string): unknown {
     try {
       return JSON.parse(candidate) as unknown;
     } catch {
-      // probeer de volgende vorm
+      // try next shape
     }
   }
-  throw new Error("geen geldig JSON-object gevonden");
+  throw new Error("no valid JSON object found");
 }
+
+const DUTCH_WORDS = /\b(ik|het|een|niet|van|voor|maar|zijn|wordt|naar|ook|nog|wel|geen|mijn|jouw|denkt|voelt|zou|wil|kan|ben|bent|waren|heeft|hebben|dit|deze|die|wat|wie|hoe|waar|waarom|wanneer|weer|mij|hem|haar|ons|onze|jullie|hun|door|over|tot|kon|moet|mag|aan|uit|dank|graag|brood|langzaam|eet|soep)\b|[à-ÿ]/i;
+
+/** True when text contains obvious Dutch words or diacritics; used to keep Alder English-only. */
+export function containsDutch(text: string | null | undefined): boolean {
+  return DUTCH_WORDS.test(String(text ?? ""));
+}
+
+/** Reject obvious Dutch text in English-only LLM fields; triggers the normal repair retry. */
+function englishText(ctx: z.RefinementCtx, value: unknown, path: (string | number)[], label: string): void {
+  if (typeof value !== "string") return;
+  if (DUTCH_WORDS.test(value)) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path, message: `${label} must be written in English, not Dutch` });
+  }
+}
+
+const EnglishDecisionV21Schema = DecisionV21Schema.superRefine((decision, ctx) => {
+  englishText(ctx, decision.feeling_words, ["feeling_words"], "feeling_words");
+  englishText(ctx, decision.thought, ["thought"], "thought");
+  decision.moves.forEach((move, index) => {
+    englishText(ctx, move.why, ["moves", index, "why"], "why");
+    englishText(ctx, move.speech, ["moves", index, "speech"], "speech");
+    for (const [key, value] of Object.entries(move.params ?? {})) {
+      if (typeof value === "string") englishText(ctx, value, ["moves", index, "params", key], `params.${key}`);
+    }
+  });
+  if (decision.maker_request) {
+    for (const key of ["title", "reason_boredom", "first_experiment", "world_fit"] as const) {
+      englishText(ctx, decision.maker_request[key], ["maker_request", key], `maker_request.${key}`);
+    }
+  }
+});
+
+const EnglishSleepConsolidationSchema = DaytimeSleepConsolidationSchema.superRefine((sleep, ctx) => {
+  englishText(ctx, sleep.diary_entry, ["diary_entry"], "diary_entry");
+  sleep.new_memories.forEach((memory, index) => englishText(ctx, memory.text, ["new_memories", index, "text"], "memory text"));
+  sleep.belief_updates.forEach((belief, index) => englishText(ctx, belief.text, ["belief_updates", index, "text"], "belief text"));
+  englishText(ctx, sleep.compass_update, ["compass_update"], "compass_update");
+});
+
+export { EnglishDecisionV21Schema, EnglishSleepConsolidationSchema };
 
 export interface StructuredRequest<S extends ZodTypeAny> {
   tier: LlmTier;
-  /** Optionele fallback-tiers bij transportfouten (niet bij time-out/abort/disabled). */
+  /** Optional fallback tiers on transport errors (not on timeout/abort/disabled). */
   fallbackTiers?: LlmTier[];
   messages: ChatMessage[];
   schema: S;
   maxTokens: number;
   temperature: number;
-  /** Korte aanduiding voor foutopsporing, bijvoorbeeld "decision" of "sleep". */
+  /** Short label for diagnostics, e.g. "decision" or "sleep". */
   label?: string;
 }
 
@@ -106,8 +159,8 @@ function failureAttempt(tier: LlmTier, model: string, error: unknown, attempted:
 }
 
 /**
- * Vraagt gestructureerde JSON aan de LLM, valideert met Zod en doet bij ongeldige output
- * maximaal een repair-retry. Transportfouten/time-outs krijgen geen repair.
+ * Requests structured JSON from the LLM, validates with Zod and performs at most
+ * one repair retry on invalid output. Transport errors/timeouts get no repair.
  */
 export async function callStructured<S extends ZodTypeAny>(
   llm: LlmClientPort,
@@ -115,6 +168,7 @@ export async function callStructured<S extends ZodTypeAny>(
 ): Promise<StructuredResult<z.infer<S>>> {
   const attempts: LlmAttempt[] = [];
   const status = llm.getStatus();
+  const maxTokens = disciplineMaxTokens(request.maxTokens);
   const tierPlan: LlmTier[] = [request.tier];
   for (const fallback of request.fallbackTiers ?? []) {
     if (!tierPlan.includes(fallback)) tierPlan.push(fallback);
@@ -131,7 +185,7 @@ export async function callStructured<S extends ZodTypeAny>(
       response = await llm.chat({
         tier: candidate,
         messages: request.messages,
-        maxTokens: request.maxTokens,
+        maxTokens,
         temperature: request.temperature,
       });
       tier = candidate;
@@ -144,14 +198,13 @@ export async function callStructured<S extends ZodTypeAny>(
       lastError = error;
       lastOutcome = attempt.outcome;
       lastKind = error instanceof LlmError ? error.kind : "unknown";
-      // Bij time-out/abort/disabled niet nog een trage of zinloze tweede call doen: de beslissing valt dan direct terug.
       if (error instanceof LlmError && (error.kind === "disabled" || error.kind === "aborted" || error.kind === "timeout")) break;
     }
   }
 
   if (!response) {
     throw new StructuredCallError(
-      lastError instanceof Error ? lastError.message : "LLM-aanroep mislukt",
+      lastError instanceof Error ? lastError.message : "LLM call failed",
       lastOutcome,
       attempts,
       lastKind,
@@ -182,7 +235,7 @@ export async function callStructured<S extends ZodTypeAny>(
     }
     firstError = parsed.error.issues.map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`).join("; ");
   } catch (error) {
-    firstError = error instanceof Error ? error.message : "ongeldige JSON";
+    firstError = error instanceof Error ? error.message : "invalid JSON";
   }
 
   const repairMessages: ChatMessage[] = [
@@ -190,7 +243,7 @@ export async function callStructured<S extends ZodTypeAny>(
     { role: "assistant", content: response.content.slice(0, 2500) },
     {
       role: "user",
-      content: `Je vorige antwoord was ongeldig: ${firstError.slice(0, 500)}. Antwoord opnieuw met UITSLUITEND geldig JSON volgens het schema. Geen uitleg, geen markdown.`,
+      content: `Your previous answer was invalid: ${firstError.slice(0, 500)}. Reply again with valid JSON only, matching the schema. No explanation, no markdown. Answer in English.`,
     },
   ];
 
@@ -199,7 +252,7 @@ export async function callStructured<S extends ZodTypeAny>(
     repairResponse = await llm.chat({
       tier,
       messages: repairMessages,
-      maxTokens: request.maxTokens,
+      maxTokens,
       temperature: Math.min(request.temperature, 0.4),
     });
   } catch (error) {
@@ -207,7 +260,7 @@ export async function callStructured<S extends ZodTypeAny>(
     const attempt = failureAttempt(tier, baseModel, error, attempted);
     attempts.push(attempt);
     throw new StructuredCallError(
-      `Repair-retry mislukt (${attempt.outcome}): ${error instanceof Error ? error.message : "onbekende fout"}`,
+      `Repair retry failed (${attempt.outcome}): ${error instanceof Error ? error.message : "unknown error"}`,
       attempt.outcome,
       attempts,
       error instanceof LlmError ? error.kind : "unknown",
@@ -236,7 +289,7 @@ export async function callStructured<S extends ZodTypeAny>(
     }
     secondAttempt.outcome = "repair_failed";
     throw new StructuredCallError(
-      `Ongeldig antwoord na repair-retry: ${parsed.error.issues.map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`).join("; ").slice(0, 500)}`,
+      `Invalid answer after repair retry: ${parsed.error.issues.map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`).join("; ").slice(0, 500)}`,
       "repair_failed",
       attempts,
       "validation",
@@ -245,7 +298,7 @@ export async function callStructured<S extends ZodTypeAny>(
     if (error instanceof StructuredCallError) throw error;
     secondAttempt.outcome = "repair_failed";
     throw new StructuredCallError(
-      `Geen geldig JSON na repair-retry: ${error instanceof Error ? error.message : "onbekende fout"}`,
+      `No valid JSON after repair retry: ${error instanceof Error ? error.message : "unknown error"}`,
       "repair_failed",
       attempts,
       "validation",
@@ -254,5 +307,5 @@ export async function callStructured<S extends ZodTypeAny>(
 }
 
 export function attemptsSummary(attempts: LlmAttempt[]): string {
-  return attempts.map((a) => `${a.tier}:${a.outcome}`).join(" → ");
+  return attempts.map((a) => `${a.tier}:${a.outcome}`).join(" -> ");
 }

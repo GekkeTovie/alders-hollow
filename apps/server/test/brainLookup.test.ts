@@ -22,11 +22,11 @@ function baseDecisionWithLookup(ref: string) {
     lookup: [ref],
     moves: [
       {
-        action: "stare_at_pond",
+        action: "visit_wish_npc",
         target: "pond",
         params: {},
-        why: "Het water roept.",
-        speech: "Even naar de vijver.",
+        why: "The water calls.",
+        speech: "Just a moment at the pond.",
       },
     ],
   });
@@ -36,11 +36,11 @@ function finalDecision() {
   return makeDecision({
     moves: [
       {
-        action: "speak_aloud",
-        target: null,
-        params: { speech: "De maan blijft." },
-        why: "Ik zeg het hardop.",
-        speech: "De maan blijft.",
+        action: "sketch_atelier",
+        target: "atelier",
+        params: { motif: "moon" },
+        why: "I say it out loud.",
+        speech: "The moon stays.",
       },
     ],
   });
@@ -69,11 +69,11 @@ describe("DecisionWorker samenvatting-eerst met lookup", () => {
     const config = makeConfig();
     const store = makeStore(config);
     const longText =
-      "De maan boven de vijver vroeg om een tekening van licht. Ik bleef lang kijken en telde de rimpels op het water. " +
-      "Daarna schetste ik de oude brug en de lantaarns aan de overkant in mijn hoofd.";
+      "The moon above the pond asked for a drawing of light. I watched for a long time and counted the ripples on the water. " +
+      "Then I sketched the old bridge and the lanterns across the way in my head.";
     const relevant = store.insertMemory({ text: longText, kind: "discovery", strength: 0.9, created_day: 2 });
     for (let i = 0; i < 9; i += 1) {
-      store.insertMemory({ text: `Een granietblok nummer ${i} lag aan de rand van het pad.`, kind: "episodic", strength: 0.4, created_day: 1 });
+      store.insertMemory({ text: `A granite block number ${i} lay at the edge of the path.`, kind: "episodic", strength: 0.4, created_day: 1 });
     }
     const ref = `m:${relevant.id}`;
     const engine = new FakeEngine(config);
@@ -96,28 +96,25 @@ describe("DecisionWorker samenvatting-eerst met lookup", () => {
     await waitFor(() => !worker.isBusy() && worker.queueLength() === 0, 2000, "worker klaar");
 
     expect(llm.calls).toHaveLength(2);
-    // Eerste ronde: alleen korte samenvattingen met refs, nog geen details.
-    const memories = firstPayload!.herinneringen as { ref: string; samenvatting: string; soort: string }[];
+    // First round: only short summaries with refs, no details yet.
+    const memories = firstPayload!.top_memories as { ref?: string; text: string; kind: string }[];
     expect(Array.isArray(memories)).toBe(true);
     expect(memories.length).toBeLessThanOrEqual(4);
     const mine = memories.find((m) => m.ref === ref);
     expect(mine).toBeDefined();
-    expect(mine!.samenvatting.length).toBeLessThanOrEqual(140);
-    expect(firstPayload!.opgevraagde_details).toBeUndefined();
-    const facts = firstPayload!.feiten;
-    if (Array.isArray(facts)) expect(facts.length).toBeLessThanOrEqual(5);
+    expect(mine!.text.length).toBeLessThanOrEqual(140);
+    expect(firstPayload!.looked_up_details).toBeUndefined();
 
-    // Tweede ronde: alleen de gevraagde volledige details.
-    const details = secondPayload!.opgevraagde_details as { ref: string; detail: string }[];
+    // Second round: only the requested full details.
+    const details = secondPayload!.looked_up_details as { ref: string; detail: string }[];
     expect(details).toHaveLength(1);
     expect(details[0]!.ref).toBe(ref);
-    expect(details[0]!.detail).toContain("De maan boven de vijver");
+    expect(details[0]!.detail).toContain("The moon above the pond");
     expect(details[0]!.detail.length).toBeGreaterThan(140);
-    // De samenvattingen blijven ook in de tweede ronde aanwezig.
-    expect((secondPayload!.herinneringen as unknown[]).length).toBeLessThanOrEqual(4);
+    expect((secondPayload!.top_memories as unknown[]).length).toBeLessThanOrEqual(4);
 
     expect(engine.applyDecisionCalls).toHaveLength(1);
-    expect(engine.applyDecisionCalls[0]?.decision?.moves[0]?.action).toBe("speak_aloud");
+    expect(engine.applyDecisionCalls[0]?.decision?.moves[0]?.action).toBe("draw_in_atelier");
     expect(engine.applyFallbackCalls).toHaveLength(0);
     expect(store.llmCalls.map((c) => c.outcome)).toEqual(["lookup_requested", "accepted"]);
   });
@@ -135,7 +132,7 @@ describe("DecisionWorker samenvatting-eerst met lookup", () => {
     await waitFor(() => !worker.isBusy() && worker.queueLength() === 0);
     expect(llm.calls).toHaveLength(1);
     const payload = JSON.parse(llm.calls[0]!.messages[1]!.content) as Record<string, unknown>;
-    expect(payload.opgevraagde_details).toBeUndefined();
+    expect(payload.looked_up_details).toBeUndefined();
     expect(store.llmCalls.map((c) => c.outcome)).toEqual(["accepted"]);
   });
 
@@ -159,7 +156,7 @@ describe("DecisionWorker samenvatting-eerst met lookup", () => {
   it("past de eerste geldige beslissing toe als de tweede (lookup)ronde mislukt", async () => {
     const config = makeConfig();
     const store = makeStore(config);
-    const memory = store.insertMemory({ text: "De maan boven de vijver vroeg om een tekening.", kind: "discovery", strength: 0.8, created_day: 2 });
+    const memory = store.insertMemory({ text: "The moon above the pond asked for a drawing.", kind: "discovery", strength: 0.8, created_day: 2 });
     const ref = `m:${memory.id}`;
     const engine = new FakeEngine(config);
     const llm = new FakeLlm((_request, index) => {
@@ -182,7 +179,7 @@ describe("DecisionWorker samenvatting-eerst met lookup", () => {
   it("negeert een nieuwe lookup in de tweede ronde en doet nooit een derde LLM-call", async () => {
     const config = makeConfig();
     const store = makeStore(config);
-    const memory = store.insertMemory({ text: "De maan boven de vijver vroeg om een tekening.", kind: "discovery", strength: 0.8, created_day: 2 });
+    const memory = store.insertMemory({ text: "The moon above the pond asked for a drawing.", kind: "discovery", strength: 0.8, created_day: 2 });
     const ref = `m:${memory.id}`;
     const engine = new FakeEngine(config);
     const second = finalDecision();
@@ -200,7 +197,7 @@ describe("DecisionWorker samenvatting-eerst met lookup", () => {
     await waitFor(() => !worker.isBusy() && worker.queueLength() === 0);
     expect(llm.calls).toHaveLength(2);
     expect(engine.applyDecisionCalls).toHaveLength(1);
-    expect(engine.applyDecisionCalls[0]?.decision?.moves[0]?.action).toBe("speak_aloud");
+    expect(engine.applyDecisionCalls[0]?.decision?.moves[0]?.action).toBe("draw_in_atelier");
     expect(store.llmCalls.map((c) => c.outcome)).toEqual(["lookup_requested", "accepted"]);
   });
 });

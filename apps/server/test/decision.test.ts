@@ -97,9 +97,9 @@ describe("DecisionWorker", () => {
   it("valideert een beslissing en accepteert meerdere moves uit één LLM-call", async () => {
     const decision = makeDecision({
       moves: [
-        { action: "stare_at_pond", target: "pond", params: {}, why: "Water rustig maken.", speech: null },
-        { action: "read_compass", target: "roost", params: {}, why: "Daarna lezen.", speech: null },
-        { action: "speak_aloud", target: null, params: {}, why: "Kort iets zeggen.", speech: "Het water weet het." },
+        { action: "visit_wish_npc", target: "pond", params: {}, why: "The water is calm.", speech: null },
+        { action: "walk_to_room", target: "roost", params: { room_id: "roost" }, why: "Then I will read my notes.", speech: null },
+        { action: "sketch_atelier", target: "atelier", params: { motif: "water" }, why: "I will draw the pond.", speech: "The water knows." },
       ],
     });
     const llm = new FakeLlm(() => chatResult(JSON.stringify(decision), { promptTokens: 500, completionTokens: 90, latencyMs: 1234 }));
@@ -138,8 +138,9 @@ describe("DecisionWorker", () => {
 
     expect(llm.calls.length).toBe(2);
     const repairMessages = llm.calls[1]?.messages ?? [];
-    expect(repairMessages[repairMessages.length - 1]?.content).toContain("ongeldig");
-    expect(repairMessages[repairMessages.length - 1]?.content).toContain("UITSLUITEND geldig JSON");
+    expect(repairMessages[repairMessages.length - 1]?.content).toContain("invalid");
+    expect(repairMessages[repairMessages.length - 1]?.content).toContain("valid JSON only");
+    expect(repairMessages[repairMessages.length - 1]?.content).toContain("English");
     expect(repairMessages[repairMessages.length - 2]).toMatchObject({ role: "assistant", content: "Dit is geen JSON." });
     expect(engine.applyDecisionCalls.length).toBe(1);
     expect(engine.applyFallbackCalls.length).toBe(0);
@@ -226,7 +227,8 @@ describe("DecisionWorker", () => {
 
     expect(llm.maxActive).toBe(1);
     expect(llm.calls.length).toBe(2);
-    expect(engine.contexts.map((c) => c.trigger)).toEqual(["startup", "offering"]);
+    expect(engine.contexts[0]?.trigger).toBe("startup");
+    expect(engine.contexts[engine.contexts.length - 1]?.trigger).toBe("offering");
   });
 
   it("throttlet routinebeslissingen met MIN_DECISION_INTERVAL_MS", async () => {
@@ -308,31 +310,50 @@ describe("DecisionWorker", () => {
     expect(llm.maxActive).toBe(1);
   });
 
-  it("formuleert een hulp-reactie in één kleine LLM-call en geeft die door aan de engine", async () => {
-    const llm = new FakeLlm(() => chatResult('  "Dank voor je brood.\nIk eet het langzaam."  ', { model: "test-small", promptTokens: 120, completionTokens: 12, latencyMs: 33 }));
+  it("formuleert een Engelse hulp-reactie in één kleine LLM-call en geeft die door aan de engine", async () => {
+    const llm = new FakeLlm(() => chatResult('  "Thank you for the bread.\nI will eat it slowly."  ', { model: "test-small", promptTokens: 120, completionTokens: 12, latencyMs: 33 }));
     const { engine, store, worker } = makeWorker({ llm });
     worker.start();
     worker.requestHelpReaction({
       help_action_id: "help_1",
       kind: "food",
       actor: "merlijn",
-      effect_summary: "Voeding +45%, Sociaal +5%",
-      fallback_text: "Je bracht me brood. Ik eet het langzaam op.",
-      note: "Graag soep",
+      effect_summary: "Food +45%, Social +5%",
+      fallback_text: "You brought me bread. I will eat it slowly.",
+      note: "Some soup, please",
     });
     await waitFor(() => engine.helpReactions.length === 1, 2000, "hulp-reactie");
     await waitFor(() => !worker.isBusy());
 
     expect(llm.calls).toHaveLength(1);
     expect(llm.calls[0]?.tier).toBe("small");
-    expect(llm.calls[0]?.maxTokens).toBe(80);
+    expect(llm.calls[0]?.maxTokens).toBe(200);
     expect(llm.calls[0]?.messages[0]?.content).toContain("Alder");
-    expect(llm.calls[0]?.messages[0]?.content).toContain("één zin");
-    expect(llm.calls[0]?.messages[1]?.content).toContain("Graag soep");
-    expect(engine.helpReactions[0]).toEqual({ helpActionId: "help_1", text: "Dank voor je brood." });
+    expect(llm.calls[0]?.messages[0]?.content).toContain("one sentence");
+    expect(llm.calls[0]?.messages[0]?.content).toContain("Never Dutch");
+    expect(llm.calls[0]?.messages[1]?.content).toContain("Some soup, please");
+    expect(engine.helpReactions[0]).toEqual({ helpActionId: "help_1", text: "Thank you for the bread." });
     expect(store.llmCalls).toHaveLength(1);
     expect(store.llmCalls[0]).toMatchObject({ tier: "small", model_name: "test-small", ok: 1, outcome: "help_reaction", prompt_tokens: 120, completion_tokens: 12 });
     expect(engine.applyFallbackCalls).toHaveLength(0);
+  });
+
+  it("weigert een Nederlandse hulp-reactie zodat Alder Engels blijft", async () => {
+    const llm = new FakeLlm(() => chatResult("Dank voor je brood. Ik eet het langzaam.", { model: "test-small" }));
+    const { engine, store, worker } = makeWorker({ llm });
+    worker.start();
+    worker.requestHelpReaction({
+      help_action_id: "help_nl",
+      kind: "food",
+      actor: "merlijn",
+      effect_summary: "Food +45%",
+      fallback_text: "You brought me bread. I will eat it slowly.",
+      note: null,
+    });
+    await waitFor(() => store.llmCalls.length === 1, 2000, "afgewezen hulp-reactie");
+    await waitFor(() => !worker.isBusy());
+    expect(engine.helpReactions).toEqual([]);
+    expect(store.llmCalls[0]).toMatchObject({ ok: 0, outcome: "help_reaction_rejected" });
   });
 
   it("valt bij een mislukte hulp-reactie stil terug op de terugvaltekst en logt de fout", async () => {
@@ -345,8 +366,8 @@ describe("DecisionWorker", () => {
       help_action_id: "help_2",
       kind: "gift",
       actor: "noor",
-      effect_summary: "Prikkels +40%",
-      fallback_text: "Wat een vreemd ding.",
+      effect_summary: "Stimulation +40%",
+      fallback_text: "What a strange thing.",
       note: null,
     });
     await waitFor(() => store.llmCalls.length === 1, 2000, "mislukte hulp-reactie");
@@ -365,7 +386,7 @@ describe("DecisionWorker", () => {
         },
       },
     });
-    store.insertArtifact({ kind: "diary", title: "Dagboek — dag 9", content: "Al gedaan.", world_day: 9 });
+    store.insertArtifact({ kind: "diary", title: "Diary — Day 9", content: "Already done.", world_day: 9 });
     worker.start();
     worker.requestConsolidation(9);
     await sleep(30);

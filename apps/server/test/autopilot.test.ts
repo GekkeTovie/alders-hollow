@@ -109,7 +109,7 @@ describe("Autopilot", () => {
       }),
     )!;
     expect(hungry.moves[0]!.action).toBe("eat_snack");
-    expect(hungry.moves[0]!.speech).toBe("Ik heb honger.");
+    expect(hungry.moves[0]!.speech).toBe("I am hungry.");
 
     const bored = new Autopilot(config).chooseDecision(
       context({
@@ -121,7 +121,7 @@ describe("Autopilot", () => {
       }),
     )!;
     expect(["browse_stall", "play_piano", "patch_synth", "draw_in_atelier"]).toContain(bored.moves[0]!.action);
-    expect(bored.moves[0]!.speech).toBe("Ik verveel me.");
+    expect(bored.moves[0]!.speech).toBe("I am bored.");
   });
 
   it("geeft elke move een korte, niet-lege uitspraak", () => {

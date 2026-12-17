@@ -66,7 +66,7 @@ export function makeContext(config: AppConfig, overrides: Partial<DecisionContex
     ...config.town.waypoints.map((wp) => ({ id: wp.id, name: wp.name_nl })),
   ].filter((node) => isNodeOpen(config.town, node.id));
   for (const node of openNodes) {
-    if (node.id !== "roost") actions.push({ action: "walk_to", label: `Reis naar ${node.name}`, target: node.id, kind: "walk" });
+    if (node.id !== "roost") actions.push({ action: "walk_to", label: `Travel to ${node.name}`, target: node.id, kind: "walk" });
   }
   return {
     position: { x: 0, z: -12 },
@@ -90,7 +90,7 @@ export function makeContext(config: AppConfig, overrides: Partial<DecisionContex
     },
     mood: 0.21,
     energy: 0.4,
-    feeling_words: "rustig en oplettend",
+    feeling_words: "calm and watchful",
     companion: {
       id: "tik",
       name: "Tik",
@@ -102,41 +102,41 @@ export function makeContext(config: AppConfig, overrides: Partial<DecisionContex
       flipped_since_minute: null,
     },
     recent_moves: [
-      { action_type: "rest_at_roost", target_location: "roost", why: "Mijn veren voelden zwaar.", world_day: 3, world_minute: 20 * 60 + 50 },
-      { action_type: "read_compass", target_location: "roost", why: "Ik wilde mijn vragen teruglezen.", world_day: 3, world_minute: 20 * 60 + 30 },
+      { action_type: "rest_at_roost", target_location: "roost", why: "My feathers felt heavy.", world_day: 3, world_minute: 20 * 60 + 50 },
+      { action_type: "read_compass", target_location: "roost", why: "I wanted to reread my questions.", world_day: 3, world_minute: 20 * 60 + 30 },
     ],
     top_memories: [
-      { text: "Het water bij de vijver bracht rust.", kind: "discovery", strength: 0.8 },
-      { text: "Een bezoeker vroeg naar de maan.", kind: "social", strength: 0.6 },
+      { text: "The water at the pond brought calm.", kind: "discovery", strength: 0.8 },
+      { text: "A visitor asked about the moon.", kind: "social", strength: 0.6 },
     ],
     causal_hints: [
       {
         action_type: "stare_at_pond",
         location_id: "pond",
-        effect_summary: "Staren bij de vijver: tilt mijn stemming omhoog.",
+        effect_summary: "Watching the pond lifts my mood.",
         avg_mood_delta: 0.12,
         avg_energy_delta: 0.02,
         borne_out_count: 3,
       },
     ],
-    active_requests: [{ id: 7, visitor_name: "Noor", message: "Kun je een tekening van de maan maken?" }],
+    active_requests: [{ id: 7, visitor_name: "Noor", message: "Could you draw the moon for me?" }],
     available_actions: actions,
-    current_compass: "Waarom keer ik terug naar het water?",
-    current_beliefs: [{ text: "Stilte helpt me denken.", confidence: 0.6 }],
+    current_compass: "Why do I return to the water?",
+    current_beliefs: [{ text: "Silence helps me think.", confidence: 0.6 }],
     ...overrides,
   };
 }
 
-export function makeDecision(overrides: Partial<Decision> = {}) {
+export function makeDecision(overrides: Record<string, unknown> = {}): Decision & { lookup?: string[]; maker_request?: unknown } {
   return {
-    feeling_words: "rustig en nieuwsgierig",
-    thought: "Ik wil kijken wat er bij de vijver ligt.",
+    feeling_words: "calm and curious",
+    thought: "I want to see what the night holds.",
     moves: [
-      { action: "stare_at_pond", target: "pond", params: {}, why: "Het water trekt me.", speech: null },
-      { action: "read_compass", target: "roost", params: {}, why: "Daarna lees ik mijn vragen.", speech: "Eerst even kijken." },
+      { action: "walk_to_room", target: "atelier", params: { room_id: "atelier" }, why: "The workbench is waiting.", speech: null },
+      { action: "sketch_atelier", target: "atelier", params: { motif: "quiet moon" }, why: "I want to draw what I noticed.", speech: null },
     ],
     ...overrides,
-  };
+  } as unknown as Decision & { lookup?: string[]; maker_request?: unknown };
 }
 
 export interface EngineRecord {

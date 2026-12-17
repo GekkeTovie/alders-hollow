@@ -1,0 +1,482 @@
+{
+  "version": 1,
+  "stations": {
+    "atelier": { "name": "Alchemy Atelier", "focus": "Brew potions, distill reagents, grind herbs, and mix custom pigments." },
+    "sound_corner": { "name": "Sound Corner", "focus": "Combine metal, glass, and wire into acoustic resonators and calming chimes." },
+    "terminal_cafe": { "name": "The Old Terminal", "focus": "Burn scripts, art, and data onto physical floppy disks for Spark." },
+    "roost": { "name": "The Roost", "focus": "Steep calming tea, catalog finds, and shelve favorite potions or Tik's trinkets." }
+  },
+  "items": [
+    {
+      "slug": "night_dew",
+      "name": "Night Dew",
+      "category": "ingredient",
+      "description": "Cold droplets gathered from leaves before dawn; it tastes faintly of tin and stars.",
+      "alchemy_tags": ["solvent", "moon", "water"],
+      "effects": {},
+      "is_custom_invented": false,
+      "invented_by": null,
+      "trellis_prompt": "A tiny stoppered glass vial of luminous blue-white night dew with a copper cap, low-poly handheld alchemy ingredient.",
+      "asset_status": "placeholder"
+    },
+    {
+      "slug": "glow_powder",
+      "name": "Glow Powder",
+      "category": "ingredient",
+      "description": "Fine amber dust that keeps a soft glow for hours after the jar is opened.",
+      "alchemy_tags": ["luminous", "dust", "catalyst"],
+      "effects": {},
+      "is_custom_invented": false,
+      "invented_by": null,
+      "trellis_prompt": "A small corked apothecary jar of warm amber glowing powder with a brass label, low-poly handheld alchemy ingredient.",
+      "asset_status": "placeholder"
+    },
+    {
+      "slug": "pond_water",
+      "name": "Pond Water",
+      "category": "ingredient",
+      "description": "Green-brown water from The Pond, carrying a patient silence in its sediment.",
+      "alchemy_tags": ["solvent", "water", "calm"],
+      "effects": {},
+      "is_custom_invented": false,
+      "invented_by": null,
+      "trellis_prompt": "A squat glass bottle of murky green pond water with a reed tied to its neck, low-poly handheld alchemy ingredient.",
+      "asset_status": "placeholder"
+    },
+    {
+      "slug": "herbal_leaf",
+      "name": "Bitter Herb",
+      "category": "ingredient",
+      "description": "A serrated leaf from the Scrap & Herb Yard with a sharp, medicinal smell.",
+      "alchemy_tags": ["plant", "bitter", "calming"],
+      "effects": {},
+      "is_custom_invented": false,
+      "invented_by": null,
+      "trellis_prompt": "A small bundle of serrated dark green bitter herb leaves tied with twine, low-poly handheld alchemy ingredient.",
+      "asset_status": "placeholder"
+    },
+    {
+      "slug": "ink",
+      "name": "Iron Ink",
+      "category": "ingredient",
+      "description": "Dense black ink that stains the fingers and seems to drink the lamplight.",
+      "alchemy_tags": ["ink", "dark", "writing"],
+      "effects": {},
+      "is_custom_invented": false,
+      "invented_by": null,
+      "trellis_prompt": "A tiny square ink bottle of dense black iron ink with a brass stopper and a label, low-poly handheld alchemy ingredient.",
+      "asset_status": "placeholder"
+    },
+    {
+      "slug": "copper_wire",
+      "name": "Copper Wire",
+      "category": "ingredient",
+      "description": "A coil of thin copper wire, green at one end and bright where it has been stripped.",
+      "alchemy_tags": ["metal", "wire", "conductor"],
+      "effects": {},
+      "is_custom_invented": false,
+      "invented_by": null,
+      "trellis_prompt": "A neat coil of thin copper wire with bright stripped ends, low-poly handheld alchemy ingredient.",
+      "asset_status": "placeholder"
+    },
+    {
+      "slug": "glass_shard",
+      "name": "Glass Shard",
+      "category": "ingredient",
+      "description": "A crooked shard of thick bottle glass with one edge that catches the moon.",
+      "alchemy_tags": ["glass", "sharp", "fragile"],
+      "effects": {},
+      "is_custom_invented": false,
+      "invented_by": null,
+      "trellis_prompt": "A jagged triangular shard of thick sea-green bottle glass, low-poly handheld alchemy ingredient.",
+      "asset_status": "placeholder"
+    },
+    {
+      "slug": "mushroom",
+      "name": "Pale Mushroom",
+      "category": "ingredient",
+      "description": "A pale mushroom from the edge of the Hollow that smells of rain and old paper.",
+      "alchemy_tags": ["fungus", "spore", "forest"],
+      "effects": {},
+      "is_custom_invented": false,
+      "invented_by": null,
+      "trellis_prompt": "A pale cream mushroom with a spotted cap and short stem, low-poly handheld alchemy ingredient.",
+      "asset_status": "placeholder"
+    },
+    {
+      "slug": "strange_stone",
+      "name": "Strange Stone",
+      "category": "ingredient",
+      "description": "A smooth dark stone with a spiral groove that does not match any local rock.",
+      "alchemy_tags": ["mineral", "mystery", "stone"],
+      "effects": {},
+      "is_custom_invented": false,
+      "invented_by": null,
+      "trellis_prompt": "A smooth dark oval stone with a faint glowing spiral groove, low-poly handheld alchemy ingredient.",
+      "asset_status": "placeholder"
+    },
+    {
+      "slug": "river_moss",
+      "name": "River Moss",
+      "category": "ingredient",
+      "description": "A damp clump of moss from the pond bank, soft as felt and smelling of cold water.",
+      "alchemy_tags": ["plant", "damp", "green"],
+      "effects": {},
+      "is_custom_invented": false,
+      "invented_by": null,
+      "trellis_prompt": "A small clump of damp bright green river moss on a dark pebble, low-poly handheld alchemy ingredient.",
+      "asset_status": "placeholder"
+    },
+    {
+      "slug": "floppy_disk",
+      "name": "Blank Floppy Disk",
+      "category": "crafted_item",
+      "description": "A scuffed 3.5-inch floppy disk still waiting for a script or a small ghost of data.",
+      "alchemy_tags": ["data", "plastic", "terminal"],
+      "effects": {},
+      "is_custom_invented": false,
+      "invented_by": null,
+      "trellis_prompt": "A scuffed black 3.5-inch floppy disk with a cream label and metal shutter, low-poly handheld item.",
+      "asset_status": "placeholder"
+    },
+    {
+      "slug": "brass_button",
+      "name": "Brass Button",
+      "category": "trinket_gift",
+      "description": "A tarnished brass button with an anchor stamped on the rim.",
+      "alchemy_tags": ["metal", "trinket", "tik"],
+      "effects": {},
+      "is_custom_invented": false,
+      "invented_by": null,
+      "trellis_prompt": "A small tarnished brass button with an anchor stamp and four holes, low-poly handheld trinket.",
+      "asset_status": "placeholder"
+    },
+    {
+      "slug": "stray_feather",
+      "name": "Stray Feather",
+      "category": "trinket_gift",
+      "description": "A grey-brown feather, not quite Alder's colour, found on a windowsill.",
+      "alchemy_tags": ["feather", "trinket", "air"],
+      "effects": {},
+      "is_custom_invented": false,
+      "invented_by": null,
+      "trellis_prompt": "A single grey-brown stray feather with a dark tip, low-poly handheld trinket.",
+      "asset_status": "placeholder"
+    },
+    {
+      "slug": "glass_bead",
+      "name": "Glass Bead",
+      "category": "trinket_gift",
+      "description": "A small hand-blown glass bead with a swirl of amber and cyan inside.",
+      "alchemy_tags": ["glass", "trinket", "sparkle"],
+      "effects": {},
+      "is_custom_invented": false,
+      "invented_by": null,
+      "trellis_prompt": "A small round hand-blown glass bead with an amber and cyan swirl, low-poly handheld trinket.",
+      "asset_status": "placeholder"
+    },
+    {
+      "slug": "old_ticket",
+      "name": "Old Ticket",
+      "category": "trinket_gift",
+      "description": "A faded paper ticket with no destination printed on it.",
+      "alchemy_tags": ["paper", "trinket", "travel"],
+      "effects": {},
+      "is_custom_invented": false,
+      "invented_by": null,
+      "trellis_prompt": "A faded cream paper ticket with perforated edges and a blank destination line, low-poly handheld trinket.",
+      "asset_status": "placeholder"
+    },
+    {
+      "slug": "dried_leaf",
+      "name": "Dried Leaf",
+      "category": "trinket_gift",
+      "description": "A curled brown leaf that crumbles a little whenever it is picked up.",
+      "alchemy_tags": ["plant", "trinket", "dry"],
+      "effects": {},
+      "is_custom_invented": false,
+      "invented_by": null,
+      "trellis_prompt": "A curled dry brown leaf with visible veins, low-poly handheld trinket.",
+      "asset_status": "placeholder"
+    },
+    {
+      "slug": "herbal_tea",
+      "name": "Herbal Tea",
+      "category": "food_drink",
+      "description": "A warm clay cup of bitter herb tea; the steam slows the room down.",
+      "alchemy_tags": ["tea", "calm", "warm"],
+      "effects": { "need_deltas": { "quiet": 0.15, "rest": 0.08 }, "mood_delta": 0.08 },
+      "is_custom_invented": false,
+      "invented_by": null,
+      "trellis_prompt": "A warm clay cup of herbal tea with a wisp of steam and a saucer, low-poly handheld food and drink item.",
+      "asset_status": "placeholder"
+    },
+    {
+      "slug": "elderberry_elixir",
+      "name": "Elderberry Elixir",
+      "category": "food_drink",
+      "description": "A small bottle of dark violet cordial that tastes like a decision finally made.",
+      "alchemy_tags": ["drink", "berry", "energy"],
+      "effects": { "need_deltas": { "curiosity": 0.12, "rest": 0.05 }, "energy_delta": 0.12 },
+      "is_custom_invented": false,
+      "invented_by": null,
+      "trellis_prompt": "A small bulbous bottle of dark violet elderberry elixir with a cork and wax seal, low-poly handheld drink item.",
+      "asset_status": "placeholder"
+    },
+    {
+      "slug": "honey_pastry",
+      "name": "Honey Pastry",
+      "category": "food_drink",
+      "description": "A flaky pastry glazed with dark honey, wrapped in wax paper.",
+      "alchemy_tags": ["food", "sweet", "warm"],
+      "effects": { "need_deltas": { "food": 0.3 }, "mood_delta": 0.1 },
+      "is_custom_invented": false,
+      "invented_by": null,
+      "trellis_prompt": "A flaky golden honey pastry in half-open wax paper, low-poly handheld food item.",
+      "asset_status": "placeholder"
+    },
+    {
+      "slug": "sour_sweets",
+      "name": "Sour Sweets",
+      "category": "food_drink",
+      "description": "A tiny paper bag of sour candies that make the beak tighten and the eyes water.",
+      "alchemy_tags": ["food", "sour", "quirky"],
+      "effects": { "need_deltas": { "food": 0.15 }, "mood_delta": 0.05, "energy_delta": 0.08 },
+      "is_custom_invented": false,
+      "invented_by": null,
+      "trellis_prompt": "A small twisted paper bag spilling colorful sour candies, low-poly handheld food item.",
+      "asset_status": "placeholder"
+    },
+    {
+      "slug": "moon_dew_tonic",
+      "name": "Moon-Dew Copper Tonic",
+      "category": "potion_concoction",
+      "description": "A clear cobalt tonic with copper flakes suspended in a slow spiral; it hums softly when the cork is loosened.",
+      "alchemy_tags": ["tonic", "moon", "calm", "warm"],
+      "effects": { "need_deltas": { "quiet": 0.2, "rest": 0.12 }, "mood_delta": 0.15, "energy_delta": 0.1 },
+      "is_custom_invented": false,
+      "invented_by": null,
+      "trellis_prompt": "A tall slim cobalt-blue potion bottle with copper flakes swirling inside and a brass stopper, low-poly handheld potion.",
+      "asset_status": "placeholder"
+    },
+    {
+      "slug": "sleepy_steam_draught",
+      "name": "Sleepy Steam Draught",
+      "category": "potion_concoction",
+      "description": "A grey-green draught that releases a soft cloud of sleepy steam whenever the cork is opened.",
+      "alchemy_tags": ["potion", "sleep", "steam"],
+      "effects": { "need_deltas": { "rest": 0.25, "quiet": 0.12 }, "mood_delta": 0.08 },
+      "is_custom_invented": false,
+      "invented_by": null,
+      "trellis_prompt": "A round grey-green potion bottle with a cork and faint sleepy steam rising from its neck, low-poly handheld potion.",
+      "asset_status": "placeholder"
+    },
+    {
+      "slug": "soot_puff",
+      "name": "Soot Puff",
+      "category": "potion_concoction",
+      "description": "A squat bottle of dull black powder and ink; drinking it produces a brief, undignified cloud of soot.",
+      "alchemy_tags": ["backfire", "soot", "dust"],
+      "effects": { "need_deltas": { "quiet": -0.08 }, "mood_delta": -0.1, "energy_delta": -0.05 },
+      "is_custom_invented": false,
+      "invented_by": null,
+      "trellis_prompt": "A squat dark bottle leaking a small puff of black soot from its cork, low-poly handheld backfire potion.",
+      "asset_status": "placeholder"
+    },
+    {
+      "slug": "hiccup_mist",
+      "name": "Hiccup Mist",
+      "category": "potion_concoction",
+      "description": "A fizzy pale yellow brew that tastes of mushrooms and causes a short bout of glittering hiccups.",
+      "alchemy_tags": ["backfire", "hiccup", "fizzy"],
+      "effects": { "need_deltas": { "quiet": -0.05 }, "mood_delta": 0.05, "energy_delta": 0.04 },
+      "is_custom_invented": false,
+      "invented_by": null,
+      "trellis_prompt": "A small pale yellow fizzy potion bottle with a loose cork and tiny sparkles, low-poly handheld potion.",
+      "asset_status": "placeholder"
+    },
+    {
+      "slug": "ink_of_second_thoughts",
+      "name": "Ink of Second Thoughts",
+      "category": "potion_concoction",
+      "description": "A violet-black ink that writes a slightly different sentence than the one intended.",
+      "alchemy_tags": ["ink", "violet", "creative"],
+      "effects": { "need_deltas": { "expression": 0.18, "quiet": 0.1 }, "mood_delta": 0.1, "creativity_boost": 0.15 },
+      "is_custom_invented": false,
+      "invented_by": null,
+      "trellis_prompt": "A narrow violet-black ink potion bottle with a glass nib and tiny floating sparkles, low-poly handheld potion.",
+      "asset_status": "placeholder"
+    },
+    {
+      "slug": "acoustic_resonator",
+      "name": "Acoustic Resonator",
+      "category": "crafted_item",
+      "description": "A small copper-and-glass resonator that makes any nearby sound seem a little closer.",
+      "alchemy_tags": ["acoustic", "copper", "glass"],
+      "effects": { "creativity_boost": 0.2, "focus_boost": 0.15 },
+      "is_custom_invented": false,
+      "invented_by": null,
+      "trellis_prompt": "A handheld acoustic resonator made from copper wire, a glass shard, and a small tuning fork, low-poly crafted item.",
+      "asset_status": "placeholder"
+    },
+    {
+      "slug": "quiet_chime",
+      "name": "Resonant Chime",
+      "category": "crafted_item",
+      "description": "A tiny hanging chime of glass and brass that rings only when the room is almost silent.",
+      "alchemy_tags": ["chime", "glass", "calm"],
+      "effects": { "need_deltas": { "quiet": 0.12 }, "mood_delta": 0.06 },
+      "is_custom_invented": false,
+      "invented_by": null,
+      "trellis_prompt": "A tiny hanging chime made from a glass shard and a brass button on a copper wire loop, low-poly crafted item.",
+      "asset_status": "placeholder"
+    },
+    {
+      "slug": "copper_glow_ink",
+      "name": "Copper Glow Ink",
+      "category": "crafted_item",
+      "description": "A small jar of dark ink flecked with warm glowing powder; it dries with a faint copper shine.",
+      "alchemy_tags": ["ink", "glow", "copper"],
+      "effects": { "creativity_boost": 0.12, "focus_boost": 0.05 },
+      "is_custom_invented": false,
+      "invented_by": null,
+      "trellis_prompt": "A small open glass jar of black ink with warm copper glowing flecks and a brush resting across it, low-poly crafted item.",
+      "asset_status": "placeholder"
+    },
+    {
+      "slug": "ritual_token",
+      "name": "Ritual Token",
+      "category": "crafted_item",
+      "description": "A smooth dark stone marked with a glowing spiral, meant to be left at the Offering Altar.",
+      "alchemy_tags": ["ritual", "stone", "offering"],
+      "effects": { "mood_delta": 0.08, "focus_boost": 0.1 },
+      "is_custom_invented": false,
+      "invented_by": null,
+      "trellis_prompt": "A small smooth dark stone token with a warm glowing spiral carved into its face, low-poly crafted item.",
+      "asset_status": "placeholder"
+    },
+    {
+      "slug": "clockwork_trinket",
+      "name": "Clockwork Trinket",
+      "category": "crafted_item",
+      "description": "A tiny brass-and-glass gear toy that clicks softly when wound; a small offering for Tik.",
+      "alchemy_tags": ["clockwork", "brass", "tik"],
+      "effects": { "focus_boost": 0.18, "mood_delta": 0.05 },
+      "is_custom_invented": false,
+      "invented_by": null,
+      "trellis_prompt": "A tiny wind-up brass and glass clockwork trinket with visible gears and a small key, low-poly crafted item.",
+      "asset_status": "placeholder"
+    },
+    {
+      "slug": "hand_burned_floppy",
+      "name": "Hand-Burned Floppy",
+      "category": "crafted_item",
+      "description": "A black floppy disk with a neat hand-lettered label, carrying a script burned in ink and magnets.",
+      "alchemy_tags": ["floppy", "script", "terminal"],
+      "effects": { "focus_boost": 0.1, "creativity_boost": 0.08 },
+      "is_custom_invented": false,
+      "invented_by": null,
+      "trellis_prompt": "A black 3.5-inch floppy disk with a hand-lettered cream label and a tiny copper emblem, low-poly crafted item.",
+      "asset_status": "placeholder"
+    }
+  ],
+  "recipes": [
+    {
+      "ingredients": ["night_dew", "glow_powder", "copper_wire"],
+      "station": "atelier",
+      "result_item_slug": "moon_dew_tonic",
+      "discovery_note": "Night dew, glow powder, and copper wire settle into a tonic that hums when the cork moves."
+    },
+    {
+      "ingredients": ["night_dew", "herbal_leaf"],
+      "station": "atelier",
+      "result_item_slug": "sleepy_steam_draught",
+      "discovery_note": "Cold dew and bitter herb release a grey-green steam that makes the eyelids heavy."
+    },
+    {
+      "ingredients": ["mushroom", "ink"],
+      "station": "atelier",
+      "result_item_slug": "soot_puff",
+      "discovery_note": "A pale mushroom and iron ink curdle into an undignified little cloud of soot."
+    },
+    {
+      "ingredients": ["mushroom", "pond_water"],
+      "station": "atelier",
+      "result_item_slug": "hiccup_mist",
+      "discovery_note": "Pond water and mushroom ferment into a fizzy brew that hiccups back."
+    },
+    {
+      "ingredients": ["ink", "herbal_leaf", "night_dew"],
+      "station": "atelier",
+      "result_item_slug": "ink_of_second_thoughts",
+      "discovery_note": "Ink, bitter herb, and night dew produce a violet-black ink that argues with the writer."
+    },
+    {
+      "ingredients": ["glow_powder", "ink", "copper_wire"],
+      "station": "atelier",
+      "result_item_slug": "copper_glow_ink",
+      "discovery_note": "Glow powder and copper wire turn plain ink into a warm shimmering pigment."
+    },
+    {
+      "ingredients": ["strange_stone", "glow_powder", "ink"],
+      "station": "atelier",
+      "result_item_slug": "ritual_token",
+      "discovery_note": "A strange stone, glow powder, and ink take a spiral mark that feels older than the Hollow."
+    },
+    {
+      "ingredients": ["copper_wire", "brass_button"],
+      "station": "atelier",
+      "result_item_slug": "clockwork_trinket",
+      "discovery_note": "Copper wire and a brass button wind into a tiny clicking toy for Tik."
+    },
+    {
+      "ingredients": ["copper_wire", "glass_shard"],
+      "station": "sound_corner",
+      "result_item_slug": "acoustic_resonator",
+      "discovery_note": "Copper wire and bottle glass pick up the room's quietest sounds."
+    },
+    {
+      "ingredients": ["glass_shard", "brass_button"],
+      "station": "sound_corner",
+      "result_item_slug": "quiet_chime",
+      "discovery_note": "A glass shard and brass button hang together as a chime that rings only in silence."
+    },
+    {
+      "ingredients": ["floppy_disk", "ink"],
+      "station": "terminal_cafe",
+      "result_item_slug": "hand_burned_floppy",
+      "discovery_note": "Iron ink and a blank floppy disk become a physical label for a script."
+    },
+    {
+      "ingredients": ["herbal_leaf", "pond_water"],
+      "station": "roost",
+      "result_item_slug": "herbal_tea",
+      "discovery_note": "Bitter herb steeped in pond water makes a plain, calming cup of tea."
+    }
+  ],
+  "effect_profiles": {
+    "moon_dew_tonic": { "effect_key": "moon_dew_glow", "label": "Moon-Dew Glow", "duration_minutes": 45, "visual_fx": "warm_amber_motes" },
+    "sleepy_steam_draught": { "effect_key": "sleepy_steam", "label": "Sleepy Steam", "duration_minutes": 60, "visual_fx": "sleepy_steam" },
+    "soot_puff": { "effect_key": "soot_puff", "label": "Soot Puff", "duration_minutes": 20, "visual_fx": "soot_cloud" },
+    "hiccup_mist": { "effect_key": "hiccup_mist", "label": "Hiccup Mist", "duration_minutes": 15, "visual_fx": "hiccup_mist" },
+    "ink_of_second_thoughts": { "effect_key": "second_thoughts", "label": "Second Thoughts", "duration_minutes": 40, "visual_fx": "sparkle" },
+    "elderberry_elixir": { "effect_key": "elderberry_spark", "label": "Elderberry Spark", "duration_minutes": 30, "visual_fx": "warm_amber_motes" },
+    "herbal_tea": { "effect_key": "herbal_warmth", "label": "Herbal Warmth", "duration_minutes": 30, "visual_fx": "sleepy_steam" },
+    "honey_pastry": { "effect_key": "honey_comfort", "label": "Honey Comfort", "duration_minutes": 25, "visual_fx": "none" },
+    "sour_sweets": { "effect_key": "sour_zing", "label": "Sour Zing", "duration_minutes": 20, "visual_fx": "sparkle" },
+    "acoustic_resonator": { "effect_key": "resonant_focus", "label": "Resonant Focus", "duration_minutes": 40, "visual_fx": "sparkle" },
+    "copper_glow_ink": { "effect_key": "copper_glow", "label": "Copper Glow", "duration_minutes": 30, "visual_fx": "warm_amber_motes" },
+    "ritual_token": { "effect_key": "ritual_calm", "label": "Ritual Calm", "duration_minutes": 30, "visual_fx": "warm_amber_motes" },
+    "clockwork_trinket": { "effect_key": "clockwork_focus", "label": "Clockwork Focus", "duration_minutes": 35, "visual_fx": "none" },
+    "hand_burned_floppy": { "effect_key": "terminal_focus", "label": "Terminal Focus", "duration_minutes": 30, "visual_fx": "sparkle" }
+  },
+  "emergent": {
+    "backfire_chance": 0.25,
+    "default_duration_minutes": 40,
+    "default_visual_fx": "warm_amber_motes",
+    "backfire_visual_fx": ["soot_cloud", "hiccup_mist"],
+    "name_prefixes": ["Moon", "Copper", "Moss", "Soot", "Pale", "Quiet", "Night", "Glass", "Tidal", "Hollow"],
+    "name_suffixes": ["Tonic", "Draught", "Elixir", "Mist", "Tincture", "Cordial", "Vapour", "Brew"],
+    "name_adjectives": ["Second", "Soft", "Crooked", "Bright", "Patient", "Bitter", "Wandering", "Orbital"]
+  }
+}

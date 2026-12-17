@@ -144,6 +144,7 @@ export class FakeBrainStore implements WorldStore {
       archived_at: null,
       meta_json: input.meta_json ?? null,
     };
+    if (input.partition) (row as MemoryRecord & { partition?: string }).partition = input.partition;
     this.memories.push(row);
     return { ...row };
   }

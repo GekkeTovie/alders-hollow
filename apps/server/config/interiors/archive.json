@@ -1,7 +1,7 @@
 {
   "building_id": "archive",
   "location_id": "archive",
-  "name_nl": "Nachtarchief",
+  "name_nl": "The Ruins / Old Cellar",
   "has_interior": true,
   "room_bounds": {
     "minX": -5,
@@ -65,8 +65,8 @@
   "props": [
     {
       "id": "archive_shelf",
-      "name": "Hoge archiefkast",
-      "name_nl": "Hoge archiefkast",
+      "name": "High filing cabinet",
+      "name_nl": "High filing cabinet",
       "model": "assets/models/interiors/archive/archive_shelf.glb",
       "position": [
         0,
@@ -99,7 +99,7 @@
       "interactions": [
         {
           "action": "browse_shelf",
-          "label": "Blader door een plank vol papieren",
+          "label": "Browse a shelf full of papers",
           "duration_sec": 12,
           "mood_effect": "curious",
           "need_deltas": {
@@ -107,14 +107,14 @@
             "quiet": 0.04
           },
           "reactions_nl": [
-            "Het archief bewaart wat de nacht vergat.",
-            "Oude papieren ruiken naar stof en geduld.",
-            "Ik lees langzaam. Elke regel is een laag."
+            "The archive preserves what the night forgot.",
+            "Old papers smell of dust and patience.",
+            "I read slowly. Each line is a layer."
           ]
         },
         {
           "action": "sort_shelf",
-          "label": "Sorteer een plank op onderwerp",
+          "label": "Sort a shelf by topic",
           "duration_sec": 16,
           "mood_effect": "calm",
           "need_deltas": {
@@ -122,17 +122,17 @@
             "stimulation": 0.05
           },
           "reactions_nl": [
-            "Alles over sterren naar links.",
-            "De plank krijgt een nieuwe ordening.",
-            "Sommige boeken protesteren zachtjes."
+            "Everything about stars to the left.",
+            "The shelf is given a new order.",
+            "Some books protest quietly."
           ]
         }
       ]
     },
     {
       "id": "archive_reading_table",
-      "name": "Leestafel",
-      "name_nl": "Leestafel",
+      "name": "Reading table",
+      "name_nl": "Reading table",
       "model": "assets/models/interiors/archive/archive_reading_table.glb",
       "position": [
         -2.4,
@@ -165,7 +165,7 @@
       "interactions": [
         {
           "action": "read_table",
-          "label": "Lees een passage bij de leestafel",
+          "label": "Read a passage at the reading table",
           "duration_sec": 14,
           "mood_effect": "focused",
           "need_deltas": {
@@ -173,17 +173,17 @@
             "quiet": 0.07
           },
           "reactions_nl": [
-            "Patronen in de kantlijn. Ik tel ze nog eens.",
-            "Tussen twee regels staat meer dan er staat.",
-            "Dit patroon komt terug. Ik noteer het."
+            "Patterns in the margin. I count them again.",
+            "There is more between two lines than is stated.",
+            "This pattern is recurring. I'll note it down."
           ]
         }
       ]
     },
     {
       "id": "archive_book_cart",
-      "name": "Boekenkar",
-      "name_nl": "Boekenkar",
+      "name": "Book cart",
+      "name_nl": "Book cart",
       "model": "assets/models/interiors/archive/archive_book_cart.glb",
       "position": [
         2.6,
@@ -216,7 +216,7 @@
       "interactions": [
         {
           "action": "sort_cart",
-          "label": "Zet de boekenkar op volgorde",
+          "label": "Sort the book cart",
           "duration_sec": 11,
           "mood_effect": "calm",
           "need_deltas": {
@@ -224,17 +224,17 @@
             "stimulation": 0.04
           },
           "reactions_nl": [
-            "De wieltjes piepen op dezelfde tegel.",
-            "Zwaar bovenaan, licht onderaan.",
-            "De kar rijdt weer recht."
+            "The wheels squeak on the same tile.",
+            "Heavy on top, light on bottom.",
+            "The cart drives straight again."
           ]
         }
       ]
     },
     {
       "id": "archive_globe",
-      "name": "Sterrenbol",
-      "name_nl": "Sterrenbol",
+      "name": "Celestial globe",
+      "name_nl": "Celestial globe",
       "model": "assets/models/interiors/archive/archive_globe.glb",
       "position": [
         4.2,
@@ -266,7 +266,7 @@
       "interactions": [
         {
           "action": "spin_globe",
-          "label": "Laat de sterrenbol draaien",
+          "label": "Spin the celestial globe",
           "duration_sec": 9,
           "mood_effect": "curious",
           "need_deltas": {
@@ -274,17 +274,17 @@
             "stimulation": 0.04
           },
           "reactions_nl": [
-            "De sterren draaien langzaam rond.",
-            "Hier staat een lijn die ik niet ken.",
-            "De bol wijst naar het noorden. Denk ik."
+            "The stars rotate slowly.",
+            "There's a line here that I don't know.",
+            "The sphere points north. I think."
           ]
         }
       ]
     },
     {
       "id": "archive_armchair",
-      "name": "Leunstoel",
-      "name_nl": "Leunstoel",
+      "name": "Armchair",
+      "name_nl": "Armchair",
       "model": "assets/models/interiors/archive/archive_armchair.glb",
       "position": [
         2.6,
@@ -317,7 +317,7 @@
       "interactions": [
         {
           "action": "rest_in_armchair",
-          "label": "Rust even in de leunstoel",
+          "label": "Take a rest in the armchair",
           "duration_sec": 20,
           "mood_effect": "calm",
           "need_deltas": {
@@ -325,17 +325,17 @@
             "quiet": 0.08
           },
           "reactions_nl": [
-            "De stoel is zachter dan hij lijkt.",
-            "Even zitten. De papieren kunnen wachten.",
-            "Mijn ogen vallen bijna dicht. Bijna."
+            "The chair is softer than it looks.",
+            "Sit down for a moment. The papers can wait.",
+            "My eyes almost close. Almost."
           ]
         }
       ]
     },
     {
       "id": "archive_floor_lamp",
-      "name": "Staande leeslamp",
-      "name_nl": "Staande leeslamp",
+      "name": "Standing reading lamp",
+      "name_nl": "Standing reading lamp",
       "model": "assets/models/interiors/archive/archive_floor_lamp.glb",
       "position": [
         -4.3,
@@ -367,7 +367,7 @@
       "interactions": [
         {
           "action": "light_reading_lamp",
-          "label": "Zet de leeslamp wat hoger",
+          "label": "Set the reading lamp a little higher",
           "duration_sec": 7,
           "mood_effect": "calm",
           "need_deltas": {
@@ -375,9 +375,9 @@
             "curiosity": 0.03
           },
           "reactions_nl": [
-            "Het licht valt precies op de tafel.",
-            "De lamp knikkert een tikje naar voren.",
-            "Zachter licht, scherpere letters."
+            "The light falls exactly on the table.",
+            "The lamp moves slightly forward.",
+            "Softer light, sharper letters."
           ]
         }
       ]

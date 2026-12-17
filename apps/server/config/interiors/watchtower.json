@@ -1,7 +1,7 @@
 {
   "building_id": "watchtower",
   "location_id": "watchtower",
-  "name_nl": "Houten uitkijktoren",
+  "name_nl": "Wooden Watchtower",
   "has_interior": true,
   "room_bounds": {
     "minX": -4,
@@ -65,8 +65,8 @@
   "props": [
     {
       "id": "watchtower_telescope",
-      "name": "Telescoop op driepoot",
-      "name_nl": "Telescoop op driepoot",
+      "name": "Telescope on tripod",
+      "name_nl": "Telescope on tripod",
       "model": "assets/models/interiors/watchtower/watchtower_telescope.glb",
       "position": [
         0.6,
@@ -98,7 +98,7 @@
       "interactions": [
         {
           "action": "look_through_telescope",
-          "label": "Kijk door de telescoop naar de hemel",
+          "label": "Look at the sky through the telescope",
           "duration_sec": 15,
           "mood_effect": "curious",
           "need_deltas": {
@@ -106,17 +106,17 @@
             "quiet": 0.06
           },
           "reactions_nl": [
-            "De sterren staan anders dan gisteren.",
-            "De lens vangt een stipje dat beweegt.",
-            "Even scherpstellen. Daar."
+            "The stars are different than yesterday.",
+            "The lens catches a dot that moves.",
+            "Just focus. There."
           ]
         }
       ]
     },
     {
       "id": "watchtower_star_table",
-      "name": "Sterrenkaart-tafel",
-      "name_nl": "Sterrenkaart-tafel",
+      "name": "Star chart table",
+      "name_nl": "Star chart table",
       "model": "assets/models/interiors/watchtower/watchtower_star_table.glb",
       "position": [
         -2.6,
@@ -149,7 +149,7 @@
       "interactions": [
         {
           "action": "study_star_chart",
-          "label": "Bestudeer de sterrenkaart",
+          "label": "Study the star map",
           "duration_sec": 12,
           "mood_effect": "focused",
           "need_deltas": {
@@ -157,17 +157,17 @@
             "expression": 0.05
           },
           "reactions_nl": [
-            "De zevende ster van links ontbreekt.",
-            "Lijnen tussen lichtjes vormen een dier.",
-            "Mijn kaart is niet wetenschappelijk, maar klopt."
+            "The seventh star from the left is missing.",
+            "Lines between lights form an animal.",
+            "My map is not scientific, but it is correct."
           ]
         }
       ]
     },
     {
       "id": "watchtower_chest",
-      "name": "Opbergkist",
-      "name_nl": "Opbergkist",
+      "name": "Storage chest",
+      "name_nl": "Storage chest",
       "model": "assets/models/interiors/watchtower/watchtower_chest.glb",
       "position": [
         2.8,
@@ -200,7 +200,7 @@
       "interactions": [
         {
           "action": "open_chest",
-          "label": "Open de opbergkist",
+          "label": "Open the storage chest",
           "duration_sec": 9,
           "mood_effect": "curious",
           "need_deltas": {
@@ -208,17 +208,17 @@
             "stimulation": 0.04
           },
           "reactions_nl": [
-            "Een oude lensdoek en drie spijkers.",
-            "De kist ruikt naar hout en olie.",
-            "Alles ligt nog waar ik het liet."
+            "An old lens cloth and three nails.",
+            "The coffin smells of wood and oil.",
+            "Everything is still where I left it."
           ]
         }
       ]
     },
     {
       "id": "watchtower_stool",
-      "name": "Vouwkruk",
-      "name_nl": "Vouwkruk",
+      "name": "Folding stool",
+      "name_nl": "Folding stool",
       "model": "assets/models/interiors/watchtower/watchtower_stool.glb",
       "position": [
         2.9,
@@ -250,7 +250,7 @@
       "interactions": [
         {
           "action": "sit_and_listen",
-          "label": "Ga zitten en luister naar de wind",
+          "label": "Sit and listen to the wind",
           "duration_sec": 14,
           "mood_effect": "calm",
           "need_deltas": {
@@ -258,17 +258,17 @@
             "rest": 0.05
           },
           "reactions_nl": [
-            "De toren kraakt zachtjes in de wind.",
-            "Vanaf hier klinkt de Hollow kleiner.",
-            "Mijn vleugels hangen rustig naast de kruk."
+            "The tower creaks softly in the wind.",
+            "From here the Hollow sounds smaller.",
+            "My wings hang quietly next to the stool."
           ]
         }
       ]
     },
     {
       "id": "watchtower_lantern",
-      "name": "Stormlantaarn",
-      "name_nl": "Stormlantaarn",
+      "name": "Storm lantern",
+      "name_nl": "Storm lantern",
       "model": "assets/models/interiors/watchtower/watchtower_lantern.glb",
       "position": [
         -2.9,
@@ -300,7 +300,7 @@
       "interactions": [
         {
           "action": "light_storm_lantern",
-          "label": "Draai de stormlantaarn wat hoger",
+          "label": "Turn the storm lantern a little higher",
           "duration_sec": 7,
           "mood_effect": "calm",
           "need_deltas": {
@@ -308,17 +308,17 @@
             "curiosity": 0.03
           },
           "reactions_nl": [
-            "De vlam houdt stand tegen de tocht.",
-            "Het glas is koud. De vlam niet.",
-            "Een klein licht voor een hoge plek."
+            "The flame holds out against the draft.",
+            "The glass is cold. Not the flame.",
+            "A small light for a high spot."
           ]
         }
       ]
     },
     {
       "id": "watchtower_chart_shelf",
-      "name": "Kaartrek",
-      "name_nl": "Kaartrek",
+      "name": "Chart rack",
+      "name_nl": "Chart rack",
       "model": "assets/models/interiors/watchtower/watchtower_chart_shelf.glb",
       "position": [
         -3.55,
@@ -351,7 +351,7 @@
       "interactions": [
         {
           "action": "roll_charts",
-          "label": "Rol de kaarten netjes op",
+          "label": "Roll up the charts neatly",
           "duration_sec": 10,
           "mood_effect": "calm",
           "need_deltas": {
@@ -359,9 +359,9 @@
             "expression": 0.04
           },
           "reactions_nl": [
-            "Elke kaart krijgt zijn eigen lus.",
-            "Opgerold past de hemel in een rek.",
-            "De rand krult terug. Ik rol nog eens."
+            "Each card gets its own loop.",
+            "Rolled up, the canopy fits in a rack.",
+            "The edge curls back. I roll again."
           ]
         }
       ]

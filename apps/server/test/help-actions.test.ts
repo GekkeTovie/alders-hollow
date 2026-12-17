@@ -153,7 +153,7 @@ describe("HelpService", () => {
     expect(typeof taskId).toBe("number");
     expect(store.getVisitorTask(taskId as number)).toMatchObject({
       kind: "task",
-      title: "Planten water geven",
+      title: "Watering plants",
       status: "queued",
       progress: 0,
     });
@@ -416,7 +416,7 @@ describe("WorldEngine hulpacties", () => {
     const log = h.store.listActionLogs({ limit: 50 }).find((l) => l.action_type === "help_task")!;
     expect(log.target_location).toBe("kitchen_garden");
     const memory = h.store.getMemories().find((m) => m.meta_json?.includes("help_completed"))!;
-    expect(memory.text).toContain("de moestuinplanten water geven");
+    expect(memory.text).toContain("watering the vegetable garden plants");
   });
 
   it("maakt bij een message-hulp de offering bewaard met het antwoord van Alder", () => {

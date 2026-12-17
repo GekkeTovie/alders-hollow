@@ -15,7 +15,7 @@ export interface InterestManagerOptions {
   momentumCap?: number;
 }
 
-/** Interesse-levenscyclus: interest -> hobby -> mastery -> faded. */
+/** Interest lifecycle: interest -> hobby -> mastery -> faded. */
 export class InterestManager {
   private readonly store: WorldStore;
   private readonly hobbyThreshold: number;
@@ -46,7 +46,7 @@ export class InterestManager {
         return parsed.filter((x): x is HistoryEntry => !!x && typeof x === "object" && typeof (x as HistoryEntry).day === "number");
       }
     } catch {
-      // kapotte historie negeren
+      // ignore broken history
     }
     return [];
   }
@@ -69,8 +69,8 @@ export class InterestManager {
   }
 
   /**
-   * Verwerk de activiteiten van een dag: thema's die vandaag voorkwamen krijgen momentum,
-   * andere interesses verliezen 0.5 momentum per nacht en faden na 7 dagen zonder aanraking.
+   * Process a day's activities: topics touched today gain momentum, while
+   * other interests lose 0.5 momentum per night and fade after 7 untouched days.
    */
   consolidateDay(day: number, topicCounts: Record<string, number>): InterestRecord[] {
     const touchedToday = new Set<string>();

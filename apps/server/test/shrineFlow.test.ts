@@ -61,38 +61,39 @@ function mockLlmHandler({ body }: MockOpenAiRequest): string {
     payload = {};
   }
 
-  if (system.includes("Je ligt te slapen") || system.includes("diary_entry")) {
-    const day = typeof payload.dag === "number" ? payload.dag : 1;
+  if (system.includes("Daytime sleep consolidation") || system.includes("diary_entry")) {
+    const day = typeof payload.day === "number" ? payload.day : 1;
     return JSON.stringify({
-      diary_entry: `Dag ${day}. Ik liep langs het altaar en het atelier en merkte hoe een briefje mijn richting veranderde. Ik noteer het kort en laat de rest rusten.`,
-      new_memories: [{ text: "Een briefje bij het altaar gaf mijn nacht een richting.", kind: "social", strength: 0.65 }],
-      belief_updates: [{ text: "Een klein verzoek kan mijn hele nacht sturen.", confidence: 0.6, evidence_delta: 1 }],
+      diary_entry: `Day ${day}. I walked past the altar and the atelier and noticed how a note changed my direction. I write it down briefly and let the rest settle.`,
+      new_memories: [{ partition: "discovery", text: "A note at the altar gave my night a direction.", strength: 0.65 }],
+      belief_updates: [{ text: "A small request can steer my whole night.", confidence: 0.6, evidence_delta: 1 }],
       sheet_proposal: null,
-      compass_update: "Wat doe ik met een vraag die niet voor mij bedoeld lijkt?",
+      cross_pollination: null,
+      compass_update: "What do I do with a question that does not seem meant for me?",
     });
   }
 
-  const requests = Array.isArray(payload.open_verzoeken)
-    ? (payload.open_verzoeken as { id?: number; bericht?: string }[])
+  const requests = Array.isArray(payload.active_requests)
+    ? (payload.active_requests as { offering_id?: number; message?: string }[])
     : [];
   if (requests.length > 0) {
     const first = requests[0]!;
     return JSON.stringify({
-      feeling_words: "ingetogen en aandachtig",
-      thought: "Er ligt een briefje bij het altaar. Ik lees het en pak mijn inkt.",
+      feeling_words: "restrained and attentive",
+      thought: "A note waits at the altar. I read it and take up my ink.",
       moves: [
         {
-          action: "reply_to_offering",
-          target: "shrine",
-          params: { offering_id: first.id, task: "Teken de maan boven de vijver" },
-          why: "Iemand vraagt om een tekening; dat verdient een antwoord.",
-          speech: "Ik heb je briefje gelezen. Ik teken de maan boven de vijver.",
+          action: "reply_offering",
+          target: "offering_altar",
+          params: { offering_id: first.offering_id, task: "Draw the moon above the pond" },
+          why: "Someone asks for a drawing; that deserves an answer.",
+          speech: "I have read your note. I will draw the moon above the pond.",
         },
         {
-          action: "draw_in_atelier",
+          action: "sketch_atelier",
           target: "atelier",
-          params: { motif: "de maan boven de vijver" },
-          why: "Een beeld zegt meer dan een lange uitleg.",
+          params: { motif: "the moon above the pond" },
+          why: "An image says more than a long explanation.",
           speech: null,
         },
       ],
@@ -100,15 +101,15 @@ function mockLlmHandler({ body }: MockOpenAiRequest): string {
   }
 
   return JSON.stringify({
-    feeling_words: "kalm en wakker",
-    thought: "De nacht is stil; ik kijk naar de sterren.",
+    feeling_words: "calm and awake",
+    thought: "The night is still; I watch the stars.",
     moves: [
       {
-        action: "speak_aloud",
-        target: null,
-        params: {},
-        why: "Even hardop denken.",
-        speech: "De nacht is stil.",
+        action: "walk_to_room",
+        target: "roost",
+        params: { room_id: "roost" },
+        why: "I stay near my nest and listen to the night.",
+        speech: null,
       },
     ],
   });
@@ -348,12 +349,12 @@ describe("Shrine-flow en live API", () => {
       }
 
       expect(offering?.status).toBe("kept");
-      expect(offering?.agent_reply).toContain("briefje");
+      expect(offering?.agent_reply).toContain("note");
       expect(offering?.reviewed_at).toBeTruthy();
       expect(drawing).toBeDefined();
       const drawingContent = JSON.parse(drawing!.content) as { type: string; motif: string; shapes: unknown[] };
       expect(drawingContent.type).toBe("drawing");
-      expect(drawingContent.motif).toContain("maan");
+      expect(drawingContent.motif).toContain("moon");
       expect(drawingContent.shapes.length).toBeGreaterThan(20);
 
       const tasks = await (await fetch(`${baseUrl}/api/v1/shrine/offerings?status=kept`)).json();
@@ -391,7 +392,7 @@ describe("Shrine-flow en live API", () => {
       const drawItem = feed.items.find((i) => i.action_type === "draw_in_atelier");
       expect(replyItem).toBeDefined();
       expect(replyItem?.source).toBe("small_model");
-      expect(replyItem?.why).toContain("antwoord");
+      expect(replyItem?.why).toContain("answer");
       expect(drawItem).toBeDefined();
       expect(drawItem?.source).toBe("queued");
       expect(feed.items.some((i) => i.action_type === "walk_to")).toBe(true);
@@ -433,7 +434,7 @@ describe("Shrine-flow en live API", () => {
       // Geen dubbele LLM-calls voor de tweede queued actie.
       const drawLlmCalls = mock!.requests.filter((r) => {
         const last = [...r.messages].reverse().find((m) => m.role === "user")?.content ?? "";
-        return last.includes("open_verzoeken") && last.includes(created.offering.message);
+        return last.includes("active_requests") && last.includes(`"offering_id":${offeringId}`) || (last.includes("active_requests") && last.includes(`"offering_id": ${offeringId}`));
       });
       expect(drawLlmCalls.length).toBe(1);
     },

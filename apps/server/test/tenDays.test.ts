@@ -110,15 +110,16 @@ describe("10 in-world dagen (versnelde integratietest)", () => {
         expect(diaries.length).toBeGreaterThanOrEqual(10);
         expect(compasses.length).toBeGreaterThanOrEqual(10);
         expect(new Set(diaries.map((d) => d.world_day)).size).toBeGreaterThanOrEqual(10);
-        expect(diaries.some((d) => d.title === "Dagboek — dag 11")).toBe(true);
-        expect(diaries.find((d) => d.world_day === 11)?.content).toContain("Dag 11");
+        expect(diaries.some((d) => d.title === "Diary — Day 11")).toBe(true);
+        expect(diaries.find((d) => d.world_day === 11)?.content).toContain("Day 11");
         expect(compasses.find((c) => c.world_day === 11)?.content.trim().endsWith("?")).toBe(true);
 
-        // Geheugen: nooit meer dan 50 actief, zwakke oude herinneringen zijn gearchiveerd.
+        // Memory: never more than 50 active, partition limits respected, weak old memories archived.
         const maxMemories = config.character.evolution_rules.max_long_term_memories;
-        expect(store.countActiveMemories()).toBe(maxMemories);
+        expect(store.countActiveMemories()).toBeLessThanOrEqual(maxMemories);
         expect(store.countArchivedMemories()).toBeGreaterThan(0);
         expect(store.getMemories().every((m) => !m.archived)).toBe(true);
+        expect(store.getMemories().filter((m) => (m as { partition?: string }).partition === "episodic").length).toBeLessThanOrEqual(15);
 
         // Zelf-evoluerend brein: overtuigingen, causaliteit, interesses en 6/30-regel.
         const beliefs = store.getBeliefs();

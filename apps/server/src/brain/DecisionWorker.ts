@@ -1,7 +1,10 @@
 import {
-  DecisionSchema,
+  V21_LLM_DISCIPLINE,
+  allActionDefs,
   type CharacterCoreWithExtensions,
   type Decision,
+  type DecisionMove,
+  type DecisionV21,
   type RealtimeEvent,
 } from "@alders-hollow/shared";
 import { llmFallbackTiers, type AppConfig } from "../config";
@@ -15,19 +18,28 @@ import type {
   LlmClientPort,
   LlmRuntimeStatus,
   LlmTier,
+  MakerRequestRecordV21,
   TriggerReason,
   WorldStore,
 } from "../contracts";
 import { CharacterSheetManager } from "./CharacterSheetManager";
 import { ContextRetriever } from "./ContextRetriever";
+import { HobbySkillManager } from "./HobbySkillManager";
 import { InterestManager } from "./InterestManager";
 import { LlmClient } from "./LlmClient";
+import { MakerProtocolManager } from "./MakerProtocolManager";
 import { MemoryManager } from "./MemoryManager";
 import { PromptBuilder } from "./PromptBuilder";
-import { SleepConsolidator } from "./SleepConsolidator";
-import { callStructured, StructuredCallError, type LlmAttempt } from "./validation";
-import { MakerRequestStore } from "../maker/MakerRequestStore";
-import { makerReactionText } from "../maker/reactions";
+import { SleepConsolidator, topicForAction } from "./SleepConsolidator";
+import { isPreSleepMinute, minutesUntilSleep } from "./rhythm";
+import {
+  callStructured,
+  containsDutch,
+  disciplineMaxTokens,
+  EnglishDecisionV21Schema,
+  StructuredCallError,
+  type LlmAttempt,
+} from "./validation";
 
 export interface DecisionWorkerOptions {
   config: AppConfig;
@@ -36,10 +48,10 @@ export interface DecisionWorkerOptions {
   llmClient?: LlmClientPort;
   onEvent?: (event: RealtimeEvent) => void;
   nowMs?: () => number;
-  /** Alleen voor tests: vervanger voor de slaapconsolidator. */
+  /** Test-only replacement for the sleep consolidator. */
   sleepConsolidator?: { consolidate(day: number): Promise<unknown> };
-  /** Optionele eigen maker-requests-opslag (standaard apps/server/config/maker-requests.json). */
-  makerRequests?: MakerRequestStore;
+  /** Legacy injection kept for compatibility; v2.1 Maker requests live in SQLite. */
+  makerRequests?: unknown;
 }
 
 interface DecisionJob {
@@ -60,20 +72,105 @@ function isRoutine(trigger: TriggerReason): boolean {
   return trigger !== "offering" && trigger !== "companion_flipped";
 }
 
-const CREATIVE_ACTIONS = new Set(["draw_in_atelier", "write_mini_code", "patch_synth"]);
-const CREATIVE_REQUEST = /(teken|schets|schilder|draw|illustr|muziek|klank|synth|melodie|lied|toon|compon|code|program|brouwsel|script|html|gedicht|verhaal|foto)/i;
+const CREATIVE_ACTIONS = new Set([
+  "sketch_atelier",
+  "code_terminal",
+  "livecode_strudel",
+  "paint_wall_glyph",
+  "brew_potion",
+  "craft_at_station",
+  "draw_in_atelier",
+  "write_mini_code",
+  "patch_synth",
+]);
+const CREATIVE_REQUEST = /(draw|sketch|paint|illustr|music|sound|synth|melody|song|compose|code|program|brew|potion|script|html|poem|story|photo|teken|schets|schilder|muziek|klank|melodie|lied|brouwsel)/i;
 
-/** Kiest de creative tier voor maakbeslissingen en anders de gewone small tier. */
-export function chooseDecisionTier(context: DecisionContext): LlmTier {
-  const creativeAvailable = context.available_actions.some((a) => CREATIVE_ACTIONS.has(a.action));
-  if (!creativeAvailable) return "small";
-  if (context.trigger === "offering" && context.active_requests.some((r) => CREATIVE_REQUEST.test(r.message))) return "creative";
-  // Behoeften betekenen vervulling (0 = tekort, 1 = vol): een laag expressieniveau is een tekort.
-  const expressionDeficit = 1 - context.needs.expression;
-  if (expressionDeficit >= 0.6) return "creative";
-  const maxDeficit = Math.max(...Object.values(context.needs).map((value) => 1 - value));
-  if (expressionDeficit >= 0.45 && expressionDeficit >= maxDeficit) return "creative";
-  return "small";
+const CANONICAL_TO_LEGACY_NODE: Record<string, string> = {
+  roost: "roost",
+  atelier: "atelier",
+  terminal_cafe: "terminal",
+  sound_corner: "sound_corner",
+  pendulum_chamber: "dark_grove",
+  museum_newsstand: "watchtower",
+  ruins_archive: "archive",
+  offering_altar: "shrine",
+  phone_booth: "payphone",
+  pond: "pond",
+  scrap_yard: "kitchen_garden",
+  vending_contraption: "night_market",
+  the_edge: "lookout",
+  mystery_monument: "lookout",
+  // passthrough legacy ids
+  terminal: "terminal",
+  shrine: "shrine",
+  payphone: "payphone",
+  lookout: "lookout",
+  night_market: "night_market",
+  kitchen_garden: "kitchen_garden",
+  archive: "archive",
+  watchtower: "watchtower",
+  dark_grove: "dark_grove",
+  old_bridge: "old_bridge",
+};
+
+const LEGACY_TO_CANONICAL_NODE: Record<string, string> = {
+  roost: "roost",
+  atelier: "atelier",
+  terminal: "terminal_cafe",
+  shrine: "offering_altar",
+  payphone: "phone_booth",
+  sound_corner: "sound_corner",
+  pond: "pond",
+  lookout: "the_edge",
+  night_market: "vending_contraption",
+  kitchen_garden: "scrap_yard",
+  archive: "ruins_archive",
+  watchtower: "museum_newsstand",
+  dark_grove: "pendulum_chamber",
+  old_bridge: "old_bridge",
+};
+
+const DEFAULT_ACTION_BY_CANONICAL: Record<string, { action: string; target: string }> = {
+  roost: { action: "rest_at_roost", target: "roost" },
+  atelier: { action: "mix_ink", target: "atelier" },
+  terminal_cafe: { action: "run_floppy", target: "terminal" },
+  sound_corner: { action: "play_piano", target: "sound_corner" },
+  pendulum_chamber: { action: "listen_owls", target: "dark_grove" },
+  museum_newsstand: { action: "observe_sky", target: "watchtower" },
+  ruins_archive: { action: "read_archive", target: "archive" },
+  offering_altar: { action: "inspect_shrine", target: "shrine" },
+  phone_booth: { action: "use_payphone", target: "payphone" },
+  pond: { action: "stare_at_pond", target: "pond" },
+  scrap_yard: { action: "tend_garden", target: "kitchen_garden" },
+  vending_contraption: { action: "browse_stall", target: "night_market" },
+  the_edge: { action: "observe_edge", target: "lookout" },
+  mystery_monument: { action: "map_landmarks", target: "lookout" },
+};
+
+const ENGINE_INVENTORY_ACTIONS = new Set([
+  "inspect_inventory",
+  "use_item",
+  "eat_drink_item",
+  "brew_potion",
+  "craft_at_station",
+  "place_item_display",
+  "give_item_tik",
+  "scavenge_yard",
+  "use_vending",
+  "shake_vending",
+]);
+const ENGINE_INTERIOR_ACTIONS = new Set(["walk_to_prop", "interact_with_prop", "enter_building", "exit_building"]);
+
+function legacyNodeId(id: string | null | undefined): string | null {
+  if (!id) return null;
+  const clean = id.trim().toLowerCase();
+  return CANONICAL_TO_LEGACY_NODE[clean] ?? clean;
+}
+
+function canonicalNodeId(id: string | null | undefined): string | null {
+  if (!id) return null;
+  const clean = id.trim().toLowerCase();
+  return LEGACY_TO_CANONICAL_NODE[clean] ?? clean;
 }
 
 function cleanReactionText(raw: string, maxLength = 160): string {
@@ -83,13 +180,40 @@ function cleanReactionText(raw: string, maxLength = 160): string {
   return clean.length > maxLength ? `${clean.slice(0, maxLength - 1).trimEnd()}…` : clean;
 }
 
+function makerReactionText(request: MakerRequestRecordV21, addressAs: string): string {
+  const note = request.maker_note?.replace(/\s+/g, " ").trim();
+  const subject = `${addressAs.charAt(0).toUpperCase()}${addressAs.slice(1)}`;
+  if (request.status === "granted") {
+    return note
+      ? `${subject} granted "${request.title}": ${note} First I will ${request.first_experiment.replace(/\.$/, "")}.`
+      : `${subject} granted "${request.title}". First I will ${request.first_experiment.replace(/\.$/, "")}.`;
+  }
+  return note
+    ? `${subject} declined "${request.title}": ${note} I will improvise with what I have.`
+    : `${subject} declined "${request.title}". I will improvise with what I have.`;
+}
+
+/** Choose the creative tier for making decisions; otherwise the normal small tier. */
+export function chooseDecisionTier(context: DecisionContext): LlmTier {
+  const creativeAvailable = context.available_actions.some((a) => CREATIVE_ACTIONS.has(a.action));
+  if (!creativeAvailable) return "small";
+  if (context.trigger === "offering" && context.active_requests.some((r) => CREATIVE_REQUEST.test(r.message))) return "creative";
+  // Needs are stored as fulfillment (0 = deficit, 1 = full): low expression means a deficit.
+  const expressionDeficit = 1 - context.needs.expression;
+  if (expressionDeficit >= 0.6) return "creative";
+  const maxDeficit = Math.max(...Object.values(context.needs).map((value) => 1 - value));
+  if (expressionDeficit >= 0.45 && expressionDeficit >= maxDeficit) return "creative";
+  return "small";
+}
+
 /**
- * Enige eigenaar van LLM-aanroepen tijdens de wake-toestand.
- * - non-blocking: request*() keert direct terug
- * - single-concurrency: er loopt nooit meer dan 1 LLM-call tegelijk (beslissing of consolidatie)
- * - prioriteit: offering > companion_flipped > startup > action_complete > idle
- * - routine-throttle via MIN_DECISION_INTERVAL_MS; hoge prioriteit wacht nooit
- * - timeout/Zod-fout/circuit-open => deterministische engine-fallback
+ * Sole owner of LLM calls during the awake state.
+ * - non-blocking: request*() returns immediately
+ * - single-concurrency: never more than 1 LLM call at once (decision or consolidation)
+ * - priority: offering > companion_flipped > startup > action_complete > idle
+ * - routine throttle via MIN_DECISION_INTERVAL_MS; high priority never waits
+ * - timeout/Zod failure/circuit open => deterministic engine fallback
+ * - pre-sleep/sleeping guard: stale decisions are discarded and planned speech is stripped
  */
 export class DecisionWorker implements DecisionWorkerPort {
   private readonly config: AppConfig;
@@ -99,8 +223,10 @@ export class DecisionWorker implements DecisionWorkerPort {
   private readonly nowMs: () => number;
   private readonly promptBuilder: PromptBuilder;
   private readonly retriever: ContextRetriever;
-  private readonly makerRequests: MakerRequestStore;
+  private readonly makerProtocol: MakerProtocolManager;
+  private readonly hobby: HobbySkillManager;
   private readonly consolidator: { consolidate(day: number): Promise<unknown> };
+  private readonly allowedEngineActions: Set<string>;
 
   private running = false;
   private processing = false;
@@ -118,18 +244,23 @@ export class DecisionWorker implements DecisionWorkerPort {
     this.nowMs = options.nowMs ?? (() => Date.now());
     this.llm = options.llmClient ?? new LlmClient(this.config, { nowMs: this.nowMs });
     const extendedCharacter = this.config.character as CharacterCoreWithExtensions;
-    this.makerRequests =
-      options.makerRequests ??
-      new MakerRequestStore({
-        filePath: this.config.makerRequestsPath,
-        limits: {
-          cooldownCycles: extendedCharacter.maker_protocol?.cooldown_cycles ?? 5,
-          maxOpenRequests: extendedCharacter.maker_protocol?.max_open_requests ?? 2,
-        },
-        nowMs: this.nowMs,
-      });
-    this.promptBuilder = new PromptBuilder(this.config, this.store, { makerRequests: this.makerRequests });
+    this.makerProtocol = new MakerProtocolManager(
+      this.store,
+      {
+        cooldownCycles: extendedCharacter.maker_protocol?.cooldown_cycles ?? 5,
+        maxOpenRequests: extendedCharacter.maker_protocol?.max_open_requests ?? 2,
+      },
+      { nowMs: this.nowMs },
+    );
+    this.hobby = new HobbySkillManager(this.store, { nowMs: this.nowMs });
+    this.promptBuilder = new PromptBuilder(this.config, this.store);
     this.retriever = new ContextRetriever(this.config, this.store);
+    this.allowedEngineActions = new Set([
+      ...allActionDefs(this.config.town).map((action) => action.id),
+      ...ENGINE_INVENTORY_ACTIONS,
+      ...ENGINE_INTERIOR_ACTIONS,
+      "walk_to",
+    ]);
     const memoryManager = new MemoryManager(this.store, this.config.character.evolution_rules.max_long_term_memories, {
       nowMs: this.nowMs,
     });
@@ -183,7 +314,7 @@ export class DecisionWorker implements DecisionWorkerPort {
     return (this.pendingDecision ? 1 : 0) + this.consolidationQueue.length + this.helpReactionQueue.length;
   }
 
-  /** Non-blocking, event-driven: formuleer later één korte reactiezin op een afgeronde hulpactie. */
+  /** Non-blocking, event-driven: later formulate one short English reaction to a completed help action. */
   requestHelpReaction(input: HelpReactionRequest): void {
     if (!input || !input.help_action_id) return;
     if (this.helpReactionQueue.length >= 8) this.helpReactionQueue.shift();
@@ -197,7 +328,7 @@ export class DecisionWorker implements DecisionWorkerPort {
     if (!this.pendingDecision) {
       this.pendingDecision = job;
     } else if (priority < this.pendingDecision.priority) {
-      // Hoge prioriteit verdringt een wachtende routine; andersom nooit.
+      // High priority displaces a waiting routine job; never the other way around.
       this.pendingDecision = job;
     }
     this.pump();
@@ -207,11 +338,15 @@ export class DecisionWorker implements DecisionWorkerPort {
     if (!Number.isFinite(worldDay) || worldDay < 1) return;
     if (this.consolidatedDays.has(worldDay) || this.consolidationQueue.includes(worldDay)) return;
     const existingDiary = this.store
-      .listArtifacts({ kind: "diary", limit: 50 })
+      .listArtifacts({ kind: "diary", limit: 120 })
       .some((artifact) => artifact.world_day === worldDay);
     if (existingDiary) {
       this.consolidatedDays.add(worldDay);
       return;
+    }
+    // Consolidation has priority: drop any queued routine decision waiting for the throttle.
+    if (this.pendingDecision && isRoutine(this.pendingDecision.trigger)) {
+      this.pendingDecision = null;
     }
     this.consolidationQueue.push(worldDay);
     this.pump();
@@ -232,7 +367,7 @@ export class DecisionWorker implements DecisionWorkerPort {
             ? 0
             : this.lastRoutineStartedAt + this.config.llm.minDecisionIntervalMs - this.nowMs();
         if (dueIn > 2) {
-          // Terwijl een routine-decision wacht op de throttle, mag een slaapconsolidatie voorgaan.
+          // While a routine decision waits for its throttle, sleep consolidation may go first.
           if (this.consolidationQueue.length > 0) {
             const day = this.consolidationQueue.shift() as number;
             this.startConsolidation(day);
@@ -267,7 +402,7 @@ export class DecisionWorker implements DecisionWorkerPort {
     this.processing = true;
     void this.runHelpReaction(input)
       .catch(() => {
-        // Een mislukte reactieformulering mag de worker niet vastzetten; de engine toont de terugvaltekst.
+        // A failed reaction formulation must not block the worker; the engine shows its fallback text.
       })
       .finally(() => {
         this.processing = false;
@@ -278,30 +413,41 @@ export class DecisionWorker implements DecisionWorkerPort {
   private async runHelpReaction(input: HelpReactionRequest): Promise<void> {
     const started = this.nowMs();
     const worldDay = (this.engine as unknown as { getWorldDay?: () => number }).getWorldDay?.() ?? 1;
+    const extended = this.config.character as CharacterCoreWithExtensions;
+    const makerConfig = extended.maker_protocol;
     const messages = [
       {
         role: "system" as const,
         content: [
-          `Je bent ${this.config.character.name}, een ${this.config.character.species.toLowerCase()} in ${this.config.town.town_name}.`,
-          "Je praat kort, droog en bedachtzaam, in het Nederlands.",
-          "Formuleer precies één zin (max 16 woorden) als reactie op wat de bezoeker net voor je deed.",
-          "Antwoord met alleen de zin: geen JSON, geen aanhalingstekens, geen uitleg.",
-        ].join(" "),
+          `You are ${this.config.character.name}, a ${this.config.character.species.toLowerCase()} in ${this.config.town.town_name}.`,
+          "You speak briefly, dryly, and thoughtfully, exclusively in natural English.",
+          "Write exactly one sentence (max 16 words) reacting to what the visitor just did for you.",
+          "Reply with only the sentence: no JSON, no quotation marks, no explanation. Never Dutch.",
+          makerConfig?.tone ? `Voice: ${makerConfig.tone}` : "",
+        ]
+          .filter(Boolean)
+          .join(" "),
       },
       {
         role: "user" as const,
         content: JSON.stringify({
-          bezoeker: input.actor,
-          hulp: input.kind,
+          visitor: input.actor,
+          help_kind: input.kind,
           effect: input.effect_summary,
-          nota: input.note ? input.note.slice(0, 200) : null,
-          standaard: input.fallback_text,
+          note: input.note ? input.note.slice(0, 200) : null,
+          fallback: input.fallback_text,
         }),
       },
     ];
     try {
-      const result = await this.llm.chat({ tier: "small", messages, maxTokens: 80, temperature: 0.7 });
+      const result = await this.llm.chat({
+        tier: "small",
+        messages,
+        maxTokens: disciplineMaxTokens(V21_LLM_DISCIPLINE.min_completion_tokens),
+        temperature: 0.7,
+      });
       const text = cleanReactionText(result.content);
+      const english = text.length > 0 && !containsDutch(text);
       this.store.insertLlmCall({
         world_day: worldDay,
         tier: "small",
@@ -309,11 +455,11 @@ export class DecisionWorker implements DecisionWorkerPort {
         prompt_tokens: result.promptTokens,
         completion_tokens: result.completionTokens,
         latency_ms: result.latencyMs,
-        ok: text.length > 0,
-        outcome: text.length > 0 ? "help_reaction" : "help_reaction_empty",
+        ok: english,
+        outcome: english ? "help_reaction" : "help_reaction_rejected",
         created_at: new Date(this.nowMs()).toISOString(),
       });
-      if (text.length > 0) {
+      if (english) {
         this.engine.applyHelpReaction?.(input.help_action_id, text);
       }
     } catch {
@@ -330,7 +476,7 @@ export class DecisionWorker implements DecisionWorkerPort {
           created_at: new Date(this.nowMs()).toISOString(),
         });
       } catch {
-        // logfout negeren; de terugvaltekst staat al
+        // ignore logging errors; the fallback text is already shown
       }
     }
   }
@@ -339,7 +485,7 @@ export class DecisionWorker implements DecisionWorkerPort {
     this.processing = true;
     void this.runDecision(trigger)
       .catch(() => {
-        // runDecision vangt eigen fouten al af; dit is een laatste vangnet.
+        // runDecision catches its own errors; this is the final safety net.
       })
       .finally(() => {
         this.processing = false;
@@ -353,7 +499,7 @@ export class DecisionWorker implements DecisionWorkerPort {
     void this.consolidator
       .consolidate(day)
       .catch(() => {
-        // Een mislukte consolidatie mag de worker niet vastzetten.
+        // A failed consolidation must not block the worker.
       })
       .finally(() => {
         this.processing = false;
@@ -361,39 +507,76 @@ export class DecisionWorker implements DecisionWorkerPort {
       });
   }
 
-  /** Verwerkt aan het begin van een besliscyclus ongelezen Maker-antwoorden (granted/declined). */
+  private acknowledgedMakerIds(): Set<number> {
+    try {
+      const raw = this.store.getKv("maker_ack_ids");
+      if (!raw) return new Set();
+      const parsed = JSON.parse(raw) as unknown;
+      if (!Array.isArray(parsed)) return new Set();
+      return new Set(parsed.map((id) => Number(id)).filter((id) => Number.isFinite(id)));
+    } catch {
+      return new Set();
+    }
+  }
+
+  /** Process unread Maker answers (granted/declined) at the start of a decision cycle. */
   private processMakerResponses(): void {
     try {
-      const pending = this.makerRequests.unacknowledgedResponses();
-      if (pending.length === 0) return;
-      const addressAs = (this.config.character as CharacterCoreWithExtensions).maker_protocol?.address_as ?? "de Maker";
-      for (const request of pending) {
-        if (request.status !== "granted" && request.status !== "declined") continue;
+      const ack = this.acknowledgedMakerIds();
+      const resolved = this.makerProtocol
+        .list({ limit: 40 })
+        .filter((request) => (request.status === "granted" || request.status === "declined") && !ack.has(request.id))
+        .slice(0, 4);
+      if (resolved.length === 0) return;
+      const addressAs = (this.config.character as CharacterCoreWithExtensions).maker_protocol?.address_as ?? "the Maker";
+      for (const request of resolved) {
         const text = makerReactionText(request, addressAs);
         try {
-          this.engine.applyMakerResponse?.(request.id, request.status, text);
+          this.engine.applyMakerResponse?.(String(request.id), request.status as "granted" | "declined", text);
         } catch {
-          // engine-fout mag het acknowledge niet blokkeren
+          // an engine error must not block acknowledgement
         }
-        this.makerRequests.acknowledgeRequest(request.id);
+        ack.add(request.id);
+      }
+      try {
+        this.store.setKv("maker_ack_ids", JSON.stringify([...ack].slice(-200)));
+      } catch {
+        // ack persistence is best effort
       }
     } catch {
-      // maker-requests.json mag de beslissingsloop nooit breken
+      // Maker state must never break the decision loop
     }
   }
 
-  /** Schrijft een door het model gevraagd Maker-verzoek weg met cooldown- en maximumcontrole. */
-  private submitMakerRequest(decision: Decision, context: DecisionContext): void {
-    const draft = (decision as { maker_request?: unknown }).maker_request;
-    if (!draft) return;
-    try {
-      this.makerRequests.submitRequest(draft, context.world_day);
-    } catch {
-      // validatie- of opslagfout mag de beslissing niet breken
+  /** Submit a model-proposed Maker request through the v2.1 SQLite protocol with cooldown/max checks. */
+  private submitMakerRequest(decision: DecisionV21, context: DecisionContext): MakerRequestRecordV21[] {
+    const drafts: unknown[] = [];
+    if (decision.maker_request) drafts.push(decision.maker_request);
+    for (const move of decision.moves) {
+      if (move.action === "submit_maker_request") drafts.push(move.params);
     }
+    const submitted: MakerRequestRecordV21[] = [];
+    const seenTitles = new Set<string>();
+    for (const draft of drafts) {
+      const title =
+        draft && typeof draft === "object" && typeof (draft as { title?: unknown }).title === "string"
+          ? (draft as { title: string }).title.toLowerCase()
+          : "";
+      if (title && seenTitles.has(title)) continue;
+      try {
+        const result = this.makerProtocol.submit(draft, context.world_day);
+        if (result.ok && result.request) {
+          submitted.push(result.request);
+          seenTitles.add(result.request.title.toLowerCase());
+        }
+      } catch {
+        // validation/storage errors must not break the decision
+      }
+    }
+    return submitted;
   }
 
-  /** Verrijkt de context met korte, relevante samenvattingen uit de FTS5-zoeklaag (detail pas op verzoek). */
+  /** Enrich context with short relevant summaries from the FTS5 layer (details only on lookup). */
   private enrichContext(context: DecisionContext): DecisionContext {
     try {
       const retrieved = this.retriever.retrieve(context, { memoryLimit: 4, factLimit: 5 });
@@ -408,13 +591,18 @@ export class DecisionWorker implements DecisionWorkerPort {
     }
   }
 
-  private logAttempts(worldDay: number, attempts: LlmAttempt[], nowIso: string, overrideLast?: { ok: boolean; outcome: string }): void {
+  private logAttempts(
+    worldDay: number,
+    attempts: LlmAttempt[],
+    nowIso: string,
+    overrideLast?: { ok: boolean; outcome: string },
+  ): void {
     attempts.forEach((attempt, index) => {
       if (!attempt.attempted) return;
       const last = index === attempts.length - 1;
       this.store.insertLlmCall({
         world_day: worldDay,
-        // llm_calls houdt het bestaande small/big-contract; creative-calls tellen als big met hun eigen modelnaam.
+        // llm_calls keeps the legacy small/big contract; creative calls count as big with their real model name.
         tier: attempt.tier === "creative" ? "big" : attempt.tier,
         model_name: attempt.model_name,
         prompt_tokens: attempt.prompt_tokens,
@@ -427,20 +615,186 @@ export class DecisionWorker implements DecisionWorkerPort {
     });
   }
 
-  /** Past een gevalideerde beslissing toe, logt de LLM-poging en valt terug als er niets bruikbaars overblijft. */
+  /** Safe English action at a canonical location; used when a mapped move would be unknown to the engine. */
+  private safeActionFor(location: string | null | undefined): { action: string; target: string } {
+    const canonical = canonicalNodeId(location);
+    const mapped = canonical ? DEFAULT_ACTION_BY_CANONICAL[canonical] : undefined;
+    if (mapped) return mapped;
+    return DEFAULT_ACTION_BY_CANONICAL.roost!;
+  }
+
+  /**
+   * Adapter from the v2.1 Decision contract to the engine's current action vocabulary.
+   * Engine-owned legacy actions are still supported in Session 2; when the engine accepts
+   * canonical v2.1 actions natively this mapping can be simplified.
+   */
+  private mapMove(raw: DecisionV21["moves"][number], context: DecisionContext, silent: boolean): DecisionMove | null {
+    let action = raw.action as string;
+    let target: string | null = raw.target ?? null;
+    const params: Record<string, unknown> = { ...(raw.params ?? {}) };
+    let speech: string | null = silent ? null : (raw.speech ?? null);
+
+    const currentCanonical = canonicalNodeId(context.location) ?? "roost";
+    const currentSafe = this.safeActionFor(currentCanonical);
+
+    if (action === "submit_maker_request") {
+      action = params.channel === "phone_booth" ? "use_payphone" : "inspect_shrine";
+      target = params.channel === "phone_booth" ? "payphone" : "shrine";
+      speech = null;
+    } else if (action === "walk_to_room") {
+      const room = typeof params.room_id === "string" && params.room_id.trim() ? params.room_id : target;
+      const mapped = legacyNodeId(room ?? "roost") ?? "roost";
+      action = "walk_to";
+      target = mapped;
+    } else if (action === "interact_prop") {
+      let matchedProp: { id: string; building: string } | null = null;
+      const wanted = target ?? (typeof params.prop_id === "string" ? params.prop_id : null);
+      if (wanted) {
+        for (const room of context.interiors ?? []) {
+          const prop = room.props.find((p) => p.id === wanted);
+          if (prop) {
+            matchedProp = { id: prop.id, building: room.building_id };
+            break;
+          }
+        }
+      }
+      if (matchedProp) {
+        action = "interact_with_prop";
+        target = matchedProp.id;
+        params.building_id = matchedProp.building;
+      } else {
+        const loc = wanted && CANONICAL_TO_LEGACY_NODE[wanted] ? wanted : currentCanonical;
+        const fallback = this.safeActionFor(loc);
+        action = fallback.action;
+        target = fallback.target;
+      }
+    } else {
+      const fixed: Record<string, { action: string; target: string }> = {
+        sketch_atelier: { action: "draw_in_atelier", target: "atelier" },
+        code_terminal: { action: "write_mini_code", target: "terminal" },
+        livecode_strudel: { action: "patch_synth", target: "sound_corner" },
+        research_web: { action: "read_archive", target: "archive" },
+        inspect_altar: { action: "inspect_shrine", target: "shrine" },
+        reply_offering: { action: "reply_to_offering", target: "shrine" },
+        use_phone_booth: { action: "use_payphone", target: "payphone" },
+        watch_pendulum: { action: "listen_owls", target: "dark_grove" },
+        read_newsstand: { action: "read_archive", target: "archive" },
+        visit_museum: { action: "observe_sky", target: "watchtower" },
+        paint_wall_glyph: { action: "draw_blueprint", target: "atelier" },
+        post_bounty: { action: "leave_voice_note", target: "payphone" },
+        interact_tik: { action: "help_tik", target: context.companion.location },
+        reply_spark: { action: "check_signal", target: "terminal" },
+        visit_wish_npc: { action: "stare_at_pond", target: "pond" },
+        ride_lift: { action: "descend_slowly", target: "watchtower" },
+        explore_edge: { action: "observe_edge", target: "lookout" },
+        sleep_roost: { action: "rest_at_roost", target: "roost" },
+      };
+      if (fixed[action]) {
+        const mapped = fixed[action]!;
+        action = mapped.action;
+        target = mapped.target;
+        if (raw.action === "reply_offering" && params.offering_id === undefined && params.offer_id !== undefined) {
+          params.offering_id = params.offer_id;
+        }
+        if (raw.action === "sleep_roost") speech = null;
+      } else if (ENGINE_INVENTORY_ACTIONS.has(action)) {
+        if (target) target = legacyNodeId(target);
+      } else {
+        // Unknown action for the current engine: stay safe at the current location.
+        action = currentSafe.action;
+        target = currentSafe.target;
+      }
+    }
+
+    if (!this.allowedEngineActions.has(action)) {
+      action = currentSafe.action;
+      target = currentSafe.target;
+    }
+    if (!target) target = null;
+    if (silent) speech = null;
+    return {
+      action,
+      target,
+      params,
+      why: raw.why.trim() || "Alder follows a quiet impulse.",
+      speech,
+    };
+  }
+
+  private toEngineDecision(decision: DecisionV21, context: DecisionContext): Decision {
+    const rhythm = this.config.character.rhythm;
+    const sleepSoon =
+      isPreSleepMinute(context.world_minute, rhythm, 20) ||
+      minutesUntilSleep(context.world_minute, rhythm) <= 20 ||
+      decision.moves.some((move) => move.action === "sleep_roost");
+    const moves: DecisionMove[] = [];
+    for (const raw of decision.moves) {
+      if ((raw.action as string) === "speak_aloud" && sleepSoon) continue;
+      const mapped = this.mapMove(raw, context, sleepSoon);
+      if (mapped) moves.push(mapped);
+    }
+    if (moves.length === 0) {
+      const fallback = sleepSoon
+        ? { action: "rest_at_roost", target: "roost" }
+        : this.safeActionFor(canonicalNodeId(context.location));
+      moves.push({
+        action: fallback.action,
+        target: fallback.target,
+        params: {},
+        why: sleepSoon ? "Dawn is here; I go to the Roost without a word." : "I stay with what the night offers.",
+        speech: null,
+      });
+    }
+    return {
+      feeling_words: decision.feeling_words,
+      thought: decision.thought,
+      moves: moves.slice(0, 3),
+      ...(decision.lookup ? { lookup: decision.lookup } : {}),
+    };
+  }
+
+  /** Apply a validated decision, log the LLM attempt, and fall back if nothing usable remains. */
   private applyStructuredDecision(
-    structured: { value: unknown; attempts: LlmAttempt[] },
+    structured: { value: DecisionV21; attempts: LlmAttempt[] },
     context: DecisionContext,
     trigger: TriggerReason,
     nowIso: string,
     logNow: boolean,
     forcedOutcome?: string,
   ): void {
-    const decision = structured.value as Decision;
-    this.submitMakerRequest(decision, context);
+    const decision = structured.value;
     const last = structured.attempts[structured.attempts.length - 1]!;
+
+    // Re-read the live state after the await: sleep may have begun while the model was thinking.
+    let fresh: DecisionContext | null = null;
+    try {
+      fresh = this.engine.getDecisionContext(trigger);
+    } catch {
+      fresh = null;
+    }
+    if (fresh?.sleeping) {
+      if (logNow) {
+        this.logAttempts(context.world_day, structured.attempts, nowIso, { ok: true, outcome: "dropped_sleep" });
+      }
+      return;
+    }
+    const effectiveContext: DecisionContext = fresh
+      ? {
+          ...context,
+          world_day: fresh.world_day,
+          world_minute: fresh.world_minute,
+          clock: fresh.clock,
+          location: fresh.location,
+          nearby: fresh.nearby,
+          companion: fresh.companion,
+          interior: fresh.interior,
+        }
+      : context;
+
+    this.submitMakerRequest(decision, effectiveContext);
+    const engineDecision = this.toEngineDecision(decision, effectiveContext);
     const meta: DecisionMeta = {
-      // API-contract blijft ongewijzigd: beslissingen tellen als small_model; model_name toont de echte tier.
+      // API contract unchanged: decisions count as small_model; model_name shows the real tier.
       source: "small_model",
       model_name: last.model_name,
       prompt_tokens: last.prompt_tokens,
@@ -451,12 +805,16 @@ export class DecisionWorker implements DecisionWorkerPort {
 
     let applied: ApplyDecisionResult;
     try {
-      applied = this.engine.applyDecision(decision, meta);
+      applied = this.engine.applyDecision(engineDecision, meta);
     } catch (error) {
       applied = {
         accepted: 0,
-        rejected: [{ action: "*", reason: error instanceof Error ? error.message : "engine-fout" }],
+        rejected: [{ action: "*", reason: error instanceof Error ? error.message : "engine error" }],
       };
+    }
+
+    if (applied.accepted > 0 && !effectiveContext.sleeping) {
+      this.recordCreativeCritique(engineDecision);
     }
 
     if (logNow) {
@@ -481,11 +839,26 @@ export class DecisionWorker implements DecisionWorkerPort {
           completion_tokens: last.completion_tokens,
           latency_ms: last.latency_ms,
           trigger,
-          note: "geen geldige acties uit modelbeslissing",
+          note: "no valid actions from model decision",
         });
       } catch {
-        // engine-fout niet laten ontsnappen
+        // do not leak engine errors
       }
+    }
+  }
+
+  /** Keep the hobby skill arc alive: each accepted creation records a short critique for next time. */
+  private recordCreativeCritique(decision: Decision): void {
+    try {
+      const creative = decision.moves.find((move) => CREATIVE_ACTIONS.has(move.action));
+      if (!creative) return;
+      const topic = topicForAction(creative.action);
+      const existing = this.hobby.get(topic);
+      if (existing?.last_self_critique?.trim()) return;
+      const sentence = `Next time I want ${creative.why.replace(/\.$/, "").toLowerCase()} to feel more deliberate.`.slice(0, 220);
+      this.hobby.recordCreation(topic, sentence, 10);
+    } catch {
+      // hobby tracking is best effort and must never block decisions
     }
   }
 
@@ -502,8 +875,8 @@ export class DecisionWorker implements DecisionWorkerPort {
         tier: requestedTier,
         fallbackTiers,
         messages: this.promptBuilder.buildDecisionMessages(ctx),
-        schema: DecisionSchema,
-        maxTokens: this.config.llm.maxTokens,
+        schema: EnglishDecisionV21Schema,
+        maxTokens: disciplineMaxTokens(this.config.llm.maxTokens),
         temperature: this.config.llm.temperature,
         label,
       });
@@ -519,12 +892,12 @@ export class DecisionWorker implements DecisionWorkerPort {
           details = [];
         }
         if (details.length > 0) {
-          // Eerste ronde (samenvattingen + lookup-verzoek) apart loggen; daarna één extra ronde met de details.
+          // Log round one (summaries + lookup request) separately, then run one extra round with details.
           this.logAttempts(context.world_day, structured.attempts, nowIso, { ok: true, outcome: "lookup_requested" });
           try {
             structured = await callOnce({ ...context, looked_up_details: details }, "decision_lookup");
           } catch (lookupError) {
-            // Tweede ronde mislukt: de eerste beslissing was al geldig; pas die alsnog toe.
+            // Second round failed: the first decision was already valid; apply it anyway.
             if (lookupError instanceof StructuredCallError) {
               this.logAttempts(context.world_day, lookupError.attempts, nowIso);
             }
@@ -539,6 +912,14 @@ export class DecisionWorker implements DecisionWorkerPort {
     } catch (error) {
       if (error instanceof StructuredCallError) {
         this.logAttempts(context.world_day, error.attempts, nowIso);
+        // If sleep began during the failed call, do not fall back into speech either.
+        let sleeping = false;
+        try {
+          sleeping = this.engine.getDecisionContext(trigger).sleeping;
+        } catch {
+          sleeping = false;
+        }
+        if (sleeping) return;
         const last = error.attempts[error.attempts.length - 1];
         try {
           this.engine.applyFallback(trigger, {
@@ -551,15 +932,15 @@ export class DecisionWorker implements DecisionWorkerPort {
             note: `${error.outcome}: ${error.message}`.slice(0, 240),
           });
         } catch {
-          // engine-fout niet laten ontsnappen
+          // do not leak engine errors
         }
         return;
       }
-      const note = error instanceof Error ? error.message.slice(0, 200) : "onbekende fout";
+      const note = error instanceof Error ? error.message.slice(0, 200) : "unknown error";
       try {
         this.engine.applyFallback(trigger, { source: "fallback", trigger, note });
       } catch {
-        // engine-fout niet laten ontsnappen
+        // do not leak engine errors
       }
     }
   }

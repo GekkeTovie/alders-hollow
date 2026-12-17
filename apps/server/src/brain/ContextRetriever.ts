@@ -1,6 +1,6 @@
 import type { MemoryKind, MemoryRecord } from "@alders-hollow/shared";
 import type { AppConfig } from "../config";
-import type { DecisionContext, KnowledgeHit, KnowledgeKind, WorldStore } from "../contracts";
+import type { DecisionContext, KnowledgeHit, KnowledgeKind, V21Store, WorldStore } from "../contracts";
 
 export interface RetrievedMemorySummary {
   ref: string;
@@ -41,11 +41,11 @@ const KIND_PREFIX: Record<KnowledgeKind, string> = {
 };
 
 const STOPWORDS = new Set([
-  "de", "het", "een", "en", "van", "in", "op", "te", "is", "dat", "die", "ik", "je", "hij", "zij", "wij", "met",
-  "voor", "niet", "aan", "er", "om", "als", "maar", "of", "ook", "dan", "nog", "wel", "geen", "naar", "uit", "bij",
-  "door", "over", "tot", "zo", "kan", "kon", "moet", "mag", "wil", "word", "wordt", "zijn", "heeft", "hebben", "had",
-  "was", "waren", "ben", "bent", "dit", "deze", "wat", "wie", "hoe", "waar", "waarom", "wanneer", "weer",
-  "mij", "mijn", "jou", "jouw", "zich", "hem", "haar", "ons", "onze", "jullie", "hun", "al", "na",
+  "the", "and", "for", "with", "that", "this", "from", "into", "onto", "over", "under", "about", "after", "before",
+  "are", "was", "were", "been", "being", "have", "has", "had", "will", "would", "could", "should", "can", "may",
+  "not", "but", "his", "her", "its", "their", "they", "them", "she", "him", "our", "you", "your", "who", "what",
+  "when", "where", "why", "how", "which", "there", "here", "then", "than", "too", "very", "just", "some", "any",
+  "all", "each", "more", "most", "other", "such", "only", "own", "same", "still", "near", "around", "upon",
 ]);
 
 function trimText(text: string, max: number): string {
@@ -102,7 +102,7 @@ export class ContextRetriever {
     return id;
   }
 
-  /** Compacte zoekquery: locatie, buurt, tekorten, interesses, recente acties, verzoeken en gevoel. */
+  /** Compact search query: location, neighborhood, shortages, interests, recent moves, requests, and feeling. */
   buildQuery(context: DecisionContext): string {
     const parts: string[] = [];
     parts.push(this.nodeName(context.location));
@@ -122,7 +122,7 @@ export class ContextRetriever {
         .map((interest) => interest.topic);
       parts.push(...interests);
     } catch {
-      // optioneel
+      // optional
     }
     for (const move of context.recent_moves.slice(0, 4)) {
       parts.push(move.action_type);
@@ -154,7 +154,7 @@ export class ContextRetriever {
     }
 
     if (scored.length === 0) {
-      // Terugval zonder FTS (of geen treffers): eenvoudige woordoverlap + sterkte + recentheid.
+      // Fallback without FTS (or no hits): simple token overlap + strength + recency.
       const queryTokens = new Set(tokenize(query));
       for (const memory of active) {
         const tokens = new Set(tokenize(memory.text));
@@ -184,7 +184,7 @@ export class ContextRetriever {
         ]),
       );
     } catch {
-      // optioneel
+      // optional
     }
 
     try {
@@ -192,7 +192,7 @@ export class ContextRetriever {
       for (const hit of hits) {
         if (facts.length >= limit) break;
         if (hit.kind === "sheet") {
-          // Kernregels staan al in het karakterblad in de system-prompt; alleen aanvullende regels ophalen.
+          // Core rules already live in the character sheet system prompt; only fetch extra adaptive rules.
           const line = sheetById.get(String(hit.ref_id));
           if (line && line.locked === 1) continue;
         }
@@ -202,7 +202,7 @@ export class ContextRetriever {
         facts.push({ ref, kind: hit.kind, summary: trimText(hit.summary || hit.title, 140) });
       }
     } catch {
-      // val terug op onderstaande rangschikking
+      // fall back to the ranking below
     }
 
     if (facts.length === 0) {
@@ -231,13 +231,13 @@ export class ContextRetriever {
           facts.push({ ref, kind: "causal", summary: trimText(causal.effect_summary, 140) });
         }
       } catch {
-        // lege feitenlijst is acceptabel
+        // an empty fact list is acceptable
       }
     }
     return facts.slice(0, Math.max(0, limit));
   }
 
-  /** Top-N samenvattingen; markeert gekozen herinneringen als recalled (best effort). */
+  /** Top-N summaries; marks chosen memories as recalled (best effort). */
   retrieve(context: DecisionContext, opts: { memoryLimit?: number; factLimit?: number } = {}): RetrievedContext {
     const memoryLimit = Math.max(0, Math.min(10, opts.memoryLimit ?? 4));
     const factLimit = Math.max(0, Math.min(10, opts.factLimit ?? 5));
@@ -254,11 +254,13 @@ export class ContextRetriever {
           : [];
       const memories = this.rankMemoryHits(hits, query, context, memoryLimit);
       const nowIso = new Date().toISOString();
+      const recallStore = this.store as Partial<V21Store>;
       for (const memory of memories) {
         try {
           this.store.updateMemory(memory.id, { recalled: memory.recalled + 1, last_recalled_at: nowIso });
+          recallStore.recordMemoryRecall?.(memory.id, context.world_day, 1);
         } catch {
-          // recall-teller is niet kritisch
+          // recall count is not critical
         }
       }
       return {
@@ -275,7 +277,7 @@ export class ContextRetriever {
     }
   }
 
-  /** Volledige details voor maximaal 3 opgevraagde refs; onbekende refs worden stil overgeslagen. */
+  /** Full details for up to 3 requested refs; unknown refs are skipped silently. */
   expand(refs: string[]): RetrievedDetail[] {
     const results: RetrievedDetail[] = [];
     const seen = new Set<string>();
@@ -292,7 +294,7 @@ export class ContextRetriever {
         const hit = this.store.getKnowledgeDetail?.(parsed.kind, parsed.refId) ?? null;
         if (hit && hit.detail) detail = hit.detail;
       } catch {
-        // val terug op directe tabellen
+        // fall back to direct tables
       }
       if (!detail) detail = this.detailFallback(parsed.kind, parsed.refId);
       const clean = trimText(detail, 400);
@@ -319,10 +321,10 @@ export class ContextRetriever {
           .getCausalLearnings()
           .find((item) => `${item.action_type}@${item.location_id}` === refId);
         if (!causal) return "";
-        return `effect: ${causal.effect_summary} | stemming ${causal.avg_mood_delta} | energie ${causal.avg_energy_delta} | bevestigd ${causal.borne_out_count}`;
+        return `effect: ${causal.effect_summary} | mood ${causal.avg_mood_delta} | energy ${causal.avg_energy_delta} | confirmed ${causal.borne_out_count}`;
       }
     } catch {
-      // negeren
+      // ignore
     }
     return "";
   }

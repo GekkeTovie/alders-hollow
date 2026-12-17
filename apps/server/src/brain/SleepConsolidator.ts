@@ -1,20 +1,19 @@
 import {
-  ACTION_TOPIC,
-  SleepConsolidationSchema,
   allActionDefs,
   type ActionLogRecord,
   type ArtifactRecord,
-  type MemoryKind,
+  type DaytimeSleepConsolidation,
+  type MemoryPartition,
   type RealtimeEvent,
-  type SleepConsolidation,
 } from "@alders-hollow/shared";
 import { llmFallbackTiers, type AppConfig } from "../config";
-import type { LlmClientPort, LlmTier, WorldStore } from "../contracts";
+import type { LlmClientPort, LlmTier, V21Store, WorldStore } from "../contracts";
 import type { CharacterSheetManager } from "./CharacterSheetManager";
+import { HobbySkillManager } from "./HobbySkillManager";
 import type { InterestManager } from "./InterestManager";
-import type { MemoryManager } from "./MemoryManager";
+import { LEGACY_KIND_BY_PARTITION, type MemoryManager } from "./MemoryManager";
 import { PromptBuilder, type SleepPromptInput, type SleepPromptPattern } from "./PromptBuilder";
-import { callStructured, StructuredCallError, type LlmAttempt } from "./validation";
+import { callStructured, EnglishSleepConsolidationSchema, StructuredCallError, type LlmAttempt } from "./validation";
 
 export type ConsolidationSource = "big_model" | "fallback";
 
@@ -32,6 +31,7 @@ export interface ConsolidationResult {
   sheetOutcome: string;
   pruned: number;
   attempts: LlmAttempt[];
+  crossPollination?: string | null;
 }
 
 export interface SleepConsolidatorDeps {
@@ -91,7 +91,7 @@ function numberOf(value: unknown): number | undefined {
   return typeof value === "number" && Number.isFinite(value) ? value : undefined;
 }
 
-/** Leest zowel payload.outcome.{mood_before,mood_after} als directe delta-velden. */
+/** Reads both payload.outcome.{mood_before,mood_after} and direct delta fields. */
 export function parseOutcome(payloadJson: string | null): Outcome {
   const payload = safeJson(payloadJson);
   if (!payload) return { valid: false };
@@ -121,6 +121,97 @@ function signConsistency(values: number[], avg: number): number {
   return matching / values.length;
 }
 
+const CREATION_ACTIONS = new Set([
+  "draw_in_atelier",
+  "write_mini_code",
+  "patch_synth",
+  "sketch_atelier",
+  "code_terminal",
+  "livecode_strudel",
+  "paint_wall_glyph",
+  "brew_potion",
+  "craft_at_station",
+]);
+const SOCIAL_ACTIONS = new Set([
+  "reply_to_offering",
+  "inspect_shrine",
+  "inspect_altar",
+  "reply_offering",
+  "use_payphone",
+  "use_phone_booth",
+  "help_tik",
+  "interact_tik",
+  "reply_spark",
+  "visit_wish_npc",
+]);
+const DISCOVERY_ACTIONS = new Set([
+  "observe_edge",
+  "explore_edge",
+  "stare_at_pond",
+  "run_floppy",
+  "read_compass",
+  "research_web",
+  "read_newsstand",
+  "visit_museum",
+  "watch_pendulum",
+  "scavenge_yard",
+  "inspect_inventory",
+]);
+
+function partitionForAction(actionType: string): MemoryPartition {
+  if (CREATION_ACTIONS.has(actionType)) return "creation";
+  if (SOCIAL_ACTIONS.has(actionType)) return "social";
+  if (actionType === "submit_maker_request" || actionType.startsWith("maker_")) return "maker_interaction";
+  if (DISCOVERY_ACTIONS.has(actionType)) return "discovery";
+  return "episodic";
+}
+
+export function topicForAction(actionType: string): string {
+  const map: Record<string, string> = {
+    draw_in_atelier: "drawing",
+    sketch_atelier: "drawing",
+    write_mini_code: "code alchemy",
+    code_terminal: "code alchemy",
+    patch_synth: "sound experiments",
+    livecode_strudel: "sound experiments",
+    brew_potion: "alchemy",
+    craft_at_station: "crafting",
+    research_web: "research",
+    read_newsstand: "news and zines",
+    visit_museum: "micro-history",
+    watch_pendulum: "quiet observation",
+    paint_wall_glyph: "glyphs and signs",
+    reply_offering: "visitor notes",
+    reply_to_offering: "visitor notes",
+    inspect_altar: "visitor notes",
+    inspect_shrine: "visitor notes",
+    interact_tik: "tik",
+    reply_spark: "spark",
+    scavenge_yard: "scavenging",
+    explore_edge: "boundaries",
+    observe_edge: "boundaries",
+    visit_wish_npc: "wishes",
+    post_bounty: "bounties",
+    stare_at_pond: "pond",
+    run_floppy: "code alchemy",
+    play_piano: "sound experiments",
+    use_payphone: "phone calls",
+    mix_ink: "drawing",
+    tend_garden: "garden",
+    browse_stall: "market",
+    read_archive: "reading",
+    listen_owls: "quiet observation",
+    observe_sky: "astronomy",
+    rest_at_roost: "rest",
+  };
+  return map[actionType] ?? actionType.replace(/_/g, " ");
+}
+
+function safeStrength(value: number): number {
+  if (!Number.isFinite(value)) return 0.5;
+  return Math.max(0.3, Math.min(0.95, round3(value)));
+}
+
 export class SleepConsolidator {
   private readonly config: AppConfig;
   private readonly store: WorldStore;
@@ -129,6 +220,7 @@ export class SleepConsolidator {
   private readonly memoryManager: MemoryManager;
   private readonly sheetManager: CharacterSheetManager;
   private readonly interestManager: InterestManager;
+  private readonly hobby: HobbySkillManager;
   private readonly nowMs: () => number;
   private readonly onEvent?: (event: RealtimeEvent) => void;
 
@@ -140,6 +232,7 @@ export class SleepConsolidator {
     this.memoryManager = deps.memoryManager;
     this.sheetManager = deps.sheetManager;
     this.interestManager = deps.interestManager;
+    this.hobby = new HobbySkillManager(deps.store, { nowMs: deps.nowMs });
     this.nowMs = deps.nowMs ?? (() => Date.now());
     this.onEvent = deps.onEvent;
   }
@@ -155,7 +248,8 @@ export class SleepConsolidator {
   }
 
   locationName(locationId: string): string {
-    return this.config.town.locations.find((l) => l.id === locationId)?.name_nl ?? locationId;
+    if (!locationId || locationId === "unknown") return "somewhere in the Hollow";
+    return this.config.town.locations.find((l) => l.id === locationId)?.name_nl ?? locationId.replace(/_/g, " ");
   }
 
   private buildPromptInput(day: number, logs: ActionLogRecord[]): SleepPromptInput {
@@ -179,10 +273,10 @@ export class SleepConsolidator {
       const outcome = parseOutcome(log.payload_json);
       const outcomeText =
         outcome.valid && outcome.moodDelta !== undefined && outcome.energyDelta !== undefined
-          ? ` (stemming ${outcome.moodDelta >= 0 ? "+" : ""}${outcome.moodDelta.toFixed(2)}, energie ${outcome.energyDelta >= 0 ? "+" : ""}${outcome.energyDelta.toFixed(2)})`
+          ? ` (mood ${outcome.moodDelta >= 0 ? "+" : ""}${outcome.moodDelta.toFixed(2)}, energy ${outcome.energyDelta >= 0 ? "+" : ""}${outcome.energyDelta.toFixed(2)})`
           : "";
       const why = log.reason_why ? ` — ${log.reason_why}` : "";
-      const speech = log.speech ? ` — zei: "${log.speech}"` : "";
+      const speech = log.speech ? ` — said: "${log.speech}"` : "";
       return `${formatClock(log.world_minute)} ${log.action_type} @ ${log.target_location ?? "?"}${why}${speech}${outcomeText}`;
     });
 
@@ -190,20 +284,38 @@ export class SleepConsolidator {
     const artifactsToday = this.store.listArtifacts({ limit: 30 }).filter((a) => a.world_day === day);
     for (const artifact of artifactsToday) {
       if (artifact.kind === "diary" || artifact.kind === "compass") continue;
-      candidateMemories.push(`Ik maakte "${artifact.title}".`);
+      candidateMemories.push(`I made "${artifact.title}".`);
     }
     const rankedLogs = [...dayLogs].sort((a, b) => {
       const oa = parseOutcome(a.payload_json);
       const ob = parseOutcome(b.payload_json);
-      return Math.abs(ob.moodDelta ?? 0) + Math.abs(ob.energyDelta ?? 0) - (Math.abs(oa.moodDelta ?? 0) + Math.abs(oa.energyDelta ?? 0));
+      return (
+        Math.abs(ob.moodDelta ?? 0) +
+        Math.abs(ob.energyDelta ?? 0) -
+        (Math.abs(oa.moodDelta ?? 0) + Math.abs(oa.energyDelta ?? 0))
+      );
     });
     for (const log of rankedLogs) {
       if (candidateMemories.length >= 8) break;
-      if (log.speech) candidateMemories.push(`Ik zei: "${log.speech.slice(0, 180)}".`);
-      else if (log.reason_why) candidateMemories.push(`Ik koos ${this.actionLabel(log.action_type)}: ${log.reason_why.slice(0, 180)}.`);
+      if (log.speech) candidateMemories.push(`I said: "${log.speech.slice(0, 180)}".`);
+      else if (log.reason_why) candidateMemories.push(`I chose ${this.actionLabel(log.action_type)}: ${log.reason_why.slice(0, 180)}.`);
     }
 
     const compassArtifact = this.store.getLatestArtifact("compass");
+    const interests = this.store
+      .getInterests()
+      .filter((interest) => interest.stage !== "faded")
+      .slice(0, 6)
+      .map((interest) => `${interest.topic} (${interest.stage}, momentum ${round3(interest.momentum)})`);
+    const hobbyCritiques = this.hobby
+      .list()
+      .filter((skill) => Boolean(skill.last_self_critique?.trim()))
+      .slice(0, 4)
+      .map((skill) => `${skill.topic}: ${skill.last_self_critique}`);
+    const recentCreations = artifactsToday
+      .filter((artifact) => artifact.kind !== "diary" && artifact.kind !== "compass")
+      .slice(-4)
+      .map((artifact) => `${artifact.kind}: ${artifact.title}`);
     return {
       day,
       daybook,
@@ -211,6 +323,9 @@ export class SleepConsolidator {
       beliefs: this.store.getBeliefs().map((b) => ({ text: b.text, confidence: b.confidence, evidence: b.evidence })),
       compass: compassArtifact?.content ?? null,
       candidate_memories: candidateMemories,
+      active_interests: interests,
+      hobby_critiques: hobbyCritiques,
+      recent_creations: recentCreations,
     };
   }
 
@@ -219,7 +334,7 @@ export class SleepConsolidator {
     for (const log of logs) {
       const outcome = parseOutcome(log.payload_json);
       if (!outcome.valid || outcome.moodDelta === undefined || outcome.energyDelta === undefined) continue;
-      const location = log.target_location ?? "onbekend";
+      const location = log.target_location ?? "unknown";
       const key = `${log.action_type}|${location}`;
       const group = groups.get(key) ?? { action_type: log.action_type, location_id: location, moods: [], energies: [] };
       group.moods.push(outcome.moodDelta);
@@ -254,16 +369,23 @@ export class SleepConsolidator {
     let updated = 0;
     const existing = this.store.getCausalLearnings();
     for (const stat of stats) {
-      // Alleen causaliteit vastleggen voor acties die vandaag ook echt voorkwamen.
       if (!dayLogs.some((l) => l.action_type === stat.action_type)) continue;
       const prev = existing.find((e) => e.action_type === stat.action_type && e.location_id === stat.location_id);
       const prevDirection = prev ? `${positiveSign(prev.avg_mood_delta)}:${positiveSign(prev.avg_energy_delta)}` : null;
       const direction = `${positiveSign(stat.avgMood)}:${positiveSign(stat.avgEnergy)}`;
       const moodWord =
-        stat.avgMood > 0.005 ? "tilt mijn stemming omhoog" : stat.avgMood < -0.005 ? "drukt mijn stemming" : "laat mijn stemming vlak";
+        stat.avgMood > 0.005
+          ? "lifts Alder's mood"
+          : stat.avgMood < -0.005
+            ? "weighs on Alder's mood"
+            : "leaves Alder's mood flat";
       const energyWord =
-        stat.avgEnergy > 0.005 ? "geeft meer energie" : stat.avgEnergy < -0.005 ? "kost energie" : "verandert mijn energie nauwelijks";
-      const effectSummary = `${this.actionLabel(stat.action_type)} bij ${this.locationName(stat.location_id)}: ${moodWord} (${stat.avgMood >= 0 ? "+" : ""}${round3(stat.avgMood)}), ${energyWord} (${stat.avgEnergy >= 0 ? "+" : ""}${round3(stat.avgEnergy)}).`;
+        stat.avgEnergy > 0.005
+          ? "adds energy"
+          : stat.avgEnergy < -0.005
+            ? "costs energy"
+            : "barely changes Alder's energy";
+      const effectSummary = `${this.actionLabel(stat.action_type)} at ${this.locationName(stat.location_id)}: ${moodWord} (${stat.avgMood >= 0 ? "+" : ""}${round3(stat.avgMood)}), ${energyWord} (${stat.avgEnergy >= 0 ? "+" : ""}${round3(stat.avgEnergy)}).`;
       this.store.upsertCausalLearning({
         action_type: stat.action_type,
         location_id: stat.location_id,
@@ -283,93 +405,113 @@ export class SleepConsolidator {
     dayLogs: ActionLogRecord[],
     input: SleepPromptInput,
     causalStats: CausalStat[],
-  ): SleepConsolidation {
+  ): DaytimeSleepConsolidation {
     const topPattern = input.patterns[0];
-    const topLabel = topPattern ? this.actionLabel(topPattern.action_type).toLowerCase() : "niets bijzonders";
-    const moods = dayLogs.map((l) => parseOutcome(l.payload_json)).filter((o) => o.valid && o.moodDelta !== undefined).map((o) => o.moodDelta as number);
-    const energies = dayLogs.map((l) => parseOutcome(l.payload_json)).filter((o) => o.valid && o.energyDelta !== undefined).map((o) => o.energyDelta as number);
+    const topLabel = topPattern ? this.actionLabel(topPattern.action_type).toLowerCase() : "nothing in particular";
+    const moods = dayLogs
+      .map((l) => parseOutcome(l.payload_json))
+      .filter((o) => o.valid && o.moodDelta !== undefined)
+      .map((o) => o.moodDelta as number);
+    const energies = dayLogs
+      .map((l) => parseOutcome(l.payload_json))
+      .filter((o) => o.valid && o.energyDelta !== undefined)
+      .map((o) => o.energyDelta as number);
     const avgMood = moods.length ? moods.reduce((a, b) => a + b, 0) / moods.length : 0;
     const avgEnergy = energies.length ? energies.reduce((a, b) => a + b, 0) / energies.length : 0;
-    const moodTone = avgMood > 0.01 ? "Mijn stemming werd er iets lichter van." : avgMood < -0.01 ? "Mijn stemming bleef wat zwaar." : "Mijn stemming bleef vlak.";
-    const energyTone = avgEnergy > 0.01 ? "Ik hield energie over." : avgEnergy < -0.01 ? "Het kostte me energie." : "Mijn energie veranderde nauwelijks.";
+    const moodTone = avgMood > 0.01 ? "It lifted my mood a little." : avgMood < -0.01 ? "My mood stayed somewhat heavy." : "My mood stayed level.";
+    const energyTone = avgEnergy > 0.01 ? "I kept some energy in reserve." : avgEnergy < -0.01 ? "It cost me energy." : "My energy barely changed.";
     const diary =
       dayLogs.length === 0
-        ? `Dag ${day}. Ik heb vooral geslapen en weinig van de wereld gemerkt. Morgen kijk ik weer rustig rond en schrijf ik op wat er echt gebeurt.`
-        : `Dag ${day}. Ik rondde ${dayLogs.length} handelingen af en kwam steeds terug bij ${topLabel} (${topPattern?.count ?? 0} keer in zeven dagen). ${moodTone} ${energyTone} Ik noteer het kort en laat de rest rusten tot de volgende nacht.`;
+        ? `Day ${day}. I slept through most of it and noticed little of the world. I will look around quietly again and note what actually happens.`
+        : `Day ${day}. I completed ${dayLogs.length} actions and kept returning to ${topLabel} (${topPattern?.count ?? 0} times across seven days). ${moodTone} ${energyTone} I write it down briefly and let the rest rest until the next night.`;
 
-    const newMemories: SleepConsolidation["new_memories"] = [];
+    const newMemories: DaytimeSleepConsolidation["new_memories"] = [];
     if (dayLogs.length === 0) {
-      newMemories.push({ text: "Ik heb deze dag slapend doorgebracht en weinig van de wereld gemerkt.", kind: "episodic", strength: 0.25 });
+      newMemories.push({
+        partition: "episodic",
+        text: "I slept through this cycle and noticed little of the world.",
+        strength: 0.3,
+      });
     } else {
       const top = [...dayLogs].sort((a, b) => {
         const oa = parseOutcome(a.payload_json);
         const ob = parseOutcome(b.payload_json);
-        return Math.abs(ob.moodDelta ?? 0) + Math.abs(ob.energyDelta ?? 0) - (Math.abs(oa.moodDelta ?? 0) + Math.abs(oa.energyDelta ?? 0));
+        return (
+          Math.abs(ob.moodDelta ?? 0) +
+          Math.abs(ob.energyDelta ?? 0) -
+          (Math.abs(oa.moodDelta ?? 0) + Math.abs(oa.energyDelta ?? 0))
+        );
       })[0];
       if (top) {
         const outcome = parseOutcome(top.payload_json);
         const delta = outcome.moodDelta ?? 0;
-        let kind: MemoryKind = "episodic";
-        if (["draw_in_atelier", "write_mini_code", "patch_synth"].includes(top.action_type)) kind = "creation";
-        else if (["reply_to_offering", "inspect_shrine", "use_payphone", "help_tik"].includes(top.action_type) || top.action_type.startsWith("help_")) kind = "social";
-        else if (["observe_edge", "stare_at_pond", "run_floppy", "read_compass"].includes(top.action_type)) kind = "discovery";
+        const partition = partitionForAction(top.action_type);
         newMemories.push({
-          text: `${this.actionLabel(top.action_type)} bij ${this.locationName(top.target_location ?? "roost")} ${delta > 0.005 ? "deed me goed" : delta < -0.005 ? "viel me zwaar" : "bleef me bij"}.`.slice(0, 240),
-          kind,
-          strength: Math.min(0.85, 0.5 + Math.abs(delta)),
+          partition,
+          text: `${this.actionLabel(top.action_type)} at ${this.locationName(top.target_location ?? "roost")} ${
+            delta > 0.005 ? "did me good" : delta < -0.005 ? "weighed on me" : "stayed with me"
+          }.`.slice(0, 240),
+          strength: safeStrength(0.5 + Math.abs(delta)),
         });
       }
       if (topLabel && topPattern && topPattern.count >= 3 && newMemories.length < 2) {
         newMemories.push({
-          text: `Ik bleef deze week vaak terugkomen bij ${topLabel}.`.slice(0, 240),
-          kind: "discovery",
+          partition: "discovery",
+          text: `I kept returning to ${topLabel} this week.`.slice(0, 240),
           strength: 0.5,
         });
       }
     }
+    if (newMemories.length === 0) {
+      newMemories.push({ partition: "episodic", text: `Day ${day} passed quietly in the Hollow.`, strength: 0.4 });
+    }
 
-    const beliefUpdates: { text: string; confidence: number; evidence_delta: number }[] = [];
-    const hasOffering = dayLogs.some((l) => ["reply_to_offering", "inspect_shrine"].includes(l.action_type));
+    const beliefUpdates: DaytimeSleepConsolidation["belief_updates"] = [];
+    const hasOffering = dayLogs.some((l) => ["reply_to_offering", "inspect_shrine", "inspect_altar", "reply_offering"].includes(l.action_type));
     if (hasOffering) {
-      beliefUpdates.push({ text: "Bezoekersbriefjes veranderen wat ik op een dag doe.", confidence: 0.55, evidence_delta: 1 });
+      beliefUpdates.push({ text: "Visitor notes change what I do in a day.", confidence: 0.55, evidence_delta: 1 });
     } else if (topPattern && causalStats.length > 0) {
       const stat = causalStats[0];
       beliefUpdates.push({
-        text: `${this.actionLabel(stat.action_type)} bij ${this.locationName(stat.location_id)} doet voorspelbaar iets met mijn gemoed.`,
+        text: `${this.actionLabel(stat.action_type)} at ${this.locationName(stat.location_id)} predictably shifts my mood.`,
         confidence: 0.5,
         evidence_delta: 1,
       });
     }
-    const madeSomething = dayLogs.some((l) => ["draw_in_atelier", "write_mini_code", "patch_synth"].includes(l.action_type));
+    const madeSomething = dayLogs.some((l) => CREATION_ACTIONS.has(l.action_type));
     if (madeSomething && beliefUpdates.length < 4) {
-      beliefUpdates.push({
-        text: "Als ik iets maak, wordt mijn hoofd stiller.",
-        confidence: 0.5,
-        evidence_delta: 1,
-      });
+      beliefUpdates.push({ text: "When I make something, my head grows quieter.", confidence: 0.5, evidence_delta: 1 });
     }
     if (avgEnergy < -0.01 && beliefUpdates.length < 4) {
-      beliefUpdates.push({
-        text: "Te veel rondlopen put me uit; rust hoort bij het werk.",
-        confidence: 0.45,
-        evidence_delta: 1,
-      });
+      beliefUpdates.push({ text: "Too much roaming drains me; rest belongs to the work.", confidence: 0.45, evidence_delta: 1 });
     }
 
     const questions = [
-      `Waarom keer ik steeds terug naar ${topLabel}? Wat zou er gebeuren als ik een nacht iets anders koos?`,
-      "Wat merk ik eigenlijk op aan de rand dat ik nog niet kan benoemen?",
-      "Welke kleine gewoonte helpt me echt, en welke doe ik alleen omdat het vertrouwd voelt?",
-      "Wat verandert er aan mijn wereld als er een dag geen bezoeker iets achterlaat?",
+      `Why do I keep returning to ${topLabel}? What would happen if I chose something else for one night?`,
+      "What do I notice at the edge that I still cannot name?",
+      "Which small habit truly helps me, and which do I keep only because it feels familiar?",
+      "How does my world change when no visitor leaves anything for a day?",
     ];
     const compass = questions[Math.abs(day) % questions.length] ?? questions[0]!;
 
-    let sheetProposal: SleepConsolidation["sheet_proposal"] = null;
+    let sheetProposal: DaytimeSleepConsolidation["sheet_proposal"] = null;
     const minCycles = this.config.character.evolution_rules.min_evidence_cycles_to_add_trait;
     if (topPattern && (topPattern.days ?? 0) >= minCycles && topPattern.count >= minCycles) {
       sheetProposal = {
-        text: `Ik merk dat ik steeds vaker kies voor ${topLabel}; dat is een gewoonte geworden.`,
-        evidence_cycles: Math.min(60, topPattern.days ?? topPattern.count),
+        text: `I notice I increasingly choose ${topLabel}; it has become a habit.`,
+        evidence_cycles: Math.min(60, Math.max(minCycles, topPattern.days ?? topPattern.count)),
+      };
+    }
+
+    let crossPollination: DaytimeSleepConsolidation["cross_pollination"] = null;
+    const interests = (input.active_interests ?? []).map((line) => line.replace(/\s*\(.*$/, "").trim()).filter(Boolean);
+    if (interests.length >= 2 && day % 2 === 0) {
+      const [a, b] = interests;
+      crossPollination = {
+        title: `${a} x ${b}`,
+        hypothesis: `Combining ${a} with ${b} might reveal a small pattern neither shows alone.`,
+        first_experiment: `Spend one short session testing one concrete crossover between ${a} and ${b}.`,
+        source_interests: [a.slice(0, 80), b.slice(0, 80)],
       };
     }
 
@@ -378,6 +520,7 @@ export class SleepConsolidator {
       new_memories: newMemories.slice(0, 3),
       belief_updates: beliefUpdates.slice(0, 4),
       sheet_proposal: sheetProposal,
+      cross_pollination: crossPollination,
       compass_update: compass.slice(0, 400),
     };
   }
@@ -388,7 +531,6 @@ export class SleepConsolidator {
       const isLast = index === attempts.length - 1;
       this.store.insertLlmCall({
         world_day: day,
-        // Slaapconsolidatie houdt het bestaande big-contract in llm_calls; creative gebruikt dezelfde bucket.
         tier: "big",
         model_name: attempt.model_name,
         prompt_tokens: attempt.prompt_tokens,
@@ -405,13 +547,42 @@ export class SleepConsolidator {
     try {
       this.onEvent?.({ type: "artifact", at: nowIso, data: artifact });
     } catch {
-      // een kapotte event-listener mag consolidatie niet breken
+      // a failing event listener must not break consolidation
     }
   }
 
-  /** Voert de slaapconsolidatie voor een werelddag uit. Mag lang duren; blokkeert de simulatie niet. */
+  /**
+   * Runs daytime sleep consolidation for a world day. Idempotent per sleep cycle:
+   * a second call for the same day returns the existing diary result without
+   * calling the LLM, adding memories, or touching sheet/beliefs.
+   */
   async consolidate(day: number): Promise<ConsolidationResult> {
     const nowIso = this.nowIso();
+    const existingDiary = this.store
+      .listArtifacts({ kind: "diary", limit: 120 })
+      .find((artifact) => artifact.world_day === day);
+    if (existingDiary) {
+      const existingCompass = this.store
+        .listArtifacts({ kind: "compass", limit: 120 })
+        .find((artifact) => artifact.world_day === day);
+      return {
+        day,
+        source: "fallback",
+        diary: existingDiary.content,
+        compass: existingCompass?.content ?? "",
+        diaryArtifactId: existingDiary.id,
+        compassArtifactId: existingCompass?.id ?? 0,
+        memoriesAdded: 0,
+        beliefsUpdated: 0,
+        causalUpdated: 0,
+        interestsUpdated: 0,
+        sheetOutcome: "already_consolidated",
+        pruned: 0,
+        attempts: [],
+        crossPollination: null,
+      };
+    }
+
     const logs7d = this.store.listActionLogs({ sinceDay: Math.max(1, day - 6) });
     const dayLogs = logs7d
       .filter((l) => l.world_day === day)
@@ -419,7 +590,7 @@ export class SleepConsolidator {
     const input = this.buildPromptInput(day, logs7d);
     const causalStats = this.aggregateCausal(logs7d);
 
-    let output: SleepConsolidation;
+    let output: DaytimeSleepConsolidation;
     let source: ConsolidationSource = "fallback";
     let attempts: LlmAttempt[] = [];
 
@@ -432,8 +603,8 @@ export class SleepConsolidator {
         tier,
         fallbackTiers,
         messages,
-        schema: SleepConsolidationSchema,
-        maxTokens: Math.max(600, this.config.llm.maxTokens * 2),
+        schema: EnglishSleepConsolidationSchema,
+        maxTokens: 350,
         temperature: 0.65,
         label: "sleep",
       });
@@ -448,14 +619,14 @@ export class SleepConsolidator {
 
     const diaryArtifact = this.store.insertArtifact({
       kind: "diary",
-      title: `Dagboek — dag ${day}`,
+      title: `Diary — Day ${day}`,
       content: output.diary_entry,
       world_day: day,
       created_at: nowIso,
     });
     const compassArtifact = this.store.insertArtifact({
       kind: "compass",
-      title: `Kompas — dag ${day}`,
+      title: `Compass — Day ${day}`,
       content: output.compass_update,
       world_day: day,
       created_at: nowIso,
@@ -465,13 +636,14 @@ export class SleepConsolidator {
 
     let memoriesAdded = 0;
     for (const memory of output.new_memories) {
-      this.memoryManager.add({
+      const stored = this.memoryManager.add({
         text: memory.text,
-        kind: memory.kind,
-        strength: memory.strength,
+        kind: LEGACY_KIND_BY_PARTITION[memory.partition],
+        partition: memory.partition,
+        strength: safeStrength(memory.strength),
         created_day: day,
       });
-      memoriesAdded += 1;
+      if (stored.id > 0) memoriesAdded += 1;
     }
 
     let beliefsUpdated = 0;
@@ -479,7 +651,7 @@ export class SleepConsolidator {
       this.store.upsertBelief({
         text: update.text,
         confidence: update.confidence,
-        evidenceDelta: update.evidence_delta,
+        evidenceDelta: update.evidence_delta ?? 1,
         updated_at: nowIso,
       });
       beliefsUpdated += 1;
@@ -489,18 +661,48 @@ export class SleepConsolidator {
 
     const topicCounts: Record<string, number> = {};
     for (const log of dayLogs) {
-      if (log.action_type === "walk_to") continue;
-      const topic = ACTION_TOPIC[log.action_type] ?? log.action_type.replace(/_/g, " ");
+      if (log.action_type === "walk_to" || log.action_type === "walk_to_room") continue;
+      const topic = topicForAction(log.action_type);
       topicCounts[topic] = (topicCounts[topic] ?? 0) + 1;
     }
     const interestsUpdated = this.interestManager.consolidateDay(day, topicCounts).length;
+    try {
+      for (const [topic, count] of Object.entries(topicCounts)) {
+        if (count > 0) this.hobby.addXp(topic, Math.min(10, count * 2));
+      }
+    } catch {
+      // hobby growth is best effort
+    }
 
-    let sheetOutcome = "geen_voorstel";
+    let sheetOutcome = "none";
     if (output.sheet_proposal) {
-      const result = this.sheetManager.applyProposal(output.sheet_proposal.text, output.sheet_proposal.evidence_cycles, day);
+      const result = this.sheetManager.applyProposal(
+        output.sheet_proposal.text,
+        output.sheet_proposal.evidence_cycles,
+        day,
+      );
       sheetOutcome = result.reason ? `${result.action}:${result.reason}` : result.action;
     }
     const pruned = this.sheetManager.pruneUnconfirmed(day).length;
+
+    let crossPollination: string | null = null;
+    if (output.cross_pollination) {
+      crossPollination = output.cross_pollination.title;
+      try {
+        const store = this.store as Partial<V21Store>;
+        store.insertBrainThread?.({
+          kind: "intention",
+          title: output.cross_pollination.title,
+          summary: `${output.cross_pollination.hypothesis} First experiment: ${output.cross_pollination.first_experiment}`,
+          status: "open",
+          priority: 1,
+          created_day: day,
+          updated_at: nowIso,
+        });
+      } catch {
+        // a failed thread insert must not lose the consolidation
+      }
+    }
 
     this.logAttempts(day, attempts, nowIso, source === "big_model");
 
@@ -518,6 +720,7 @@ export class SleepConsolidator {
       sheetOutcome,
       pruned,
       attempts,
+      crossPollination,
     };
   }
 }
