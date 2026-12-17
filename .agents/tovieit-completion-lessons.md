@@ -77,3 +77,9 @@
 - **Trigger:** je laat Alder of Tik vrij lopen via `planRoute()` op de gedeelde `NavGrid`, terwijl een vrij einddoel in een cel valt waarvan het celmidden naast een collider of water ligt.
 - **Les:** vertrouw niet blind op `NavGrid.findPath()`: die geeft `[start, target]` terug zodra de afgeronde start- of goalcel geblokkeerd is, en kan bij smalle bruggen/waterranden een rechte lijn geven die niet vrij is. Controleer elke route met `segmentClear`/`pathsIsClear`, snap het einddoel naar een naburig vrij celmidden met vrij zicht, en gebruik de v2.1-navgraaf (met waypoints van lantaarns naar vrije grond en een kleine lokale omweg) als richtinghint vóór de grid-fallback.
 - **Bewijs/referentie:** `apps/server/src/sim/v21/Movement.ts`, `apps/server/test/v21FreeMovement.test.ts` (o.a. `bridge_south` bij de vijver en alle open doelen/kamers); `pnpm --filter @alders-hollow/server exec vitest run test/v21FreeMovement.test.ts test/freeRoam.test.ts test/sim.companion.test.ts test/v21Session2.test.ts` groen.
+
+## 2026-12-17 — Alder's Hollow: nieuwe interieur-JSON's breken hardcoded kamertests
+
+- **Trigger:** je voegt canonieke interieurconfigs toe aan `apps/server/config/interiors/` terwijl `InteriorSystem` alle JSON's automatisch inlaadt.
+- **Les:** bestaande tests die het aantal kamers hardcoden (`interiors.test.ts`) falen meteen; werk alleen de eigen configverwachtingen bij en laat externe koppelingen (collision-world, deurtriggers) expliciet aan S2 over. Controleer daarnaast dat een zone-ontgrendeling met `tik_min_actions: 0` niet per ongeluk alle zones opent: eis altijd `tik_min_actions > 0` voordat je de Tik-teller vergelijkt.
+- **Bewijs/referentie:** commit `8c8068f`; `v21InteriorsZones.test.ts` (7 tests), `interiors.test.ts` (13 tests), `sleep.test.ts`, `v21Brain.test.ts`, `brainInterest.test.ts` en `v21Phase0.test.ts` groen; server-typecheck exit 0.
