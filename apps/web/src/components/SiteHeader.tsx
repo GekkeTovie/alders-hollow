@@ -5,7 +5,10 @@ import { usePathname } from "next/navigation";
 import { cn } from "./Ui";
 
 const NAV = [
-  { href: "/", label: "Wereld" },
+  { href: "/", label: "World" },
+  { href: "/brain", label: "Brain MRI" },
+  { href: "/wants", label: "Wants" },
+  { href: "/bounties", label: "Bounties" },
   { href: "/admin", label: "Admin" },
   { href: "/developers", label: "Developers" },
 ];
@@ -28,7 +31,7 @@ function OwlMark() {
 export function SiteHeader() {
   const pathname = usePathname() || "/";
 
-  // De home is een full-viewport game-scherm met eigen UI-overlay.
+  // The home page is a full-viewport game screen with its own UI overlay.
   if (pathname === "/") return null;
 
   return (
@@ -42,7 +45,7 @@ export function SiteHeader() {
                 Alder&apos;s Hollow
               </span>
               <span className="mt-1 hidden text-[10px] uppercase tracking-[0.2em] text-white/35 sm:block">
-                aan de rand van het internet
+                at the edge of the internet
               </span>
             </span>
           </Link>
@@ -52,7 +55,7 @@ export function SiteHeader() {
           </span>
         </div>
 
-        <nav aria-label="Hoofdnavigatie" className="-mx-1 flex flex-nowrap items-center gap-x-0.5 overflow-x-auto lg:justify-end lg:overflow-visible">
+        <nav aria-label="Main navigation" className="-mx-1 flex flex-nowrap items-center gap-x-0.5 overflow-x-auto lg:justify-end lg:overflow-visible">
           {NAV.map((item) => {
             const active = item.href === "/" ? pathname === "/" : pathname === item.href || pathname.startsWith(`${item.href}/`);
             return (

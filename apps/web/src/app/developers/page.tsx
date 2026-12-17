@@ -14,30 +14,52 @@ interface EndpointDoc {
 }
 
 const ENDPOINTS: EndpointDoc[] = [
-  { method: "GET", path: "/api/v1/health", summary: "Gezondheid", detail: "Snelle statuscontrole: ok, gereedheid en of het brein bereikbaar is." },
-  { method: "GET", path: "/api/v1/now", summary: "Huidige stand", detail: "Wat Alder nu doet, denkt, voelt en nodig heeft: zeven behoeften (0 = tekort, 1 = vervuld) met need_meta, missing, help_actions, spraak met speech_expires_at, positie, wereldklok (lokale tijd Europe/Amsterdam), Tik en wachtende briefjes. Cache: 15 seconden." },
-  { method: "GET", path: "/api/v1/state", summary: "Alias van now", detail: "Zelfde NowResponse als /api/v1/now, maar zonder cache (no-store). Handig voor dashboards en admin-inzage." },
-  { method: "GET", path: "/api/v1/feed?limit=20", summary: "Kroniek", detail: "Laatste acties met tekst, reden (why), bron (source), werelddag en wereldminuut. limit: 1–100." },
-  { method: "GET", path: "/api/v1/mind", summary: "Brein", detail: "Gedachte, wachtkamer, overtuigingen, kompas, interesses, causaal model, zelf toegevoegde regels en recente briefjes." },
-  { method: "GET", path: "/api/v1/memories", summary: "Herinneringen", detail: "Overtuigingen en actieve langetermijnherinneringen (max. 50) plus het aantal gearchiveerde. Cache: 300 seconden." },
-  { method: "GET", path: "/api/v1/who", summary: "Karakterblad", detail: "Naam, soort, kern en alle gelockte regels plus de zelf toegevoegde regels met bewijsnachten." },
-  { method: "GET", path: "/api/v1/facts", summary: "Telemetrie", detail: "Model-calls en tokens vandaag, bronverdeling 24 uur, LLM-routerstatus, wereldteller en uptime." },
-  { method: "GET", path: "/api/v1/artifacts?kind=&limit=20", summary: "Voortbrengselen", detail: "Nieuwste tekeningen, code, muziekpatches, dagboeken en kompassen. kind is optioneel; limit: 1–100." },
-  { method: "GET", path: "/api/v1/artifacts/:id", summary: "Eén artifact", detail: "Volledige inhoud van één voortbrengsel, inclusief JSON-payload voor tekeningen, code en klank." },
-  { method: "GET", path: "/api/v1/shrine/offerings?limit=20", summary: "Briefjes", detail: "Recente offertes bij het Offer-Altaar, optioneel gefilterd op status (pending, kept, rejected)." },
-  { method: "POST", path: "/api/v1/shrine/offerings", summary: "Briefje achterlaten", detail: "Valideert met Zod, weigert onbekende velden en maakt een pending offering aan. Geeft prioriteit aan een nieuwe breinbeslissing. Rate limit: 5 per minuut en 20 per dag per IP." },
-  { method: "GET", path: "/api/v1/help/actions", summary: "Hulpacties", detail: "Zes hulpopties (food, gift, message, task, company, project) met effecten, cooldown, beschikbaarheid, taken, projectvoortgang, recente acties, wachtrij en wat Alder nu mist." },
-  { method: "POST", path: "/api/v1/help/actions", summary: "Hulpactie aanmelden", detail: "Body: kind, payload en idempotency_key. Valideert per soort; maakt een helpactie aan (201) of herhaalt een bestaande idempotente aanmelding (200). 409 bij cooldown of volle wachtrij, 429 bij te veel aanmeldingen. Rate limit: 30 per minuut en 300 per dag per IP." },
-  { method: "GET", path: "/api/v1/help/actions/:id", summary: "Status van hulpactie", detail: "Eén hulpactie met status (queued, active, completed, expired, cancelled), toegepaste effecten en gekoppelde bezoekerstaak of projectvoortgang." },
-  { method: "WS", path: "/ws/world", summary: "Live wereld", detail: "WebSocket die bij verbinden een hello-snapshot stuurt en daarna state-tikken en gebeurtenissen. Fallback: SSE of polling." },
-  { method: "SSE", path: "/api/v1/stream", summary: "Live stream", detail: "Server-Sent Events met dezelfde gebeurtenissen als de WebSocket, plus een hartslag." },
+  { method: "GET", path: "/api/v1/health", summary: "Health", detail: "Quick status check: ok, readiness and whether the brain is reachable." },
+  { method: "GET", path: "/api/v1/now", summary: "Current state", detail: "What Alder is doing, thinking, feeling and needs: seven needs (0 = urgent, 1 = fulfilled) with need_meta, missing, help_actions, speech with speech_expires_at, position, world clock (local time Europe/Amsterdam), Tik and waiting notes. Cache: 15 seconds." },
+  { method: "GET", path: "/api/v1/state", summary: "Alias of now", detail: "Same NowResponse as /api/v1/now, but without cache (no-store). Useful for dashboards and the admin view." },
+  { method: "GET", path: "/api/v1/feed?limit=20", summary: "Chronicle", detail: "Latest actions with text, reason (why), source, world day and world minute. limit: 1–100." },
+  { method: "GET", path: "/api/v1/mind", summary: "Brain", detail: "Thought, waiting room, beliefs, compass, interests, causal model, self-added rules and recent notes." },
+  { method: "GET", path: "/api/v1/memories", summary: "Memories", detail: "Beliefs and active long-term memories (max. 50) plus the archived count. Cache: 300 seconds." },
+  { method: "GET", path: "/api/v1/who", summary: "Character sheet", detail: "Name, species, core and all locked rules plus the self-added rules with evidence nights." },
+  { method: "GET", path: "/api/v1/facts", summary: "Telemetry", detail: "Model calls and tokens today, source mix 24 hours, LLM router status, world counters and uptime." },
+  { method: "GET", path: "/api/v1/artifacts?kind=&limit=20", summary: "Creations", detail: "Latest drawings, code, sound patches, diaries and compasses. kind is optional; limit: 1–100." },
+  { method: "GET", path: "/api/v1/artifacts/:id", summary: "One artifact", detail: "Full content of one creation, including the JSON payload for drawings, code and sound." },
+  { method: "GET", path: "/api/v1/shrine/offerings?limit=20", summary: "Notes", detail: "Recent offerings at the Offering Altar, optionally filtered by status (pending, kept, rejected)." },
+  { method: "POST", path: "/api/v1/shrine/offerings", summary: "Leave a note", detail: "Validates with Zod, rejects unknown fields and creates a pending offering. Gives priority to a new brain decision. Rate limit: 5 per minute and 20 per day per IP." },
+  { method: "POST", path: "/api/v1/shrine/offerings/:id/like", summary: "Like a note", detail: "Leaves a heart on an offering and returns the new like_count." },
+  { method: "GET", path: "/api/v1/help/actions", summary: "Help actions", detail: "Six help options (food, gift, message, task, company, project) with effects, cooldown, availability, tasks, project progress, recent actions, queue and what Alder is missing right now." },
+  { method: "POST", path: "/api/v1/help/actions", summary: "Send a help action", detail: "Body: kind, payload and idempotency_key. Validates per kind; creates a help action (201) or repeats an existing idempotent call (200). 409 on cooldown or full queue, 429 on too many calls. Rate limit: 30 per minute and 300 per day per IP." },
+  { method: "GET", path: "/api/v1/help/actions/:id", summary: "Help action status", detail: "One help action with status (queued, active, completed, expired, cancelled), applied effects and the linked visitor task or project progress." },
+  { method: "GET", path: "/api/v1/brain/mri", summary: "Live brain MRI", detail: "Live MRI snapshot: ten ring stages, twelve nodes, encoded synapses, vitals (including how full his mind is), memory partitions with 30-day recall strips, eviction log, threads and promises." },
+  { method: "GET", path: "/api/v1/inventory", summary: "Inventory & grimoire", detail: "Satchel, roost shelf, atelier bench and world-placed items, alchemy recipes, active effects and studio photos, each with source and asset status." },
+  { method: "GET", path: "/api/v1/wants", summary: "Maker wants", detail: "Maker requests from Alder with status, note and open slots. PATCH /api/v1/admin/wants/:id grants or declines a request." },
+  { method: "GET", path: "/api/v1/bounties", summary: "Visitor bounties", detail: "Open and closed bounties with approved submissions and reactions. POST /api/v1/bounties/:id/submissions adds an entry." },
+  { method: "POST", path: "/api/v1/vending/gift", summary: "Vending gift", detail: "Gift an inventory item to Alder through the vending contraption. Returns the response and any guaranteed drop." },
+  { method: "WS", path: "/ws/world", summary: "Live world", detail: "WebSocket that sends a hello snapshot on connect, then state ticks and events (including brain_mri_tick, inventory_tick and item_asset_ready). Fallback: SSE or polling." },
+  { method: "SSE", path: "/api/v1/stream", summary: "Live stream", detail: "Server-Sent Events with the same events as the WebSocket, plus a heartbeat." },
 ];
 
-const EVENTS = ["hello", "state", "action_started", "action_completed", "decision", "speech", "offering", "help", "sleep", "artifact", "companion"];
+const EVENTS = [
+  "hello",
+  "state",
+  "action_started",
+  "action_completed",
+  "decision",
+  "speech",
+  "offering",
+  "help",
+  "sleep",
+  "artifact",
+  "companion",
+  "brain_mri_tick",
+  "inventory_tick",
+  "item_asset_ready",
+];
 
 const METHOD_TONES: Record<string, Tone> = {
   GET: "teal",
   POST: "amber",
+  PATCH: "violet",
   WS: "violet",
   SSE: "sky",
 };
@@ -71,39 +93,39 @@ export default function DevelopersPage() {
   }, []);
 
   const healthOk = Boolean(health?.ok);
-  const baseUrl = `${origin ?? "zelfde origin"}/api/v1`;
+  const baseUrl = `${origin ?? "same origin"}/api/v1`;
 
   return (
     <div className="pb-24">
       <PageHeader
         eyebrow="Developers · API v1"
-        title="Bouw mee aan de rand"
-        lead="Alles wat de Hollow weet is leesbaar via een kleine, voorspelbare JSON-API. Schrijven kan op twee plekken: een briefje bij de Shrine of een helpactie voor Alder."
-        meta="NASLAG · API v1"
+        title="Build along the edge"
+        lead="Everything the Hollow knows is readable through a small, predictable JSON API. Writing is possible in a few places: a note at the Shrine, a help action for Alder, a bounty entry or a vending gift."
+        meta="REFERENCE · API v1"
       />
       <div className={cn(CONTAINER, "space-y-12 pt-8 sm:pt-10")}>
-        <section className="grid gap-5 lg:grid-cols-12" aria-label="Snel beginnen">
+        <section className="grid gap-5 lg:grid-cols-12" aria-label="Quick start">
           <Panel className="p-5 sm:p-6 lg:col-span-7">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="eyebrow">Basis-URL</p>
+                <p className="eyebrow">Base URL</p>
                 <p className="mt-2 break-all font-mono text-sm text-hollow-parchment/85">{baseUrl}</p>
               </div>
-              <button type="button" onClick={refresh} className="btn-ghost !px-3 !py-1.5 !text-xs">Test verbinding</button>
+              <button type="button" onClick={refresh} className="btn-ghost !px-3 !py-1.5 !text-xs">Test connection</button>
             </div>
             <div className="mt-4 flex flex-wrap items-center gap-2.5">
-              {healthLoading && !health ? <Badge tone="muted">controleren…</Badge> : null}
-              {health && !healthError ? <Badge tone={healthOk ? "teal" : "rose"}>{healthOk ? "API bereikbaar" : "API niet gereed"}</Badge> : null}
-              {healthError ? <Badge tone="rose">niet bereikbaar</Badge> : null}
+              {healthLoading && !health ? <Badge tone="muted">checking…</Badge> : null}
+              {health && !healthError ? <Badge tone={healthOk ? "teal" : "rose"}>{healthOk ? "API reachable" : "API not ready"}</Badge> : null}
+              {healthError ? <Badge tone="rose">not reachable</Badge> : null}
               <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-white/30">
-                {health?.ready === false ? "brein start op" : health ? `status ${health.v}` : "live controle"}
+                {health?.ready === false ? "brain starting up" : health ? `status ${health.v}` : "live check"}
               </span>
             </div>
             <p className="mt-4 text-sm leading-relaxed text-white/55">
-              Alle antwoorden dragen een envelope met versie en tijdstip. De browser praat alleen met deze server; de server praat met SQLite en het lokale LLM op de Pi. Sleutels en endpoints wonen uitsluitend in de server-omgeving.
+              All responses carry an envelope with version and timestamp. The browser talks only to this server; the server talks to SQLite and the local LLM on the Pi. Keys and endpoints live only in the server environment.
             </p>
             <p className="mt-2 text-sm leading-relaxed text-white/55">
-              Alles ruw teruglezen kan op{" "}
+              You can read everything raw at{" "}
               <a href="/admin" className="text-hollow-lantern underline decoration-hollow-lantern/40 underline-offset-2 transition hover:text-[#ffc76f]">
                 /admin
               </a>
@@ -120,22 +142,22 @@ export default function DevelopersPage() {
   "doing": { "action": "draw_in_atelier", ... },
   "needs": { "rest": 0.62, "curiosity": 0.48, "food": 0.35, ... },
   "need_meta": [{ "key": "food", "percent": 35, "missing": true, ... }],
-  "missing": [{ "key": "food", "label": "Voeding", "percent": 35, ... }]
+  "missing": [{ "key": "food", "label": "Food", "percent": 35, ... }]
 }`}</CodeBlock>
             </div>
             <p className="mt-3 text-xs leading-relaxed text-white/40">
-              Bij een fout: <code className="font-mono text-rose-200/75">{"{ v, at, error: { code, message, issues? } }"}</code>.
+              On error: <code className="font-mono text-rose-200/75">{"{ v, at, error: { code, message, issues? } }"}</code>.
             </p>
           </Panel>
         </section>
 
         <section aria-label="Endpoints">
-          <SectionHeading index="01" title="Endpoints" note="lezen kan altijd; schrijven via Shrine en hulp" />
+          <SectionHeading index="01" title="Endpoints" note="reading is always open; writing via Shrine, help, bounties and vending" />
           <Panel className="overflow-hidden">
             <div className="hidden grid-cols-[78px_1.05fr_1.8fr] gap-4 border-b border-white/10 bg-white/[0.025] px-5 py-3 font-mono text-[10px] uppercase tracking-[0.16em] text-white/35 md:grid">
-              <span>Methode</span>
-              <span>Pad</span>
-              <span>Wat het doet</span>
+              <span>Method</span>
+              <span>Path</span>
+              <span>What it does</span>
             </div>
             <ul>
               {ENDPOINTS.map((endpoint) => (
@@ -160,19 +182,21 @@ export default function DevelopersPage() {
           </Panel>
         </section>
 
-        <section className="grid gap-6 lg:grid-cols-12" aria-label="Voorbeelden en realtime">
+        <section className="grid gap-6 lg:grid-cols-12" aria-label="Examples and realtime">
           <div className="min-w-0 space-y-5 lg:col-span-7">
-            <SectionHeading index="02" title="Voorbeelden" note="cURL" />
-            <CodeBlock title="Huidige stand opvragen">{`curl -s ${origin ?? "https://alders-hollow.example"}/api/v1/now \\
+            <SectionHeading index="02" title="Examples" note="cURL" />
+            <CodeBlock title="Fetch the current state">{`curl -s ${origin ?? "https://alders-hollow.example"}/api/v1/now \\
   -H "Accept: application/json"`}</CodeBlock>
-            <CodeBlock title="Briefje achterlaten">{`curl -s -X POST ${origin ?? "https://alders-hollow.example"}/api/v1/shrine/offerings \\
+            <CodeBlock title="Leave a note">{`curl -s -X POST ${origin ?? "https://alders-hollow.example"}/api/v1/shrine/offerings \\
   -H "Content-Type: application/json" \\
-  -d '{"visitor_name":"Merlijn","message":"Kun je een tekening van de maan maken?"}'`}</CodeBlock>
-            <CodeBlock title="Helpactie aanmelden">{`curl -s -X POST ${origin ?? "https://alders-hollow.example"}/api/v1/help/actions \\
+  -d '{"visitor_name":"Merlijn","message":"Can you make a drawing of the moon?"}'`}</CodeBlock>
+            <CodeBlock title="Send a help action">{`curl -s -X POST ${origin ?? "https://alders-hollow.example"}/api/v1/help/actions \\
   -H "Content-Type: application/json" \\
-  -d '{"kind":"food","payload":{"note":"Een warm broodje voor je."},"idempotency_key":"merlijn-20261217-01"}'`}</CodeBlock>
+  -d '{"kind":"food","payload":{"note":"A warm bun for you."},"idempotency_key":"merlijn-20261217-01"}'`}</CodeBlock>
+            <CodeBlock title="Read the live brain MRI">{`curl -s ${origin ?? "https://alders-hollow.example"}/api/v1/brain/mri \\
+  -H "Accept: application/json"`}</CodeBlock>
             <p className="text-xs leading-relaxed text-white/40">
-              Een briefje is maximaal 500 tekens. Een optionele <code className="font-mono text-white/60">attachment_url</code> moet een http(s)-link zijn. Onbekende velden worden geweigerd. Een helpactie gebruikt een <code className="font-mono text-white/60">idempotency_key</code> (8–80 tekens): dezelfde sleutel nogmaals sturen geeft de bestaande actie terug met <code className="font-mono text-white/60">created: false</code>.
+              A note is at most 500 characters. An optional <code className="font-mono text-white/60">attachment_url</code> must be an http(s) link. Unknown fields are rejected. A help action uses an <code className="font-mono text-white/60">idempotency_key</code> (8–80 characters): sending the same key again returns the existing action with <code className="font-mono text-white/60">created: false</code>.
             </p>
           </div>
 
@@ -180,16 +204,16 @@ export default function DevelopersPage() {
             <SectionHeading index="03" title="Realtime" note="WebSocket & SSE" />
             <Panel className="p-5 sm:p-6">
               <p className="text-sm leading-relaxed text-white/60">
-                Verbind met <code className="font-mono text-xs text-hollow-parchment/85">/ws/world</code> voor een directe stroom, of luister naar <code className="font-mono text-xs text-hollow-parchment/85">/api/v1/stream</code> als SSE. Bij verbinden krijg je eerst een <code className="font-mono text-xs">hello</code>-snapshot.
+                Connect to <code className="font-mono text-xs text-hollow-parchment/85">/ws/world</code> for a direct stream, or listen to <code className="font-mono text-xs text-hollow-parchment/85">/api/v1/stream</code> as SSE. On connect you first get a <code className="font-mono text-xs">hello</code> snapshot.
               </p>
               <div className="mt-4">
-                <CodeBlock title="Gebeurtenis">{`{
+                <CodeBlock title="Event">{`{
   "type": "state",
   "at": "2026-12-16T22:10:00.000Z",
   "data": { "v": 1, "doing": {...}, "needs": {...}, ... }
 }`}</CodeBlock>
               </div>
-              <p className="mt-4 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/35">Gebeurtenissen</p>
+              <p className="mt-4 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/35">Events</p>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {EVENTS.map((event) => (
                   <span key={event} className="rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1 font-mono text-[10px] text-white/55">{event}</span>
@@ -199,34 +223,34 @@ export default function DevelopersPage() {
           </div>
         </section>
 
-        <section className="grid gap-5 md:grid-cols-3" aria-label="Afspraken">
+        <section className="grid gap-5 md:grid-cols-3" aria-label="Agreements">
           <Panel className="p-5 sm:p-6">
-            <p className="eyebrow">Validatie</p>
-            <h2 className="mt-2 font-display text-2xl text-hollow-parchment">Streng maar vriendelijk</h2>
+            <p className="eyebrow">Validation</p>
+            <h2 className="mt-2 font-display text-2xl text-hollow-parchment">Strict but friendly</h2>
             <p className="mt-2.5 text-sm leading-relaxed text-white/55">
-              De server valideert invoer met Zod, per hulpsoort. Het LLM krijgt een strikt JSON-contract en maximaal één reparatiepoging; daarna neemt de deterministische autopilot over. Hulpacties worden deterministisch door de engine uitgevoerd; het LLM formuleert alleen de reactie.
+              The server validates input with Zod, per help kind. The LLM gets a strict JSON contract and at most one repair attempt; after that the deterministic autopilot takes over. Help actions are carried out deterministically by the engine; the LLM only writes the reply.
             </p>
           </Panel>
           <Panel className="p-5 sm:p-6">
-            <p className="eyebrow">Status & limieten</p>
-            <h2 className="mt-2 font-display text-2xl text-hollow-parchment">Voorspelbaar gedrag</h2>
+            <p className="eyebrow">Status & limits</p>
+            <h2 className="mt-2 font-display text-2xl text-hollow-parchment">Predictable behaviour</h2>
             <ul className="mt-3 space-y-1.5 text-sm leading-relaxed text-white/55">
-              <li><span className="font-mono text-xs text-hollow-parchment/80">200 / 201</span> · verzoek gelukt</li>
-              <li><span className="font-mono text-xs text-hollow-parchment/80">400</span> · validatiefout met velden</li>
-              <li><span className="font-mono text-xs text-hollow-parchment/80">404</span> · onbekend artifact of hulpactie</li>
-              <li><span className="font-mono text-xs text-hollow-parchment/80">409</span> · hulpactie op cooldown of wachtrij vol</li>
-              <li><span className="font-mono text-xs text-hollow-parchment/80">429</span> · te veel briefjes of hulpacties</li>
-              <li><span className="font-mono text-xs text-hollow-parchment/80">503</span> · brein start op of herstart</li>
+              <li><span className="font-mono text-xs text-hollow-parchment/80">200 / 201</span> · request succeeded</li>
+              <li><span className="font-mono text-xs text-hollow-parchment/80">400</span> · validation error with fields</li>
+              <li><span className="font-mono text-xs text-hollow-parchment/80">404</span> · unknown artifact or help action</li>
+              <li><span className="font-mono text-xs text-hollow-parchment/80">409</span> · help action on cooldown or queue full</li>
+              <li><span className="font-mono text-xs text-hollow-parchment/80">429</span> · too many notes or help actions</li>
+              <li><span className="font-mono text-xs text-hollow-parchment/80">503</span> · brain starting up or restarting</li>
             </ul>
           </Panel>
           <Panel className="p-5 sm:p-6">
-            <p className="eyebrow">Architectuur</p>
-            <h2 className="mt-2 font-display text-2xl text-hollow-parchment">Twee werelden, één grens</h2>
+            <p className="eyebrow">Architecture</p>
+            <h2 className="mt-2 font-display text-2xl text-hollow-parchment">Two worlds, one border</h2>
             <ol className="mt-3 space-y-2 text-sm leading-relaxed text-white/55">
-              <li><span className="font-mono text-[10px] text-hollow-lantern/75">01</span> 1 Hz wereld engine — lokale tijd, zeven behoeften, waypoints &amp; brug, Tik en hulpacties.</li>
-              <li><span className="font-mono text-[10px] text-hollow-lantern/75">02</span> Event-driven brein — één LLM-call tegelijk, time-out met terugval; spraak en hulp-reacties door hetzelfde kleine model.</li>
-              <li><span className="font-mono text-[10px] text-hollow-lantern/75">03</span> Fastify + SQLite WAL — API, hulpwachtrij, WebSocket/SSE, telemetrie.</li>
-              <li><span className="font-mono text-[10px] text-hollow-lantern/75">04</span> Next.js + Three.js — first-person wereld, spel-UI en admin-pagina.</li>
+              <li><span className="font-mono text-[10px] text-hollow-lantern/75">01</span> 1 Hz world engine — local time, seven needs, waypoints &amp; bridge, Tik and help actions.</li>
+              <li><span className="font-mono text-[10px] text-hollow-lantern/75">02</span> Event-driven brain — one LLM call at a time, timeout with fallback; speech and help replies use the same small model.</li>
+              <li><span className="font-mono text-[10px] text-hollow-lantern/75">03</span> Fastify + SQLite WAL — API, help queue, WebSocket/SSE, telemetry, brain MRI, inventory and effects.</li>
+              <li><span className="font-mono text-[10px] text-hollow-lantern/75">04</span> Next.js + Three.js — first-person world, game UI, live MRI and admin page.</li>
             </ol>
           </Panel>
         </section>
@@ -234,14 +258,14 @@ export default function DevelopersPage() {
         <section>
           <Panel className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
             <div className="min-w-0">
-              <p className="eyebrow">Geen geheimen in de browser</p>
+              <p className="eyebrow">No secrets in the browser</p>
               <p className="mt-2 max-w-2xl text-sm leading-relaxed text-white/55">
-                API-sleutels, modelnamen en het Pi-adres staan alleen in de server-omgeving. Deze pagina toont nooit een sleutel of volledige interne URL.
+                API keys, model names and the Pi address live only in the server environment. This page never shows a key or a full internal URL.
               </p>
             </div>
             {health ? (
               <p className="shrink-0 font-mono text-[10px] uppercase tracking-[0.14em] text-white/30">
-                laatst gecontroleerd {formatDateTime(health.at)}
+                last checked {formatDateTime(health.at)}
               </p>
             ) : null}
           </Panel>

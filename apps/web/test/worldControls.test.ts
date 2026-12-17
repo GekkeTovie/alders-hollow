@@ -14,7 +14,7 @@ import {
 } from "../src/lib/worldControls";
 
 describe("joystick-helpers", () => {
-  it("dempt de deadzone en normaliseert de richting", () => {
+  it("damps the deadzone and normalizes the direction", () => {
     expect(normalizeJoystick(0.05, 0.02)).toEqual({ x: 0, y: 0 });
     const up = normalizeJoystick(0, -0.6);
     expect(up.x).toBe(0);
@@ -28,17 +28,17 @@ describe("joystick-helpers", () => {
   });
 });
 
-describe("camera en sneltoetsen", () => {
-  it("wisselt camera in vaste volgorde en geeft Nederlandse labels", () => {
+describe("camera and shortcuts", () => {
+  it("cycles the camera in fixed order and returns English labels", () => {
     expect(cycleCameraMode("first")).toBe("follow");
     expect(cycleCameraMode("follow")).toBe("orbit");
     expect(cycleCameraMode("orbit")).toBe("first");
-    expect(cameraModeLabel("first")).toBe("Eerste persoon");
-    expect(cameraModeLabel("follow")).toBe("Volg Alder");
-    expect(cameraModeLabel("orbit")).toBe("Vrije orbit");
+    expect(cameraModeLabel("first")).toBe("First person");
+    expect(cameraModeLabel("follow")).toBe("Follow Alder");
+    expect(cameraModeLabel("orbit")).toBe("Free orbit");
   });
 
-  it("mapt toetsen naar wereldacties en negeert modificatietoetsen", () => {
+  it("maps keys to world actions and ignores modifier keys", () => {
     expect(resolveWorldShortcut({ key: "f" })).toBe("fullscreen");
     expect(resolveWorldShortcut({ key: "F" })).toBe("fullscreen");
     expect(resolveWorldShortcut({ key: "m" })).toBe("map");
@@ -58,7 +58,7 @@ describe("camera en sneltoetsen", () => {
     expect(cameraModeForShortcut("fullscreen")).toBeNull();
   });
 
-  it("geeft focus-aanvragen oplopende volgnummers", () => {
+  it("gives focus requests increasing sequence numbers", () => {
     const first = nextFocusRequest(null, "alder");
     expect(first).toEqual({ seq: 1, target: "alder" });
     const second = nextFocusRequest(first, "location", "atelier");
@@ -67,21 +67,21 @@ describe("camera en sneltoetsen", () => {
   });
 });
 
-describe("dag/nacht", () => {
-  it("berekent voortgang en fase op basis van de wereldklok", () => {
+describe("day/night", () => {
+  it("computes progress and phase from the world clock in English", () => {
     expect(dayProgress(0)).toBe(0);
     expect(dayProgress(720)).toBeCloseTo(0.5, 5);
     expect(dayProgress(1440)).toBe(0);
     expect(dayProgress(-60)).toBeCloseTo(1380 / 1440, 5);
-    expect(dayPhase(120).label).toBe("Nacht");
-    expect(dayPhase(400).label).toBe("Dageraad");
-    expect(dayPhase(700).label).toBe("Dag");
-    expect(dayPhase(1000).label).toBe("Schemer");
-    expect(dayPhase(1300)).toMatchObject({ label: "Nacht", isNight: true, icon: "moon" });
+    expect(dayPhase(120).label).toBe("Night");
+    expect(dayPhase(400).label).toBe("Dawn");
+    expect(dayPhase(700).label).toBe("Day");
+    expect(dayPhase(1000).label).toBe("Dusk");
+    expect(dayPhase(1300)).toMatchObject({ label: "Night", isNight: true, icon: "moon" });
   });
 });
 
-describe("mini-kaart", () => {
+describe("minimap", () => {
   const locations = [
     { position: { x: -10, z: -4 } },
     { position: { x: 11, z: 7 } },
@@ -89,13 +89,13 @@ describe("mini-kaart", () => {
     { position: { x: 6, z: 14 } },
   ];
 
-  it("spant de kaart om alle locaties met marge", () => {
+  it("spans the map around all locations with margin", () => {
     const bounds = minimapBounds(locations);
     expect(bounds).toEqual({ minX: -12, maxX: 13, minZ: -14, maxZ: 16 });
     expect(minimapBounds([]).maxX).toBeGreaterThan(0);
   });
 
-  it("projecteert punten binnen de kaart en houdt de volgorde", () => {
+  it("projects points within the map and keeps the order", () => {
     const bounds = minimapBounds(locations);
     const leftTop = minimapPoint(-10, -12, bounds, 200, 180);
     const rightBottom = minimapPoint(11, 14, bounds, 200, 180);
@@ -107,7 +107,7 @@ describe("mini-kaart", () => {
     expect(rightBottom.y).toBeGreaterThan(leftTop.y);
   });
 
-  it("begrenst de kaart op de rechthoekige wereldgrenzen", () => {
+  it("clamps the map to the rectangular world bounds", () => {
     const bounds = { minX: -22, maxX: 22, minZ: -18.5, maxZ: 20.5 };
     const center = minimapPoint(0, 1, bounds, 200, 200);
     expect(center.x).toBeCloseTo(100, 0);

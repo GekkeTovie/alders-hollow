@@ -23,10 +23,10 @@ interface VoiceEntry {
 }
 
 const KIND_LABELS: Record<VoiceKind, string> = {
-  speech: "Uitspraak",
-  thought: "Gedachte",
-  help: "Hulp",
-  action: "Actie",
+  speech: "Speech",
+  thought: "Thought",
+  help: "Help",
+  action: "Action",
 };
 
 const KIND_TONES: Record<VoiceKind, string> = {
@@ -116,12 +116,12 @@ export function VoiceLog({
   return (
     <div className={cn("flex min-h-0 flex-col", className)} data-testid="voice-log">
       <div className="flex items-center justify-between gap-2 px-1 pb-2">
-        <p className="eyebrow">Log · gedachten &amp; uitspraken</p>
-        <span className="font-mono text-[9px] uppercase tracking-[0.12em] text-white/30">tijd in Amsterdam</span>
+        <p className="eyebrow">Log · thoughts &amp; speech</p>
+        <span className="font-mono text-[9px] uppercase tracking-[0.12em] text-white/30">time in Amsterdam</span>
       </div>
       {entries.length === 0 ? (
         <p className="rounded-xl border border-dashed border-white/10 px-3 py-4 text-xs leading-relaxed text-white/45">
-          Nog geen uitspraken of stappen. Zodra Alder iets zegt of doet, verschijnt het hier met tijd en werelddag.
+          No speech or steps yet. As soon as Alder says or does something, it appears here with time and world day.
         </p>
       ) : (
         <ol className="min-h-0 flex-1 space-y-1.5 overflow-y-auto overscroll-contain pr-1">
@@ -150,7 +150,9 @@ export function VoiceLog({
                     {KIND_LABELS[entry.kind]}
                   </span>
                   {entry.where ? <span className="truncate text-[10px] text-white/35">{entry.where}</span> : null}
-                  {source ? <span className="ml-auto font-mono text-[8px] uppercase tracking-[0.1em] text-white/25">{source.label}</span> : null}
+                  {source ? (
+                    <span className="ml-auto font-mono text-[8px] uppercase tracking-[0.1em] text-white/25">{source.label}</span>
+                  ) : null}
                 </div>
                 <p className="mt-1 break-words text-white/80">
                   {entry.kind === "speech" ? `“${entry.text}”` : entry.text}

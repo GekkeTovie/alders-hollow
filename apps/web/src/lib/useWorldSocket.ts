@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { FeedItem, NowResponse, RealtimeEvent } from "@alders-hollow/shared";
 import { errorMessage } from "./format";
 import { fetchFeed, fetchNow, getSseUrl, getWsUrl } from "./api";
@@ -16,6 +16,15 @@ export interface LiveSpeech {
   at: string;
 }
 
+export interface ToastEntry {
+  id: string;
+  icon: string;
+  label: string;
+  worldTime: string;
+  kind: "action" | "gift" | "jam";
+  receivedAt: number;
+}
+
 export interface WorldSocketState {
   now: NowResponse | null;
   feed: FeedItem[];
@@ -23,10 +32,15 @@ export interface WorldSocketState {
   transport: Transport;
   error: string | null;
   eventTick: number;
-  /** Telt op bij elk `help`-event zodat hulp-UI kan verversen. */
+  /** Increments on every `help` event so the help UI can refresh. */
   helpTick: number;
-  /** Laatste live uitspraak uit het `speech`-event (met verloop). */
+  /** Last live utterance from the `speech` event (with expiry). */
   liveSpeech: LiveSpeech | null;
+  /** Increments on inventory_updated / effect_started events. */
+  inventoryTick: number;
+  /** Stacked live action toasts (newest last). */
+  toasts: ToastEntry[];
+  dismissToast: (id: string) => void;
   refreshFeed: () => void;
   refreshNow: () => void;
   retry: () => void;
@@ -60,6 +74,29 @@ function extractNow(value: unknown): NowResponse | null {
   return null;
 }
 
+function toRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object" ? (value as Record<string, unknown>) : null;
+}
+
+function str(value: unknown, fallback = ""): string {
+  return typeof value === "string" && value.trim() ? value.trim() : fallback;
+}
+
+function eventClock(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "—";
+  try {
+    return new Intl.DateTimeFormat("en-GB", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+      timeZone: "Europe/Amsterdam",
+    }).format(date);
+  } catch {
+    return "—";
+  }
+}
+
 function normalizeEvent(parsed: unknown): RealtimeEvent | null {
   if (!parsed || typeof parsed !== "object") return null;
   const record = parsed as Record<string, unknown>;
@@ -78,7 +115,7 @@ function normalizeEvent(parsed: unknown): RealtimeEvent | null {
 }
 
 function extractSpeech(event: RealtimeEvent): LiveSpeech | null {
-  const data = event.data && typeof event.data === "object" ? (event.data as Record<string, unknown>) : null;
+  const data = toRecord(event.data);
   if (!data) return null;
   const text = typeof data.text === "string" ? data.text.trim() : "";
   if (!text) return null;
@@ -115,9 +152,21 @@ const SSE_EVENTS = [
   "artifact",
   "companion",
   "help",
+  "world_tick",
+  "brain_mri_tick",
+  "action_toast",
+  "vending_jam",
+  "companion_gift",
+  "interior_transition",
+  "wall_art_updated",
+  "inventory_updated",
+  "effect_started",
+  "item_asset_ready",
 ];
 
-/** Live wereldstate via WebSocket, met SSE- en poll-terugval. */
+const MAX_TOASTS = 5;
+
+/** Live world state via WebSocket, with SSE and polling fallback. */
 export function useWorldSocket(): WorldSocketState {
   const [now, setNow] = useState<NowResponse | null>(null);
   const [feed, setFeed] = useState<FeedItem[]>([]);
@@ -126,8 +175,15 @@ export function useWorldSocket(): WorldSocketState {
   const [error, setError] = useState<string | null>(null);
   const [eventTick, setEventTick] = useState(0);
   const [helpTick, setHelpTick] = useState(0);
+  const [inventoryTick, setInventoryTick] = useState(0);
   const [liveSpeech, setLiveSpeech] = useState<LiveSpeech | null>(null);
+  const [toasts, setToasts] = useState<ToastEntry[]>([]);
   const [retryTick, setRetryTick] = useState(0);
+  const toastSeqRef = useRef(0);
+
+  const dismissToast = useCallback((id: string) => {
+    setToasts((current) => current.filter((toast) => toast.id !== id));
+  }, []);
 
   const refreshFeed = useCallback(() => {
     const run = async () => {
@@ -135,7 +191,7 @@ export function useWorldSocket(): WorldSocketState {
         const response = await fetchFeed(20);
         setFeed(response.items);
       } catch {
-        // Stille terugval: de bestaande feed blijft staan.
+        // Silent fallback: the existing feed stays in place.
       }
     };
     void run();
@@ -156,8 +212,16 @@ export function useWorldSocket(): WorldSocketState {
     let pollTimer: ReturnType<typeof setInterval> | null = null;
     let feedTimer: ReturnType<typeof setInterval> | null = null;
     let feedDebounce: ReturnType<typeof setTimeout> | null = null;
+    let lastTickFetch = 0;
     let attempt = 0;
     let transportLocal: Transport = "connecting";
+
+    const pushToast = (entry: Omit<ToastEntry, "id" | "receivedAt">) => {
+      if (stopped) return;
+      toastSeqRef.current += 1;
+      const id = `toast-${toastSeqRef.current}`;
+      setToasts((current) => [...current, { ...entry, id, receivedAt: Date.now() }].slice(-MAX_TOASTS));
+    };
 
     const setTransportSafe = (next: Transport) => {
       transportLocal = next;
@@ -170,7 +234,7 @@ export function useWorldSocket(): WorldSocketState {
         if (stopped) return;
         setFeed(response.items);
       } catch {
-        // Feedfout is niet fataal; de volgende tik probeert het opnieuw.
+        // Feed errors are not fatal; the next tick tries again.
       }
     };
 
@@ -224,6 +288,78 @@ export function useWorldSocket(): WorldSocketState {
       }
       if (event.type === "action_completed" || event.type === "offering" || event.type === "artifact" || event.type === "sleep") {
         fetchNowSafe();
+      }
+
+      /* --------------------------- v2.1 live events --------------------------- */
+
+      if (event.type === "action_toast") {
+        const data = toRecord(event.data);
+        if (data) {
+          const label = str(data.label);
+          if (label) {
+            pushToast({
+              icon: str(data.icon, "star"),
+              label,
+              worldTime: str(data.world_time, eventClock(event.at)),
+              kind: "action",
+            });
+          }
+        }
+        setEventTick((value) => value + 1);
+        return;
+      }
+      if (event.type === "companion_gift") {
+        const data = toRecord(event.data);
+        const name = str(data?.item_name, "A small trinket");
+        const found = str(data?.found_location, "the Hollow");
+        pushToast({
+          icon: "heart",
+          label: `${name} — a gift from Tik (found at ${found})`,
+          worldTime: eventClock(str(data?.gifted_at, event.at)),
+          kind: "gift",
+        });
+        return;
+      }
+      if (event.type === "vending_jam") {
+        const data = toRecord(event.data);
+        const message = str(data?.message);
+        const slug = str(data?.item_slug);
+        pushToast({
+          icon: "vending",
+          label: message || `The vending contraption jammed${slug ? ` on ${slug.replace(/_/g, " ")}` : ""}`,
+          worldTime: eventClock(event.at),
+          kind: "jam",
+        });
+        return;
+      }
+      if (event.type === "item_asset_ready") {
+        // Hand the payload to the scene through the v2.1 window event and refresh the HUD.
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new CustomEvent("alder:item-asset-ready", { detail: event.data }));
+        }
+        setInventoryTick((value) => value + 1);
+        return;
+      }
+      if (event.type === "inventory_updated" || event.type === "effect_started") {
+        setInventoryTick((value) => value + 1);
+        if (event.type === "effect_started") fetchNowSafe();
+        return;
+      }
+      if (event.type === "wall_art_updated") {
+        setEventTick((value) => value + 1);
+        return;
+      }
+      if (event.type === "interior_transition") {
+        fetchNowSafe();
+        return;
+      }
+      if (event.type === "world_tick") {
+        const stamp = Date.now();
+        if (stamp - lastTickFetch > 5000) {
+          lastTickFetch = stamp;
+          fetchNowSafe();
+        }
+        return;
       }
     };
 
@@ -297,7 +433,7 @@ export function useWorldSocket(): WorldSocketState {
           try {
             handleEvent(JSON.parse(message.data));
           } catch {
-            // Ongeldige SSE-boodschap negeren.
+            // Ignore invalid SSE message.
           }
         };
         const onError = () => {
@@ -317,7 +453,7 @@ export function useWorldSocket(): WorldSocketState {
           source.addEventListener(name, onMessage as EventListener);
         }
       } catch {
-        // SSE niet beschikbaar; poll blijft actief.
+        // SSE unavailable; polling stays active.
       }
     };
 
@@ -354,11 +490,11 @@ export function useWorldSocket(): WorldSocketState {
         try {
           handleEvent(JSON.parse(String(message.data)));
         } catch {
-          // Ongeldige WebSocket-boodschap negeren.
+          // Ignore invalid WebSocket message.
         }
       };
       socket.onerror = () => {
-        // De browser logt netwerkfouten zelf; wij wachten op onclose voor herstel.
+        // The browser logs network errors itself; we wait for onclose.
       };
       socket.onclose = () => {
         if (ws === socket) ws = null;
@@ -390,7 +526,7 @@ export function useWorldSocket(): WorldSocketState {
     };
 
     void initial();
-    // Kleine vertraging voorkomt een afgebroken verbinding door React StrictMode.
+    // Small delay avoids an aborted connection caused by React StrictMode.
     connectTimer = setTimeout(() => connectWs(), 40);
     startPolling();
 
@@ -415,7 +551,7 @@ export function useWorldSocket(): WorldSocketState {
         try {
           ws.close();
         } catch {
-          // negeren
+          // ignore
         }
         ws = null;
       }
@@ -436,6 +572,9 @@ export function useWorldSocket(): WorldSocketState {
     eventTick,
     helpTick,
     liveSpeech,
+    inventoryTick,
+    toasts,
+    dismissToast,
     refreshFeed,
     refreshNow,
     retry,

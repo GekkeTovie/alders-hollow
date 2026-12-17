@@ -1,5 +1,5 @@
 /**
- * Procentuele weergave voor behoeften (0..1), stemming/energie (-1..1) en voortgang.
+ * Percentage display for needs (0..1), mood/energy (-1..1) and progress.
  * Pure helpers zodat ze los te testen zijn.
  */
 

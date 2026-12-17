@@ -1,7 +1,12 @@
 import type {
+  AdminWantUpdateInput,
   ApiEnvelope,
   ArtifactRecord,
   ArtifactsResponse,
+  BountiesResponse,
+  BountySubmissionInput,
+  BrainMriResponse,
+  CreateBountySubmissionResponse,
   CreateHelpActionResponse,
   CreateOfferingResponse,
   FactsResponse,
@@ -9,18 +14,23 @@ import type {
   HelpActionStatusResponse,
   HelpActionsResponse,
   HelpKind,
+  InventoryResponse,
   MakerRequestsResponse,
   MemoriesResponse,
   MindResponse,
   NowResponse,
   OfferingsResponse,
   OfferingInput,
+  VendingGiftInput,
+  VendingGiftResponse,
+  WantRecord,
+  WantsResponse,
   WhoResponse,
 } from "@alders-hollow/shared";
 
 /**
- * Leeg = zelfde origin. Lokaal proxyt Next.js /api/v1/* naar poort 8787.
- * In productie routeert Caddy /api en /ws naar de server.
+ * Empty = same origin. Locally Next.js proxies /api/v1/* to port 8787.
+ * In production Caddy routes /api and /ws to the server.
  */
 const API_BASE = (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/+$/, "");
 
@@ -67,9 +77,9 @@ async function request<T>(path: string, init: RequestInit = {}, timeoutMs = 1200
   } catch (error) {
     clearTimeout(timer);
     if (error instanceof DOMException && error.name === "AbortError") {
-      throw new ApiError("De Hollow antwoordde niet op tijd.", { status: 0, code: "TIMEOUT" });
+      throw new ApiError("The Hollow did not answer in time.", { status: 0, code: "TIMEOUT" });
     }
-    throw new ApiError("De Hollow is even niet bereikbaar.", { status: 0, code: "NETWORK" });
+    throw new ApiError("The Hollow is unreachable right now.", { status: 0, code: "NETWORK" });
   }
   clearTimeout(timer);
 
@@ -89,10 +99,10 @@ async function request<T>(path: string, init: RequestInit = {}, timeoutMs = 1200
       envelope.error?.message ||
       envelope.message ||
       (response.status === 503
-        ? "Het brein van Alder start op of slaapt even. Probeer het zo opnieuw."
+        ? "Alder's brain is starting up or resting. Try again in a moment."
         : response.status === 429
-          ? "Te veel briefjes in korte tijd. Wacht even voor je er nog een achterlaat."
-          : `De Hollow gaf status ${response.status}.`);
+          ? "Too many notes in a short time. Wait a moment before leaving another."
+          : `The Hollow returned status ${response.status}.`);
     const retryHeader = response.headers.get("retry-after");
     const retryBody = envelope.error?.retry_after_seconds;
     const retryAfterSeconds =
@@ -170,6 +180,14 @@ export async function postOffering(input: OfferingInput): Promise<CreateOffering
   );
 }
 
+export async function postOfferingLike(id: number): Promise<ApiEnvelope & { offering_id: number; like_count: number }> {
+  return request<ApiEnvelope & { offering_id: number; like_count: number }>(
+    `/api/v1/shrine/offerings/${encodeURIComponent(String(id))}/like`,
+    { method: "POST" },
+    10000,
+  );
+}
+
 export async function fetchMakerRequests(): Promise<MakerRequestsResponse> {
   return request<MakerRequestsResponse>("/api/v1/maker/requests");
 }
@@ -197,7 +215,49 @@ export async function fetchHelpAction(id: string): Promise<HelpActionStatusRespo
   return request<HelpActionStatusResponse>(`/api/v1/help/actions/${encodeURIComponent(id)}`);
 }
 
-/** WebSocket-URL: lokaal op poort 3000 direct naar de server op 8787; anderszelfde origin. */
+/* ------------------------------ v2.1 endpoints ------------------------------ */
+
+export async function fetchBrainMri(): Promise<BrainMriResponse> {
+  return request<BrainMriResponse>("/api/v1/brain/mri");
+}
+
+export async function fetchInventory(): Promise<InventoryResponse> {
+  return request<InventoryResponse>("/api/v1/inventory");
+}
+
+export async function fetchWants(): Promise<WantsResponse> {
+  return request<WantsResponse>("/api/v1/wants");
+}
+
+export async function updateWant(id: number, input: AdminWantUpdateInput): Promise<ApiEnvelope & { request: WantRecord }> {
+  return request<ApiEnvelope & { request: WantRecord }>(
+    `/api/v1/admin/wants/${encodeURIComponent(String(id))}`,
+    { method: "POST", body: JSON.stringify(input) },
+    12000,
+  );
+}
+
+export async function fetchBounties(): Promise<BountiesResponse> {
+  return request<BountiesResponse>("/api/v1/bounties");
+}
+
+export async function submitBounty(id: number, input: BountySubmissionInput): Promise<CreateBountySubmissionResponse> {
+  return request<CreateBountySubmissionResponse>(
+    `/api/v1/bounties/${encodeURIComponent(String(id))}/submit`,
+    { method: "POST", body: JSON.stringify(input) },
+    15000,
+  );
+}
+
+export async function postVendingGift(input: VendingGiftInput): Promise<VendingGiftResponse> {
+  return request<VendingGiftResponse>(
+    "/api/v1/vending/gift",
+    { method: "POST", body: JSON.stringify(input) },
+    15000,
+  );
+}
+
+/** WebSocket URL: locally on port 3000 directly to the server on 8787; otherwise same origin. */
 export function getWsUrl(): string {
   const envBase = API_BASE;
   if (envBase) {
@@ -220,5 +280,5 @@ export function getSseUrl(): string {
 export function getPublicBaseLabel(): string {
   if (API_BASE) return API_BASE;
   if (typeof window !== "undefined") return window.location.origin;
-  return "/api/v1 (zelfde origin)";
+  return "/api/v1 (same origin)";
 }

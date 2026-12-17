@@ -41,11 +41,11 @@ export function MakerRequestsList({ refreshKey = 0 }: { refreshKey?: number }) {
   const requests = data?.requests ?? [];
 
   return (
-    <section aria-label="Verzoeken aan de Maker" data-testid="maker-requests" className="min-w-0">
+    <section aria-label="Requests to the Maker" data-testid="maker-requests" className="min-w-0">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <p className="eyebrow">Voor de Maker</p>
-          <h3 className="mt-1 font-display text-2xl text-hollow-parchment">Verzoeken van Alder</h3>
+          <p className="eyebrow">For the Maker</p>
+          <h3 className="mt-1 font-display text-2xl text-hollow-parchment">Requests from Alder</h3>
         </div>
         <button
           type="button"
@@ -53,29 +53,29 @@ export function MakerRequestsList({ refreshKey = 0 }: { refreshKey?: number }) {
           disabled={loading}
           className="btn-ghost !px-3 !py-1.5 !text-xs"
         >
-          {loading ? "Laden…" : "Ververs"}
+          {loading ? "Loading…" : "Refresh"}
         </button>
       </div>
 
       {data ? (
         <p className="mt-2 font-mono text-[10px] uppercase tracking-[0.12em] text-white/35">
-          open {data.pending_count}/{data.meta.max_open_requests} · cooldown {data.cooldown_remaining_cycles} cycli
+          open {data.pending_count}/{data.meta.max_open_requests} · cooldown {data.cooldown_remaining_cycles} cycles
         </p>
       ) : null}
 
       {error ? (
         <p className="mt-3 rounded-xl border border-rose-300/20 bg-rose-300/[0.05] px-3.5 py-2.5 text-xs leading-relaxed text-rose-100/80">
-          De verzoeken konden niet worden opgehaald. {error}
+          The requests could not be fetched. {error}
         </p>
       ) : null}
 
       {!data && loading ? (
-        <div className="mt-3 h-20 animate-pulse rounded-xl border border-white/10 bg-white/[0.025]" aria-label="Verzoeken worden geladen" />
+        <div className="mt-3 h-20 animate-pulse rounded-xl border border-white/10 bg-white/[0.025]" aria-label="Loading requests" />
       ) : null}
 
       {data && requests.length === 0 ? (
         <p className="mt-3 rounded-xl border border-dashed border-white/10 px-4 py-5 text-center text-sm leading-relaxed text-white/45">
-          Alder heeft nog geen verzoek bij de Maker ingediend.
+          Alder has not sent a request to the Maker yet.
         </p>
       ) : null}
 
@@ -92,15 +92,15 @@ export function MakerRequestsList({ refreshKey = 0 }: { refreshKey?: number }) {
               </p>
               <dl className="mt-3 space-y-2 text-xs leading-relaxed text-white/65">
                 <div>
-                  <dt className="font-mono text-[9px] uppercase tracking-[0.12em] text-white/35">Waarom</dt>
+                  <dt className="font-mono text-[9px] uppercase tracking-[0.12em] text-white/35">Why</dt>
                   <dd className="mt-0.5 break-words">{request.reason_boredom}</dd>
                 </div>
                 <div>
-                  <dt className="font-mono text-[9px] uppercase tracking-[0.12em] text-white/35">Eerste experiment</dt>
+                  <dt className="font-mono text-[9px] uppercase tracking-[0.12em] text-white/35">First experiment</dt>
                   <dd className="mt-0.5 break-words">{request.first_experiment}</dd>
                 </div>
                 <div>
-                  <dt className="font-mono text-[9px] uppercase tracking-[0.12em] text-white/35">In het dorp</dt>
+                  <dt className="font-mono text-[9px] uppercase tracking-[0.12em] text-white/35">In the town</dt>
                   <dd className="mt-0.5 break-words">{request.world_fit}</dd>
                 </div>
               </dl>
@@ -109,12 +109,12 @@ export function MakerRequestsList({ refreshKey = 0 }: { refreshKey?: number }) {
                   <p className="break-words font-display text-sm italic leading-relaxed text-hollow-parchment/85">
                     “{request.maker_note}”
                   </p>
-                  <p className="mt-1 font-mono text-[9px] uppercase tracking-[0.16em] text-hollow-lantern/55">de Maker</p>
+                  <p className="mt-1 font-mono text-[9px] uppercase tracking-[0.16em] text-hollow-lantern/55">The Maker</p>
                 </blockquote>
               ) : null}
               <p className="mt-2.5 font-mono text-[10px] text-white/30">
                 {formatDateTime(request.timestamp)}
-                {request.acknowledged_by_alder ? " · door Alder gelezen" : ""}
+                {request.acknowledged_by_alder ? " · read by Alder" : ""}
               </p>
             </li>
           ))}

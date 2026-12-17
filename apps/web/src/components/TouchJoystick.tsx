@@ -14,7 +14,7 @@ interface TouchJoystickProps {
   hint?: string;
 }
 
-/** Virtuele joystick voor touch en muis; y > 0 betekent vooruit. */
+/** Virtual joystick for touch and mouse; y > 0 means forward. */
 export function TouchJoystick({ onChange, disabled = false, hint }: TouchJoystickProps) {
   const padRef = useRef<HTMLDivElement | null>(null);
   const pointerIdRef = useRef<number | null>(null);
@@ -39,7 +39,7 @@ export function TouchJoystick({ onChange, disabled = false, hint }: TouchJoystic
       }
       const visual = { x: dx * MAX_TRAVEL, y: dy * MAX_TRAVEL };
       setOffset(visual);
-      // scherm-y is omlaag; wereldvector-y is vooruit (omhoog).
+      // screen y points down; world vector y points forward (up).
       onChange(normalizeJoystick(dx, -dy, 0.12));
     },
     [onChange],
@@ -61,7 +61,7 @@ export function TouchJoystick({ onChange, disabled = false, hint }: TouchJoystic
     try {
       event.currentTarget.setPointerCapture(event.pointerId);
     } catch {
-      /* pointer capture is optioneel */
+      /* pointer capture is optional */
     }
     updateFromPointer(event.clientX, event.clientY);
   };
@@ -80,7 +80,7 @@ export function TouchJoystick({ onChange, disabled = false, hint }: TouchJoystic
         event.currentTarget.releasePointerCapture(event.pointerId);
       }
     } catch {
-      /* pointer capture is optioneel */
+      /* pointer capture is optional */
     }
     reset();
   };
@@ -91,7 +91,7 @@ export function TouchJoystick({ onChange, disabled = false, hint }: TouchJoystic
         ref={padRef}
         data-testid="world-joystick"
         role="application"
-        aria-label="Touch-joystick: sleep om te lopen"
+        aria-label="Touch joystick: drag to walk"
         aria-disabled={disabled}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
@@ -119,7 +119,7 @@ export function TouchJoystick({ onChange, disabled = false, hint }: TouchJoystic
         />
       </div>
       <span className="pointer-events-none rounded-full bg-[#080d16]/70 px-2 py-0.5 font-mono text-[8px] uppercase tracking-[0.14em] text-white/45">
-        {disabled ? "Wandel mee om te lopen" : (hint ?? "Sleep om te lopen")}
+        {disabled ? "Walk along to move" : (hint ?? "Drag to walk")}
       </span>
     </div>
   );

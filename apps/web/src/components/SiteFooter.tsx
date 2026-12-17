@@ -13,14 +13,30 @@ export function SiteFooter() {
         <div>
           <p className="font-display text-lg text-hollow-parchment">Alder&apos;s Hollow</p>
           <p className="mt-1.5 max-w-xl text-xs leading-relaxed text-white/45">
-            Een stille wereld aan de rand van het internet. De simulatie draait op 1 Hz; het brein woont lokaal en de browser ziet alleen de Hollow.
+            A quiet world at the edge of the internet. The simulation runs at 1 Hz; the brain lives locally and the browser
+            only sees the Hollow.
           </p>
         </div>
         <div className="flex flex-col gap-2 text-xs text-white/45 md:items-end">
           <div className="flex flex-wrap gap-x-4 gap-y-1">
-            <Link href="/" className="transition hover:text-hollow-lantern">Wereld</Link>
-            <Link href="/admin" className="transition hover:text-hollow-lantern">Admin</Link>
-            <Link href="/developers" className="transition hover:text-hollow-lantern">API</Link>
+            <Link href="/" className="transition hover:text-hollow-lantern">
+              World
+            </Link>
+            <Link href="/brain" className="transition hover:text-hollow-lantern">
+              Brain MRI
+            </Link>
+            <Link href="/wants" className="transition hover:text-hollow-lantern">
+              Wants
+            </Link>
+            <Link href="/bounties" className="transition hover:text-hollow-lantern">
+              Bounties
+            </Link>
+            <Link href="/admin" className="transition hover:text-hollow-lantern">
+              Admin
+            </Link>
+            <Link href="/developers" className="transition hover:text-hollow-lantern">
+              API
+            </Link>
           </div>
           <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-white/30">GekkeTovie · 24/7 · 1 Hz</p>
         </div>

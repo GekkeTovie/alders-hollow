@@ -1,14 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import type { ReactNode } from "react";
-import type { NowResponse } from "@alders-hollow/shared";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import Link from "next/link";
+import type { InventoryResponse, NowResponse } from "@alders-hollow/shared";
+import { fetchInventory } from "@/lib/api";
 import { locationShortName } from "@/lib/config";
-import { clamp, energyWord, moodWord, phaseLabel } from "@/lib/format";
+import { clamp, energyWord, errorMessage, moodWord, phaseLabel } from "@/lib/format";
 import { energyPercent, moodPercent } from "@/lib/percent";
-import { buildHudNeeds, missingSummary, speechVisible } from "@/lib/hud";
+import { alderStatusLabel, buildHudNeeds, missingSummary, speechVisible } from "@/lib/hud";
 import { useNowMs } from "@/lib/hooks";
 import { useWorldSocket } from "@/lib/useWorldSocket";
+import { effectRemainingMs, formatRemaining } from "@/lib/v21Ui";
 import {
   cameraModeForShortcut,
   cameraModeLabel,
@@ -21,19 +23,24 @@ import {
   type ViewerState,
   type WorldContextMenuInfo,
 } from "@/lib/worldControls";
+import { ActionToasts } from "./ActionToasts";
 import { DayNightClock } from "./DayNightClock";
 import { HelpPanel } from "./HelpPanel";
+import { Icon } from "./Icon";
+import { InventoryDrawer } from "./InventoryDrawer";
 import { MiniMap } from "./MiniMap";
 import { ShrineModal } from "./ShrineModal";
 import { TouchJoystick } from "./TouchJoystick";
 import { TownViewport } from "./TownViewport";
+import { EffectBadge } from "./V21Bits";
+import { VendingGiftModal } from "./VendingGiftModal";
 import { VoiceLog } from "./VoiceLog";
 import { WorldActionPanel } from "./WorldActionPanel";
 import { WorldContextMenu, type PanelId, type PanelView } from "./WorldContextMenu";
 import { WorldPanels } from "./WorldPanels";
 import { Meter, cn } from "./Ui";
 
-type IconName =
+type ToolIconName =
   | "expand"
   | "collapse"
   | "map"
@@ -46,97 +53,6 @@ type IconName =
   | "stats"
   | "zoomIn"
   | "zoomOut";
-
-function Icon({ name, className = "h-4 w-4" }: { name: IconName; className?: string }) {
-  const common = {
-    viewBox: "0 0 16 16",
-    className,
-    fill: "none",
-    stroke: "currentColor",
-    strokeWidth: 1.5,
-    "aria-hidden": true,
-  } as const;
-  switch (name) {
-    case "expand":
-      return (
-        <svg {...common}>
-          <path d="M6 2H2v4M10 2h4v4M6 14H2v-4M10 14h4v-4" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      );
-    case "collapse":
-      return (
-        <svg {...common}>
-          <path d="M2 6h4V2M14 6h-4V2M2 10h4v4M14 10h-4v4" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      );
-    case "map":
-      return (
-        <svg {...common}>
-          <path d="M2 4l4-2 4 2 4-2v10l-4 2-4-2-4 2V4z" strokeLinejoin="round" />
-          <path d="M6 2v10M10 4v10" opacity="0.65" />
-        </svg>
-      );
-    case "eye":
-      return (
-        <svg {...common}>
-          <path d="M1.5 8c1.1-2.6 3.6-4.3 6.5-4.3s5.4 1.7 6.5 4.3c-1.1 2.6-3.6 4.3-6.5 4.3S2.6 10.6 1.5 8z" strokeLinejoin="round" />
-          <circle cx="8" cy="8" r="1.9" />
-        </svg>
-      );
-    case "eyeOff":
-      return (
-        <svg {...common}>
-          <path
-            d="M2 2l12 12M6.4 6.4a2.2 2.2 0 003.1 3.1M4.3 4.8C2.9 5.7 1.9 6.9 1.5 8c1.1 2.6 3.6 4.3 6.5 4.3 1 0 2-.2 2.8-.6M6.5 3.8c.5-.1 1-.1 1.5-.1 2.9 0 5.4 1.7 6.5 4.3-.3.8-.8 1.5-1.4 2.1"
-            strokeLinecap="round"
-          />
-        </svg>
-      );
-    case "zoomIn":
-    case "zoomOut":
-      return (
-        <svg {...common}>
-          <circle cx="7" cy="7" r="4.6" />
-          <path d="M10.5 10.5L14 14" strokeLinecap="round" />
-          <path d="M5 7h4" strokeLinecap="round" />
-          {name === "zoomIn" ? <path d="M7 5v4" strokeLinecap="round" /> : null}
-        </svg>
-      );
-    case "camera":
-      return (
-        <svg {...common}>
-          <path d="M2 5h3l1-2h4l1 2h3v8H2V5z" strokeLinejoin="round" />
-          <circle cx="8" cy="9" r="2.2" />
-        </svg>
-      );
-    case "menu":
-      return (
-        <svg {...common}>
-          <path d="M2.5 4h11M2.5 8h11M2.5 12h11" strokeLinecap="round" />
-        </svg>
-      );
-    case "help":
-      return (
-        <svg {...common}>
-          <path d="M8 13.5c2.9 0 5.2-2.2 5.2-5S10.9 3.5 8 3.5 2.8 5.7 2.8 8.5s2.3 5 5.2 5z" strokeLinejoin="round" />
-          <path d="M6.3 6.6a1.8 1.8 0 013.5.5c0 1.1-1.6 1.3-1.6 2.4" strokeLinecap="round" />
-          <circle cx="8" cy="11.4" r="0.5" fill="currentColor" stroke="none" />
-        </svg>
-      );
-    case "log":
-      return (
-        <svg {...common}>
-          <path d="M3 4h10M3 8h7M3 12h9" strokeLinecap="round" />
-        </svg>
-      );
-    case "stats":
-      return (
-        <svg {...common}>
-          <path d="M3 13V8M8 13V3M13 13V6" strokeLinecap="round" strokeWidth="2" />
-        </svg>
-      );
-  }
-}
 
 function ToolButton({
   testId,
@@ -177,9 +93,67 @@ function ToolButton({
   );
 }
 
+function RailButton({
+  testId,
+  label,
+  icon,
+  onClick,
+  href,
+  active,
+  badge,
+}: {
+  testId: string;
+  label: string;
+  icon: string;
+  onClick?: () => void;
+  href?: string;
+  active?: boolean;
+  badge?: number | string;
+}) {
+  const className = cn(
+    "group pointer-events-auto relative inline-flex h-10 w-10 items-center justify-center rounded-full border backdrop-blur-md transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/55",
+    active
+      ? "border-hollow-lantern/60 bg-hollow-lantern/20 text-hollow-lantern"
+      : "border-white/12 bg-[#080d16]/80 text-white/70 hover:border-hollow-lantern/40 hover:text-hollow-parchment",
+  );
+  const inner = (
+    <>
+      <Icon name={icon} className="h-4 w-4" />
+      <span className="pointer-events-none absolute right-full top-1/2 z-10 mr-2 hidden -translate-y-1/2 whitespace-nowrap rounded-md border border-white/10 bg-[#080d16]/95 px-2 py-1 text-[10px] font-medium text-hollow-parchment shadow-lg group-hover:block group-focus-visible:block">
+        {label}
+      </span>
+      {badge !== undefined && badge !== 0 ? (
+        <span className="absolute -right-1 -top-1 inline-flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-hollow-lantern px-1 font-mono text-[8px] font-bold text-hollow-ink">
+          {badge}
+        </span>
+      ) : null}
+    </>
+  );
+  if (href) {
+    return (
+      <Link href={href} aria-label={label} title={label} data-testid={testId} className={className}>
+        {inner}
+      </Link>
+    );
+  }
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      title={label}
+      aria-pressed={active}
+      data-testid={testId}
+      className={className}
+    >
+      {inner}
+    </button>
+  );
+}
+
 function doingText(now: NowResponse): string {
-  if (!now.doing.action) return now.world.sleeping ? "Alder slaapt in De Roost" : "Alder denkt even na";
-  return now.doing.label || "Alder is bezig";
+  if (!now.doing.action) return now.world.sleeping ? "Alder is asleep in The Roost" : "Alder is thinking quietly";
+  return now.doing.label || "Alder is busy";
 }
 
 function doingProgress(now: NowResponse, nowMs: number): number | null {
@@ -202,6 +176,44 @@ function isTypingTarget(target: EventTarget | null): boolean {
   return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target.isContentEditable;
 }
 
+const CORE_NEEDS = ["rest", "curiosity", "social", "expression", "quiet"] as const;
+
+function NeedsPillBar({ now }: { now: NowResponse }) {
+  const needs = buildHudNeeds(now.needs, now.need_meta);
+  const core = CORE_NEEDS.map((key) => needs.find((need) => need.key === key)).filter(
+    (need): need is NonNullable<typeof need> => Boolean(need),
+  );
+  return (
+    <div
+      data-testid="needs-pill-bar"
+      aria-label="Core needs"
+      className="pointer-events-none absolute left-1/2 top-3 z-30 hidden -translate-x-1/2 items-stretch gap-1 xl:flex"
+    >
+      {core.map((need) => {
+        const color = need.missing ? "#A78BFA" : need.percent < 60 ? "#FFB84C" : "#38BDF8";
+        return (
+          <span
+            key={need.key}
+            title={`${need.label}: ${need.percent}%${need.missing ? " (urgent)" : ""}`}
+            className="inline-flex min-w-[58px] flex-col gap-1 rounded-full border bg-[#080d16]/80 px-2.5 py-1 backdrop-blur-md"
+            style={{ borderColor: `${color}44` }}
+          >
+            <span className="flex items-baseline justify-between gap-1.5">
+              <span className="text-[9px] font-medium text-white/65">{need.label}</span>
+              <span className="font-mono text-[9px] tabular-nums" style={{ color }}>
+                {need.percent}%
+              </span>
+            </span>
+            <span className="block h-[3px] w-full overflow-hidden rounded-full bg-white/10">
+              <span className="block h-full rounded-full" style={{ width: `${need.percent}%`, backgroundColor: color }} />
+            </span>
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
 function NeedsCard({ now, className }: { now: NowResponse; className?: string }) {
   const needs = buildHudNeeds(now.needs, now.need_meta);
   const missing = now.missing ?? [];
@@ -213,16 +225,16 @@ function NeedsCard({ now, className }: { now: NowResponse; className?: string })
       className={cn("panel min-h-0 overflow-y-auto overscroll-contain p-3.5", className)}
     >
       <div className="flex items-center justify-between gap-2">
-        <p className="eyebrow">Gestel</p>
-        <p className="font-mono text-[8px] uppercase tracking-[0.1em] text-white/30">0% tekort · 100% vervuld</p>
+        <p className="eyebrow">Condition</p>
+        <p className="font-mono text-[8px] uppercase tracking-[0.1em] text-white/30">0% urgent · 100% fulfilled</p>
       </div>
       <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-white/55">
         <span>
-          Stemming <span className="font-mono text-hollow-parchment">{mood}%</span>{" "}
+          Mood <span className="font-mono text-hollow-parchment">{mood}%</span>{" "}
           <span className="text-white/35">({moodWord(now.feeling.mood)})</span>
         </span>
         <span>
-          Energie <span className="font-mono text-hollow-parchment">{energy}%</span>{" "}
+          Energy <span className="font-mono text-hollow-parchment">{energy}%</span>{" "}
           <span className="text-white/35">({energyWord(now.feeling.energy)})</span>
         </span>
       </div>
@@ -234,7 +246,7 @@ function NeedsCard({ now, className }: { now: NowResponse; className?: string })
         {needs.map((need) => {
           const tone = need.missing ? "rose" : need.percent < 60 ? "amber" : "teal";
           return (
-            <div key={need.key} className="min-w-0" title={need.missing ? `${need.label}: tekort` : need.label}>
+            <div key={need.key} className="min-w-0" title={need.missing ? `${need.label}: urgent` : need.label}>
               <div className="mb-1 flex items-baseline justify-between gap-1.5">
                 <span className="truncate text-[11px] text-white/65">{need.label}</span>
                 <span className={cn("shrink-0 font-mono text-[10px]", need.missing ? "text-rose-200/85" : "text-white/45")}>
@@ -248,7 +260,7 @@ function NeedsCard({ now, className }: { now: NowResponse; className?: string })
       </div>
 
       <div className="mt-3 rounded-xl border border-white/10 bg-white/[0.025] p-2.5">
-        <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-white/35">Wat Alder mist</p>
+        <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-white/35">What Alder is missing</p>
         {missing.length > 0 ? (
           <>
             <p className="mt-1 break-words text-[11px] leading-relaxed text-hollow-parchment/80">{missingSummary(missing)}</p>
@@ -289,7 +301,7 @@ function ActionCard({
         <span className="relative inline-flex h-2 w-2 shrink-0" aria-hidden="true">
           <span className="relative inline-flex h-2 w-2 rounded-full bg-hollow-lantern" />
         </span>
-        <p className="eyebrow">{now.world.sleeping ? "Alder rust" : "Alder doet nu"}</p>
+        <p className="eyebrow">{now.world.sleeping ? "Alder is resting" : "Alder is doing"}</p>
       </div>
       <p className="mt-1.5 break-words font-display text-lg leading-snug text-hollow-parchment">{doingText(now)}</p>
       <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] text-white/45">
@@ -301,13 +313,13 @@ function ActionCard({
         <div className="mt-2.5">
           <Meter value={progress} tone={now.world.sleeping ? "parchment" : "amber"} />
           <p className="mt-1 text-right font-mono text-[9px] uppercase tracking-[0.14em] text-white/35">
-            {Math.round(progress * 100)}% voltooid
+            {Math.round(progress * 100)}% complete
           </p>
         </div>
       ) : null}
       {now.thought ? (
         <div className="mt-3 border-t border-white/10 pt-2.5">
-          <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-white/35">Gedachte</p>
+          <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-white/35">Thought</p>
           <p className="mt-1 break-words font-display text-[13px] italic leading-relaxed text-hollow-parchment/90">
             “{now.thought}”
           </p>
@@ -315,7 +327,7 @@ function ActionCard({
       ) : null}
       {now.speech && speechOk ? (
         <div className="mt-2.5 rounded-xl rounded-bl-sm border border-hollow-lantern/25 bg-hollow-lantern/[0.08] px-3 py-2">
-          <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-hollow-lantern/70">Hardop</p>
+          <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-hollow-lantern/70">Out loud</p>
           <p className="mt-0.5 break-words text-[13px] leading-relaxed text-hollow-parchment/90">“{now.speech}”</p>
         </div>
       ) : null}
@@ -335,7 +347,7 @@ function ActionCard({
           onClick={onOpenShrine}
           className="btn-primary min-h-[36px] !px-3 !py-1.5 !text-[11px]"
         >
-          Briefje voor de Shrine
+          Note for the Shrine
           {now.active_offering_count > 0 ? ` · ${now.active_offering_count}` : ""}
         </button>
       </div>
@@ -343,7 +355,15 @@ function ActionCard({
   );
 }
 
-const DESKTOP_HINTS = ["WASD lopen", "sleep kijken", "E interactie", "rechtsklik panelen", "C camera", "F scherm", "M kaart"];
+const DESKTOP_HINTS = ["WASD move", "click to look", "E interact", "right-click panels", "C camera", "F fullscreen", "M map"];
+
+const QUICK_ACTIONS: Record<string, { label: string; icon: string }> = {
+  shrine: { label: "Offering Altar", icon: "mail" },
+  vending_contraption: { label: "Gift Item", icon: "vending" },
+  ruins_archive: { label: "His Archive", icon: "book" },
+  archive: { label: "His Archive", icon: "book" },
+  atelier: { label: "Alchemy Atelier", icon: "flask" },
+};
 
 export default function HomeClient() {
   const {
@@ -355,6 +375,9 @@ export default function HomeClient() {
     eventTick,
     helpTick,
     liveSpeech,
+    inventoryTick,
+    toasts,
+    dismissToast,
     refreshFeed,
     refreshNow,
     retry,
@@ -378,11 +401,53 @@ export default function HomeClient() {
   const [contextMenu, setContextMenu] = useState<WorldContextMenuInfo | null>(null);
   const [mobileDrawer, setMobileDrawer] = useState<"needs" | "help" | "log" | null>(null);
   const [rightTab, setRightTab] = useState<"help" | "log">("help");
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [giftOpen, setGiftOpen] = useState(false);
+
+  const [inventory, setInventory] = useState<InventoryResponse | null>(null);
+  const [inventoryLoading, setInventoryLoading] = useState(false);
+  const [inventoryError, setInventoryError] = useState<string | null>(null);
 
   const shellRef = useRef<HTMLDivElement | null>(null);
   const lastViewerPushRef = useRef(-1);
   const lastJoystickPushRef = useRef(0);
   const isImmersive = isFullscreen || focusMode;
+
+  const loadInventory = useCallback(async () => {
+    setInventoryLoading(true);
+    try {
+      const next = await fetchInventory();
+      setInventory(next);
+      setInventoryError(null);
+    } catch (err) {
+      setInventoryError(errorMessage(err));
+    } finally {
+      setInventoryLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadInventory();
+    const timer = window.setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      void loadInventory();
+    }, 25000);
+    return () => window.clearInterval(timer);
+  }, [loadInventory]);
+
+  // Refresh the satchel when inventory or TRELLIS asset events arrive (including hot-swaps).
+  useEffect(() => {
+    if (inventoryTick === 0) return;
+    const timer = window.setTimeout(() => {
+      void loadInventory();
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [inventoryTick, loadInventory]);
+
+  const activeEffects = useMemo(
+    () => (inventory?.active_effects ?? []).filter((effect) => effectRemainingMs(effect.expires_at, nowMs) > 0),
+    [inventory, nowMs],
+  );
 
   const exitImmersive = useCallback(() => {
     if (typeof document !== "undefined" && document.fullscreenElement) {
@@ -392,13 +457,36 @@ export default function HomeClient() {
   }, []);
 
   const openShrine = useCallback(() => {
-    // ShrineModal portalt naar document.body; verlaat fullscreen zodat het venster zichtbaar is.
+    // ShrineModal portals to document.body; leave fullscreen so the window is visible.
     exitImmersive();
     setObjectPanelOpen(false);
     setPanel(null);
     setContextMenu(null);
     setMobileDrawer(null);
+    setDrawerOpen(false);
     setShrineOpen(true);
+  }, [exitImmersive]);
+
+  const openInventory = useCallback(() => {
+    exitImmersive();
+    setPanel(null);
+    setContextMenu(null);
+    setShrineOpen(false);
+    setObjectPanelOpen(false);
+    setMobileDrawer(null);
+    setMapOpen(false);
+    setDrawerOpen(true);
+  }, [exitImmersive]);
+
+  const openGift = useCallback(() => {
+    exitImmersive();
+    setPanel(null);
+    setContextMenu(null);
+    setShrineOpen(false);
+    setDrawerOpen(false);
+    setObjectPanelOpen(false);
+    setMobileDrawer(null);
+    setGiftOpen(true);
   }, [exitImmersive]);
 
   const handleSelectLocation = useCallback(
@@ -409,11 +497,14 @@ export default function HomeClient() {
       setSelectedLocationId(locationId);
       if (locationId === "shrine") {
         openShrine();
+      } else if (locationId === "vending_contraption") {
+        setObjectPanelOpen(false);
+        openGift();
       } else {
         setObjectPanelOpen(true);
       }
     },
-    [openShrine],
+    [openShrine, openGift],
   );
 
   const closeShrine = useCallback(() => {
@@ -513,6 +604,7 @@ export default function HomeClient() {
     setMobileDrawer(null);
     setObjectPanelOpen(false);
     setMapOpen(false);
+    setDrawerOpen(false);
     setPanel(view);
   }, []);
 
@@ -520,6 +612,7 @@ export default function HomeClient() {
     setPanel(null);
     setContextMenu(null);
     setObjectPanelOpen(false);
+    setDrawerOpen(false);
     setMobileDrawer((current) => (current === drawer ? null : drawer));
   }, []);
 
@@ -528,6 +621,7 @@ export default function HomeClient() {
     setMobileDrawer(null);
     setObjectPanelOpen(false);
     setMapOpen(false);
+    setDrawerOpen(false);
     setContextMenu(info);
   }, []);
 
@@ -570,11 +664,16 @@ export default function HomeClient() {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.repeat) return;
       if (isTypingTarget(event.target)) return;
-      if (shrineOpen) return;
+      if (shrineOpen || giftOpen) return;
 
       if (event.key === "Escape") {
         if (contextMenu) {
           setContextMenu(null);
+          event.preventDefault();
+          return;
+        }
+        if (drawerOpen) {
+          setDrawerOpen(false);
           event.preventDefault();
           return;
         }
@@ -615,7 +714,7 @@ export default function HomeClient() {
         return;
       }
 
-      if (panel) return;
+      if (panel || drawerOpen) return;
       const shortcut = resolveWorldShortcut(event);
       if (!shortcut) return;
       if (shortcut === "escape") return;
@@ -659,7 +758,9 @@ export default function HomeClient() {
     chromeHidden,
     closeObjectPanel,
     contextMenu,
+    drawerOpen,
     focusMode,
+    giftOpen,
     handleSelectLocation,
     mapOpen,
     mobileDrawer,
@@ -672,10 +773,14 @@ export default function HomeClient() {
     toggleFullscreen,
   ]);
 
-  const activeLocationName = now ? locationShortName(now.position.location) : "de Hollow";
-  const showNearbyAction = Boolean(now && !chromeHidden && !objectPanelOpen && !shrineOpen && !panel && !mobileDrawer && nearbyLocationId);
+  const activeLocationName = now ? locationShortName(now.position.location) : "the Hollow";
+  const showNearbyAction = Boolean(
+    now && !chromeHidden && !objectPanelOpen && !shrineOpen && !giftOpen && !panel && !mobileDrawer && !drawerOpen && nearbyLocationId,
+  );
   const artifactReloadKey = eventTick + shrineUpdated;
   const panelOpen = panel !== null;
+  const nearbyQuick = nearbyLocationId ? QUICK_ACTIONS[nearbyLocationId] ?? null : null;
+  const satchelCount = inventory?.satchel.length ?? 0;
 
   return (
     <div
@@ -684,7 +789,7 @@ export default function HomeClient() {
       data-fullscreen={isImmersive ? "true" : "false"}
       className="world-stage relative isolate h-[100dvh] w-screen max-w-[100vw] select-none overflow-hidden bg-[#060a11] text-hollow-parchment"
     >
-      <h1 className="sr-only">Alder&apos;s Hollow — live 3D-wereld van een alchemie-uil aan de rand van het internet</h1>
+      <h1 className="sr-only">Alder&apos;s Hollow — live 3D world of an alchemy owl at the edge of the internet</h1>
 
       <div className="absolute inset-0">
         <TownViewport
@@ -706,7 +811,7 @@ export default function HomeClient() {
 
       {now ? (
         <>
-          {/* Desktop linkerkolom */}
+          {/* Desktop left column */}
           <div
             className={cn(
               "pointer-events-none absolute bottom-4 left-4 top-4 z-30 hidden w-[318px] flex-col gap-3 lg:flex",
@@ -724,7 +829,7 @@ export default function HomeClient() {
                 className="btn-ghost min-h-[40px] flex-1 !px-3 !py-2 !text-xs"
               >
                 <Icon name="menu" className="h-3.5 w-3.5" />
-                Panelen
+                Panels
               </button>
               <button
                 type="button"
@@ -734,15 +839,18 @@ export default function HomeClient() {
                 className="btn-ghost min-h-[40px] flex-1 !px-3 !py-2 !text-xs"
               >
                 <Icon name="map" className="h-3.5 w-3.5" />
-                Kaart
+                Map
               </button>
             </div>
           </div>
 
-          {/* Desktop rechterkolom */}
+          {/* Top-center slim needs pill bar (desktop) */}
+          {!chromeHidden ? <NeedsPillBar now={now} /> : null}
+
+          {/* Desktop right column */}
           <div
             className={cn(
-              "pointer-events-none absolute bottom-4 right-4 top-4 z-30 hidden w-[336px] flex-col gap-2.5 lg:flex",
+              "pointer-events-none absolute bottom-4 right-[56px] top-4 z-30 hidden w-[330px] flex-col gap-2.5 lg:flex",
               chromeHidden && "lg:hidden",
             )}
             aria-hidden={chromeHidden}
@@ -750,7 +858,7 @@ export default function HomeClient() {
             <div className="pointer-events-auto flex items-center justify-end gap-1.5">
               <ToolButton
                 testId="world-desktop-menu"
-                label={panelOpen ? "Panelen sluiten" : "Panelen openen"}
+                label={panelOpen ? "Close panels" : "Open panels"}
                 pressed={panelOpen}
                 onClick={() => openPanel(panel ? null : "menu")}
               >
@@ -758,7 +866,7 @@ export default function HomeClient() {
               </ToolButton>
               <ToolButton
                 testId="world-map-toggle"
-                label={mapOpen ? "Kaart sluiten" : "Kaart openen"}
+                label={mapOpen ? "Close map" : "Open map"}
                 pressed={mapOpen}
                 onClick={() => setMapOpen((value) => !value)}
               >
@@ -766,13 +874,13 @@ export default function HomeClient() {
               </ToolButton>
               <ToolButton
                 testId="world-fullscreen-toggle"
-                label={isImmersive ? "Volledig scherm sluiten" : "Volledig scherm openen"}
+                label={isImmersive ? "Exit fullscreen" : "Enter fullscreen"}
                 pressed={isImmersive}
                 onClick={toggleFullscreen}
               >
                 <Icon name={isImmersive ? "collapse" : "expand"} />
               </ToolButton>
-              <ToolButton testId="world-ui-toggle" label="UI verbergen" onClick={toggleChrome}>
+              <ToolButton testId="world-ui-toggle" label="Hide UI" onClick={toggleChrome}>
                 <Icon name="eyeOff" />
               </ToolButton>
             </div>
@@ -786,7 +894,7 @@ export default function HomeClient() {
             />
 
             <div className="pointer-events-auto flex min-h-0 flex-1 flex-col rounded-2xl border border-white/10 bg-[#0c131f]/85 p-2.5 shadow-[0_18px_50px_rgba(0,0,0,0.28)] backdrop-blur-md">
-              <div className="mb-2 flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.025] p-0.5" role="tablist" aria-label="Help of log">
+              <div className="mb-2 flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.025] p-0.5" role="tablist" aria-label="Help or log">
                 <button
                   type="button"
                   role="tab"
@@ -819,30 +927,79 @@ export default function HomeClient() {
               {rightTab === "help" ? (
                 <HelpPanel className="min-h-0 flex-1" helpTick={helpTick} onRefreshNow={refreshNow} />
               ) : (
-                <VoiceLog
-                  className="min-h-0 flex-1"
-                  now={now}
-                  feed={feed}
-                  liveSpeech={liveSpeech}
-                  nowMs={nowMs}
-                />
+                <VoiceLog className="min-h-0 flex-1" now={now} feed={feed} liveSpeech={liveSpeech} nowMs={nowMs} />
               )}
             </div>
           </div>
 
-          {/* Mobiele klok linksboven */}
+          {/* Desktop right icon rail */}
+          {!chromeHidden ? (
+            <nav
+              aria-label="World tools"
+              data-testid="world-rail"
+              className="absolute right-2 top-1/2 z-40 hidden -translate-y-1/2 flex-col items-center gap-1.5 lg:flex"
+            >
+              <RailButton
+                testId="rail-about"
+                label="About Alder & the Hollow"
+                icon="info"
+                active={panel === "facts"}
+                onClick={() => openPanel(panel === "facts" ? null : "facts")}
+              />
+              <RailButton
+                testId="rail-journal"
+                label="Alder's journal & creations"
+                icon="book"
+                active={panel === "creations"}
+                onClick={() => openPanel(panel === "creations" ? null : "creations")}
+              />
+              <RailButton
+                testId="rail-profile"
+                label="Character sheet"
+                icon="user"
+                active={panel === "sheet"}
+                onClick={() => openPanel(panel === "sheet" ? null : "sheet")}
+              />
+              <RailButton
+                testId="rail-offerings"
+                label="Offering altar"
+                icon="mail"
+                badge={now.active_offering_count}
+                onClick={openShrine}
+              />
+              <RailButton
+                testId="rail-calendar"
+                label="Stats & needs"
+                icon="calendar"
+                active={panel === "stats"}
+                onClick={() => openPanel(panel === "stats" ? null : "stats")}
+              />
+              <RailButton testId="rail-wants" label="Wants" icon="list" href="/wants" />
+              <RailButton testId="rail-brain" label="Live brain MRI" icon="brain" href="/brain" />
+              <RailButton
+                testId="rail-inventory"
+                label="Satchel & Grimoire"
+                icon="satchel"
+                active={drawerOpen}
+                badge={satchelCount}
+                onClick={() => (drawerOpen ? setDrawerOpen(false) : openInventory())}
+              />
+            </nav>
+          ) : null}
+
+          {/* Mobile clock top-left */}
           {!chromeHidden ? (
             <div className="absolute left-3 top-3 z-40 lg:hidden">
               <DayNightClock now={now} connected={connected} transport={transport} className="!w-[162px]" />
             </div>
           ) : null}
 
-          {/* Mobiele toolbar rechtsboven */}
+          {/* Mobile toolbar top-right */}
           {!chromeHidden ? (
             <div className="pointer-events-auto absolute right-2 top-3 z-40 flex items-center gap-1 lg:hidden">
               <ToolButton
                 testId="world-map-toggle-mobile"
-                label={mapOpen ? "Kaart sluiten" : "Kaart openen"}
+                label={mapOpen ? "Close map" : "Open map"}
                 pressed={mapOpen}
                 onClick={() => {
                   setMapOpen((value) => !value);
@@ -852,20 +1009,35 @@ export default function HomeClient() {
                 <Icon name="map" />
               </ToolButton>
               <ToolButton
+                testId="world-inventory-toggle-mobile"
+                label="Open satchel and grimoire"
+                pressed={drawerOpen}
+                onClick={() => (drawerOpen ? setDrawerOpen(false) : openInventory())}
+              >
+                <span className="relative">
+                  <Icon name="satchel" />
+                  {satchelCount > 0 ? (
+                    <span className="absolute -right-1.5 -top-1.5 inline-flex h-3.5 min-w-[0.875rem] items-center justify-center rounded-full bg-hollow-lantern px-0.5 font-mono text-[7px] font-bold text-hollow-ink">
+                      {satchelCount}
+                    </span>
+                  ) : null}
+                </span>
+              </ToolButton>
+              <ToolButton
                 testId="world-fullscreen-toggle-mobile"
-                label={isImmersive ? "Volledig scherm sluiten" : "Volledig scherm openen"}
+                label={isImmersive ? "Exit fullscreen" : "Enter fullscreen"}
                 pressed={isImmersive}
                 onClick={toggleFullscreen}
               >
                 <Icon name={isImmersive ? "collapse" : "expand"} />
               </ToolButton>
-              <ToolButton testId="world-ui-toggle-mobile" label="UI verbergen" onClick={toggleChrome}>
+              <ToolButton testId="world-ui-toggle-mobile" label="Hide UI" onClick={toggleChrome}>
                 <Icon name="eyeOff" />
               </ToolButton>
             </div>
           ) : null}
 
-          {/* Mobiele onderbalk */}
+          {/* Mobile bottom bar */}
           {!chromeHidden ? (
             <div className="absolute inset-x-0 bottom-0 z-40 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:hidden">
               <div className="pointer-events-auto flex items-center gap-1.5 rounded-2xl border border-white/10 bg-[#080d16]/88 px-2 py-1.5 backdrop-blur-md">
@@ -873,7 +1045,7 @@ export default function HomeClient() {
                   type="button"
                   onClick={() => openPanel("behavior")}
                   className="flex min-h-[44px] min-w-0 flex-1 items-center gap-2 rounded-xl px-1.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/50"
-                  aria-label={`Wat Alder nu doet: ${doingText(now)}`}
+                  aria-label={`What Alder is doing: ${doingText(now)}`}
                 >
                   <span className="relative inline-flex h-2 w-2 shrink-0" aria-hidden="true">
                     <span className="relative inline-flex h-2 w-2 rounded-full bg-hollow-lantern" />
@@ -885,11 +1057,13 @@ export default function HomeClient() {
                 </button>
 
                 <div className="flex shrink-0 items-center gap-0.5">
-                  {[
-                    { id: "needs" as const, label: "Stats", icon: "stats" as IconName },
-                    { id: "help" as const, label: "Help", icon: "help" as IconName },
-                    { id: "log" as const, label: "Log", icon: "log" as IconName },
-                  ].map((item) => (
+                  {(
+                    [
+                      { id: "needs" as const, label: "Stats", icon: "stats" as ToolIconName },
+                      { id: "help" as const, label: "Help", icon: "help" as ToolIconName },
+                      { id: "log" as const, label: "Log", icon: "log" as ToolIconName },
+                    ]
+                  ).map((item) => (
                     <button
                       key={item.id}
                       type="button"
@@ -927,7 +1101,7 @@ export default function HomeClient() {
             </div>
           ) : null}
 
-          {/* Mobiele camera- en zoombediening */}
+          {/* Mobile camera and zoom controls */}
           {!chromeHidden && !mapOpen ? (
             <div className="pointer-events-auto absolute bottom-[4.9rem] right-2 z-30 flex flex-col items-center gap-1.5 lg:hidden">
               <span className="rounded-full bg-[#080d16]/75 px-2 py-0.5 font-mono text-[8px] uppercase tracking-[0.08em] text-white/50 backdrop-blur-md">
@@ -935,14 +1109,14 @@ export default function HomeClient() {
               </span>
               <ToolButton
                 testId="world-camera-cycle-mobile"
-                label={`Cameramodus wisselen (nu ${cameraModeLabel(cameraMode)})`}
+                label={`Switch camera mode (now ${cameraModeLabel(cameraMode)})`}
                 onClick={() => setCameraMode((mode) => cycleCameraMode(mode))}
               >
                 <Icon name="camera" />
               </ToolButton>
               <ToolButton
                 testId="world-zoom-in-mobile"
-                label="Inzoomen"
+                label="Zoom in"
                 onClick={() => handleZoom("in")}
                 disabled={cameraMode === "first"}
               >
@@ -950,7 +1124,7 @@ export default function HomeClient() {
               </ToolButton>
               <ToolButton
                 testId="world-zoom-out-mobile"
-                label="Uitzoomen"
+                label="Zoom out"
                 onClick={() => handleZoom("out")}
                 disabled={cameraMode === "first"}
               >
@@ -959,30 +1133,89 @@ export default function HomeClient() {
             </div>
           ) : null}
 
-          {/* Touch-joystick */}
+          {/* Touch joystick */}
           {!chromeHidden ? (
             <div className="world-touch-only pointer-events-auto absolute bottom-[4.9rem] left-2 z-40">
               <TouchJoystick
                 onChange={handleJoystick}
-                hint={cameraMode === "first" ? "Sleep om te lopen" : "Sleep om te bewegen"}
+                hint={cameraMode === "first" ? "Drag to walk" : "Drag to move"}
               />
             </div>
           ) : null}
 
-          {/* Dichtbij-actie */}
+          {/* Contextual nearby actions */}
           {showNearbyAction && nearbyLocationId ? (
-            <button
-              type="button"
-              data-testid="world-action-nearby"
-              onClick={() => handleSelectLocation(nearbyLocationId)}
-              className="pointer-events-auto absolute bottom-[9.2rem] left-1/2 z-40 inline-flex min-h-[44px] max-w-[190px] -translate-x-1/2 items-center gap-2 rounded-full border border-hollow-lantern/45 bg-[#080d16]/90 px-3.5 text-xs font-semibold text-hollow-lantern shadow-[0_8px_30px_rgba(0,0,0,0.4)] backdrop-blur-md transition hover:bg-hollow-lantern hover:text-hollow-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/60 lg:bottom-16"
-            >
-              <span className="truncate">{locationShortName(nearbyLocationId)}</span>
-              <span className="rounded-full border border-current px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em]">E</span>
-            </button>
+            <div className="pointer-events-none absolute bottom-[9.2rem] left-1/2 z-40 flex w-full max-w-[calc(100vw-1rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 px-2 lg:bottom-[5.6rem]">
+              <button
+                type="button"
+                data-testid="world-action-nearby"
+                onClick={() => handleSelectLocation(nearbyLocationId)}
+                className="pointer-events-auto inline-flex min-h-[44px] max-w-[190px] items-center gap-2 rounded-full border border-hollow-lantern/45 bg-[#080d16]/90 px-3.5 text-xs font-semibold text-hollow-lantern shadow-[0_8px_30px_rgba(0,0,0,0.4)] backdrop-blur-md transition hover:bg-hollow-lantern hover:text-hollow-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/60"
+              >
+                <span className="truncate">{locationShortName(nearbyLocationId)}</span>
+                <span className="rounded-full border border-current px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em]">E</span>
+              </button>
+              {nearbyQuick ? (
+                <button
+                  type="button"
+                  data-testid="world-action-contextual"
+                  onClick={() => {
+                    if (nearbyLocationId === "shrine") openShrine();
+                    else if (nearbyLocationId === "vending_contraption") openGift();
+                    else if (nearbyLocationId === "atelier") openPanel("creations");
+                    else showArtifactsFromLocation();
+                  }}
+                  className="pointer-events-auto inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-white/12 bg-[#080d16]/88 px-3.5 text-xs font-medium text-hollow-parchment/85 shadow-[0_8px_30px_rgba(0,0,0,0.4)] backdrop-blur-md transition hover:border-hollow-lantern/45 hover:text-hollow-lantern focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/60"
+                >
+                  <Icon name={nearbyQuick.icon} className="h-3.5 w-3.5" />
+                  {nearbyQuick.label}
+                </button>
+              ) : null}
+            </div>
           ) : null}
 
-          {/* Mobiele drawers */}
+          {/* Desktop bottom-center: active effects, status pill, hints */}
+          {!chromeHidden ? (
+            <div className="pointer-events-none absolute bottom-3 left-1/2 z-20 hidden -translate-x-1/2 flex-col items-center gap-1.5 lg:flex">
+              {activeEffects.length > 0 ? (
+                <div
+                  aria-label="Active effects"
+                  className="pointer-events-auto flex max-w-[min(430px,calc(100vw-800px))] flex-wrap items-center justify-center gap-1.5"
+                >
+                  {activeEffects.map((effect) => (
+                    <EffectBadge
+                      key={effect.id}
+                      label={effect.label}
+                      visualFx={effect.visual_fx}
+                      remaining={formatRemaining(effectRemainingMs(effect.expires_at, nowMs))}
+                    />
+                  ))}
+                </div>
+              ) : null}
+              <div
+                data-testid="alder-status-pill"
+                className="pointer-events-auto inline-flex max-w-[min(440px,calc(100vw-780px))] items-center gap-2 rounded-full border border-white/12 bg-[#080d16]/82 px-3.5 py-1.5 backdrop-blur-md"
+              >
+                <Icon name={now.world.sleeping ? "moon" : "spark"} className="h-3.5 w-3.5 shrink-0 text-hollow-lantern" />
+                <span className="truncate text-[11px] font-medium text-hollow-parchment/85">
+                  {alderStatusLabel({ sleeping: now.world.sleeping, action: now.doing.action, label: now.doing.label })}
+                </span>
+                <span className="shrink-0 font-mono text-[9px] uppercase tracking-[0.1em] text-white/40">
+                  {locationShortName(now.position.location)}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 rounded-full border border-white/10 bg-[#080d16]/60 px-3 py-1 font-mono text-[8px] uppercase tracking-[0.12em] text-white/40 backdrop-blur-md">
+                {DESKTOP_HINTS.map((hint, index) => (
+                  <span key={hint} className="inline-flex items-center gap-2">
+                    {index > 0 ? <span aria-hidden="true" className="text-white/20">·</span> : null}
+                    {hint}
+                  </span>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          {/* Mobile drawers */}
           {mobileDrawer && !chromeHidden ? (
             <div
               data-testid={`mobile-sheet-${mobileDrawer}`}
@@ -991,22 +1224,34 @@ export default function HomeClient() {
               <div className="mx-auto mb-2 h-1 w-10 shrink-0 rounded-full bg-white/15" aria-hidden="true" />
               <div className="mb-2 flex items-center justify-between gap-2">
                 <p className="font-display text-lg text-hollow-parchment">
-                  {mobileDrawer === "needs" ? "Behoeften & gevoel" : mobileDrawer === "help" ? "Help Alder" : "Log"}
+                  {mobileDrawer === "needs" ? "Needs & feelings" : mobileDrawer === "help" ? "Help Alder" : "Log"}
                 </p>
                 <button
                   type="button"
                   onClick={() => setMobileDrawer(null)}
-                  aria-label="Sluiten"
+                  aria-label="Close"
                   className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-white/[0.03] text-white/65 transition hover:border-hollow-lantern/45 hover:text-hollow-lantern focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/50"
                 >
-                  <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-                    <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" strokeLinecap="round" />
-                  </svg>
+                  <Icon name="close" className="h-3.5 w-3.5" />
                 </button>
               </div>
               <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
                 {mobileDrawer === "needs" ? (
-                  <NeedsCard now={now} className="border-0 bg-transparent shadow-none backdrop-blur-none" />
+                  <>
+                    {activeEffects.length > 0 ? (
+                      <div className="mb-2 flex flex-wrap gap-1.5" aria-label="Active effects">
+                        {activeEffects.map((effect) => (
+                          <EffectBadge
+                            key={effect.id}
+                            label={effect.label}
+                            visualFx={effect.visual_fx}
+                            remaining={formatRemaining(effectRemainingMs(effect.expires_at, nowMs))}
+                          />
+                        ))}
+                      </div>
+                    ) : null}
+                    <NeedsCard now={now} className="border-0 bg-transparent shadow-none backdrop-blur-none" />
+                  </>
                 ) : mobileDrawer === "help" ? (
                   <HelpPanel helpTick={helpTick} onRefreshNow={refreshNow} />
                 ) : (
@@ -1016,9 +1261,9 @@ export default function HomeClient() {
             </div>
           ) : null}
 
-          {/* Mini-kaart */}
+          {/* Mini-map */}
           {mapOpen && !chromeHidden ? (
-            <div className="pointer-events-auto absolute right-2 top-[6.4rem] z-50 w-[204px] lg:right-[364px] lg:top-4 lg:w-[240px]">
+            <div className="pointer-events-auto absolute right-2 top-[6.4rem] z-50 w-[204px] lg:right-[404px] lg:top-4 lg:w-[240px]">
               <MiniMap
                 alderX={now.position.x}
                 alderZ={now.position.z}
@@ -1037,8 +1282,8 @@ export default function HomeClient() {
             </div>
           ) : null}
 
-          {/* Voorwerppaneel */}
-          {objectPanelOpen && selectedLocationId && !chromeHidden ? (
+          {/* Object panel */}
+          {objectPanelOpen && selectedLocationId && !chromeHidden && !drawerOpen ? (
             <div className="pointer-events-auto absolute bottom-[4.8rem] left-1/2 z-50 w-[min(340px,calc(100vw-1rem))] -translate-x-1/2 lg:bottom-6 lg:left-[352px] lg:translate-x-0">
               <WorldActionPanel
                 locationId={selectedLocationId}
@@ -1059,7 +1304,7 @@ export default function HomeClient() {
             </div>
           ) : null}
 
-          {/* Rechtsklik-menu */}
+          {/* Right-click menu */}
           {contextMenu ? (
             <WorldContextMenu
               info={contextMenu}
@@ -1072,11 +1317,13 @@ export default function HomeClient() {
                 handleSelectLocation(locationId);
               }}
               onOpenShrine={openShrine}
+              onOpenInventory={openInventory}
+              onOpenGift={openGift}
               onClose={() => setContextMenu(null)}
             />
           ) : null}
 
-          {/* Spelpanelen */}
+          {/* Game panels */}
           <WorldPanels
             view={panel}
             onSelect={setPanel}
@@ -1095,50 +1342,63 @@ export default function HomeClient() {
               className="pointer-events-auto absolute right-3 top-3 z-50 inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-white/12 bg-[#080d16]/85 px-3 text-[11px] font-medium text-white/75 backdrop-blur-md transition hover:border-hollow-lantern/45 hover:text-hollow-parchment focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/55"
             >
               <Icon name="eye" className="h-4 w-4" />
-              UI tonen
+              Show UI
             </button>
           ) : null}
 
-          {!chromeHidden ? (
-            <div className="pointer-events-none absolute bottom-3 left-1/2 z-20 hidden -translate-x-1/2 items-center gap-2 rounded-full border border-white/10 bg-[#080d16]/70 px-3.5 py-1.5 font-mono text-[9px] uppercase tracking-[0.12em] text-white/45 backdrop-blur-md lg:flex xl:flex">
-              {DESKTOP_HINTS.map((hint, index) => (
-                <span key={hint} className="inline-flex items-center gap-2">
-                  {index > 0 ? <span aria-hidden="true" className="text-white/20">·</span> : null}
-                  {hint}
-                </span>
-              ))}
-            </div>
-          ) : null}
+          {/* Stacked action toasts */}
+          <ActionToasts toasts={toasts} onDismiss={dismissToast} />
 
           {error ? (
             <div
               role="alert"
-              className="pointer-events-auto absolute left-1/2 top-3 z-[90] flex max-w-[calc(100vw-1rem)] -translate-x-1/2 items-center gap-2 rounded-full border border-rose-300/25 bg-[#1a0f14]/92 px-3 py-1.5 text-[11px] text-rose-100/90 backdrop-blur-md lg:left-[calc(50%-160px)] lg:top-auto lg:bottom-3"
+              className="pointer-events-auto absolute left-1/2 top-3 z-[90] flex max-w-[calc(100vw-1rem)] -translate-x-1/2 items-center gap-2 rounded-full border border-rose-300/25 bg-[#1a0f14]/92 px-3 py-1.5 text-[11px] text-rose-100/90 backdrop-blur-md lg:left-1/2 lg:top-auto lg:bottom-24"
             >
-              <span className="truncate">Verbinding hapert: {error}</span>
+              <span className="truncate">Connection hiccup: {error}</span>
               <button type="button" onClick={retry} className="shrink-0 underline underline-offset-2 hover:text-white">
-                Opnieuw
+                Retry
               </button>
             </div>
           ) : null}
         </>
       ) : (
         <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-4 bg-[#060a11]/70 p-6 text-center">
-          <p className="eyebrow">De Hollow wordt wakker…</p>
+          <p className="eyebrow">The Hollow is waking…</p>
           {error ? (
             <>
               <p className="max-w-sm text-sm leading-relaxed text-rose-100/80">{error}</p>
               <button type="button" onClick={retry} className="btn-ghost">
-                Opnieuw proberen
+                Try again
               </button>
             </>
           ) : (
-            <p className="max-w-xs text-xs leading-relaxed text-white/45">De wereldstand wordt geladen. Een moment.</p>
+            <p className="max-w-xs text-xs leading-relaxed text-white/45">Loading the world state. One moment.</p>
           )}
         </div>
       )}
 
       <ShrineModal open={shrineOpen} onClose={closeShrine} onOffered={handleOffered} />
+      <VendingGiftModal
+        open={giftOpen}
+        onClose={() => setGiftOpen(false)}
+        catalog={inventory?.catalog}
+        onGifted={() => {
+          void loadInventory();
+          refreshNow();
+        }}
+      />
+      <InventoryDrawer
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        inventory={inventory}
+        loading={inventoryLoading}
+        error={inventoryError}
+        onRefresh={() => void loadInventory()}
+        onOpenGift={() => {
+          setDrawerOpen(false);
+          setGiftOpen(true);
+        }}
+      />
     </div>
   );
 }

@@ -11,7 +11,7 @@ import type {
   WhoResponse,
 } from "@alders-hollow/shared";
 import { fetchFacts, fetchMemories, fetchMind, fetchWho } from "@/lib/api";
-import { actionLabel, character, helpConfig, locationName } from "@/lib/config";
+import { actionLabel, character, locationName } from "@/lib/config";
 import {
   INTEREST_STAGE_LABELS,
   INTEREST_STAGE_TONES,
@@ -41,6 +41,15 @@ import { energyPercent, formatPercent, moodPercent, progressPercent, toPercent }
 import { ArtifactGallery } from "./ArtifactGallery";
 import { Badge, EmptyBlock, Meter, cn } from "./Ui";
 import { PANEL_ITEMS, PANEL_TITLES, type PanelId, type PanelView } from "./WorldContextMenu";
+
+const HELP_KIND_LABELS: Record<string, string> = {
+  food: "Food",
+  gift: "Gift",
+  message: "Message",
+  task: "Task",
+  company: "Company",
+  project: "Project",
+};
 
 function usePanelData<T>(active: boolean, loader: () => Promise<T>, intervalMs = 15000) {
   const [data, setData] = useState<T | null>(null);
@@ -91,7 +100,7 @@ function DataState({ loading, error, onRetry }: { loading: boolean; error: strin
         {error}{" "}
         {onRetry ? (
           <button type="button" onClick={onRetry} className="underline underline-offset-2 hover:text-white">
-            Opnieuw
+            Retry
           </button>
         ) : null}
       </div>
@@ -99,7 +108,7 @@ function DataState({ loading, error, onRetry }: { loading: boolean; error: strin
   }
   if (loading) {
     return (
-      <div className="space-y-2" aria-label="Laden">
+      <div className="space-y-2" aria-label="Loading">
         {[0, 1, 2].map((index) => (
           <div key={index} className="h-14 animate-pulse rounded-xl border border-white/10 bg-white/[0.025]" />
         ))}
@@ -117,15 +126,16 @@ function PanelBlock({ children, className }: { children: ReactNode; className?: 
   return <div className={cn("rounded-xl border border-white/10 bg-white/[0.025] p-3", className)}>{children}</div>;
 }
 
-/* --------------------------------- Gedrag --------------------------------- */
+/* -------------------------------- Behavior -------------------------------- */
 
 function BehaviorPanel({ now, feed, nowMs }: { now: NowResponse | null; feed: FeedItem[]; nowMs: number }) {
-  if (!now) return <DataState loading={false} error="Nog geen wereldstand." />;
+  if (!now) return <DataState loading={false} error="No world state yet." />;
   const progress =
     now.doing.progress_percent !== null && now.doing.progress_percent !== undefined
       ? Math.max(0, Math.min(100, now.doing.progress_percent))
       : progressPercent(now.doing.progress);
-  const doingLabel = now.doing.label || (now.doing.action ? actionLabel(now.doing.action) : now.world.sleeping ? "Alder slaapt" : "Alder denkt na");
+  const doingLabel =
+    now.doing.label || (now.doing.action ? actionLabel(now.doing.action) : now.world.sleeping ? "Alder is asleep" : "Alder is thinking");
   const latestSource = feed[0]?.source ?? null;
   const source = latestSource ? sourceMeta(latestSource) : null;
   const speechOk = speechVisible(now.speech, now.speech_expires_at, nowMs);
@@ -136,7 +146,7 @@ function BehaviorPanel({ now, feed, nowMs }: { now: NowResponse | null; feed: Fe
       <PanelBlock>
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
-            <SectionTitle>{now.world.sleeping ? "Alder rust" : "Nu bezig"}</SectionTitle>
+            <SectionTitle>{now.world.sleeping ? "Alder is resting" : "Doing now"}</SectionTitle>
             <p className="break-words font-display text-lg leading-snug text-hollow-parchment">{doingLabel}</p>
             <p className="mt-1 text-[11px] text-white/45">
               {locationName(now.position.location)} · {phaseLabel(now.world.sleeping)} ·{" "}
@@ -148,33 +158,33 @@ function BehaviorPanel({ now, feed, nowMs }: { now: NowResponse | null; feed: Fe
         {progress !== null ? (
           <div className="mt-3">
             <Meter value={progress / 100} tone={now.world.sleeping ? "parchment" : "amber"} />
-            <p className="mt-1 text-right font-mono text-[9px] uppercase tracking-[0.12em] text-white/35">{progress}% voltooid</p>
+            <p className="mt-1 text-right font-mono text-[9px] uppercase tracking-[0.12em] text-white/35">{progress}% complete</p>
           </div>
         ) : null}
       </PanelBlock>
 
       {now.thought ? (
         <PanelBlock>
-          <SectionTitle>Gedachte</SectionTitle>
+          <SectionTitle>Thought</SectionTitle>
           <p className="break-words font-display text-[15px] italic leading-relaxed text-hollow-parchment/90">“{now.thought}”</p>
         </PanelBlock>
       ) : null}
 
       {now.speech && speechOk ? (
         <PanelBlock className="border-hollow-lantern/25 bg-hollow-lantern/[0.06]">
-          <SectionTitle>Hardop</SectionTitle>
+          <SectionTitle>Out loud</SectionTitle>
           <p className="break-words font-display italic text-hollow-parchment/90">“{now.speech}”</p>
         </PanelBlock>
       ) : null}
 
       {activeHelp.length > 0 ? (
         <PanelBlock>
-          <SectionTitle>Hulp onderweg</SectionTitle>
+          <SectionTitle>Help on the way</SectionTitle>
           <ul className="space-y-1.5">
             {activeHelp.map((action) => (
               <li key={action.id} className="flex flex-wrap items-center justify-between gap-2 text-xs text-white/70">
                 <span className="min-w-0 break-words">
-                  {helpConfig.actions[action.kind]?.label_nl ?? action.kind}
+                  {HELP_KIND_LABELS[action.kind] ?? action.kind}
                   {action.result_text ? ` — “${truncate(action.result_text, 90)}”` : ""}
                 </span>
                 <Badge tone={action.status === "active" ? "amber" : "sky"}>{helpStatusLabel(action.status)}</Badge>
@@ -185,7 +195,7 @@ function BehaviorPanel({ now, feed, nowMs }: { now: NowResponse | null; feed: Fe
       ) : null}
 
       <PanelBlock>
-        <SectionTitle>Wat Alder mist</SectionTitle>
+        <SectionTitle>What Alder is missing</SectionTitle>
         <p className="text-xs leading-relaxed text-white/65">{missingSummary(missing)}</p>
         {missing.length > 0 ? (
           <ul className="mt-2 space-y-1">
@@ -200,7 +210,7 @@ function BehaviorPanel({ now, feed, nowMs }: { now: NowResponse | null; feed: Fe
 
       {feed.length > 0 ? (
         <PanelBlock>
-          <SectionTitle>Laatste stappen</SectionTitle>
+          <SectionTitle>Latest steps</SectionTitle>
           <ul className="space-y-2">
             {feed.slice(0, 6).map((item) => (
               <li key={item.id} className="border-b border-white/5 pb-2 text-xs last:border-b-0 last:pb-0">
@@ -209,7 +219,9 @@ function BehaviorPanel({ now, feed, nowMs }: { now: NowResponse | null; feed: Fe
                   {item.target_location ? <span>· {locationName(item.target_location)}</span> : null}
                 </div>
                 <p className="mt-0.5 break-words text-white/75">{item.text || actionLabel(item.action_type)}</p>
-                {item.speech ? <p className="mt-0.5 break-words font-display text-[12px] italic text-hollow-parchment/65">“{item.speech}”</p> : null}
+                {item.speech ? (
+                  <p className="mt-0.5 break-words font-display text-[12px] italic text-hollow-parchment/65">“{item.speech}”</p>
+                ) : null}
               </li>
             ))}
           </ul>
@@ -222,31 +234,33 @@ function BehaviorPanel({ now, feed, nowMs }: { now: NowResponse | null; feed: Fe
 /* ---------------------------------- Stats --------------------------------- */
 
 function StatsPanel({ now }: { now: NowResponse | null }) {
-  if (!now) return <DataState loading={false} error="Nog geen wereldstand." />;
+  if (!now) return <DataState loading={false} error="No world state yet." />;
   const needs = buildHudNeeds(now.needs, now.need_meta);
   return (
     <div className="space-y-4">
       <PanelBlock>
-        <SectionTitle>Gevoel</SectionTitle>
+        <SectionTitle>Feeling</SectionTitle>
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <p className="text-[11px] text-white/50">Stemming</p>
+            <p className="text-[11px] text-white/50">Mood</p>
             <p className="font-display text-2xl text-hollow-parchment">{moodPercent(now.feeling.mood)}%</p>
             <p className="text-[10px] text-white/40">{moodWord(now.feeling.mood)}</p>
           </div>
           <div>
-            <p className="text-[11px] text-white/50">Energie</p>
+            <p className="text-[11px] text-white/50">Energy</p>
             <p className="font-display text-2xl text-hollow-parchment">{energyPercent(now.feeling.energy)}%</p>
             <p className="text-[10px] text-white/40">{energyWord(now.feeling.energy)}</p>
           </div>
         </div>
-        {now.feeling.words ? <p className="mt-2 font-display text-sm italic text-hollow-parchment/70">“{now.feeling.words}”</p> : null}
+        {now.feeling.words ? (
+          <p className="mt-2 font-display text-sm italic text-hollow-parchment/70">“{now.feeling.words}”</p>
+        ) : null}
       </PanelBlock>
 
       <PanelBlock>
         <div className="flex items-center justify-between gap-2">
-          <SectionTitle>7 behoeften</SectionTitle>
-          <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-white/30">0% = tekort · 100% = vervuld</span>
+          <SectionTitle>7 needs</SectionTitle>
+          <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-white/30">0% = urgent · 100% = fulfilled</span>
         </div>
         <ul className="mt-1 space-y-2.5">
           {needs.map((need) => {
@@ -256,7 +270,7 @@ function StatsPanel({ now }: { now: NowResponse | null }) {
                 <div className="mb-1 flex items-baseline justify-between gap-2">
                   <span className="text-xs text-white/70">{need.label}</span>
                   <span className="font-mono text-[11px] text-white/50">
-                    {need.percent}% <span className="text-white/25">· drempel {toPercent(need.threshold)}%</span>
+                    {need.percent}% <span className="text-white/25">· threshold {toPercent(need.threshold)}%</span>
                   </span>
                 </div>
                 <Meter value={need.percent / 100} tone={tone} />
@@ -268,27 +282,33 @@ function StatsPanel({ now }: { now: NowResponse | null }) {
       </PanelBlock>
 
       <PanelBlock>
-        <SectionTitle>Wereld</SectionTitle>
+        <SectionTitle>World</SectionTitle>
         <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] text-white/60">
-          <span>Klok: <span className="font-mono text-hollow-parchment/85">{now.world.clock}</span></span>
-          <span>Dag: {now.world.day}</span>
-          <span>Fase: {phaseLabel(now.world.sleeping)}</span>
-          <span>Weer: {now.world.weather || "stil"}</span>
-          <span>Tempo: {Math.abs(now.world.time_scale - 1) < 0.011 ? "1:1" : `×${now.world.time_scale}`}</span>
-          <span>Plek: {locationName(now.position.location)}</span>
+          <span>
+            Clock: <span className="font-mono text-hollow-parchment/85">{now.world.clock}</span>
+          </span>
+          <span>Day: {now.world.day}</span>
+          <span>Phase: {phaseLabel(now.world.sleeping)}</span>
+          <span>Weather: {now.world.weather || "still"}</span>
+          <span>Pace: {Math.abs(now.world.time_scale - 1) < 0.011 ? "1:1" : `×${now.world.time_scale}`}</span>
+          <span>Place: {locationName(now.position.location)}</span>
         </div>
       </PanelBlock>
     </div>
   );
 }
 
-/* ------------------------------- Interesses ------------------------------- */
+/* -------------------------------- Interests ------------------------------- */
 
 function InterestsPanel({ active }: { active: boolean }) {
   const { data, loading, error, refresh } = usePanelData<MindResponse>(active, () => fetchMind());
   if (!data) return <DataState loading={loading} error={error} onRetry={refresh} />;
   if (data.interests.length === 0) {
-    return <EmptyBlock title="Nog geen interesses">Zodra Alder ergens vaker mee bezig is, groeit hier een interesse.</EmptyBlock>;
+    return (
+      <EmptyBlock title="No interests yet">
+        Once Alder spends time on something more often, an interest grows here.
+      </EmptyBlock>
+    );
   }
   return (
     <div className="space-y-2">
@@ -302,32 +322,29 @@ function InterestsPanel({ active }: { active: boolean }) {
             <Meter value={interest.momentum} tone="amber" className="flex-1" />
             <span className="font-mono text-[10px] text-white/45">{formatPercent(interest.momentum)}</span>
           </div>
-          <p className="mt-1.5 font-mono text-[9px] uppercase tracking-[0.1em] text-white/30">laatst aangeraakt op dag {interest.last_touched_day}</p>
+          <p className="mt-1.5 font-mono text-[9px] uppercase tracking-[0.1em] text-white/30">
+            last touched on day {interest.last_touched_day}
+          </p>
         </PanelBlock>
       ))}
     </div>
   );
 }
 
-/* -------------------------------- Creaties -------------------------------- */
+/* -------------------------------- Creations ------------------------------- */
 
 function CreationsPanel({ eventTick }: { eventTick: number }) {
   return (
     <div className="space-y-3">
       <p className="text-[11px] leading-relaxed text-white/45">
-        Tekeningen, code-brouwsels, klankpatches, dagboek en kompas uit het atelier. Tik op een werk om het te bekijken.
+        Drawings, code brews, sound patches, diary and compass from the atelier. Tap a piece to view it.
       </p>
-      <ArtifactGallery
-        inline
-        reloadKey={eventTick}
-        limit={18}
-        gridClassName="grid gap-3 sm:grid-cols-2"
-      />
+      <ArtifactGallery inline reloadKey={eventTick} limit={18} gridClassName="grid gap-3 sm:grid-cols-2" />
     </div>
   );
 }
 
-/* ------------------------------ Herinneringen ----------------------------- */
+/* -------------------------------- Memories -------------------------------- */
 
 function MemoriesPanel({ active }: { active: boolean }) {
   const { data, loading, error, refresh } = usePanelData<MemoriesResponse>(active, () => fetchMemories());
@@ -335,10 +352,11 @@ function MemoriesPanel({ active }: { active: boolean }) {
   return (
     <div className="space-y-3">
       <p className="text-[11px] text-white/45">
-        {data.long.length} blijvende herinneringen{data.archived_count > 0 ? ` · ${data.archived_count} gearchiveerd` : ""}
+        {data.long.length} lasting memor{data.long.length === 1 ? "y" : "ies"}
+        {data.archived_count > 0 ? ` · ${data.archived_count} archived` : ""}
       </p>
       {data.long.length === 0 ? (
-        <EmptyBlock title="Nog geen blijvende herinneringen">Alder bewaart wat hem raakt tijdens zijn slaap.</EmptyBlock>
+        <EmptyBlock title="No lasting memories yet">Alder keeps what moves him during his sleep.</EmptyBlock>
       ) : (
         <ul className="space-y-2">
           {data.long.map((memory) => {
@@ -348,11 +366,13 @@ function MemoriesPanel({ active }: { active: boolean }) {
               <li key={memory.id} className="rounded-xl border border-white/10 bg-white/[0.025] p-3">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <Badge tone={MEMORY_KIND_TONES[memory.kind]}>{MEMORY_KIND_LABELS[memory.kind]}</Badge>
-                  {isHelp ? <Badge tone="teal">hulp{meta?.actor ? ` · ${meta.actor}` : ""}</Badge> : null}
-                  <span className="ml-auto font-mono text-[9px] uppercase tracking-[0.1em] text-white/30">dag {memory.created_day}</span>
+                  {isHelp ? <Badge tone="teal">help{meta?.actor ? ` · ${meta.actor}` : ""}</Badge> : null}
+                  <span className="ml-auto font-mono text-[9px] uppercase tracking-[0.1em] text-white/30">day {memory.created_day}</span>
                 </div>
                 <p className="mt-1.5 break-words text-xs leading-relaxed text-white/75">{memory.text}</p>
-                <p className="mt-1.5 font-mono text-[9px] text-white/25">sterkte {formatPercent(Math.max(0, Math.min(1, memory.strength)))} · {formatDateTime(memory.created_at)}</p>
+                <p className="mt-1.5 font-mono text-[9px] text-white/25">
+                  strength {formatPercent(Math.max(0, Math.min(1, memory.strength)))} · {formatDateTime(memory.created_at)}
+                </p>
               </li>
             );
           })}
@@ -362,7 +382,7 @@ function MemoriesPanel({ active }: { active: boolean }) {
   );
 }
 
-/* ------------------------------- Overtuigingen ----------------------------- */
+/* --------------------------------- Beliefs -------------------------------- */
 
 function BeliefsPanel({ active }: { active: boolean }) {
   const { data, loading, error, refresh } = usePanelData<MindResponse>(active, () => fetchMind());
@@ -370,9 +390,9 @@ function BeliefsPanel({ active }: { active: boolean }) {
   return (
     <div className="space-y-4">
       <div>
-        <SectionTitle>Overtuigingen</SectionTitle>
+        <SectionTitle>Beliefs</SectionTitle>
         {data.beliefs.length === 0 ? (
-          <p className="text-xs text-white/45">Nog geen overtuigingen gevormd.</p>
+          <p className="text-xs text-white/45">No beliefs formed yet.</p>
         ) : (
           <ul className="space-y-2">
             {data.beliefs.map((belief) => (
@@ -383,7 +403,7 @@ function BeliefsPanel({ active }: { active: boolean }) {
                   <span className="font-mono text-[10px] text-white/45">{formatPercent(belief.confidence)}</span>
                 </div>
                 <p className="mt-1 font-mono text-[9px] uppercase tracking-[0.1em] text-white/30">
-                  bewijs {belief.evidence} · bijgewerkt {formatDateTime(belief.updated_at)}
+                  evidence {belief.evidence} · updated {formatDateTime(belief.updated_at)}
                 </p>
               </li>
             ))}
@@ -392,12 +412,12 @@ function BeliefsPanel({ active }: { active: boolean }) {
       </div>
       {data.self_added.length > 0 ? (
         <div>
-          <SectionTitle>Zelf toegevoegd</SectionTitle>
+          <SectionTitle>Self-added</SectionTitle>
           <ul className="space-y-1.5">
             {data.self_added.map((line) => (
               <li key={line.id} className="rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2 text-xs text-white/70">
                 {line.text}
-                <span className="ml-1 font-mono text-[9px] text-white/30">· {line.evidence_nights} nachten</span>
+                <span className="ml-1 font-mono text-[9px] text-white/30">· {line.evidence_nights} nights</span>
               </li>
             ))}
           </ul>
@@ -405,7 +425,7 @@ function BeliefsPanel({ active }: { active: boolean }) {
       ) : null}
       {data.compass ? (
         <PanelBlock>
-          <SectionTitle>Kompas · dag {data.compass.day}</SectionTitle>
+          <SectionTitle>Compass · day {data.compass.day}</SectionTitle>
           <p className="whitespace-pre-wrap break-words font-display text-sm italic leading-relaxed text-hollow-parchment/80">
             {data.compass.text}
           </p>
@@ -415,7 +435,7 @@ function BeliefsPanel({ active }: { active: boolean }) {
   );
 }
 
-/* ------------------------------- Karakterblad ----------------------------- */
+/* ------------------------------ Character sheet ---------------------------- */
 
 function SheetPanel({ active }: { active: boolean }) {
   const { data, loading, error, refresh } = usePanelData<WhoResponse>(active, () => fetchWho());
@@ -429,13 +449,15 @@ function SheetPanel({ active }: { active: boolean }) {
   return (
     <div className="space-y-4">
       <PanelBlock>
-        <SectionTitle>Wie</SectionTitle>
+        <SectionTitle>Who</SectionTitle>
         <p className="font-display text-lg text-hollow-parchment">{data.name}</p>
         <p className="text-xs text-white/50">{data.species}</p>
         {data.core.length > 0 ? (
           <ul className="mt-2 space-y-1">
             {data.core.map((line, index) => (
-              <li key={index} className="text-xs leading-relaxed text-white/70">· {line}</li>
+              <li key={index} className="text-xs leading-relaxed text-white/70">
+                · {line}
+              </li>
             ))}
           </ul>
         ) : null}
@@ -454,14 +476,14 @@ function SheetPanel({ active }: { active: boolean }) {
       ))}
       {data.sheet_self_added.length > 0 ? (
         <div>
-          <SectionTitle>Zelf toegevoegd</SectionTitle>
+          <SectionTitle>Self-added</SectionTitle>
           <ul className="space-y-1.5">
             {data.sheet_self_added.map((line) => (
               <li key={line.id} className="rounded-xl border border-teal-300/20 bg-teal-300/[0.04] px-3 py-2 text-xs leading-relaxed text-white/75">
                 {line.text}
                 <span className="mt-1 block font-mono text-[9px] uppercase tracking-[0.1em] text-white/30">
-                  {line.evidence_nights} nachten bewijs
-                  {line.last_confirmed_day ? ` · dag ${line.last_confirmed_day}` : ""}
+                  {line.evidence_nights} nights of evidence
+                  {line.last_confirmed_day ? ` · day ${line.last_confirmed_day}` : ""}
                 </span>
               </li>
             ))}
@@ -472,7 +494,7 @@ function SheetPanel({ active }: { active: boolean }) {
   );
 }
 
-/* ---------------------------------- Feiten -------------------------------- */
+/* ---------------------------------- Facts --------------------------------- */
 
 function FactsPanel({ active }: { active: boolean }) {
   const { data, loading, error, refresh } = usePanelData<FactsResponse>(active, () => fetchFacts());
@@ -481,40 +503,42 @@ function FactsPanel({ active }: { active: boolean }) {
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-2">
         <PanelBlock>
-          <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-white/35">Geleefde dagen</p>
+          <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-white/35">Days lived</p>
           <p className="mt-1 font-display text-2xl text-hollow-parchment">{data.lived_days}</p>
         </PanelBlock>
         <PanelBlock>
-          <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-white/35">Acties vandaag</p>
+          <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-white/35">Actions today</p>
           <p className="mt-1 font-display text-2xl text-hollow-parchment">{data.actions_today}</p>
         </PanelBlock>
         <PanelBlock>
-          <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-white/35">Zonder LLM (24 u)</p>
+          <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-white/35">Without LLM (24 h)</p>
           <p className="mt-1 font-display text-2xl text-hollow-parchment">{toPercent(data.zero_llm_share_24h)}%</p>
         </PanelBlock>
         <PanelBlock>
-          <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-white/35">Model-calls vandaag</p>
+          <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-white/35">Model calls today</p>
           <p className="mt-1 font-display text-2xl text-hollow-parchment">{formatNumber(data.model_calls_today)}</p>
         </PanelBlock>
       </div>
       <PanelBlock>
-        <SectionTitle>{character.name} · {character.species}</SectionTitle>
+        <SectionTitle>
+          {character.name} · {character.species}
+        </SectionTitle>
         <p className="text-xs leading-relaxed text-white/60">
-          {character.world_name} draait elke seconde deterministisch; het brein kiest alleen stappen wanneer er iets verandert.
-          De wereldklok loopt 1:1 in jouw lokale tijd (Europe/Amsterdam).
+          {character.world_name} runs deterministically every second; the brain only chooses steps when something changes.
+          The world clock runs 1:1 in your local time (Europe/Amsterdam).
         </p>
       </PanelBlock>
       <PanelBlock>
-        <SectionTitle>Tokens vandaag</SectionTitle>
+        <SectionTitle>Tokens today</SectionTitle>
         <p className="text-xs text-white/65">
-          {formatNumber(data.tokens_today.prompt)} prompt · {formatNumber(data.tokens_today.completion)} antwoord ·{" "}
-          <span className="text-hollow-parchment/85">{formatNumber(data.tokens_today.total)} totaal</span>
+          {formatNumber(data.tokens_today.prompt)} prompt · {formatNumber(data.tokens_today.completion)} response ·{" "}
+          <span className="text-hollow-parchment/85">{formatNumber(data.tokens_today.total)} total</span>
         </p>
       </PanelBlock>
       <PanelBlock>
-        <SectionTitle>Beslissingsbronnen (24 u)</SectionTitle>
+        <SectionTitle>Decision sources (24 h)</SectionTitle>
         {data.decision_sources_24h.length === 0 ? (
-          <p className="text-xs text-white/45">Nog geen beslissingen geregistreerd.</p>
+          <p className="text-xs text-white/45">No decisions recorded yet.</p>
         ) : (
           <ul className="space-y-1">
             {data.decision_sources_24h.map((row) => (
@@ -527,33 +551,42 @@ function FactsPanel({ active }: { active: boolean }) {
         )}
       </PanelBlock>
       <PanelBlock>
-        <SectionTitle>Brein</SectionTitle>
+        <SectionTitle>Brain</SectionTitle>
         <div className="grid gap-1 text-xs text-white/60">
-          <span>LLM: {data.llm.enabled ? "aan" : "uit"} {data.llm.circuit_open ? "· circuit open" : ""}</span>
-          <span>Klein model: <span className="font-mono text-[11px] text-hollow-parchment/80">{data.llm.small_model}</span></span>
-          <span>Groot model: <span className="font-mono text-[11px] text-hollow-parchment/80">{data.llm.big_model}</span></span>
-          <span>Endpoint: {data.llm.endpoint_host} · time-out {data.llm.timeout_ms} ms</span>
           <span>
-            Laatste latentie: {data.llm.last_latency_ms !== null ? `${data.llm.last_latency_ms} ms` : "—"} · terugvallen vandaag: {data.llm.fallbacks_today}
+            LLM: {data.llm.enabled ? "on" : "off"} {data.llm.circuit_open ? "· circuit open" : ""}
           </span>
-          <span>Laatste succes: {formatDateTime(data.llm.last_success_at)}</span>
+          <span>
+            Small model: <span className="font-mono text-[11px] text-hollow-parchment/80">{data.llm.small_model}</span>
+          </span>
+          <span>
+            Big model: <span className="font-mono text-[11px] text-hollow-parchment/80">{data.llm.big_model}</span>
+          </span>
+          <span>
+            Endpoint: {data.llm.endpoint_host} · timeout {data.llm.timeout_ms} ms
+          </span>
+          <span>
+            Last latency: {data.llm.last_latency_ms !== null ? `${data.llm.last_latency_ms} ms` : "—"} · fallbacks today:{" "}
+            {data.llm.fallbacks_today}
+          </span>
+          <span>Last success: {formatDateTime(data.llm.last_success_at)}</span>
         </div>
       </PanelBlock>
       <PanelBlock>
-        <SectionTitle>Wereld</SectionTitle>
+        <SectionTitle>World</SectionTitle>
         <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-white/60">
           <span>Ticks: {formatNumber(data.world.ticks)}</span>
           <span>Uptime: {formatDuration(data.world.uptime_seconds)}</span>
-          <span>Herinneringen: {data.world.memories_active}</span>
-          <span>Creaties: {data.world.artifacts_total}</span>
-          <span>Briefjes: {data.world.offerings_total}</span>
+          <span>Memories: {data.world.memories_active}</span>
+          <span>Creations: {data.world.artifacts_total}</span>
+          <span>Notes: {data.world.offerings_total}</span>
         </div>
       </PanelBlock>
     </div>
   );
 }
 
-/* --------------------------------- Hoofd ---------------------------------- */
+/* ---------------------------------- Main ---------------------------------- */
 
 export function WorldPanels({
   view,
@@ -589,7 +622,7 @@ export function WorldPanels({
             <button
               type="button"
               onClick={() => onSelect("menu")}
-              aria-label="Terug naar panelen"
+              aria-label="Back to panels"
               className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.03] text-white/65 transition hover:border-hollow-lantern/45 hover:text-hollow-lantern focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/50"
             >
               <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
@@ -606,7 +639,7 @@ export function WorldPanels({
           type="button"
           data-testid="world-panels-close"
           onClick={onClose}
-          aria-label="Paneel sluiten"
+          aria-label="Close panel"
           className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.03] text-white/65 transition hover:border-hollow-lantern/45 hover:text-hollow-lantern focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/50"
         >
           <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">

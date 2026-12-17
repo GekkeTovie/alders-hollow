@@ -18,26 +18,26 @@ export type PanelId =
 export type PanelView = PanelId | "menu";
 
 export const PANEL_ITEMS: { id: PanelId; label: string; hint: string }[] = [
-  { id: "behavior", label: "Wat Alder nu doet", hint: "Actie, gedachte, uitspraak en hulp" },
-  { id: "stats", label: "Stats & behoeften", hint: "7 percentages, stemming en energie" },
-  { id: "interests", label: "Interesses", hint: "Waar Alder warm voor loopt" },
-  { id: "creations", label: "Tekeningen & creaties", hint: "Atelier, code en klank" },
-  { id: "memories", label: "Herinneringen", hint: "Wat Alder onthoudt" },
-  { id: "beliefs", label: "Overtuigingen", hint: "Wat Alder gelooft en leerde" },
-  { id: "sheet", label: "Karakterblad", hint: "Kern, drijfveren en eigenaardigheden" },
-  { id: "facts", label: "Feiten", hint: "Publieke cijfers over de Hollow" },
+  { id: "behavior", label: "What Alder is doing", hint: "Action, thought, speech and help" },
+  { id: "stats", label: "Stats & needs", hint: "7 percentages, mood and energy" },
+  { id: "interests", label: "Interests", hint: "What Alder is passionate about" },
+  { id: "creations", label: "Drawings & creations", hint: "Atelier, code and sound" },
+  { id: "memories", label: "Memories", hint: "What Alder remembers" },
+  { id: "beliefs", label: "Beliefs", hint: "What Alder believes and learned" },
+  { id: "sheet", label: "Character sheet", hint: "Core, drives and quirks" },
+  { id: "facts", label: "Facts", hint: "Public numbers about the Hollow" },
 ];
 
 export const PANEL_TITLES: Record<PanelView, string> = {
-  menu: "Panelen",
-  behavior: "Wat Alder nu doet",
-  stats: "Stats & behoeften",
-  interests: "Interesses",
-  creations: "Tekeningen & creaties",
-  memories: "Herinneringen",
-  beliefs: "Overtuigingen",
-  sheet: "Karakterblad",
-  facts: "Feiten",
+  menu: "Panels",
+  behavior: "What Alder is doing",
+  stats: "Stats & needs",
+  interests: "Interests",
+  creations: "Drawings & creations",
+  memories: "Memories",
+  beliefs: "Beliefs",
+  sheet: "Character sheet",
+  facts: "Facts",
 };
 
 export function WorldContextMenu({
@@ -45,12 +45,16 @@ export function WorldContextMenu({
   onSelectPanel,
   onSelectLocation,
   onOpenShrine,
+  onOpenInventory,
+  onOpenGift,
   onClose,
 }: {
   info: WorldContextMenuInfo;
   onSelectPanel: (panel: PanelId) => void;
   onSelectLocation: (locationId: string) => void;
   onOpenShrine: () => void;
+  onOpenInventory?: () => void;
+  onOpenGift?: () => void;
   onClose: () => void;
 }) {
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -58,7 +62,7 @@ export function WorldContextMenu({
 
   useLayoutEffect(() => {
     const width = menuRef.current?.offsetWidth ?? 244;
-    const height = menuRef.current?.offsetHeight ?? 420;
+    const height = menuRef.current?.offsetHeight ?? 460;
     const margin = 8;
     const viewportW = typeof window !== "undefined" ? window.innerWidth : 390;
     const viewportH = typeof window !== "undefined" ? window.innerHeight : 720;
@@ -103,8 +107,8 @@ export function WorldContextMenu({
       ref={menuRef}
       role="menu"
       data-testid="world-context-menu"
-      aria-label="Wereldmenu"
-      className="pointer-events-auto fixed z-[80] w-[244px] overflow-hidden rounded-2xl border border-white/12 bg-[#0b111c]/95 p-1.5 shadow-[0_22px_60px_rgba(0,0,0,0.55)] backdrop-blur-md"
+      aria-label="World menu"
+      className="pointer-events-auto fixed z-[80] max-h-[calc(100dvh-1rem)] w-[244px] overflow-y-auto rounded-2xl border border-white/12 bg-[#0b111c]/95 p-1.5 shadow-[0_22px_60px_rgba(0,0,0,0.55)] backdrop-blur-md"
       style={{ left: pos.left, top: pos.top }}
     >
       {info.locationId ? (
@@ -121,7 +125,7 @@ export function WorldContextMenu({
             }}
             className="flex min-h-[38px] w-full items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-left text-xs text-hollow-parchment/85 transition hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/50"
           >
-            Bekijk locatie
+            View location
           </button>
           {info.locationId === "shrine" ? (
             <button
@@ -133,7 +137,7 @@ export function WorldContextMenu({
               }}
               className="flex min-h-[38px] w-full items-center rounded-xl px-2.5 py-1.5 text-left text-xs text-hollow-lantern/90 transition hover:bg-hollow-lantern/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/50"
             >
-              Briefje achterlaten
+              Leave a note
             </button>
           ) : null}
           <div className="my-1 h-px bg-white/10" />
@@ -160,6 +164,36 @@ export function WorldContextMenu({
           {item.label}
         </button>
       ))}
+
+      {onOpenInventory || onOpenGift ? <div className="my-1 h-px bg-white/10" /> : null}
+      {onOpenInventory ? (
+        <button
+          type="button"
+          role="menuitem"
+          data-testid="world-menu-inventory"
+          onClick={() => {
+            onClose();
+            onOpenInventory();
+          }}
+          className="flex min-h-[38px] w-full items-center rounded-xl px-2.5 py-1.5 text-left text-xs text-hollow-lantern/90 transition hover:bg-hollow-lantern/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/50"
+        >
+          Inventory &amp; Grimoire
+        </button>
+      ) : null}
+      {onOpenGift ? (
+        <button
+          type="button"
+          role="menuitem"
+          data-testid="world-menu-gift"
+          onClick={() => {
+            onClose();
+            onOpenGift();
+          }}
+          className="flex min-h-[38px] w-full items-center rounded-xl px-2.5 py-1.5 text-left text-xs text-hollow-lantern/90 transition hover:bg-hollow-lantern/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/50"
+        >
+          Gift to Alder
+        </button>
+      ) : null}
     </div>
   );
 }

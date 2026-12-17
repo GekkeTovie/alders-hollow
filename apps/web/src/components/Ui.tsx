@@ -68,7 +68,10 @@ export function PageHeader({
 }) {
   return (
     <header className="relative overflow-hidden border-b border-white/10 pb-10 pt-10 sm:pb-14 sm:pt-14">
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(255,184,76,0.10),transparent_55%),radial-gradient(ellipse_at_80%_20%,rgba(43,36,56,0.65),transparent_60%)]" aria-hidden="true" />
+      <div
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(255,184,76,0.10),transparent_55%),radial-gradient(ellipse_at_80%_20%,rgba(43,36,56,0.65),transparent_60%)]"
+        aria-hidden="true"
+      />
       <div className={cn(CONTAINER, "relative")}>
         <div className="flex flex-col gap-8 md:flex-row md:items-end md:justify-between">
           <div className="max-w-3xl">
@@ -164,9 +167,12 @@ export function StatCard({
   );
 }
 
-export function LoadingBlock({ label = "De Hollow wordt gelezen…" }: { label?: string }) {
+export function LoadingBlock({ label = "Reading the Hollow…" }: { label?: string }) {
   return (
-    <div className="flex min-h-[220px] flex-col items-center justify-center gap-4 rounded-2xl border border-white/10 bg-white/[0.02] px-6 py-12 text-center" role="status">
+    <div
+      className="flex min-h-[220px] flex-col items-center justify-center gap-4 rounded-2xl border border-white/10 bg-white/[0.02] px-6 py-12 text-center"
+      role="status"
+    >
       <span className="h-7 w-7 animate-spin rounded-full border-2 border-hollow-lantern/25 border-t-hollow-lantern" aria-hidden="true" />
       <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-white/45">{label}</p>
     </div>
@@ -175,11 +181,14 @@ export function LoadingBlock({ label = "De Hollow wordt gelezen…" }: { label?:
 
 export function ErrorBlock({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
-    <div className="flex min-h-[200px] flex-col items-center justify-center gap-4 rounded-2xl border border-rose-300/20 bg-rose-300/[0.04] px-6 py-10 text-center" role="alert">
+    <div
+      className="flex min-h-[200px] flex-col items-center justify-center gap-4 rounded-2xl border border-rose-300/20 bg-rose-300/[0.04] px-6 py-10 text-center"
+      role="alert"
+    >
       <p className="max-w-md text-sm leading-relaxed text-rose-100/85">{message}</p>
       {onRetry ? (
         <button type="button" onClick={onRetry} className="btn-ghost">
-          Opnieuw proberen
+          Try again
         </button>
       ) : null}
     </div>

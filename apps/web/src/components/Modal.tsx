@@ -81,7 +81,7 @@ export function Modal({ open, onClose, title, eyebrow, children, maxWidth = "max
     <div className="fixed inset-0 z-[100] flex items-end justify-center sm:items-center sm:p-4 lg:p-6" role="presentation">
       <button
         type="button"
-        aria-label="Sluit venster"
+        aria-label="Close window"
         tabIndex={-1}
         className="absolute inset-0 cursor-default bg-black/75 backdrop-blur-sm"
         onClick={() => onCloseRef.current()}
@@ -104,7 +104,7 @@ export function Modal({ open, onClose, title, eyebrow, children, maxWidth = "max
           <button
             type="button"
             onClick={() => onCloseRef.current()}
-            aria-label="Sluiten"
+            aria-label="Close"
             className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.03] text-white/70 transition hover:border-hollow-lantern/50 hover:text-hollow-lantern focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/50"
           >
             <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">

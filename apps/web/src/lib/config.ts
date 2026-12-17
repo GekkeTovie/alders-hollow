@@ -45,17 +45,23 @@ export const helpConfig = helpJson as unknown as HelpActionsConfig;
 export const actionLabels: Record<string, string> = (() => {
   const labels: Record<string, string> = {};
   for (const loc of town.locations) {
-    for (const action of loc.actions) labels[action.id] = action.label;
+    for (const action of loc.actions) {
+      const record = action as unknown as { label?: string; label_nl?: string };
+      labels[action.id] = record.label ?? record.label_nl ?? action.id;
+    }
   }
-  for (const action of town.global_actions) labels[action.id] = action.label;
-  labels.walk_to = "Onderweg naar";
+  for (const action of town.global_actions) {
+    const record = action as unknown as { label?: string; label_nl?: string };
+    labels[action.id] = record.label ?? record.label_nl ?? action.id;
+  }
+  labels.walk_to = "Heading to";
   for (const help of Object.values(helpConfig.actions)) {
-    labels[help.action_id] = help.action_label_nl;
+    labels[help.action_id] = help.action_label_nl || help.label_nl || help.action_id;
   }
   return labels;
 })();
 
-/** Welke locatie bij een actie hoort (of null voor globale acties). */
+/** Which location an action belongs to (or null for global actions). */
 export const actionLocations: Record<string, string> = (() => {
   const map: Record<string, string> = {};
   for (const loc of town.locations) {
@@ -64,20 +70,34 @@ export const actionLocations: Record<string, string> = (() => {
   return map;
 })();
 
-/** Naam van een locatie of waypoint; onbekende id's worden leesbaar gemaakt. */
+function localizedName(record: { name?: string; name_nl?: string } | undefined): string | null {
+  if (!record) return null;
+  const value = record.name ?? record.name_nl;
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+export function locationDescription(id: string | null | undefined): string {
+  if (!id) return "";
+  const loc = locationsById[id] as unknown as { description?: string; description_nl?: string } | undefined;
+  return loc?.description ?? loc?.description_nl ?? "";
+}
+
+/** Name of a location or waypoint; unknown ids are humanized. */
 export function locationName(id: string | null | undefined): string {
-  if (!id) return "Ergens onderweg";
-  return locationsById[id]?.name_nl ?? waypointsById[id]?.name_nl ?? prettifyId(id);
+  if (!id) return "Somewhere on the way";
+  const locationsRecord = locationsById[id] as unknown as { name?: string; name_nl?: string } | undefined;
+  const waypointRecord = waypointsById[id] as unknown as { name?: string; name_nl?: string } | undefined;
+  return localizedName(locationsRecord) ?? localizedName(waypointRecord) ?? prettifyId(id);
 }
 
 export function locationShortName(id: string | null | undefined): string {
-  if (!id) return "onderweg";
-  const full = locationsById[id]?.name_nl ?? waypointsById[id]?.name_nl ?? prettifyId(id);
+  if (!id) return "on the way";
+  const full = locationName(id);
   return full.replace(/\s*\(.*\)\s*$/, "");
 }
 
 export function actionLabel(id: string | null | undefined): string {
-  if (!id) return "Even stil";
+  if (!id) return "Quiet for a moment";
   return actionLabels[id] ?? prettifyId(id);
 }
 

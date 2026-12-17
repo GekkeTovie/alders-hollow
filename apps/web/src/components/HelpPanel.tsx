@@ -10,21 +10,21 @@ import { helpQueueLabel, helpStatusLabel, missingSummary } from "@/lib/hud";
 import { Badge, cn } from "./Ui";
 
 const KIND_LABELS: Record<HelpKind, string> = {
-  food: "Eten brengen",
-  gift: "Cadeau geven",
-  message: "Boodschap",
-  task: "Taakje",
-  company: "Gezelschap",
+  food: "Bring food",
+  gift: "Give a gift",
+  message: "Message",
+  task: "Small task",
+  company: "Company",
   project: "Project",
 };
 
 const KIND_HINTS: Record<HelpKind, string> = {
-  food: "Iets warms te eten naar de voedselhoek.",
-  gift: "Een klein voorwerp of raadsel tegen verveling.",
-  message: "Een briefje bij het altaar; Alder leest het.",
-  task: "Een klusje in de wereld voor Alder.",
-  company: "Blijf even in de buurt.",
-  project: "Help aan het atelierproject.",
+  food: "Bring something warm to eat to the food corner.",
+  gift: "A small object or riddle against boredom.",
+  message: "A note at the altar; Alder reads it.",
+  task: "A small job in the world for Alder.",
+  company: "Stay nearby for a while.",
+  project: "Help with the atelier project.",
 };
 
 function makeKey(kind: HelpKind): string {
@@ -151,14 +151,14 @@ export function HelpPanel({
         break;
       case "gift":
         if (!item.trim()) {
-          setFeedback({ tone: "error", text: "Geef een voorwerp mee (bijv. 'een koperen kompas')." });
+          setFeedback({ tone: "error", text: "Add an item (for example 'a copper compass')." });
           return;
         }
         payload = { item_nl: item.trim(), ...(note.trim() ? { note: note.trim() } : {}) };
         break;
       case "message":
         if (!message.trim()) {
-          setFeedback({ tone: "error", text: "Schrijf eerst een korte boodschap voor Alder." });
+          setFeedback({ tone: "error", text: "Write a short message for Alder first." });
           return;
         }
         payload = { message: message.trim() };
@@ -192,9 +192,9 @@ export function HelpPanel({
       const sleepingNow = data.sleeping;
       const text = response.created
         ? sleepingNow
-          ? "Alder slaapt nog. Je hulp staat klaar voor 18:00."
-          : "Alder pakt je hulp zo op."
-        : "Deze hulp was al ontvangen.";
+          ? "Alder is still asleep. Your help is ready for 18:00."
+          : "Alder will pick up your help soon."
+        : "This help was already received.";
       setFeedback({ tone: "ok", text });
       resetFields();
       keyRef.current = makeKey(selectedKind);
@@ -205,13 +205,13 @@ export function HelpPanel({
         if (err.status === 409 && err.code === "HELP_COOLDOWN" && err.retryAfterSeconds) {
           setFeedback({
             tone: "error",
-            text: `${err.message} Nog ${err.retryAfterSeconds} s.`,
+            text: `${err.message} ${err.retryAfterSeconds} s left.`,
           });
         } else if (err.status === 429) {
           setFeedback({
             tone: "error",
             text: err.retryAfterSeconds
-              ? `${err.message} Probeer het over ${err.retryAfterSeconds} seconden opnieuw.`
+              ? `${err.message} Try again in ${err.retryAfterSeconds} seconds.`
               : err.message,
           });
         } else {
@@ -227,25 +227,26 @@ export function HelpPanel({
   };
 
   const recent = data?.recent.slice(0, 6) ?? [];
+  const selectedTask = data?.tasks.find((task) => task.id === (taskId || data.tasks[0]?.id));
 
   return (
     <div className={cn("flex min-h-0 flex-col", className)} data-testid="help-panel">
       <div className="flex items-center justify-between gap-2 px-1 pb-2">
         <div className="min-w-0">
           <p className="eyebrow">Help Alder</p>
-          <p className="truncate text-[10px] text-white/40">{data ? helpQueueLabel(data.queue) : "wachtrij laden…"}</p>
+          <p className="truncate text-[10px] text-white/40">{data ? helpQueueLabel(data.queue) : "loading queue…"}</p>
         </div>
         {data?.sleeping ? (
-          <Badge tone="sky" className="shrink-0">Slaapt</Badge>
+          <Badge tone="sky" className="shrink-0">Asleep</Badge>
         ) : data ? (
-          <Badge tone="amber" className="shrink-0">Wakker</Badge>
+          <Badge tone="amber" className="shrink-0">Awake</Badge>
         ) : null}
       </div>
 
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain pr-1">
         {data?.sleeping ? (
           <p className="rounded-xl border border-sky-300/20 bg-sky-300/[0.06] px-3 py-2 text-[11px] leading-relaxed text-sky-100/80">
-            Alder slaapt tot 18:00. Je hulp staat klaar voor de avond.
+            Alder sleeps until 18:00. Your help is ready for the evening.
           </p>
         ) : null}
         {data && data.missing.length > 0 ? (
@@ -257,12 +258,12 @@ export function HelpPanel({
           <p className="rounded-xl border border-rose-300/20 bg-rose-300/[0.05] px-3 py-2 text-[11px] leading-relaxed text-rose-100/80">
             {error}{" "}
             <button type="button" onClick={() => void load()} className="underline underline-offset-2 hover:text-white">
-              Opnieuw
+              Retry
             </button>
           </p>
         ) : null}
 
-        <div className="grid grid-cols-2 gap-1.5" role="tablist" aria-label="Soort hulp">
+        <div className="grid grid-cols-2 gap-1.5" role="tablist" aria-label="Kind of help">
           {HELP_KINDS.map((kind) => {
             const active = kind === selectedKind;
             return (
@@ -306,14 +307,14 @@ export function HelpPanel({
 
           {selectedKind === "gift" ? (
             <div>
-              <label htmlFor="help-gift-item" className="field-label">Voorwerp</label>
+              <label htmlFor="help-gift-item" className="field-label">Item</label>
               <input
                 id="help-gift-item"
                 type="text"
                 maxLength={80}
                 value={item}
                 onChange={(event) => setItem(event.target.value)}
-                placeholder="Bijv. een koperen kompas"
+                placeholder="E.g. a copper compass"
                 className="field !py-2 !text-xs"
                 disabled={submitting}
               />
@@ -323,27 +324,27 @@ export function HelpPanel({
           {selectedKind === "message" ? (
             <>
               <div>
-                <label htmlFor="help-message" className="field-label">Boodschap</label>
+                <label htmlFor="help-message" className="field-label">Message</label>
                 <textarea
                   id="help-message"
                   rows={3}
                   maxLength={300}
                   value={message}
                   onChange={(event) => setMessage(event.target.value)}
-                  placeholder="Bijv. Ik heb een tekening van de brug voor je gemaakt."
+                  placeholder="E.g. I made a drawing of the bridge for you."
                   className="field min-h-[76px] resize-y !py-2 !text-xs leading-relaxed"
                   disabled={submitting}
                 />
               </div>
               <div>
-                <label htmlFor="help-visitor" className="field-label">Je naam (optioneel)</label>
+                <label htmlFor="help-visitor" className="field-label">Your name (optional)</label>
                 <input
                   id="help-visitor"
                   type="text"
                   maxLength={40}
                   value={visitorName}
                   onChange={(event) => setVisitorName(event.target.value)}
-                  placeholder="Bijv. Merlijn"
+                  placeholder="E.g. Merlijn"
                   className="field !py-2 !text-xs"
                   disabled={submitting}
                 />
@@ -353,7 +354,7 @@ export function HelpPanel({
 
           {selectedKind === "task" ? (
             <div>
-              <label htmlFor="help-task" className="field-label">Kies een taakje</label>
+              <label htmlFor="help-task" className="field-label">Choose a task</label>
               <select
                 id="help-task"
                 value={taskId || data?.tasks[0]?.id || ""}
@@ -367,10 +368,8 @@ export function HelpPanel({
                   </option>
                 ))}
               </select>
-              {data?.tasks.find((task) => task.id === (taskId || data.tasks[0]?.id)) ? (
-                <p className="mt-1.5 text-[10px] leading-relaxed text-white/40">
-                  {data.tasks.find((task) => task.id === (taskId || data.tasks[0]?.id))?.note}
-                </p>
+              {selectedTask ? (
+                <p className="mt-1.5 text-[10px] leading-relaxed text-white/40">{selectedTask.note}</p>
               ) : null}
             </div>
           ) : null}
@@ -397,7 +396,7 @@ export function HelpPanel({
           {selectedKind === "food" || selectedKind === "company" ? (
             <div>
               <label htmlFor="help-note" className="field-label">
-                {selectedKind === "company" ? "Korte noot (optioneel)" : "Notitie (optioneel)"}
+                {selectedKind === "company" ? "Short note (optional)" : "Note (optional)"}
               </label>
               <input
                 id="help-note"
@@ -405,7 +404,7 @@ export function HelpPanel({
                 maxLength={160}
                 value={note}
                 onChange={(event) => setNote(event.target.value)}
-                placeholder={selectedKind === "food" ? "Bijv. warm brood" : "Bijv. ik blijf even"}
+                placeholder={selectedKind === "food" ? "E.g. warm bread" : "E.g. I will stay a while"}
                 className="field !py-2 !text-xs"
                 disabled={submitting}
               />
@@ -414,7 +413,7 @@ export function HelpPanel({
 
           {selectedKind === "gift" || selectedKind === "task" || selectedKind === "project" ? (
             <div>
-              <label htmlFor="help-extra-note" className="field-label">Korte noot (optioneel)</label>
+              <label htmlFor="help-extra-note" className="field-label">Short note (optional)</label>
               <input
                 id="help-extra-note"
                 type="text"
@@ -448,12 +447,12 @@ export function HelpPanel({
               disabled={!canSubmit}
               className="btn-primary min-h-[38px] !px-3.5 !py-2 !text-xs"
             >
-              {submitting ? "Versturen…" : selectedKind === "message" ? "Briefje sturen" : "Hulp sturen"}
+              {submitting ? "Sending…" : selectedKind === "message" ? "Send note" : "Send help"}
             </button>
             {remaining > 0 ? (
-              <span className="font-mono text-[10px] text-white/45">Nog {remaining}s</span>
+              <span className="font-mono text-[10px] text-white/45">{remaining}s left</span>
             ) : queueFull ? (
-              <span className="font-mono text-[10px] text-white/45">Wachtrij vol</span>
+              <span className="font-mono text-[10px] text-white/45">Queue full</span>
             ) : null}
           </div>
           {option && !option.available && option.reason && remaining === 0 && !queueFull ? (
@@ -463,7 +462,7 @@ export function HelpPanel({
 
         {recent.length > 0 ? (
           <div>
-            <p className="px-1 pb-1 font-mono text-[9px] uppercase tracking-[0.14em] text-white/35">Recente hulp</p>
+            <p className="px-1 pb-1 font-mono text-[9px] uppercase tracking-[0.14em] text-white/35">Recent help</p>
             <ul className="space-y-1.5">
               {recent.map((action) => (
                 <li key={action.id} className="rounded-xl border border-white/10 bg-white/[0.02] px-2.5 py-2 text-[11px]">
@@ -484,7 +483,7 @@ export function HelpPanel({
             </ul>
           </div>
         ) : null}
-        {loading && !data ? <p className="px-1 text-[11px] text-white/40">Hulpmogelijkheden laden…</p> : null}
+        {loading && !data ? <p className="px-1 text-[11px] text-white/40">Loading help options…</p> : null}
       </div>
     </div>
   );

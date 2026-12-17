@@ -5,7 +5,7 @@ import { cn } from "./Ui";
 import { dayPhase, dayProgress } from "@/lib/worldControls";
 import { formatClock, worldClockFromMinute } from "@/lib/format";
 
-/** Horizontale 24-uursbalk met nacht, dageraad, dag en schemer; de stip volgt de wereldklok. */
+/** Horizontal 24-hour bar with night, dawn, day and dusk; the marker follows the world clock. */
 export function DayNightBar({ minute, className }: { minute: number; className?: string }) {
   const progress = Math.max(0, Math.min(1, dayProgress(minute)));
   const phase = dayPhase(minute);
@@ -14,7 +14,7 @@ export function DayNightBar({ minute, className }: { minute: number; className?:
       data-testid="world-daynight-bar"
       className={cn("relative h-2 w-full overflow-visible rounded-full", className)}
       role="img"
-      aria-label={`Dag en nacht: ${phase.label}, ${formatClock(worldClockFromMinute(minute))}`}
+      aria-label={`Day and night: ${phase.label}, ${formatClock(worldClockFromMinute(minute))}`}
       style={{
         background:
           "linear-gradient(90deg, #0E131F 0%, #172038 17%, #6b5c8a 24%, #7C8FA6 40%, #7C8FA6 65%, #b07d5e 74%, #2B2438 84%, #0E131F 100%)",
@@ -33,8 +33,8 @@ export function DayNightBar({ minute, className }: { minute: number; className?:
 }
 
 /**
- * Wereldklok in de HUD. De wereldklok is de echte lokale tijd (Europe/Amsterdam, 1:1);
- * `now.world.clock` is leidend en valt terug op het minutennummer.
+ * World clock in the HUD. The world clock is real local time (Europe/Amsterdam, 1:1);
+ * `now.world.clock` is leading and falls back to the minute number.
  */
 export function DayNightClock({
   now,
@@ -50,18 +50,18 @@ export function DayNightClock({
   const minute = now.world.minute;
   const phase = dayPhase(minute);
   const clock = formatClock(now.world.clock || worldClockFromMinute(minute));
-  const phaseText = now.world.sleeping ? "Slaap" : phase.label;
-  const pace = Math.abs(now.world.time_scale - 1) < 0.011 ? "1:1" : `×${String(now.world.time_scale).replace(".", ",")}`;
+  const phaseText = now.world.sleeping ? "Asleep" : phase.label;
+  const pace = Math.abs(now.world.time_scale - 1) < 0.011 ? "1:1" : `×${now.world.time_scale}`;
   return (
     <div
       data-testid="world-clock"
       className={cn("panel pointer-events-auto w-[156px] rounded-2xl px-3 py-2 lg:w-full lg:px-4 lg:py-3", className)}
       role="group"
-      aria-label={`Wereldklok: dag ${now.world.day}, ${clock}, ${phaseText}`}
+      aria-label={`World clock: day ${now.world.day}, ${clock}, ${phaseText}`}
     >
       <div className="flex items-baseline justify-between gap-2">
         <span className="font-display text-2xl leading-none tracking-tight text-hollow-parchment lg:text-4xl">{clock}</span>
-        <span className="font-mono text-[9px] uppercase tracking-[0.12em] text-white/45">Dag {now.world.day}</span>
+        <span className="font-mono text-[9px] uppercase tracking-[0.12em] text-white/45">Day {now.world.day}</span>
       </div>
       <div className="mt-1.5 flex items-center justify-between gap-2">
         <span className="truncate font-mono text-[8px] uppercase tracking-[0.12em] text-hollow-lantern/80 lg:text-[9px]">
@@ -74,14 +74,14 @@ export function DayNightClock({
               aria-hidden="true"
             />
           ) : null}
-          {connected === undefined ? "" : connected ? (transport === "websocket" ? "live" : transport === "sse" ? "live" : "poll") : "…"}
+          {connected === undefined ? "" : connected ? (transport === "websocket" || transport === "sse" ? "live" : "poll") : "…"}
         </span>
       </div>
       <DayNightBar minute={minute} className="mt-1.5 h-1.5 lg:mt-2 lg:h-2" />
       <div className="mt-1.5 hidden flex-wrap gap-x-2 font-mono text-[9px] uppercase tracking-[0.1em] text-white/35 lg:flex">
-        <span>Tempo {pace} · 24 u</span>
+        <span>Pace {pace} · 24 h</span>
         <span aria-hidden="true">·</span>
-        <span className="truncate">Weer: {now.world.weather || "stil"}</span>
+        <span className="truncate">Weather: {now.world.weather || "still"}</span>
       </div>
     </div>
   );

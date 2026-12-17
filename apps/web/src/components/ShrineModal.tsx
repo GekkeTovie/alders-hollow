@@ -3,15 +3,10 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { OfferingInputSchema, type OfferingRecord } from "@alders-hollow/shared";
 import { ApiError, fetchOfferings, postOffering } from "@/lib/api";
-import {
-  errorMessage,
-  formatDateTime,
-  OFFERING_STATUS_LABELS,
-  OFFERING_STATUS_TONES,
-} from "@/lib/format";
+import { errorMessage } from "@/lib/format";
 import { MakerRequestsList } from "./MakerRequestsList";
 import { Modal } from "./Modal";
-import { Badge } from "./Ui";
+import { OfferingCard, type OfferingCardRecord } from "./OfferingCard";
 
 interface ShrineModalProps {
   open: boolean;
@@ -22,15 +17,10 @@ interface ShrineModalProps {
 type FieldErrors = Partial<Record<"visitor_name" | "message" | "attachment_url", string>>;
 
 function friendlyFieldError(field: string, message: string): string {
-  if (field === "visitor_name") return "Vul een naam in van maximaal 40 tekens (letters, cijfers en eenvoudige leestekens).";
-  if (field === "message") return "Schrijf een briefje van 2 tot 500 tekens.";
-  if (field === "attachment_url") return message.includes("http") ? "Gebruik een volledige link die begint met http:// of https://." : "Die link lijkt niet geldig.";
+  if (field === "visitor_name") return "Add a name of up to 40 characters (letters, digits and simple punctuation).";
+  if (field === "message") return "Write a note of 2 to 500 characters.";
+  if (field === "attachment_url") return message.includes("http") ? "Use a full link that starts with http:// or https://." : "That link does not look valid.";
   return message;
-}
-
-function safeHttpUrl(value: string | null): string | null {
-  if (!value) return null;
-  return /^https?:\/\//i.test(value) ? value : null;
 }
 
 export function ShrineModal({ open, onClose, onOffered }: ShrineModalProps) {
@@ -111,7 +101,7 @@ export function ShrineModal({ open, onClose, onOffered }: ShrineModalProps) {
     try {
       const response = await postOffering(parsed.data);
       setSuccess(
-        `Je briefje ligt op het altaar, ${response.offering.visitor_name}. Alder leest het zodra hij wakker is of zijn handen vrij heeft.`,
+        `Your note is on the altar, ${response.offering.visitor_name}. Alder reads it as soon as he wakes up or has his hands free.`,
       );
       setMessage("");
       setAttachmentUrl("");
@@ -120,7 +110,7 @@ export function ShrineModal({ open, onClose, onOffered }: ShrineModalProps) {
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.status === 429) {
-          const wait = err.retryAfterSeconds ? ` Probeer het over ${err.retryAfterSeconds} seconden opnieuw.` : " Wacht even voor je het opnieuw probeert.";
+          const wait = err.retryAfterSeconds ? ` Try again in ${err.retryAfterSeconds} seconds.` : " Wait a moment before you try again.";
           setSubmitError(`${err.message}${wait}`);
         } else if (err.status === 400 && Array.isArray(err.issues)) {
           const nextErrors: FieldErrors = {};
@@ -128,11 +118,11 @@ export function ShrineModal({ open, onClose, onOffered }: ShrineModalProps) {
             const issue = rawIssue as { path?: unknown[]; message?: string };
             const field = String(issue.path?.[0] ?? "");
             if (field === "visitor_name" || field === "message" || field === "attachment_url") {
-              nextErrors[field] = friendlyFieldError(field, issue.message ?? "Ongeldige waarde.");
+              nextErrors[field] = friendlyFieldError(field, issue.message ?? "Invalid value.");
             }
           }
           setFieldErrors(nextErrors);
-          setSubmitError(!Object.keys(nextErrors).length ? err.message : "Controleer de gemarkeerde velden.");
+          setSubmitError(!Object.keys(nextErrors).length ? err.message : "Check the highlighted fields.");
         } else {
           setSubmitError(err.message);
         }
@@ -145,16 +135,16 @@ export function ShrineModal({ open, onClose, onOffered }: ShrineModalProps) {
   };
 
   return (
-    <Modal open={open} onClose={onClose} title="Een briefje voor Alder" eyebrow="Het Offer-Altaar · Shrine" maxWidth="max-w-5xl">
+    <Modal open={open} onClose={onClose} title="A note for Alder" eyebrow="The Offering Altar · Shrine" maxWidth="max-w-5xl">
       <div className="grid gap-7 lg:grid-cols-[1.05fr_0.95fr] lg:gap-9">
         <div className="min-w-0">
           <p className="text-sm leading-relaxed text-white/60">
-            Laat een gedachte, vraag of verzoek achter bij het stenen altaar. Alder is een nachtuil: slaapt hij, dan leest hij je briefje zodra de schemering valt.
+            Leave a thought, question or request at the stone altar. Alder is a night owl: if he sleeps, he reads your note as soon as dusk falls.
           </p>
 
           <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-4">
             <div>
-              <label htmlFor="offering-name" className="field-label">Je naam</label>
+              <label htmlFor="offering-name" className="field-label">Your name</label>
               <input
                 id="offering-name"
                 name="visitor_name"
@@ -163,7 +153,7 @@ export function ShrineModal({ open, onClose, onOffered }: ShrineModalProps) {
                 maxLength={40}
                 value={visitorName}
                 onChange={(event) => setVisitorName(event.target.value)}
-                placeholder="Bijv. Merlijn"
+                placeholder="E.g. Merlijn"
                 aria-invalid={Boolean(fieldErrors.visitor_name)}
                 aria-describedby={fieldErrors.visitor_name ? "offering-name-error" : undefined}
                 className="field"
@@ -176,7 +166,7 @@ export function ShrineModal({ open, onClose, onOffered }: ShrineModalProps) {
 
             <div>
               <div className="flex items-baseline justify-between gap-3">
-                <label htmlFor="offering-message" className="field-label">Je briefje</label>
+                <label htmlFor="offering-message" className="field-label">Your note</label>
                 <span className="font-mono text-[10px] text-white/30">{message.length}/500</span>
               </div>
               <textarea
@@ -186,7 +176,7 @@ export function ShrineModal({ open, onClose, onOffered }: ShrineModalProps) {
                 maxLength={500}
                 value={message}
                 onChange={(event) => setMessage(event.target.value)}
-                placeholder="Bijv. Kun je een tekening maken van de maan boven de vijver?"
+                placeholder="E.g. Can you make a drawing of the moon above the pond?"
                 aria-invalid={Boolean(fieldErrors.message)}
                 aria-describedby={fieldErrors.message ? "offering-message-error" : undefined}
                 className="field min-h-[132px] resize-y leading-relaxed"
@@ -198,7 +188,7 @@ export function ShrineModal({ open, onClose, onOffered }: ShrineModalProps) {
             </div>
 
             <div>
-              <label htmlFor="offering-url" className="field-label">Link (optioneel)</label>
+              <label htmlFor="offering-url" className="field-label">Link (optional)</label>
               <input
                 id="offering-url"
                 name="attachment_url"
@@ -213,7 +203,7 @@ export function ShrineModal({ open, onClose, onOffered }: ShrineModalProps) {
                 className="field"
                 disabled={submitting}
               />
-              <p id="offering-url-hint" className="mt-1.5 text-[11px] text-white/35">Een verwijzing naar iets buiten de Hollow. Alleen http(s)-links.</p>
+              <p id="offering-url-hint" className="mt-1.5 text-[11px] text-white/35">A reference to something outside the Hollow. Only http(s) links.</p>
               {fieldErrors.attachment_url ? (
                 <p id="offering-url-error" className="mt-1.5 text-xs text-rose-200/90">{fieldErrors.attachment_url}</p>
               ) : null}
@@ -232,9 +222,9 @@ export function ShrineModal({ open, onClose, onOffered }: ShrineModalProps) {
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <button type="submit" className="btn-primary" disabled={submitting}>
-                {submitting ? "Briefje wordt gelegd…" : "Leg briefje op het altaar"}
+                {submitting ? "Placing note…" : "Place note on the altar"}
               </button>
-              <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-white/30">max. 5 per minuut</span>
+              <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-white/30">max. 5 per minute</span>
             </div>
           </form>
         </div>
@@ -245,8 +235,8 @@ export function ShrineModal({ open, onClose, onOffered }: ShrineModalProps) {
           </div>
           <div className="flex items-center justify-between gap-3">
             <div>
-              <p className="eyebrow">Op het altaar</p>
-              <h3 className="mt-1 font-display text-2xl text-hollow-parchment">Wat mensen achterlieten</h3>
+              <p className="eyebrow">On the altar</p>
+              <h3 className="mt-1 font-display text-2xl text-hollow-parchment">What people left behind</h3>
             </div>
             <button
               type="button"
@@ -254,18 +244,18 @@ export function ShrineModal({ open, onClose, onOffered }: ShrineModalProps) {
               disabled={listLoading}
               className="btn-ghost !px-3 !py-1.5 !text-xs"
             >
-              {listLoading ? "Laden…" : "Ververs"}
+              {listLoading ? "Loading…" : "Refresh"}
             </button>
           </div>
 
           <div className="mt-4 space-y-3">
             {listError ? (
               <p className="rounded-xl border border-rose-300/20 bg-rose-300/[0.05] px-3.5 py-2.5 text-xs leading-relaxed text-rose-100/80">
-                De briefjes konden niet worden opgehaald. {listError}
+                The notes could not be fetched. {listError}
               </p>
             ) : null}
             {listLoading && offerings.length === 0 ? (
-              <div className="space-y-3" aria-label="Briefjes worden geladen">
+              <div className="space-y-3" aria-label="Loading notes">
                 {[0, 1, 2].map((index) => (
                   <div key={index} className="h-24 animate-pulse rounded-xl border border-white/10 bg-white/[0.025]" />
                 ))}
@@ -273,38 +263,12 @@ export function ShrineModal({ open, onClose, onOffered }: ShrineModalProps) {
             ) : null}
             {!listLoading && !listError && offerings.length === 0 ? (
               <p className="rounded-xl border border-dashed border-white/10 px-4 py-6 text-center text-sm leading-relaxed text-white/45">
-                Het altaar is nog leeg. Het eerste briefje mag van jou zijn.
+                The altar is empty for now. The first note can be yours.
               </p>
             ) : null}
-            {offerings.map((offering) => {
-              const link = safeHttpUrl(offering.attachment_url);
-              return (
-                <article key={offering.id} className="rounded-xl border border-white/10 bg-white/[0.025] p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="min-w-0 truncate text-sm font-medium text-hollow-parchment">{offering.visitor_name}</p>
-                    <Badge tone={OFFERING_STATUS_TONES[offering.status]}>{OFFERING_STATUS_LABELS[offering.status]}</Badge>
-                  </div>
-                  <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed text-white/65">{offering.message}</p>
-                  {link ? (
-                    <a
-                      href={link}
-                      target="_blank"
-                      rel="noopener noreferrer nofollow"
-                      className="mt-2 block truncate font-mono text-[11px] text-teal-200/75 underline decoration-teal-200/25 underline-offset-2 hover:text-teal-100"
-                    >
-                      {link}
-                    </a>
-                  ) : null}
-                  {offering.agent_reply ? (
-                    <blockquote className="mt-3 border-l-2 border-hollow-lantern/60 pl-3">
-                      <p className="font-display text-sm italic leading-relaxed text-hollow-parchment/85">“{offering.agent_reply}”</p>
-                      <p className="mt-1 font-mono text-[9px] uppercase tracking-[0.16em] text-hollow-lantern/55">Alder</p>
-                    </blockquote>
-                  ) : null}
-                  <p className="mt-2.5 font-mono text-[10px] text-white/30">{formatDateTime(offering.created_at)}</p>
-                </article>
-              );
-            })}
+            {offerings.map((offering) => (
+              <OfferingCard key={offering.id} offering={offering as OfferingCardRecord} />
+            ))}
           </div>
         </div>
       </div>

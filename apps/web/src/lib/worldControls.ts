@@ -1,6 +1,6 @@
 /**
- * Pure helpers voor de wereld-HUD: joystick, sneltoetsen, mini-kaart en dag/nacht.
- * Geen DOM- of React-afhankelijkheden, zodat ze los te testen zijn.
+ * Pure helpers for the world HUD: joystick, shortcuts, minimap and day/night.
+ * No DOM or React dependencies, so they can be tested in isolation.
  */
 
 export type CameraMode = "first" | "follow" | "orbit";
@@ -26,7 +26,7 @@ export interface ViewerState {
   mode: CameraMode;
   nearbyLocationId: string | null;
   hoveredLocationId?: string | null;
-  /** Actieve binnenruimte van de speler (null als hij buiten staat). */
+  /** Active interior room of the player (null when outside). */
   interior?: { building_id: string; name_nl: string; prop_id: string | null } | null;
 }
 
@@ -64,17 +64,17 @@ export interface ShortcutInput {
 }
 
 export const WORLD_SHORTCUT_HINTS = [
-  "WASD lopen",
-  "sleep kijken",
-  "E interactie",
-  "F volledig scherm",
-  "M kaart",
+  "WASD to walk",
+  "drag to look",
+  "E to interact",
+  "F fullscreen",
+  "M map",
   "C camera",
 ] as const;
 
 const CAMERA_ORDER: CameraMode[] = ["first", "follow", "orbit"];
 
-/** Normaliseert een joystick-vector met deadzone naar een eenheidsvector (-1..1). */
+/** Normalizes a joystick vector with deadzone into a unit vector (-1..1). */
 export function normalizeJoystick(x: number, y: number, deadzone = 0.12): JoystickVector {
   const nx = Number.isFinite(x) ? x : 0;
   const ny = Number.isFinite(y) ? y : 0;
@@ -86,7 +86,7 @@ export function normalizeJoystick(x: number, y: number, deadzone = 0.12): Joysti
   return { x: (nx / magnitude) * rescaled, y: (ny / magnitude) * rescaled };
 }
 
-/** Joystick naar loopinvoer: y = vooruit, x =zijwaarts. */
+/** Joystick to walking input: y = forward, x = strafe. */
 export function joystickToInput(vector: JoystickVector | null | undefined, deadzone = 0.05): { forward: number; strafe: number } {
   if (!vector) return { forward: 0, strafe: 0 };
   const normalized = normalizeJoystick(vector.x, vector.y, deadzone);
@@ -99,12 +99,12 @@ export function cycleCameraMode(mode: CameraMode): CameraMode {
 }
 
 export function cameraModeLabel(mode: CameraMode): string {
-  if (mode === "first") return "Eerste persoon";
-  if (mode === "orbit") return "Vrije orbit";
-  return "Volg Alder";
+  if (mode === "first") return "First person";
+  if (mode === "orbit") return "Free orbit";
+  return "Follow Alder";
 }
 
-/** Vertaalt een toetsenbord-event naar een wereldactie; modificatietoetsen blokkeren alles. */
+/** Maps a keyboard event to a world action; modifier keys block everything. */
 export function resolveWorldShortcut(input: ShortcutInput): WorldShortcut | null {
   if (input.ctrlKey || input.metaKey || input.altKey) return null;
   const key = input.key.trim().toLowerCase();
@@ -141,7 +141,7 @@ export function cameraModeForShortcut(shortcut: WorldShortcut | null): CameraMod
   return null;
 }
 
-/** Maakt een nieuwe focus-aanvraag met oplopend volgnummer, zodat de scene hem eenmalig uitvoert. */
+/** Creates a new focus request with an increasing sequence number, consumed once by the scene. */
 export function nextFocusRequest(previous: FocusRequest | null | undefined, target: FocusTarget, locationId?: string): FocusRequest {
   const seq = (previous?.seq ?? 0) + 1;
   if (target === "location") {
@@ -161,19 +161,19 @@ export function normalizeWorldMinute(minute: number): number {
   return ((minute % 1440) + 1440) % 1440;
 }
 
-/** Voortgang van de 24-uursdag, 0 = middernacht, 1 = einde van de dag. */
+/** Progress of the 24-hour day, 0 = midnight, 1 = end of day. */
 export function dayProgress(minute: number): number {
   return normalizeWorldMinute(minute) / 1440;
 }
 
-/** Fase van de dag volgens dezelfde grenzen als de hemel in WorldProps. */
+/** Phase of the day using the same boundaries as the sky in WorldProps. */
 export function dayPhase(minute: number): DayPhase {
   const m = normalizeWorldMinute(minute);
-  if (m < 295) return { label: "Nacht", icon: "moon", isNight: true };
-  if (m < 575) return { label: "Dageraad", icon: "dusk", isNight: false };
-  if (m < 940) return { label: "Dag", icon: "sun", isNight: false };
-  if (m < 1210) return { label: "Schemer", icon: "dusk", isNight: false };
-  return { label: "Nacht", icon: "moon", isNight: true };
+  if (m < 295) return { label: "Night", icon: "moon", isNight: true };
+  if (m < 575) return { label: "Dawn", icon: "dusk", isNight: false };
+  if (m < 940) return { label: "Day", icon: "sun", isNight: false };
+  if (m < 1210) return { label: "Dusk", icon: "dusk", isNight: false };
+  return { label: "Night", icon: "moon", isNight: true };
 }
 
 export interface MinimapBounds {
@@ -199,7 +199,7 @@ export function minimapBounds(locations: Array<{ position: { x: number; z: numbe
   return { minX: minX - pad, maxX: maxX + pad, minZ: minZ - pad, maxZ: maxZ + pad };
 }
 
-/** Projecteert wereldcoördinaten (x, z) op de mini-kaart met behoud van verhoudingen. */
+/** Projects world coordinates (x, z) onto the minimap while keeping proportions. */
 export function minimapPoint(
   x: number,
   z: number,

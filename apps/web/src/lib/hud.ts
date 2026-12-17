@@ -33,7 +33,7 @@ function clamp01(value: number): number {
   return Math.min(1, Math.max(0, value));
 }
 
-/** Bouwt de 7 HUD-behoeften in vaste volgorde; gebruikt need_meta als die aanwezig is. */
+/** Builds the 7 HUD needs in fixed order; uses need_meta when present. */
 export function buildHudNeeds(needs: Needs, need_meta?: NeedMeta[]): HudNeed[] {
   const metaByKey = new Map<NeedKey, NeedMeta>();
   for (const meta of need_meta ?? []) {
@@ -57,41 +57,41 @@ export function buildHudNeeds(needs: Needs, need_meta?: NeedMeta[]): HudNeed[] {
   });
 }
 
-/** Samenvatting van wat Alder mist, voor HUD en panelen. */
+/** Summary of what Alder needs, for HUD and panels. */
 export function missingSummary(missing: MissingNeed[]): string {
   const labels = (missing ?? []).map((item) => item.label).filter(Boolean);
-  if (labels.length === 0) return "Alder heeft nu niets nodig.";
-  return `Alder mist: ${labels.join(", ")}.`;
+  if (labels.length === 0) return "Alder needs nothing right now.";
+  return `Alder needs: ${labels.join(", ")}.`;
 }
 
-/** Nederlandse status voor een hulpactie. */
+/** English status label for a help action. */
 export function helpStatusLabel(status: HelpStatus | string): string {
   switch (status) {
     case "queued":
-      return "In de rij";
+      return "Queued";
     case "active":
-      return "Bezig";
+      return "Active";
     case "completed":
-      return "Afgerond";
+      return "Completed";
     case "expired":
-      return "Verlopen";
+      return "Expired";
     case "cancelled":
-      return "Geannuleerd";
+      return "Cancelled";
     default:
       return String(status);
   }
 }
 
-/** "Dag 3 · 18:42" op basis van de wereldklok. */
+/** "Day 3 · 18:42" from the world clock. */
 export function formatWorldClockLabel(clock: string | null | undefined, day: number): string {
   const safeDay = typeof day === "number" && Number.isFinite(day) && day >= 1 ? Math.floor(day) : 1;
   if (typeof clock === "string" && /^\d{2}:\d{2}$/.test(clock)) {
-    return `Dag ${safeDay} · ${clock}`;
+    return `Day ${safeDay} · ${clock}`;
   }
-  return `Dag ${safeDay}`;
+  return `Day ${safeDay}`;
 }
 
-/** Is de uitspraak nog zichtbaar? Houdt rekening met lege tekst en verloop. */
+/** Is the utterance still visible? Accounts for empty text and expiry. */
 export function speechVisible(
   speech: string | null | undefined,
   expiresAt: string | null | undefined,
@@ -105,10 +105,22 @@ export function speechVisible(
   return true;
 }
 
-/** "1 bezig · 2 in de rij (max 5)" */
+/** "1 active · 2 queued (max 5)" */
 export function helpQueueLabel(queue: { active: number; queued: number; limit: number }): string {
   const active = Number.isFinite(queue?.active) ? queue.active : 0;
   const queued = Number.isFinite(queue?.queued) ? queue.queued : 0;
   const limit = Number.isFinite(queue?.limit) ? queue.limit : 0;
-  return `${active} bezig · ${queued} in de rij (max ${limit})`;
+  return `${active} active · ${queued} queued (max ${limit})`;
+}
+
+/** Bottom-center status pill copy for Alder's current state. */
+export function alderStatusLabel(input: {
+  sleeping: boolean;
+  action: string | null;
+  label: string;
+}): string {
+  if (input.sleeping) return "Alder is fast asleep";
+  if (input.label.trim()) return input.label.trim();
+  if (input.action) return "Alder is busy";
+  return "Alder is having a think";
 }

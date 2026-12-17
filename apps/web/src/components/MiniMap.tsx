@@ -100,18 +100,18 @@ export function MiniMap({
       data-testid="world-minimap"
       className="panel pointer-events-auto w-full rounded-2xl p-3"
       role="region"
-      aria-label="Mini-kaart van Alder's Hollow"
+      aria-label="Mini-map of Alder's Hollow"
     >
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
-          <p className="eyebrow">Kaart</p>
+          <p className="eyebrow">Map</p>
           <p className="truncate text-[11px] text-white/50">{cameraModeLabel(cameraMode)}</p>
         </div>
         {onClose ? (
           <button
             type="button"
             onClick={onClose}
-            aria-label="Kaart sluiten"
+            aria-label="Close map"
             className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.03] text-white/60 transition hover:border-hollow-lantern/45 hover:text-hollow-lantern focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/50"
           >
             <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
@@ -125,7 +125,7 @@ export function MiniMap({
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
         className="mt-2 h-auto w-full select-none"
         role="group"
-        aria-label="Klik op een plek om erheen te gaan"
+        aria-label="Click a place to go there"
       >
         <rect x="1" y="1" width={WIDTH - 2} height={HEIGHT - 2} rx="14" fill="#080d16" stroke="rgba(255,255,255,0.1)" />
         <rect
@@ -215,7 +215,7 @@ export function MiniMap({
               data-testid={`minimap-location-${loc.id}`}
               role="button"
               tabIndex={0}
-              aria-label={`Ga naar ${loc.name_nl}`}
+              aria-label={`Go to ${loc.name_nl}`}
               onClick={() => onPickLocation(loc.id)}
               onKeyDown={(event) => handleKey(event, loc.id)}
               style={{ cursor: "pointer", outline: "none" }}
@@ -276,9 +276,9 @@ export function MiniMap({
           <span className="h-1.5 w-1.5 rounded-full bg-hollow-lantern" aria-hidden="true" /> Alder
         </span>
         <span className="inline-flex items-center gap-1">
-          <span className="h-1.5 w-1.5 rounded-full bg-teal-300" aria-hidden="true" /> Jij
+          <span className="h-1.5 w-1.5 rounded-full bg-teal-300" aria-hidden="true" /> You
         </span>
-        <span className="truncate">{cameraMode === "first" ? "loop in 1e persoon" : "tik om te kijken"}</span>
+        <span className="truncate">{cameraMode === "first" ? "walking in first person" : "tap to look"}</span>
       </div>
 
       <div className="mt-2.5 grid grid-cols-2 gap-1.5">
@@ -288,7 +288,7 @@ export function MiniMap({
           onClick={onFocusAlder}
           className={cn("btn-ghost min-h-[40px] !px-2 !py-1.5 !text-[11px]")}
         >
-          Naar Alder
+          Go to Alder
         </button>
         <button
           type="button"
@@ -296,7 +296,7 @@ export function MiniMap({
           onClick={onOverview}
           className="btn-ghost min-h-[40px] !px-2 !py-1.5 !text-[11px]"
         >
-          Overzicht
+          Overview
         </button>
       </div>
     </div>

@@ -7,15 +7,19 @@ import type { ArtifactRecord, HelpActionRecord } from "@alders-hollow/shared";
 const API_BASE = (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/+$/, "");
 
 const SOURCES = [
-  { key: "now", label: "Now-snapshot", path: "/api/v1/now" },
-  { key: "help", label: "Hulpacties", path: "/api/v1/help/actions" },
-  { key: "maker", label: "Maker-verzoeken", path: "/api/v1/maker/requests" },
-  { key: "mind", label: "Brein", path: "/api/v1/mind" },
-  { key: "memories", label: "Herinneringen", path: "/api/v1/memories" },
-  { key: "artifacts", label: "Tekeningen & creaties", path: "/api/v1/artifacts?limit=100" },
-  { key: "facts", label: "Feiten", path: "/api/v1/facts" },
-  { key: "who", label: "Karakterblad", path: "/api/v1/who" },
+  { key: "now", label: "Now snapshot", path: "/api/v1/now" },
+  { key: "help", label: "Help actions", path: "/api/v1/help/actions" },
+  { key: "maker", label: "Maker requests", path: "/api/v1/maker/requests" },
+  { key: "mind", label: "Brain", path: "/api/v1/mind" },
+  { key: "memories", label: "Memories", path: "/api/v1/memories" },
+  { key: "artifacts", label: "Drawings & creations", path: "/api/v1/artifacts?limit=100" },
+  { key: "facts", label: "Facts", path: "/api/v1/facts" },
+  { key: "who", label: "Character sheet", path: "/api/v1/who" },
   { key: "feed", label: "Feed", path: "/api/v1/feed?limit=50" },
+  { key: "mri", label: "Brain MRI", path: "/api/v1/brain/mri" },
+  { key: "inventory", label: "Inventory", path: "/api/v1/inventory" },
+  { key: "wants", label: "Wants", path: "/api/v1/wants" },
+  { key: "bounties", label: "Bounties", path: "/api/v1/bounties" },
 ] as const;
 
 type SourceKey = (typeof SOURCES)[number]["key"];
@@ -42,14 +46,14 @@ async function fetchRaw(path: string): Promise<RawResult> {
     try {
       data = text ? JSON.parse(text) : null;
     } catch {
-      // Geen JSON: toon de ruwe tekst zoals de server die gaf.
+      // Not JSON: show the raw text as the server sent it.
     }
     return { ok: res.ok, status: res.status, data, fetchedAt };
   } catch (error) {
     return {
       ok: false,
       status: 0,
-      data: { error: error instanceof Error ? error.message : "Netwerkfout" },
+      data: { error: error instanceof Error ? error.message : "Network error" },
       fetchedAt,
     };
   }
@@ -68,7 +72,7 @@ function localTime(iso: string | null): string {
   if (!iso) return "—";
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleString("nl-NL", { hour12: false });
+  return date.toLocaleString("en-GB", { hour12: false });
 }
 
 function RawBlock({ title, endpoint, result }: { title: string; endpoint: string; result: RawResult | undefined }) {
@@ -87,14 +91,14 @@ function RawBlock({ title, endpoint, result }: { title: string; endpoint: string
                 : "shrink-0 rounded-full border border-rose-300/25 bg-rose-300/10 px-2 py-0.5 font-mono text-[10px] text-rose-200"
             }
           >
-            {result.status || "fout"} · {localTime(result.fetchedAt)}
+            {result.status || "error"} · {localTime(result.fetchedAt)}
           </span>
         ) : (
-          <span className="shrink-0 font-mono text-[10px] text-white/30">laden…</span>
+          <span className="shrink-0 font-mono text-[10px] text-white/30">loading…</span>
         )}
       </div>
       <pre className="max-h-[480px] max-w-full overflow-auto whitespace-pre-wrap break-words p-3 font-mono text-[11px] leading-relaxed text-teal-100/75 sm:p-4">
-        <code>{result ? pretty(result.data) : "Laden…"}</code>
+        <code>{result ? pretty(result.data) : "Loading…"}</code>
       </pre>
     </div>
   );
@@ -162,60 +166,61 @@ export default function AdminPage() {
     <div className="mx-auto w-full max-w-6xl min-w-0 px-4 pb-24 pt-6 sm:px-6 sm:pt-8 lg:px-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
-          <p className="eyebrow">Admin · backend-inzage</p>
-          <h1 className="mt-2 font-display text-3xl leading-tight text-hollow-parchment sm:text-4xl">Ruwe data</h1>
+          <p className="eyebrow">Admin · backend view</p>
+          <h1 className="mt-2 font-display text-3xl leading-tight text-hollow-parchment sm:text-4xl">Raw data</h1>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-white/50">
-            Volledige, onbewerkte antwoorden van de openbare API: now-snapshot, hulpacties, brein, herinneringen, creaties, feiten en feed. Geen aparte login — dit is dezelfde openbare data, alleen zonder de spel-UI eromheen.
+            Full, unedited responses from the public API: now snapshot, help actions, brain, memories, creations, facts, feed,
+            brain MRI, inventory, wants and bounties. No separate login — this is the same public data, just without the game UI around it.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Link href="/" className="btn-ghost !px-3 !py-1.5 !text-xs">
-            Terug naar de wereld
+            Back to the world
           </Link>
           <button type="button" onClick={() => void refresh()} disabled={loading} className="btn-primary !px-3 !py-1.5 !text-xs">
-            {loading ? "Verversen…" : "Ververs nu"}
+            {loading ? "Refreshing…" : "Refresh now"}
           </button>
         </div>
       </div>
 
       <p className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[10px] uppercase tracking-[0.14em] text-white/30">
         <span className={loading ? "inline-block h-1.5 w-1.5 rounded-full bg-hollow-lantern" : "inline-block h-1.5 w-1.5 rounded-full bg-teal-300/70"} aria-hidden="true" />
-        {lastUpdated ? `laatst opgehaald ${localTime(lastUpdated)}` : "eerste ophaal loopt…"}
+        {lastUpdated ? `last fetched ${localTime(lastUpdated)}` : "first fetch in progress…"}
         <span aria-hidden="true">·</span>
-        <span>ververst elke 15 s</span>
+        <span>refreshes every 15 s</span>
       </p>
 
       {allFailed ? (
         <p role="alert" className="mt-5 rounded-2xl border border-rose-300/25 bg-rose-300/[0.06] px-4 py-3 text-xs leading-relaxed text-rose-100/85">
-          Geen enkel endpoint antwoordde. Controleer of de server draait en probeer opnieuw.
+          No endpoint answered. Check that the server is running and try again.
         </p>
       ) : null}
 
       <div className="mt-8 space-y-10">
-        <section aria-label="Now-snapshot" className="space-y-3">
-          <SectionHeading index="01" title="Now-snapshot" note="/api/v1/now" />
-          <RawBlock title="NowResponse — volledig" endpoint="/api/v1/now" result={results.now} />
+        <section aria-label="Now snapshot" className="space-y-3">
+          <SectionHeading index="01" title="Now snapshot" note="/api/v1/now" />
+          <RawBlock title="NowResponse — full" endpoint="/api/v1/now" result={results.now} />
         </section>
 
-        <section aria-label="Hulpacties" className="space-y-3">
+        <section aria-label="Help actions" className="space-y-3">
           <SectionHeading
             index="02"
-            title="Hulpacties"
+            title="Help actions"
             note={
               helpRaw?.queue
-                ? `${helpRaw.queue.active} bezig · ${helpRaw.queue.queued} in de rij (max ${helpRaw.queue.limit})${helpRaw.sleeping ? " · Alder slaapt" : ""}`
+                ? `${helpRaw.queue.active} active · ${helpRaw.queue.queued} queued (max ${helpRaw.queue.limit})${helpRaw.sleeping ? " · Alder is asleep" : ""}`
                 : "/api/v1/help/actions"
             }
           />
-          <RawBlock title="HelpActionsResponse — volledig" endpoint="/api/v1/help/actions" result={results.help} />
+          <RawBlock title="HelpActionsResponse — full" endpoint="/api/v1/help/actions" result={results.help} />
           <div className="min-w-0 overflow-hidden rounded-xl border border-white/10">
             <div className="border-b border-white/10 bg-white/[0.025] px-3 py-2">
               <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-white/40">
-                Recente hulpacties · {recentHelp.length}
+                Recent help actions · {recentHelp.length}
               </p>
             </div>
             {recentHelp.length === 0 ? (
-              <p className="px-3 py-4 text-xs text-white/40">Nog geen hulpacties.</p>
+              <p className="px-3 py-4 text-xs text-white/40">No help actions yet.</p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[980px] border-collapse text-left text-[11px]">
@@ -225,8 +230,8 @@ export default function AdminPage() {
                       <th className="px-3 py-2 font-medium">kind</th>
                       <th className="px-3 py-2 font-medium">status</th>
                       <th className="px-3 py-2 font-medium">tick</th>
-                      <th className="px-3 py-2 font-medium">doel</th>
-                      <th className="px-3 py-2 font-medium">resultaat</th>
+                      <th className="px-3 py-2 font-medium">target</th>
+                      <th className="px-3 py-2 font-medium">result</th>
                       <th className="px-3 py-2 font-medium">payload</th>
                     </tr>
                   </thead>
@@ -249,31 +254,31 @@ export default function AdminPage() {
           </div>
         </section>
 
-        <section aria-label="Brein en karakter" className="space-y-3">
-          <SectionHeading index="03" title="Brein & karakter" note="/api/v1/mind" />
-          <RawBlock title="MindResponse — volledig" endpoint="/api/v1/mind" result={results.mind} />
+        <section aria-label="Brain and character" className="space-y-3">
+          <SectionHeading index="03" title="Brain & character" note="/api/v1/mind" />
+          <RawBlock title="MindResponse — full" endpoint="/api/v1/mind" result={results.mind} />
         </section>
 
-        <section aria-label="Herinneringen" className="space-y-3">
+        <section aria-label="Memories" className="space-y-3">
           <SectionHeading
             index="04"
-            title="Herinneringen"
+            title="Memories"
             note={
               memoriesCount !== null
-                ? `${memoriesCount} actief · ${memoriesRaw?.archived_count ?? "?"} gearchiveerd`
+                ? `${memoriesCount} active · ${memoriesRaw?.archived_count ?? "?"} archived`
                 : "/api/v1/memories"
             }
           />
-          <RawBlock title="MemoriesResponse — volledig" endpoint="/api/v1/memories" result={results.memories} />
+          <RawBlock title="MemoriesResponse — full" endpoint="/api/v1/memories" result={results.memories} />
         </section>
 
-        <section aria-label="Tekeningen en creaties" className="space-y-3">
+        <section aria-label="Drawings and creations" className="space-y-3">
           <SectionHeading
             index="05"
-            title="Tekeningen & creaties"
+            title="Drawings & creations"
             note={artifacts.length > 0 ? `${artifacts.length} items` : "/api/v1/artifacts"}
           />
-          <RawBlock title="ArtifactsResponse — volledig" endpoint="/api/v1/artifacts?limit=100" result={results.artifacts} />
+          <RawBlock title="ArtifactsResponse — full" endpoint="/api/v1/artifacts?limit=100" result={results.artifacts} />
           {artifacts.length > 0 ? (
             <div className="space-y-2">
               {artifacts.map((artifact) => (
@@ -282,7 +287,7 @@ export default function AdminPage() {
                     <span className="font-mono text-[10px] text-white/35">#{artifact.id}</span>
                     <span className="min-w-0 break-words font-medium">{artifact.title}</span>
                     <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-white/35">
-                      {artifact.kind} · dag {artifact.world_day} · {localTime(artifact.created_at)}
+                      {artifact.kind} · day {artifact.world_day} · {localTime(artifact.created_at)}
                     </span>
                   </summary>
                   <pre className="max-h-[360px] overflow-auto whitespace-pre-wrap break-words border-t border-white/10 p-3 font-mono text-[11px] leading-relaxed text-teal-100/70">
@@ -294,20 +299,28 @@ export default function AdminPage() {
           ) : null}
         </section>
 
-        <section aria-label="Feiten en LLM" className="space-y-3">
-          <SectionHeading index="06" title="Feiten & LLM" note="/api/v1/facts · /api/v1/who" />
-          <RawBlock title="FactsResponse — volledig" endpoint="/api/v1/facts" result={results.facts} />
-          <RawBlock title="WhoResponse — volledig" endpoint="/api/v1/who" result={results.who} />
+        <section aria-label="Facts and LLM" className="space-y-3">
+          <SectionHeading index="06" title="Facts & LLM" note="/api/v1/facts · /api/v1/who" />
+          <RawBlock title="FactsResponse — full" endpoint="/api/v1/facts" result={results.facts} />
+          <RawBlock title="WhoResponse — full" endpoint="/api/v1/who" result={results.who} />
         </section>
 
         <section aria-label="Feed" className="space-y-3">
           <SectionHeading index="07" title="Feed" note="/api/v1/feed?limit=50" />
-          <RawBlock title="FeedResponse — volledig" endpoint="/api/v1/feed?limit=50" result={results.feed} />
+          <RawBlock title="FeedResponse — full" endpoint="/api/v1/feed?limit=50" result={results.feed} />
         </section>
 
-        <section aria-label="Maker-verzoeken" className="space-y-3">
-          <SectionHeading index="08" title="Maker-verzoeken" note="/api/v1/maker/requests" />
-          <RawBlock title="MakerRequestsResponse — volledig" endpoint="/api/v1/maker/requests" result={results.maker} />
+        <section aria-label="Maker requests" className="space-y-3">
+          <SectionHeading index="08" title="Maker requests" note="/api/v1/maker/requests" />
+          <RawBlock title="MakerRequestsResponse — full" endpoint="/api/v1/maker/requests" result={results.maker} />
+        </section>
+
+        <section aria-label="v2.1 live systems" className="space-y-3">
+          <SectionHeading index="09" title="v2.1 live systems" note="/api/v1/brain/mri · /inventory · /wants · /bounties" />
+          <RawBlock title="BrainMriResponse — full" endpoint="/api/v1/brain/mri" result={results.mri} />
+          <RawBlock title="InventoryResponse — full" endpoint="/api/v1/inventory" result={results.inventory} />
+          <RawBlock title="WantsResponse — full" endpoint="/api/v1/wants" result={results.wants} />
+          <RawBlock title="BountiesResponse — full" endpoint="/api/v1/bounties" result={results.bounties} />
         </section>
       </div>
     </div>

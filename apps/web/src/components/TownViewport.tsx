@@ -46,7 +46,7 @@ export function TownViewport({
   onSelectLocation: (locationId: string) => void;
   onReady?: () => void;
 } & WorldSceneExtras) {
-  if (!now) return <SceneAtmosphere label="De Hollow wordt wakker…" />;
+  if (!now) return <SceneAtmosphere label="The Hollow is waking…" />;
   const sceneProps: TownSceneRuntimeProps = {
     now,
     cameraMode,

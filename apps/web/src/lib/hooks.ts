@@ -11,7 +11,7 @@ export interface PolledState<T> {
   lastUpdated: number | null;
 }
 
-/** Laadt data client-side en optioneel met een interval. Stale antwoorden worden genegeerd. */
+/** Loads data client-side with an optional interval. Stale responses are ignored. */
 export function usePolled<T>(loader: () => Promise<T>, intervalMs = 0): PolledState<T> {
   const [data, setData] = useState<T | null>(null);
   const [loading, setLoading] = useState(true);

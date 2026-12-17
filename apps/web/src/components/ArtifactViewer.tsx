@@ -10,7 +10,7 @@ import type {
 } from "@alders-hollow/shared";
 import { clamp, parseJsonSafe } from "@/lib/format";
 
-/* ----------------------------- Tekening (SVG) ----------------------------- */
+/* ------------------------------ Drawing (SVG) ------------------------------ */
 
 function n(value: unknown, fallback = 0): number {
   return typeof value === "number" && Number.isFinite(value) ? value : fallback;
@@ -150,7 +150,7 @@ export function DrawingSvg({ data, className = "" }: { data: DrawingContent; cla
       viewBox={`0 0 ${width} ${height}`}
       className={`h-auto w-full ${className}`}
       role="img"
-      aria-label={`Procedurele tekening: ${String(data.motif || "zonder titel").slice(0, 80)}`}
+      aria-label={`Procedural drawing: ${String(data.motif || "untitled").slice(0, 80)}`}
       preserveAspectRatio="xMidYMid meet"
     >
       <rect x="0" y="0" width={width} height={height} fill={color(data.background, "#0E131F")} />
@@ -159,7 +159,7 @@ export function DrawingSvg({ data, className = "" }: { data: DrawingContent; cla
   );
 }
 
-/* ----------------------------- Code-brouwsel ----------------------------- */
+/* --------------------------------- Code ---------------------------------- */
 
 function CodeArtifactView({ data }: { data: CodeContent }) {
   const [showSource, setShowSource] = useState(false);
@@ -167,11 +167,16 @@ function CodeArtifactView({ data }: { data: CodeContent }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="font-display text-xl text-hollow-parchment">{data.title || "Code-brouwsel"}</p>
+          <p className="font-display text-xl text-hollow-parchment">{data.title || "Code brew"}</p>
           {data.description ? <p className="mt-1.5 text-sm leading-relaxed text-white/55">{data.description}</p> : null}
         </div>
-        <button type="button" onClick={() => setShowSource((value) => !value)} className="btn-ghost !px-3 !py-1.5 !text-xs" aria-pressed={showSource}>
-          {showSource ? "Toon resultaat" : "Bekijk bron"}
+        <button
+          type="button"
+          onClick={() => setShowSource((value) => !value)}
+          className="btn-ghost !px-3 !py-1.5 !text-xs"
+          aria-pressed={showSource}
+        >
+          {showSource ? "Show result" : "View source"}
         </button>
       </div>
 
@@ -185,10 +190,12 @@ function CodeArtifactView({ data }: { data: CodeContent }) {
             <span className="h-2 w-2 rounded-full bg-rose-300/60" aria-hidden="true" />
             <span className="h-2 w-2 rounded-full bg-hollow-lantern/60" aria-hidden="true" />
             <span className="h-2 w-2 rounded-full bg-teal-300/60" aria-hidden="true" />
-            <span className="ml-2 truncate font-mono text-[10px] uppercase tracking-[0.14em] text-white/35">zandbak · {data.language || "html"}</span>
+            <span className="ml-2 truncate font-mono text-[10px] uppercase tracking-[0.14em] text-white/35">
+              sandbox · {data.language || "html"}
+            </span>
           </div>
           <iframe
-            title={data.title || "Code-brouwsel van Alder"}
+            title={data.title || "Code brew by Alder"}
             srcDoc={data.html}
             sandbox="allow-scripts"
             referrerPolicy="no-referrer"
@@ -197,12 +204,14 @@ function CodeArtifactView({ data }: { data: CodeContent }) {
           />
         </div>
       )}
-      <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-white/30">Sandbox: scripts mogen draaien, maar hebben geen toegang tot de Hollow.</p>
+      <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-white/30">
+        Sandbox: scripts may run, but cannot access the Hollow.
+      </p>
     </div>
   );
 }
 
-/* ------------------------------ Klankpatch ------------------------------ */
+/* ------------------------------ Sound patch ------------------------------- */
 
 function MusicArtifactView({ data }: { data: MusicPatchContent }) {
   const [playing, setPlaying] = useState(false);
@@ -240,7 +249,7 @@ function MusicArtifactView({ data }: { data: MusicPatchContent }) {
         ? window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
         : undefined;
     if (!Ctor) {
-      setAudioError("Deze browser ondersteunt geen Web Audio.");
+      setAudioError("This browser does not support Web Audio.");
       return;
     }
     try {
@@ -291,7 +300,7 @@ function MusicArtifactView({ data }: { data: MusicPatchContent }) {
       setPlaying(true);
     } catch {
       closeAudio();
-      setAudioError("Kon geen klank starten. Probeer het nog eens.");
+      setAudioError("Could not start the sound. Try again.");
       setPlaying(false);
     }
   };
@@ -308,25 +317,27 @@ function MusicArtifactView({ data }: { data: MusicPatchContent }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="font-display text-xl text-hollow-parchment">{data.name || "Klankpatch"}</p>
+          <p className="font-display text-xl text-hollow-parchment">{data.name || "Sound patch"}</p>
           {data.description ? <p className="mt-1.5 text-sm leading-relaxed text-white/55">{data.description}</p> : null}
         </div>
         <button type="button" onClick={playing ? stop : play} className={playing ? "btn-ghost" : "btn-primary"} aria-pressed={playing}>
           <span className="inline-block h-2 w-2 rounded-full bg-current" aria-hidden="true" />
-          {playing ? "Stop" : "Laat spelen"}
+          {playing ? "Stop" : "Play"}
         </button>
       </div>
 
       <div className="flex flex-wrap gap-2 font-mono text-[10px] uppercase tracking-[0.12em] text-white/45">
         <span className="rounded-full border border-white/10 px-2.5 py-1">{n(data.bpm, 84)} bpm</span>
-        <span className="rounded-full border border-white/10 px-2.5 py-1">{data.root || "C"} {data.scale || "mineur"}</span>
+        <span className="rounded-full border border-white/10 px-2.5 py-1">
+          {data.root || "C"} {data.scale || "minor"}
+        </span>
         <span className="rounded-full border border-white/10 px-2.5 py-1">{data.wave || "sine"}</span>
         <span className="rounded-full border border-white/10 px-2.5 py-1">filter {n(data.filterHz, 1800)} Hz</span>
-        <span className="rounded-full border border-white/10 px-2.5 py-1">{notes.length} noten</span>
+        <span className="rounded-full border border-white/10 px-2.5 py-1">{notes.length} notes</span>
       </div>
 
       <div className="rounded-xl border border-white/10 bg-[#070b12] p-3">
-        <svg viewBox="0 0 320 68" className="h-auto w-full" role="img" aria-label="Piano-roll van de klankpatch">
+        <svg viewBox="0 0 320 68" className="h-auto w-full" role="img" aria-label="Piano roll of the sound patch">
           <rect x="0" y="0" width="320" height="68" fill="#070b12" />
           {Array.from({ length: Math.ceil(totalSteps / 4) + 1 }, (_, i) => (
             <line key={`grid-${i}`} x1={i * 4 * stepWidth} y1="4" x2={i * 4 * stepWidth} y2="60" stroke="rgba(255,255,255,0.07)" strokeWidth="0.6" />
@@ -355,14 +366,20 @@ function MusicArtifactView({ data }: { data: MusicPatchContent }) {
         </svg>
       </div>
 
-      {audioError ? <p className="text-xs text-rose-200/85" role="alert">{audioError}</p> : null}
-      {notes.length === 0 ? <p className="text-xs text-white/45">Deze patch heeft nog geen noten.</p> : null}
-      <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-white/30">De klank ontstaat lokaal in je browser. Er wordt niets verstuurd.</p>
+      {audioError ? (
+        <p className="text-xs text-rose-200/85" role="alert">
+          {audioError}
+        </p>
+      ) : null}
+      {notes.length === 0 ? <p className="text-xs text-white/45">This patch has no notes yet.</p> : null}
+      <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-white/30">
+        The sound is generated locally in your browser. Nothing is sent.
+      </p>
     </div>
   );
 }
 
-/* ------------------------------ Parser / hoofd ------------------------------ */
+/* ------------------------------ Parser / main ------------------------------ */
 
 type ViewModel =
   | { kind: "drawing"; data: DrawingContent }
@@ -394,7 +411,7 @@ function parseArtifact(artifact: ArtifactRecord): ViewModel {
           width: n(parsed.width, 640),
           height: n(parsed.height, 640),
           background: typeof parsed.background === "string" ? parsed.background : "#0E131F",
-          motif: typeof parsed.motif === "string" ? parsed.motif : "zonder titel",
+          motif: typeof parsed.motif === "string" ? parsed.motif : "untitled",
           seed: n(parsed.seed, 0),
           shapes,
         },
@@ -439,7 +456,7 @@ function parseArtifact(artifact: ArtifactRecord): ViewModel {
         description: typeof parsed.description === "string" ? parsed.description : "",
         bpm: n(parsed.bpm, 84),
         root: typeof parsed.root === "string" ? parsed.root : "C",
-        scale: typeof parsed.scale === "string" ? parsed.scale : "mineur",
+        scale: typeof parsed.scale === "string" ? parsed.scale : "minor",
         wave,
         filterHz: n(parsed.filterHz, 1800),
         notes,
@@ -461,7 +478,7 @@ export function ArtifactViewer({ artifact }: { artifact: ArtifactRecord }) {
           <DrawingSvg data={model.data} className="rounded-lg" />
         </div>
         <p className="text-center font-mono text-[10px] uppercase tracking-[0.18em] text-white/35">
-          motief: {model.data.motif} · zaad {model.data.seed}
+          motif: {model.data.motif} · seed {model.data.seed}
         </p>
       </div>
     );
@@ -477,7 +494,7 @@ export function ArtifactViewer({ artifact }: { artifact: ArtifactRecord }) {
           &ldquo;
         </span>
         <p className="whitespace-pre-wrap break-words font-display text-[17px] leading-relaxed text-hollow-parchment/90 sm:text-lg">
-          {model.text || "Geen inhoud."}
+          {model.text || "No content."}
         </p>
       </div>
     );
@@ -485,7 +502,7 @@ export function ArtifactViewer({ artifact }: { artifact: ArtifactRecord }) {
 
   return (
     <pre className="max-h-[420px] overflow-auto whitespace-pre-wrap break-words rounded-xl border border-white/10 bg-[#070b12] p-4 font-mono text-xs leading-relaxed text-white/65">
-      {model.text.slice(0, 8000) || "Geen inhoud."}
+      {model.text.slice(0, 8000) || "No content."}
     </pre>
   );
 }

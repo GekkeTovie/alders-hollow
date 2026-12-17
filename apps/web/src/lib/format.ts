@@ -13,31 +13,31 @@ export type Tone = "amber" | "teal" | "muted" | "rose" | "sky" | "violet";
 
 export const toneClasses: Record<Tone, string> = {
   amber: "border-hollow-lantern/35 bg-hollow-lantern/10 text-hollow-lantern",
-  teal: "border-teal-300/25 bg-teal-300/10 text-teal-200",
+  teal: "border-cyan-300/30 bg-cyan-300/10 text-cyan-100",
   muted: "border-white/10 bg-white/[0.04] text-white/60",
-  rose: "border-rose-300/25 bg-rose-300/10 text-rose-200",
-  sky: "border-sky-300/25 bg-sky-300/10 text-sky-200",
-  violet: "border-violet-300/25 bg-violet-300/10 text-violet-200",
+  rose: "border-violet-300/30 bg-violet-300/10 text-violet-100",
+  sky: "border-sky-300/25 bg-sky-300/10 text-sky-100",
+  violet: "border-violet-300/30 bg-violet-300/10 text-violet-100",
 };
 
-/** 7 behoeften in fulfillment-semantiek: 0 = groot tekort, 1 = volledig vervuld. */
+/** Seven needs in fulfillment semantics: 0 = urgent, 1 = fully satisfied. */
 export const NEED_ORDER: NeedKey[] = [...NEED_KEYS];
 
 export const NEED_INFO: Record<NeedKey, { label: string; short: string; hint: string }> = {
-  rest: { label: "Rust", short: "rust", hint: "Slaap en energie. Laag betekent moe." },
-  curiosity: { label: "Nieuwsgierigheid", short: "nieuwsgierig", hint: "Trek in vragen, snufjes en nieuwe plekken." },
-  social: { label: "Sociaal", short: "sociaal", hint: "Behoefte aan briefjes, stemmen en gezelschap." },
-  expression: { label: "Expressie", short: "expressie", hint: "Drang om iets te maken." },
-  quiet: { label: "Stilte", short: "stilte", hint: "Rust in je hoofd; laag betekent te veel prikkels." },
-  food: { label: "Voeding", short: "voeding", hint: "Honger; laag betekent dat je moet eten." },
-  stimulation: { label: "Prikkels", short: "prikkels", hint: "Verveling; laag betekent dat je iets wilt doen." },
+  rest: { label: "Rest", short: "rest", hint: "Sleep and energy. Low means tired." },
+  curiosity: { label: "Curiosity", short: "curious", hint: "Appetite for questions, scents and new places." },
+  social: { label: "Social", short: "social", hint: "Need for notes, voices and company." },
+  expression: { label: "Expression", short: "expressive", hint: "Urge to make something." },
+  quiet: { label: "Quiet", short: "quiet", hint: "Calm in the head; low means too much noise." },
+  food: { label: "Food", short: "hungry", hint: "Hunger; low means he should eat." },
+  stimulation: { label: "Stimulation", short: "restless", hint: "Boredom; low means he wants to do something." },
 };
 
 export const MEMORY_KIND_LABELS: Record<MemoryKind, string> = {
-  episodic: "gebeurtenis",
-  social: "bezoek",
-  creation: "maaksel",
-  discovery: "ontdekking",
+  episodic: "Event",
+  social: "Visit",
+  creation: "Creation",
+  discovery: "Discovery",
 };
 
 export const MEMORY_KIND_TONES: Record<MemoryKind, Tone> = {
@@ -48,10 +48,10 @@ export const MEMORY_KIND_TONES: Record<MemoryKind, Tone> = {
 };
 
 export const INTEREST_STAGE_LABELS: Record<InterestStage, string> = {
-  interest: "interesse",
-  hobby: "hobby",
-  mastery: "meesterschap",
-  faded: "vervaagd",
+  interest: "Interest",
+  hobby: "Hobby",
+  mastery: "Mastery",
+  faded: "Faded",
 };
 
 export const INTEREST_STAGE_TONES: Record<InterestStage, Tone> = {
@@ -62,22 +62,22 @@ export const INTEREST_STAGE_TONES: Record<InterestStage, Tone> = {
 };
 
 export const OFFERING_STATUS_LABELS: Record<OfferingStatus, string> = {
-  pending: "ligt op het altaar",
-  kept: "bewaard",
-  rejected: "afgewezen",
+  pending: "On the altar",
+  kept: "He kept it",
+  rejected: "Declined",
 };
 
 export const OFFERING_STATUS_TONES: Record<OfferingStatus, Tone> = {
   pending: "amber",
   kept: "teal",
-  rejected: "rose",
+  rejected: "violet",
 };
 
 export const WAITING_STATUS_LABELS: Record<WaitingRoomStatus, string> = {
-  offered: "aangeboden",
-  accepted: "aangenomen",
-  completed: "voltooid",
-  faded: "vervaagd",
+  offered: "Offered",
+  accepted: "Accepted",
+  completed: "Completed",
+  faded: "Faded",
 };
 
 export const WAITING_STATUS_TONES: Record<WaitingRoomStatus, Tone> = {
@@ -87,36 +87,40 @@ export const WAITING_STATUS_TONES: Record<WaitingRoomStatus, Tone> = {
   faded: "muted",
 };
 
-export const ARTIFACT_KIND_LABELS: Record<ArtifactKind, string> = {
-  drawing: "tekening",
-  code: "code-brouwsel",
-  diary: "dagboek",
-  music_patch: "klankpatch",
-  compass: "kompas",
+export const ARTIFACT_KIND_LABELS: Record<string, string> = {
+  drawing: "Drawing",
+  code: "Code brew",
+  diary: "Diary",
+  music_patch: "Sound patch",
+  strudel_track: "Strudel track",
+  wall_graffiti: "Wall glyph",
+  compass: "Compass",
 };
 
-export const ARTIFACT_KIND_TONES: Record<ArtifactKind, Tone> = {
+export const ARTIFACT_KIND_TONES: Record<string, Tone> = {
   drawing: "amber",
   code: "teal",
   diary: "sky",
   music_patch: "violet",
+  strudel_track: "violet",
+  wall_graffiti: "amber",
   compass: "muted",
 };
 
 export const SHEET_SECTION_LABELS: Record<string, string> = {
-  core: "Kern",
-  drives: "Drijfveren",
-  quirks: "Eigenaardigheden",
-  fears: "Angsten",
-  self_added: "Zelf toegevoegd",
+  core: "Core",
+  drives: "Drives",
+  quirks: "Quirks",
+  fears: "Fears",
+  self_added: "Self-added",
 };
 
 export const SOURCE_META: Record<DecisionSource | string, { label: string; tone: Tone; hint: string }> = {
-  small_model: { label: "LLM · klein", tone: "amber", hint: "Gekozen door het lokale Pi-model." },
-  big_model: { label: "LLM · groot", tone: "amber", hint: "Gekozen door het zware model." },
-  queued: { label: "routine", tone: "muted", hint: "Uit een meerstappenplan; geen nieuwe LLM-call." },
-  autopilot: { label: "automatische piloot", tone: "sky", hint: "Deterministische regel zonder LLM." },
-  fallback: { label: "terugval", tone: "rose", hint: "LLM niet bereikbaar of ongeldig; deterministische keuze." },
+  small_model: { label: "LLM · small", tone: "amber", hint: "Chosen by the local small model." },
+  big_model: { label: "LLM · big", tone: "amber", hint: "Chosen by the heavy model." },
+  queued: { label: "routed plan", tone: "muted", hint: "From a multi-step batch; no new LLM call." },
+  autopilot: { label: "autopilot", tone: "sky", hint: "Deterministic rule without an LLM." },
+  fallback: { label: "fallback", tone: "rose", hint: "LLM unreachable or invalid; deterministic choice." },
 };
 
 export function sourceMeta(source: string): { label: string; tone: Tone; hint: string } {
@@ -148,7 +152,7 @@ export function formatDateTime(iso: string | null | undefined): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "—";
   try {
-    return new Intl.DateTimeFormat("nl-NL", {
+    return new Intl.DateTimeFormat("en-GB", {
       day: "numeric",
       month: "short",
       hour: "2-digit",
@@ -165,7 +169,7 @@ export function formatDateLong(iso: string | null | undefined): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "—";
   try {
-    return new Intl.DateTimeFormat("nl-NL", {
+    return new Intl.DateTimeFormat("en-GB", {
       day: "numeric",
       month: "long",
       year: "numeric",
@@ -176,10 +180,26 @@ export function formatDateLong(iso: string | null | undefined): string {
   }
 }
 
+export function formatClockTime(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "—";
+  try {
+    return new Intl.DateTimeFormat("en-GB", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+      timeZone: "Europe/Amsterdam",
+    }).format(date);
+  } catch {
+    return "—";
+  }
+}
+
 export function formatNumber(value: number | null | undefined): string {
   if (value === null || value === undefined || !Number.isFinite(value)) return "0";
   try {
-    return new Intl.NumberFormat("nl-NL").format(value);
+    return new Intl.NumberFormat("en-US").format(value);
   } catch {
     return String(value);
   }
@@ -188,12 +208,12 @@ export function formatNumber(value: number | null | undefined): string {
 export function formatPercent(value: number | null | undefined, digits = 0): string {
   if (value === null || value === undefined || !Number.isFinite(value)) return "0%";
   const pct = clamp(value) * 100;
-  return `${pct.toFixed(digits).replace(".", ",")}%`;
+  return `${pct.toFixed(digits)}%`;
 }
 
 export function formatSigned(value: number | null | undefined, digits = 2): string {
-  if (value === null || value === undefined || !Number.isFinite(value)) return "0,00";
-  const fixed = value.toFixed(digits).replace(".", ",");
+  if (value === null || value === undefined || !Number.isFinite(value)) return "0.00";
+  const fixed = value.toFixed(digits);
   return value > 0 ? `+${fixed}` : fixed;
 }
 
@@ -204,33 +224,33 @@ export function formatDuration(seconds: number | null | undefined): string {
   const hours = Math.floor((total % 86400) / 3600);
   const minutes = Math.floor((total % 3600) / 60);
   const secs = total % 60;
-  if (days > 0) return `${days}d ${hours}u`;
-  if (hours > 0) return `${hours}u ${minutes}m`;
+  if (days > 0) return `${days}d ${hours}h`;
+  if (hours > 0) return `${hours}h ${minutes}m`;
   if (minutes > 0) return `${minutes}m ${secs}s`;
   return `${secs}s`;
 }
 
 export function moodWord(mood: number): string {
-  if (mood > 0.45) return "opgewekt";
-  if (mood > 0.12) return "rustig";
-  if (mood > -0.15) return "bedachtzaam";
-  if (mood > -0.45) return "mistroostig";
-  return "zwaarmoedig";
+  if (mood > 0.45) return "cheerful";
+  if (mood > 0.12) return "calm";
+  if (mood > -0.15) return "pensive";
+  if (mood > -0.45) return "gloomy";
+  return "heavy";
 }
 
 export function energyWord(energy: number): string {
-  if (energy > 0.55) return "klaarwakker";
-  if (energy > 0.1) return "nog wakker";
-  if (energy > -0.35) return "slaperig";
-  return "uitgeput";
+  if (energy > 0.55) return "wide awake";
+  if (energy > 0.1) return "still awake";
+  if (energy > -0.35) return "sleepy";
+  return "drained";
 }
 
 export function phaseLabel(sleeping: boolean): string {
-  return sleeping ? "Slaap" : "Nachtwake";
+  return sleeping ? "Asleep" : "Awake";
 }
 
 export function companionLabel(mode: string, name = "Tik"): string {
-  return mode === "flipped" ? `${name} ligt op zijn rug` : `${name} rolt rond`;
+  return mode === "flipped" ? `${name} is on his back` : `${name} is rolling about`;
 }
 
 export function prettyId(id: string | null | undefined): string {
@@ -255,5 +275,5 @@ export function truncate(text: string, max = 140): string {
 
 export function errorMessage(error: unknown): string {
   if (error instanceof Error && error.message) return error.message;
-  return "Er ging iets mis.";
+  return "Something went wrong.";
 }
