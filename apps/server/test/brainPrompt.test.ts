@@ -1,21 +1,65 @@
 import { describe, expect, it } from "vitest";
+import type { DecisionContext } from "../src/contracts";
 import { PromptBuilder } from "../src/brain/PromptBuilder";
 import { makeConfig, makeContext, makeStore } from "./helpers/brainTestUtils";
 
+interface PromptPayload {
+  locatie: string;
+  kaart: {
+    huidige_locatie: string;
+    positie: { x: number; z: number } | null;
+    zones: { id: string; naam: string; open: boolean; toekomst: string | null }[];
+    locaties: { id: string; naam: string; x: number; z: number; zone: string | null; acties: string[] }[];
+    waypoints: { id: string; naam: string; x: number; z: number }[];
+    paden: Record<string, string[]>;
+    afgesloten_zones: { id: string; naam: string; toekomst: string | null }[];
+    globale_acties?: unknown;
+  };
+  toestand: {
+    needs: Record<string, number>;
+    tekorten: { behoefte: string; zin: string }[];
+    schaal: string;
+  };
+  herinneringen: unknown[];
+  feiten?: { ref: string; soort: string; samenvatting: string }[];
+  opgevraagde_details?: { ref: string; soort: string; detail: string }[];
+  causale_hints?: unknown;
+  overtuigingen?: unknown;
+  recente_uitspraken: string[];
+  recente_motieven: string[];
+  recente_creaties: unknown[];
+  interesses: unknown[];
+  beschikbare_acties?: unknown;
+}
+
+/** Context waarin alle acties (ook offering- en Tik-acties) beschikbaar zijn. */
+function fullContext(config: ReturnType<typeof makeConfig>): DecisionContext {
+  const base = makeContext(config);
+  return {
+    ...base,
+    companion: { ...base.companion, mode: "flipped" },
+  };
+}
+
 describe("PromptBuilder", () => {
-  it("bouwt een KV-cache-vriendelijke statische system-prefix met karakterblad en kerninstructie", () => {
+  it("bouwt een KV-cache-vriendelijke statische system-prefix met karakterblad, vrije loop en lookup", () => {
     const config = makeConfig();
     const store = makeStore(config);
     const builder = new PromptBuilder(config, store);
-    const ctx = makeContext(config);
+    const ctx = fullContext(config);
     const messages = builder.buildDecisionMessages(ctx);
     const system = messages[0]?.content ?? "";
 
     expect(messages[0]?.role).toBe("system");
     expect(messages[1]?.role).toBe("user");
-    expect(system).toContain(
-      "Je bent Alder. Kies 1 tot 3 opeenvolgende acties uitsluitend uit available_actions. Verzin geen acties buiten de lijst. Antwoord UITSLUITEND met geldig JSON volgens het schema.",
-    );
+    expect(system).toContain("Je bent Alder. Je beslist zelf wat je doet.");
+    expect(system).toContain("Kies 1 tot 3 opeenvolgende moves uit de kaart");
+    expect(system).toContain("walk_to (of roam)");
+    expect(system).toContain("open: false");
+    expect(system).toContain("lookup");
+    expect(system).toContain("opgevraagde_details");
+    expect(system).toContain("samenvattingen");
+    expect(system).toContain("automatische piloot");
     for (const line of config.character.character_sheet_locked.core) expect(system).toContain(line);
     for (const line of config.character.character_sheet_locked.drives) expect(system).toContain(line);
     for (const line of config.character.character_sheet_locked.quirks) expect(system).toContain(line);
@@ -28,25 +72,77 @@ describe("PromptBuilder", () => {
     expect(system).toContain("recente_uitspraken");
     expect(system).toContain("recente_motieven");
     expect(system).toContain("nachtmarkt");
+    expect(system).toContain("[motif]");
+    expect(system).toContain("[idea,name]");
 
     const user = messages[1]?.content ?? "";
-    expect(user).toContain("stare_at_pond");
-    expect(user).toContain("reply_to_offering");
-    expect(user).toContain("help_tik");
-    expect(user).toContain("speak_aloud");
-    expect(user).toContain("walk_to");
-    expect(user).toContain("Kun je een tekening van de maan maken?");
-    expect(user).toContain("Het water bij de vijver bracht rust.");
-    expect(user).toContain("params_hint");
-    const payload = JSON.parse(user) as { toestand: { needs: Record<string, number>; tekorten: unknown[]; schaal: string }; recente_uitspraken: string[]; recente_motieven: string[] };
+    const payload = JSON.parse(user) as PromptPayload;
+    expect(payload.locatie).toBe("roost");
+    expect(payload.beschikbare_acties).toBeUndefined();
+    expect(payload.kaart).toBeDefined();
+    expect(payload.kaart.huidige_locatie).toBe("roost");
+    expect(payload.kaart.positie).toEqual({ x: 0, z: -12 });
+
+    // Volledige open kaart: 14 locaties, 15 open waypoints, 29 open knooppunten en alle paden.
+    expect(payload.kaart.locaties).toHaveLength(14);
+    expect(payload.kaart.locaties.map((l) => l.id)).toContain("night_market");
+    expect(payload.kaart.locaties.map((l) => l.id)).toContain("dark_grove");
+    for (const loc of payload.kaart.locaties) {
+      expect(loc.acties.length).toBeGreaterThanOrEqual(4);
+      expect(loc.acties.length).toBeLessThanOrEqual(8);
+      for (const line of loc.acties) expect(line).toMatch(/^[a-z0-9_]+: .+ \(\d+s\)/);
+    }
+    expect(payload.kaart.waypoints).toHaveLength(15);
+    const waypointIds = payload.kaart.waypoints.map((w) => w.id);
+    expect(waypointIds).toEqual(expect.arrayContaining(["west_meadow", "north_fields", "east_fields", "south_shore"]));
+    for (const lockedGate of ["orchard_gate", "clock_yard", "marsh_edge", "ridge_path"]) {
+      expect(waypointIds).not.toContain(lockedGate);
+      expect(payload.kaart.paden[lockedGate]).toBeUndefined();
+    }
+    const openNodeIds = new Set([
+      ...payload.kaart.locaties.map((l) => l.id),
+      ...payload.kaart.waypoints.map((w) => w.id),
+    ]);
+    expect(openNodeIds.size).toBe(29);
+    expect(Object.keys(payload.kaart.paden).sort()).toEqual([...openNodeIds].sort());
+    for (const [from, neighbours] of Object.entries(payload.kaart.paden)) {
+      expect(openNodeIds.has(from)).toBe(true);
+      for (const to of neighbours) expect(openNodeIds.has(to)).toBe(true);
+    }
+
+    // Zones: een open binnenring en vier afgesloten toekomstzones.
+    expect(payload.kaart.zones).toHaveLength(5);
+    expect(payload.kaart.zones.find((z) => z.id === "hearth_ring")?.open).toBe(true);
+    expect(payload.kaart.afgesloten_zones.map((z) => z.id).sort()).toEqual([
+      "clockmaker_yard",
+      "observatory_ridge",
+      "reed_marsh",
+      "sunken_orchard",
+    ]);
+    for (const zone of payload.kaart.afgesloten_zones) expect(zone.toekomst).toBeTruthy();
+
+    // Alle 80 locatieacties en alle 6 globale acties staan in de prompt.
+    const actieText = payload.kaart.locaties.map((l) => l.acties.join("\n")).join("\n");
+    const allLocationActionIds = config.town.locations.flatMap((loc) => loc.actions.map((a) => a.id));
+    expect(allLocationActionIds).toHaveLength(80);
+    for (const id of allLocationActionIds) expect(actieText).toContain(`${id}:`);
+    const globalText = JSON.stringify(payload.kaart.globale_acties ?? "");
+    for (const globalId of ["help_tik", "speak_aloud", "stretch_wings", "hum_low", "tidy_pouch", "watch_sky_briefly"]) {
+      expect(globalText, `globale actie ${globalId} in de prompt`).toContain(globalId);
+    }
+
+    // Overige context blijft aanwezig en compact.
     expect(payload.toestand.needs).toMatchObject({ rest: 0.7, food: 0.5, stimulation: 0.45 });
     expect(Object.keys(payload.toestand.needs)).toHaveLength(7);
     expect(payload.toestand.schaal).toContain("0 = groot tekort");
     expect(Array.isArray(payload.toestand.tekorten)).toBe(true);
     expect(Array.isArray(payload.recente_uitspraken)).toBe(true);
     expect(Array.isArray(payload.recente_motieven)).toBe(true);
-    // De uitgebreide prompt (7 needs, spraakregels, variatie, tekorten) blijft binnen een compact budget.
-    expect(builder.estimateTokens(messages)).toBeLessThan(2800);
+    expect(payload.opgevraagde_details).toBeUndefined();
+    expect(user).toContain("Kun je een tekening van de maan maken?");
+    expect(user).toContain("Het water bij de vijver bracht rust.");
+    // De volledige kaart met 86 acties blijft binnen een begrensd budget.
+    expect(builder.estimateTokens(messages)).toBeLessThan(5000);
     expect(builder.estimateTokens(messages)).toBeGreaterThan(500);
   });
 
@@ -100,16 +196,57 @@ describe("PromptBuilder", () => {
     const ctx = makeContext(config);
     ctx.needs = { ...ctx.needs, food: 0.2, social: 0.1, quiet: 0.5 };
     const user = builder.buildDecisionMessages(ctx)[1]?.content ?? "";
-    const payload = JSON.parse(user) as {
-      toestand: { tekorten: { behoefte: string; zin: string }[] };
-      recente_uitspraken: string[];
-      recente_motieven: string[];
-    };
+    const payload = JSON.parse(user) as PromptPayload;
     expect(payload.toestand.tekorten.map((t) => t.behoefte)).toEqual(["social", "food"]);
     expect(payload.toestand.tekorten[0]?.zin).toBe("Ik mis bezoek.");
     expect(payload.toestand.tekorten[1]?.zin).toBe("Ik heb honger.");
     expect(payload.recente_uitspraken).toEqual(["De nacht is stil."]);
     expect(payload.recente_motieven).toContain("de oude stenen brug");
+  });
+
+  it("gebruikt korte samenvattingen met refs voor herinneringen en feiten in plaats van volledige dumps", () => {
+    const config = makeConfig();
+    const store = makeStore(config);
+    const builder = new PromptBuilder(config, store);
+    const longText = "De maan boven de vijver bracht me terug naar de oude stenen brug waar ik vroeger elke nacht naar de sterren keek en tekende.";
+    const ctx = makeContext(config, {
+      retrieved_memories: [{ ref: "m:12", kind: "discovery", summary: `${longText.slice(0, 130)}…`, strength: 0.8 }],
+      retrieved_facts: [
+        { ref: "b:3", kind: "belief", summary: "Stilte helpt me denken." },
+        { ref: "s:4", kind: "sheet", summary: "Ik teken graag bij het water." },
+        { ref: "c:stare_at_pond@pond", kind: "causal", summary: "Staren bij de vijver tilt mijn stemming op." },
+      ],
+      looked_up_details: undefined,
+    });
+    const payload = JSON.parse(builder.buildDecisionMessages(ctx)[1]?.content ?? "") as PromptPayload;
+    expect(payload.herinneringen).toEqual([{ ref: "m:12", soort: "discovery", samenvatting: expect.any(String) }]);
+    const mem = payload.herinneringen[0] as { samenvatting: string };
+    expect(mem.samenvatting.length).toBeLessThanOrEqual(140);
+    expect(payload.feiten).toEqual([
+      { ref: "b:3", soort: "belief", samenvatting: "Stilte helpt me denken." },
+      { ref: "s:4", soort: "sheet", samenvatting: "Ik teken graag bij het water." },
+      { ref: "c:stare_at_pond@pond", soort: "causal", samenvatting: "Staren bij de vijver tilt mijn stemming op." },
+    ]);
+    expect(payload.causale_hints).toBeUndefined();
+    expect(payload.overtuigingen).toBeUndefined();
+    expect(payload.opgevraagde_details).toBeUndefined();
+    const user = JSON.stringify(payload);
+    expect(user).not.toContain("Staren bij de vijver: tilt mijn stemming omhoog.");
+  });
+
+  it("toont opgevraagde_details alleen na een lookup, begrensd op 3 en 400 tekens", () => {
+    const config = makeConfig();
+    const store = makeStore(config);
+    const builder = new PromptBuilder(config, store);
+    const detail = "Volledige herinnering: ".concat("x".repeat(600));
+    const ctx = makeContext(config, {
+      looked_up_details: [{ ref: "m:12", kind: "memory", detail }],
+    });
+    const payload = JSON.parse(builder.buildDecisionMessages(ctx)[1]?.content ?? "") as PromptPayload;
+    expect(payload.opgevraagde_details).toHaveLength(1);
+    expect(payload.opgevraagde_details![0]).toMatchObject({ ref: "m:12", soort: "memory" });
+    expect(payload.opgevraagde_details![0]!.detail.length).toBeLessThanOrEqual(400);
+    expect(payload.opgevraagde_details![0]!.detail.length).toBeGreaterThan(20);
   });
 
   it("bouwt een compacte slaapprompt met alleen patronen van >=6 en een statische prefix", () => {

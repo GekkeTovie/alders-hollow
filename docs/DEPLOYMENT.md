@@ -353,6 +353,15 @@ De uitbreiding (grotere wereld, zeven needs, hulpacties, first person/spel-UI, a
   Controleer ook `/admin` en de home op desktop en 390 px (geen horizontale scroll; needs in twee kolommen; hulp-sectie bruikbaar; geen consolefouten).
 - **Bij problemen:** bekijk `logs/server.log` en `logs/web.log`; een vastgelopen migratie of verkeerde klok is te herstellen door de server te herstarten (de migratie/klok-sync is idempotent). Voor een volledige rollback: zet de vorige code terug en herstel de backup van vóór de deploy.
 
+## 10. Tweede uitbreiding 2026-12-17: vrij lopen, zones, FTS5-retrieval
+
+Deze ronde (80 × 58-wereld, 19 waypoints, 5 zones, 80 + 6 acties, vrije loop, `lookup` en FTS5-retrieval) gebruikt **geen nieuwe env-variabelen, poorten of services**. De modelconfiguratie en het Strata-endpoint zijn niet gewijzigd.
+
+- **Database:** `AppDatabase` maakt bij de eerste start automatisch de FTS5-tabel `knowledge_fts` aan (in `schema.sql` en `migrations/20261217_retrieval_fts.sql`) en vult die eenmalig vanuit bestaande herinneringen, karakterregels, overtuigingen en causale lessen (vlag `kv.knowledge_fts_version`). Daarna blijft de index synchroon bij mutaties; gearchiveerde herinneringen verdwijnen eruit. Geen handmatige stap nodig. Maak vóór de deploy een backup van `data/*.db*`.
+- **Deploy:** dezelfde tar-over-ssh-methode als sectie 8, maar sluit nu ook `apps/web/public/assets/trellis` uit als de TRELLIS-sessie die map beheert (of laat de bestaande map op de VPS ongemoeid). De voorbeeldcommando's in sectie 8 bouwen remote met `npx --yes pnpm@10.34.10 -r build` en herstarten daarna `systemctl --user restart alders-hollow-server alders-hollow-web`.
+- **Nacontrole:** `GET /api/v1/now` → `world.clock` gelijk aan `Europe/Amsterdam`, `world.sleeping` passend bij 08:00–18:00, 7 needs, `help_actions`; `GET /api/v1/help/actions` → 6 acties; home + `/admin` 200; `journalctl --user -u alders-hollow-server -n 80` zonder migratie- of FTS-fouten. Op de home toont de scèneklok dezelfde tijd als `/now` (niet de oude terugval `Dag 1 · 18:00`). Zones zijn dicht (4 afgesloten zones, 29 open knopen van de 33).
+- **Terugrollen:** zet de vorige code terug en herstel de backup. De FTS5-tabel is additief en onschadelijk voor oudere code.
+
 ## 9. Beveiligingschecklist vóór publieke livegang
 
 - [ ] `.env` staat in `.gitignore` en is nooit gecommit (`git log --all -- .env`).

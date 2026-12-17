@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { TownLayout, TownLocation, TownWaypoint, Vec3 } from "@alders-hollow/shared";
-import { distanceToSegment, pointInWater } from "@alders-hollow/shared";
+import { distanceToSegment, isZoneOpen, pointInWater } from "@alders-hollow/shared";
 import {
   BUILDERS,
   PROP_OFFSET_Z,
@@ -63,13 +63,14 @@ export function createTownWorld(town: TownLayout, levels = town.palette.dither_c
   const locationsById = new Map<string, TownLocation>();
   for (const loc of town.locations) locationsById.set(loc.id, loc);
 
-  const nodeById = new Map<string, { id: string; x: number; z: number; name: string }>();
+  const nodeById = new Map<string, { id: string; x: number; z: number; name: string; zone: string | null }>();
   for (const loc of town.locations) {
-    nodeById.set(loc.id, { id: loc.id, x: loc.position.x, z: loc.position.z, name: loc.name_nl });
+    nodeById.set(loc.id, { id: loc.id, x: loc.position.x, z: loc.position.z, name: loc.name_nl, zone: loc.zone ?? null });
   }
   for (const wp of town.waypoints as TownWaypoint[]) {
-    nodeById.set(wp.id, { id: wp.id, x: wp.position.x, z: wp.position.z, name: wp.name_nl });
+    nodeById.set(wp.id, { id: wp.id, x: wp.position.x, z: wp.position.z, name: wp.name_nl, zone: wp.zone ?? null });
   }
+  const nodeOpen = (node: { zone: string | null }): boolean => isZoneOpen(town, node.zone);
 
   /* ------------------------- Grote zwevende wereldplaat ------------------------- */
   addBox(group, width + 2.4, 1.35, depth + 2.4, ctx.lam(palette.ground), centerX, -0.675, centerZ);
@@ -105,10 +106,10 @@ export function createTownWorld(town: TownLayout, levels = town.palette.dither_c
   const edges: { ax: number; az: number; bx: number; bz: number }[] = [];
   for (const [fromId, neighbours] of Object.entries(town.waypoint_graph)) {
     const from = nodeById.get(fromId);
-    if (!from) continue;
+    if (!from || !nodeOpen(from)) continue;
     for (const toId of neighbours) {
       const to = nodeById.get(toId);
-      if (!to) continue;
+      if (!to || !nodeOpen(to)) continue;
       const key = [fromId, toId].sort().join("|");
       if (edgeKeys.has(key)) continue;
       edgeKeys.add(key);
@@ -201,6 +202,36 @@ export function createTownWorld(town: TownLayout, levels = town.palette.dither_c
     }
   }
 
+  /* ------------------------ Afgesloten zones (toekomst) ------------------------ */
+  for (const zone of (town.zones ?? []).filter((item) => item.unlocked === false)) {
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(Math.max(1, zone.radius - 0.35), zone.radius, 44),
+      ctx.basic("#8A7857", { transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide }),
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(zone.center.x, 0.045, zone.center.z);
+    group.add(ring);
+    const floor = new THREE.Mesh(
+      new THREE.CircleGeometry(Math.max(0.5, zone.radius - 0.4), 40),
+      ctx.basic("#10141A", { transparent: true, opacity: 0.32, depthWrite: false }),
+    );
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.set(zone.center.x, 0.04, zone.center.z);
+    group.add(floor);
+    const gate = (town.waypoints as TownWaypoint[]).find((wp) => wp.zone === zone.id);
+    if (gate) {
+      addCyl(group, 0.13, 0.2, 2.25, 6, ctx.lam("#3E3429"), gate.position.x, 1.12, gate.position.z);
+      const facing = Math.atan2(-gate.position.x, -gate.position.z);
+      addBox(group, 1.9, 0.5, 0.12, ctx.lam("#4B3D2E"), gate.position.x, 2.05, gate.position.z, { ry: facing });
+      addBox(group, 0.24, 0.24, 0.16, ctx.basic("#FFB84C", { transparent: true, opacity: 0.55 }), gate.position.x, 2.05, gate.position.z);
+      for (const side of [-1, 1]) {
+        const ox = Math.cos(facing) * side * 3.4;
+        const oz = -Math.sin(facing) * side * 3.4;
+        addCyl(group, 0.1, 0.14, 1.1, 5, ctx.lam("#363B43"), gate.position.x + ox, 0.55, gate.position.z + oz);
+      }
+    }
+  }
+
   /* -------------------------- Locaties en placeholders -------------------------- */
   const hitTargets: THREE.Object3D[] = [];
   const propGroups = new Map<string, THREE.Group>();
@@ -270,7 +301,7 @@ export function createTownWorld(town: TownLayout, levels = town.palette.dither_c
     lanternSpots.push({ x, z, height });
   };
   for (const wp of town.waypoints) {
-    if (wp.lantern) addSpot(wp.position.x, wp.position.z, 2.85);
+    if (wp.lantern && isZoneOpen(town, wp.zone ?? null)) addSpot(wp.position.x, wp.position.z, 2.85);
   }
   for (const loc of town.locations) {
     for (const spot of loc.lanterns ?? []) addSpot(spot.x, spot.z, spot.height ?? 2.8);
@@ -305,7 +336,7 @@ export function createTownWorld(town: TownLayout, levels = town.palette.dither_c
     if (!treeOk(x, z, 3.4)) continue;
     trees.push({ x, z, s: 0.9 + rng() * 0.6 });
   }
-  for (let attempt = 0; attempt < 1400 && trees.length < 46; attempt += 1) {
+  for (let attempt = 0; attempt < 2400 && trees.length < 74; attempt += 1) {
     const x = bounds.minX + 1.8 + rng() * (width - 3.6);
     const z = bounds.minZ + 1.8 + rng() * (depth - 3.6);
     if (!treeOk(x, z)) continue;
@@ -340,7 +371,7 @@ export function createTownWorld(town: TownLayout, levels = town.palette.dither_c
   group.add(trunkMesh, foliageMesh);
 
   const rocks: { x: number; z: number; s: number }[] = [];
-  for (let attempt = 0; attempt < 700 && rocks.length < 30; attempt += 1) {
+  for (let attempt = 0; attempt < 1200 && rocks.length < 46; attempt += 1) {
     const x = bounds.minX + 1.4 + rng() * (width - 2.8);
     const z = bounds.minZ + 1.4 + rng() * (depth - 2.8);
     if (locPoints.some((p) => Math.hypot(p.x - x, p.z - z) < 3.6)) continue;

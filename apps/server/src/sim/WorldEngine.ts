@@ -10,6 +10,7 @@ import {
   type HelpActionConfig,
   type HelpActionRecord,
   type HelpKind,
+  type InteriorRoomDef,
   type NeedKey,
   type Needs,
   type NowResponse,
@@ -52,6 +53,7 @@ import {
   pickReaction,
 } from "./NeedsSystem";
 import { Pathfinder } from "./Pathfinder";
+import { InteriorSystem, type InteriorState } from "./InteriorSystem";
 import { SeededRng } from "./rng";
 import { daysBetweenDateKeys, formatClock, normalizeMinute, worldMinuteAbsolute, TimeSystem } from "./TimeSystem";
 
@@ -95,6 +97,18 @@ interface WalkingState {
   endsAtMs: number;
   moodBefore: number;
   energyBefore: number;
+  /** Collision-vrij route (alleen als de waypointroute gehinderd wordt). */
+  route?: { x: number; z: number }[] | null;
+}
+
+interface InteriorWalkState {
+  move: PlannedMove;
+  target: { x: number; z: number };
+  forAction: PlannedMove | null;
+  path: { x: number; z: number }[];
+  totalDistance: number;
+  startedAtMs: number;
+  endsAtMs: number;
 }
 
 interface EngineRuntimeState {
@@ -108,6 +122,8 @@ interface EngineRuntimeState {
   sleepCycleDay: number | null;
   sleepNotifiedCycleDay: number | null;
   lastDateKey?: string | null;
+  interior?: (InteriorState & { x: number; z: number }) | null;
+  interiorWalk?: InteriorWalkState | null;
 }
 
 type NormalizeResult =
@@ -132,6 +148,30 @@ function round3(value: number): number {
   return Math.round(value * 1000) / 1000;
 }
 
+function routeDistance(route: { x: number; z: number }[]): number {
+  let total = 0;
+  for (let i = 1; i < route.length; i += 1) {
+    total += Math.hypot(route[i]!.x - route[i - 1]!.x, route[i]!.z - route[i - 1]!.z);
+  }
+  return total;
+}
+
+function positionOnRoute(route: { x: number; z: number }[], traveled: number): Vec3 {
+  let remaining = Math.max(0, traveled);
+  for (let i = 1; i < route.length; i += 1) {
+    const a = route[i - 1]!;
+    const b = route[i]!;
+    const segLen = Math.hypot(b.x - a.x, b.z - a.z);
+    if (remaining <= segLen || i === route.length - 1) {
+      const t = segLen > 0 ? Math.min(1, remaining / segLen) : 1;
+      return { x: a.x + (b.x - a.x) * t, y: 0, z: a.z + (b.z - a.z) * t };
+    }
+    remaining -= segLen;
+  }
+  const last = route[route.length - 1]!;
+  return { x: last.x, y: 0, z: last.z };
+}
+
 function isConcreteRequest(message: string): boolean {
   if (message.includes("?")) return true;
   return /\b(kun je|kan je|wil je|maak|teken|schrijf|probeer|graag|verzoek|help|bouw|speel|zoek|laat|stuur)\b/i.test(message);
@@ -146,6 +186,7 @@ export class WorldEngine implements WorldEnginePort {
   private readonly store: WorldStore;
   private readonly time: TimeSystem;
   private readonly pathfinder: Pathfinder;
+  private readonly interiors: InteriorSystem;
   private readonly autopilot: Autopilot;
   private readonly tickMs: number;
   private readonly wallClock: boolean;
@@ -161,6 +202,8 @@ export class WorldEngine implements WorldEnginePort {
   private minute = 1080;
   private sleeping = false;
   private location = "roost";
+  /** Laatste echte locatie (niet een waypoint), o.a. voor $alder-hulpdoelen. */
+  private lastLocation = "roost";
   private position: Vec3 = { x: 0, y: 0, z: -12 };
   private needs: Needs = {
     rest: 0.85,
@@ -186,6 +229,8 @@ export class WorldEngine implements WorldEnginePort {
   private actionEndsAtMs: number | null = null;
   private active: ActiveAction | null = null;
   private walking: WalkingState | null = null;
+  private interior: (InteriorState & { x: number; z: number }) | null = null;
+  private interiorWalk: InteriorWalkState | null = null;
   private queue: PlannedMove[] = [];
 
   private awaitingDecision = false;
@@ -204,6 +249,7 @@ export class WorldEngine implements WorldEnginePort {
     this.store = store;
     this.time = new TimeSystem(config.character.rhythm);
     this.pathfinder = new Pathfinder(config.town);
+    this.interiors = new InteriorSystem(config);
     this.autopilot = new Autopilot(config);
     this.tickMs = Math.max(1, options.tickMs ?? config.tickMs);
     this.wallClock = options.nowMs === undefined;
@@ -229,7 +275,10 @@ export class WorldEngine implements WorldEnginePort {
       this.day = Math.max(1, Math.floor(saved.world_day));
       this.minute = normalizeMinute(saved.world_minute);
       this.sleeping = Boolean(saved.is_sleeping);
-      this.location = this.locations.has(saved.current_location) ? saved.current_location : this.config.town.spawn_location;
+      this.location =
+        this.pathfinder.hasNode(saved.current_location) && this.pathfinder.isNodeOpen(saved.current_location)
+          ? saved.current_location
+          : this.config.town.spawn_location;
       this.position = { x: saved.pos_x, y: saved.pos_y, z: saved.pos_z };
       const fallbackNeeds = initialNeeds(this.config.needs);
       this.needs = {
@@ -296,6 +345,19 @@ export class WorldEngine implements WorldEnginePort {
             this.sleepNotifiedCycleDay = (rt.sleepNotifiedCycleDay as number | null) ?? null;
           }
           if (typeof rt.lastDateKey === "string" && rt.lastDateKey.length > 0) this.lastDateKey = rt.lastDateKey;
+          if (
+            rt.interior === null ||
+            (isRecord(rt.interior) && typeof (rt.interior as { building_id?: unknown }).building_id === "string")
+          ) {
+            this.interior = (rt.interior as (InteriorState & { x: number; z: number }) | null) ?? null;
+            if (this.interior && !this.interiors.hasInterior(this.interior.building_id)) this.interior = null;
+          }
+          if (
+            rt.interiorWalk === null ||
+            (isRecord(rt.interiorWalk) && Array.isArray((rt.interiorWalk as InteriorWalkState).path))
+          ) {
+            this.interiorWalk = (rt.interiorWalk as InteriorWalkState | null) ?? null;
+          }
         }
       } catch {
         // Corrupte runtime negeren; de agent_state blijft leidend.
@@ -318,6 +380,8 @@ export class WorldEngine implements WorldEnginePort {
       this.queue = [];
       this.active = null;
       this.walking = null;
+      this.interior = null;
+      this.interiorWalk = null;
       this.location = this.roostId;
       const roost = this.pathfinder.getLocation(this.roostId);
       this.position = { ...roost.position };
@@ -337,6 +401,8 @@ export class WorldEngine implements WorldEnginePort {
       this.queue = [];
       this.active = null;
       this.walking = null;
+      this.interior = null;
+      this.interiorWalk = null;
       this.currentAction = "rest_at_roost";
       this.actionStartedAtMs = null;
       this.actionEndsAtMs = null;
@@ -380,6 +446,12 @@ export class WorldEngine implements WorldEnginePort {
         this.active = null;
         this.walking = null;
       }
+    }
+
+    if (this.pathfinder.isLocationOpen(this.location)) {
+      this.lastLocation = this.location;
+    } else if (!this.pathfinder.isLocationOpen(this.lastLocation)) {
+      this.lastLocation = this.pathfinder.closestOpenLocation(this.position) || this.roostId;
     }
 
     const weather = this.time.weatherFor(this.day, this.minute);
@@ -569,6 +641,8 @@ export class WorldEngine implements WorldEnginePort {
     if (!this.sleeping) {
       if (this.walking) {
         this.advanceWalking();
+      } else if (this.interiorWalk) {
+        this.advanceInteriorWalk();
       } else if (this.active && this.simNowMs >= this.active.endsAtMs) {
         this.completeAction();
       }
@@ -595,7 +669,10 @@ export class WorldEngine implements WorldEnginePort {
     this.queue = [];
     this.active = null;
     this.walking = null;
+    this.interior = null;
+    this.interiorWalk = null;
     this.location = this.roostId;
+    this.lastLocation = this.roostId;
     const roost = this.pathfinder.getLocation(this.roostId);
     this.position = { ...roost.position };
     this.currentAction = "rest_at_roost";
@@ -618,10 +695,13 @@ export class WorldEngine implements WorldEnginePort {
     this.queue = [];
     this.active = null;
     this.walking = null;
+    this.interior = null;
+    this.interiorWalk = null;
     this.currentAction = null;
     this.actionStartedAtMs = null;
     this.actionEndsAtMs = null;
     this.location = this.roostId;
+    this.lastLocation = this.roostId;
     const roost = this.pathfinder.getLocation(this.roostId);
     this.position = { ...roost.position };
     this.thought = "De schemering valt. De nacht ligt open.";
@@ -637,7 +717,7 @@ export class WorldEngine implements WorldEnginePort {
   }
 
   private handleIdle(nowMs: number): void {
-    if (this.active || this.walking || this.queue.length > 0) {
+    if (this.active || this.walking || this.interiorWalk || this.queue.length > 0) {
       this.idleSinceMs = nowMs;
       return;
     }
@@ -659,7 +739,7 @@ export class WorldEngine implements WorldEnginePort {
 
   private requestDecision(trigger: TriggerReason): void {
     if (this.sleeping) return;
-    if (this.awaitingDecision || this.active || this.walking || this.queue.length > 0) return;
+    if (this.awaitingDecision || this.active || this.walking || this.interiorWalk || this.queue.length > 0) return;
     this.awaitingDecision = true;
     this.lastDecisionRequestMs = this.simNowMs;
     this.idleSinceMs = this.simNowMs;
@@ -678,7 +758,7 @@ export class WorldEngine implements WorldEnginePort {
   private triggerCompanionFlipped(): void {
     if (this.sleeping) return;
     // Ligt Alder stil, vraag dan direct een beslissing met hoge prioriteit.
-    if (!this.active && !this.walking && this.queue.length === 0) {
+    if (!this.active && !this.walking && !this.interiorWalk && this.queue.length === 0) {
       this.awaitingDecision = false;
       this.requestDecision("companion_flipped");
       return;
@@ -695,10 +775,12 @@ export class WorldEngine implements WorldEnginePort {
 
   private normalizeMove(
     raw: DecisionMove,
-    projected: { location: string; pending: number; flipped: boolean },
+    projected: { location: string; pending: number; flipped: boolean; interiorBuilding: string | null },
   ): NormalizeResult {
-    const action = typeof raw.action === "string" ? raw.action.trim() : "";
-    if (!action) return { ok: false, reason: "lege actie" };
+    const rawAction = typeof raw.action === "string" ? raw.action.trim() : "";
+    if (!rawAction) return { ok: false, reason: "lege actie" };
+    // "roam" is een synoniem voor vrij lopen; intern is dat walk_to.
+    const action = rawAction.toLowerCase() === "roam" ? WALK_TO : rawAction;
 
     const why = typeof raw.why === "string" && raw.why.trim() ? raw.why.trim().slice(0, 240) : "Geen reden opgegeven.";
     const speech =
@@ -708,12 +790,56 @@ export class WorldEngine implements WorldEnginePort {
 
     if (action === WALK_TO) {
       if (!target) return { ok: false, reason: "walk_to mist een target" };
-      if (!this.pathfinder.hasLocation(target)) return { ok: false, reason: `Onbekende locatie: ${target}` };
-      if (target === projected.location) return { ok: false, reason: "Alder is al op die locatie" };
+      if (!this.pathfinder.hasNode(target)) return { ok: false, reason: `Onbekend punt: ${target}` };
+      if (!this.pathfinder.isNodeOpen(target)) return { ok: false, reason: `Afgesloten zone: ${target}` };
+      if (target === projected.location) return { ok: false, reason: "Alder is al daar" };
       projected.location = target;
-      return { ok: true, move: { action, target, params, why, speech } };
+      return { ok: true, move: { action: WALK_TO, target, params, why, speech } };
     }
 
+    if (this.interiors.isInteriorAction(action)) {
+      if (action === "enter_building") {
+        const buildingId = target ?? "";
+        const room = this.interiors.getRoom(buildingId);
+        if (!room) return { ok: false, reason: `Onbekend interieur: ${buildingId || "(leeg)"}` };
+        if (projected.interiorBuilding === buildingId) return { ok: false, reason: "Alder is al binnen" };
+        if (projected.interiorBuilding) return { ok: false, reason: "Alder moet eerst naar buiten" };
+        projected.interiorBuilding = buildingId;
+        return { ok: true, move: { action, target: buildingId, params, why, speech } };
+      }
+      if (action === "exit_building") {
+        const buildingId = target ?? projected.interiorBuilding ?? "";
+        if (!buildingId) return { ok: false, reason: "exit_building mist een gebouw" };
+        if (projected.interiorBuilding !== buildingId) return { ok: false, reason: "Alder is niet binnen in dat gebouw" };
+        if (!this.interiors.hasInterior(buildingId)) return { ok: false, reason: `Onbekend interieur: ${buildingId}` };
+        projected.interiorBuilding = null;
+        return { ok: true, move: { action, target: buildingId, params, why, speech } };
+      }
+      // walk_to_prop / interact_with_prop
+      const propId = target ?? "";
+      if (!propId) return { ok: false, reason: `${action} mist een prop` };
+      const buildingParam = typeof params.building_id === "string" && params.building_id.trim() ? params.building_id.trim() : null;
+      const found = this.interiors.findProp(propId, buildingParam);
+      if (!found) return { ok: false, reason: `Onbekende prop: ${propId}` };
+      if (projected.interiorBuilding && projected.interiorBuilding !== found.buildingId) {
+        return { ok: false, reason: "Alder moet eerst naar buiten" };
+      }
+      if (!this.interiors.hasInterior(found.buildingId)) return { ok: false, reason: `Onbekend interieur: ${found.buildingId}` };
+      const nextParams: Record<string, unknown> = { ...params, building_id: found.buildingId };
+      if (action === "interact_with_prop") {
+        const wanted = typeof nextParams.interaction === "string" ? nextParams.interaction : null;
+        const interaction =
+          found.prop.interactions.find((item) => item.action === wanted) ?? found.prop.interactions[0] ?? null;
+        if (!interaction) return { ok: false, reason: `Prop ${propId} heeft geen interactie` };
+        nextParams.interaction = interaction.action;
+      }
+      projected.interiorBuilding = found.buildingId;
+      return { ok: true, move: { action, target: found.prop.id, params: nextParams, why, speech } };
+    }
+
+    if (projected.interiorBuilding) {
+      return { ok: false, reason: "Alder is binnen; ga eerst naar buiten met exit_building" };
+    }
     const def = findActionDef(this.config.town, action);
     if (!def) return { ok: false, reason: `Onbekende actie: ${action}` };
     if (def.requires_pending_offering && projected.pending <= 0) {
@@ -725,6 +851,9 @@ export class WorldEngine implements WorldEnginePort {
 
     const actionLocation = locationOfAction(this.config.town, action);
     if (actionLocation) {
+      if (!this.pathfinder.isLocationOpen(actionLocation)) {
+        return { ok: false, reason: `Afgesloten zone: ${actionLocation}` };
+      }
       if (target && target !== actionLocation) {
         return { ok: false, reason: `Actie ${action} hoort bij ${actionLocation}` };
       }
@@ -752,6 +881,9 @@ export class WorldEngine implements WorldEnginePort {
         return { ok: false, reason: `help_tik hoort bij Tik (${companion.location})` };
       }
       target = companion.location;
+      if (!this.pathfinder.isNodeOpen(target)) {
+        return { ok: false, reason: `Afgesloten zone: ${target}` };
+      }
       projected.location = companion.location;
       projected.flipped = false;
       return { ok: true, move: { action, target, params, why, speech } };
@@ -772,6 +904,7 @@ export class WorldEngine implements WorldEnginePort {
       location: this.location,
       pending: this.store.countPendingOfferings(),
       flipped: this.companion.isFlipped(),
+      interiorBuilding: this.interior?.building_id ?? null,
     };
     const accepted: PlannedMove[] = [];
 
@@ -829,7 +962,7 @@ export class WorldEngine implements WorldEnginePort {
       rejected,
     });
 
-    if (!this.active && !this.walking) this.startNextQueued();
+    if (!this.active && !this.walking && !this.interiorWalk) this.startNextQueued();
     return { accepted: accepted.length, rejected };
   }
 
@@ -859,16 +992,16 @@ export class WorldEngine implements WorldEnginePort {
   /* -------------------------------- actie-uitvoering ------------------------------- */
 
   private get isIdle(): boolean {
-    return !this.active && !this.walking && this.queue.length === 0;
+    return !this.active && !this.walking && !this.interiorWalk && this.queue.length === 0;
   }
 
   private startNextQueued(): void {
-    while (!this.sleeping && !this.active && !this.walking && this.queue.length > 0) {
+    while (!this.sleeping && !this.active && !this.walking && !this.interiorWalk && this.queue.length > 0) {
       const move = this.queue.shift()!;
       const started = this.dispatchMove(move);
       if (started) return;
     }
-    if (!this.sleeping && !this.active && !this.walking) {
+    if (!this.sleeping && !this.active && !this.walking && !this.interiorWalk) {
       if (this.queue.length > 0) return;
       if (this.maybeStartHelp()) return;
       this.idleSinceMs = this.simNowMs;
@@ -882,17 +1015,19 @@ export class WorldEngine implements WorldEnginePort {
     if (move.help) {
       const cfg = this.helpCfg(move.help.kind);
       const stored = this.store.getHelpAction(move.help.id);
-      const target = move.target && this.pathfinder.hasLocation(move.target)
+      const target = move.target && this.pathfinder.isLocationOpen(move.target)
         ? move.target
         : stored
           ? this.resolveHelpTarget(stored)
-          : this.location;
+          : this.lastLocation;
       if (target !== this.location) return this.beginWalk(move, target, move, true);
       this.beginHelpAction(move, cfg, target);
       return true;
     }
+    if (this.interiors.isInteriorAction(move.action)) return this.dispatchInteriorMove(move);
     if (move.action === WALK_TO) {
-      if (!move.target || !this.pathfinder.hasLocation(move.target)) return false;
+      if (!move.target || !this.pathfinder.hasNode(move.target)) return false;
+      if (!this.pathfinder.isNodeOpen(move.target)) return false;
       if (move.target === this.location) return false;
       return this.beginWalk(move, move.target, null, false);
     }
@@ -903,6 +1038,7 @@ export class WorldEngine implements WorldEnginePort {
     if (def.requires_companion_flipped && !this.companion.isFlipped()) return false;
 
     const actionLocation = locationOfAction(this.config.town, move.action);
+    if (actionLocation && !this.pathfinder.isLocationOpen(actionLocation)) return false;
     let destination: string;
     if (actionLocation) destination = actionLocation;
     else if (move.action === "help_tik") destination = this.companion.getState().location;
@@ -914,9 +1050,10 @@ export class WorldEngine implements WorldEnginePort {
 
     if (move.action === "help_tik" && !this.companion.isFlipped()) return false;
 
-    const loc = this.pathfinder.getLocation(destination);
+    const node = this.pathfinder.getNode(destination);
     this.location = destination;
-    this.position = { ...loc.position };
+    if (this.pathfinder.hasLocation(destination)) this.lastLocation = destination;
+    this.position = { ...node.position };
     this.beginAction(move, def, destination);
     return true;
   }
@@ -936,7 +1073,19 @@ export class WorldEngine implements WorldEnginePort {
     if (path.length < 2) return false;
 
     const destNode = this.pathfinder.getNode(destination);
-    const totalDistance = Math.max(0.001, this.pathfinder.pathDistance(path));
+    let route: { x: number; z: number }[] | null = null;
+    let totalDistance = Math.max(0.001, this.pathfinder.pathDistance(path));
+    if (!this.waypointRouteIsClear(path)) {
+      const fromNode = this.pathfinder.getNode(this.location).position;
+      const free = this.interiors.exteriorPath(
+        { x: fromNode.x, z: fromNode.z },
+        { x: destNode.position.x, z: destNode.position.z },
+      );
+      if (free.length >= 2) {
+        route = free;
+        totalDistance = Math.max(0.001, routeDistance(free));
+      }
+    }
     const startedAtMs = this.simNowMs;
     const endsAtMs = startedAtMs + Math.max(1000, (totalDistance / WALK_SPEED_UNITS_PER_SEC) * 1000);
 
@@ -964,6 +1113,7 @@ export class WorldEngine implements WorldEnginePort {
       endsAtMs,
       moodBefore: this.mood,
       energyBefore: this.energy,
+      route,
     };
     this.currentAction = WALK_TO;
     this.actionStartedAtMs = startedAtMs;
@@ -1001,11 +1151,29 @@ export class WorldEngine implements WorldEnginePort {
     return { ...last };
   }
 
+  /** Controleert of alle waypoint-segmenten vrij zijn van colliders. */
+  private waypointRouteIsClear(path: string[]): boolean {
+    for (let i = 1; i < path.length; i += 1) {
+      const a = this.pathfinder.getNode(path[i - 1]!).position;
+      const b = this.pathfinder.getNode(path[i]!).position;
+      const length = Math.hypot(b.x - a.x, b.z - a.z);
+      const steps = Math.max(1, Math.ceil(length / 0.4));
+      for (let s = 0; s <= steps; s += 1) {
+        const t = s / steps;
+        if (!this.interiors.isExteriorFree(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t)) return false;
+      }
+    }
+    return true;
+  }
+
   private advanceWalking(): void {
     const walk = this.walking;
     if (!walk) return;
     walk.traveled += WALK_SPEED_UNITS_PER_SEC * (this.tickMs / 1000);
-    const pos = this.positionAlongPath(walk.path, walk.traveled);
+    const pos =
+      walk.route && walk.route.length >= 2
+        ? positionOnRoute(walk.route, walk.traveled)
+        : this.positionAlongPath(walk.path, walk.traveled);
     this.position = { x: round3(pos.x), y: round3(pos.y), z: round3(pos.z) };
     if (walk.traveled + 1e-6 >= walk.totalDistance) {
       this.finishWalk();
@@ -1019,6 +1187,7 @@ export class WorldEngine implements WorldEnginePort {
 
     const targetNode = this.pathfinder.getNode(walk.targetLocation);
     this.location = targetNode.id;
+    if (this.pathfinder.hasLocation(targetNode.id)) this.lastLocation = targetNode.id;
     this.position = { ...targetNode.position };
     this.currentAction = null;
     this.actionStartedAtMs = null;
@@ -1074,6 +1243,7 @@ export class WorldEngine implements WorldEnginePort {
     const endsAtMs = startedAtMs + Math.max(1, def.duration_sec) * 1000;
     const node = this.pathfinder.getNode(locationId);
     this.location = locationId;
+    if (this.pathfinder.hasLocation(locationId)) this.lastLocation = locationId;
     this.position = { ...node.position };
     this.active = { move, startedAtMs, endsAtMs };
     this.currentAction = move.action;
@@ -1110,6 +1280,8 @@ export class WorldEngine implements WorldEnginePort {
       this.currentAction = null;
       this.actionStartedAtMs = null;
       this.actionEndsAtMs = null;
+      this.interior = null;
+      this.interiorWalk = null;
       return;
     }
 
@@ -1119,7 +1291,7 @@ export class WorldEngine implements WorldEnginePort {
     this.actionEndsAtMs = null;
 
     const move = active.move;
-    const def = findActionDef(this.config.town, move.action) ?? null;
+    const def = findActionDef(this.config.town, move.action) ?? this.interiorActionDef(move);
     const actionLocation = move.help
       ? (move.target ?? this.location)
       : (locationOfAction(this.config.town, move.action) ?? this.location);
@@ -1273,6 +1445,34 @@ export class WorldEngine implements WorldEnginePort {
       }
     }
 
+    if (this.interiors.isInteriorAction(move.action)) {
+      const desc = this.interiors.describeInteriorMove(move);
+      if (desc.ok) {
+        extras.interior_building = desc.room.building_id;
+        if (desc.kind === "enter") {
+          this.interior = {
+            building_id: desc.room.building_id,
+            prop_id: null,
+            x: desc.room.entry_point.x,
+            z: desc.room.entry_point.z,
+          };
+        } else if (desc.kind === "exit") {
+          this.interior = null;
+          this.interiorWalk = null;
+          this.location = desc.room.location_id;
+          this.lastLocation = desc.room.location_id;
+          this.position = { ...desc.room.outside_door };
+        } else if (desc.kind === "interact" && desc.prop && desc.interaction) {
+          extras.prop_id = desc.prop.id;
+          extras.interaction = desc.interaction.action;
+          if (this.interior) this.interior.prop_id = desc.prop.id;
+        } else if (desc.kind === "walk" && desc.prop) {
+          extras.prop_id = desc.prop.id;
+          if (this.interior) this.interior.prop_id = desc.prop.id;
+        }
+      }
+    }
+
     if (def?.creates_artifact) {
       const kind = def.creates_artifact as CreativeArtifactKind;
       const avoidMotifs = this.store
@@ -1361,6 +1561,153 @@ export class WorldEngine implements WorldEnginePort {
     this.continueAfterWork();
   }
 
+  /* ------------------------------ interieur-acties ------------------------------ */
+
+  private interiorActionDef(move: PlannedMove): ActionDef | null {
+    if (!this.interiors.isInteriorAction(move.action)) return null;
+    const desc = this.interiors.describeInteriorMove(move);
+    if (!desc.ok) return null;
+    if (desc.kind === "enter") return this.interiors.enterDef(desc.room);
+    if (desc.kind === "exit") return this.interiors.exitDef(desc.room);
+    if (desc.kind === "walk") return this.interiors.walkDef();
+    if (desc.kind === "interact" && desc.interaction) return this.interiors.interactionDef(desc.interaction);
+    return null;
+  }
+
+  private dispatchInteriorMove(move: PlannedMove): boolean {
+    const desc = this.interiors.describeInteriorMove(move);
+    if (!desc.ok) return false;
+    const room = desc.room;
+    const building = room.building_id;
+
+    if (desc.kind === "enter") {
+      if (this.interior) return false;
+      if (this.location !== room.location_id) {
+        if (!this.pathfinder.isLocationOpen(room.location_id)) return false;
+        return this.beginWalk(move, room.location_id, move, true);
+      }
+      this.beginAction(move, this.interiors.enterDef(room), this.location);
+      return true;
+    }
+
+    if (desc.kind === "exit") {
+      if (!this.interior || this.interior.building_id !== building) return false;
+      const exit = room.exit_point ?? { x: room.exit_trigger.x, y: 0, z: room.exit_trigger.z };
+      return this.startInteriorWalk(move, room, { x: exit.x, z: exit.z }, move);
+    }
+
+    const prop = desc.prop;
+    if (!prop) return false;
+    if (this.interior && this.interior.building_id !== building) return false;
+    if (!this.interior) {
+      if (this.location !== room.location_id) {
+        if (!this.pathfinder.isLocationOpen(room.location_id)) return false;
+        return this.beginWalk(move, room.location_id, move, true);
+      }
+      this.interior = {
+        building_id: building,
+        prop_id: null,
+        x: room.entry_point.x,
+        z: room.entry_point.z,
+      };
+    }
+
+    const ix = prop.interact_point[0];
+    const iz = prop.interact_point[2];
+    const atProp = Math.hypot(this.interior.x - ix, this.interior.z - iz) <= 0.5;
+
+    if (desc.kind === "walk") {
+      return this.startInteriorWalk(move, room, { x: ix, z: iz }, null);
+    }
+
+    if (!atProp) {
+      return this.startInteriorWalk(move, room, { x: ix, z: iz }, move);
+    }
+    if (!desc.interaction) return false;
+    const nextParams = {
+      ...move.params,
+      building_id: building,
+      prop_id: prop.id,
+      interaction: desc.interaction.action,
+    };
+    move.params = nextParams;
+    this.beginAction(move, this.interiors.interactionDef(desc.interaction), this.location);
+    return true;
+  }
+
+  private startInteriorWalk(
+    move: PlannedMove,
+    room: InteriorRoomDef,
+    target: { x: number; z: number },
+    forAction: PlannedMove | null,
+  ): boolean {
+    if (!this.interior) return false;
+    const runtime = this.interiors.getRuntime(room.building_id);
+    if (!runtime) return false;
+    const from = { x: this.interior.x, z: this.interior.z };
+    const path = runtime.nav.findPath(from, target);
+    if (path.length === 0) return false;
+    let total = 0;
+    for (let i = 1; i < path.length; i += 1) {
+      total += Math.hypot(path[i]!.x - path[i - 1]!.x, path[i]!.z - path[i - 1]!.z);
+    }
+    const dest = { ...path[path.length - 1]! };
+    const startedAtMs = this.simNowMs;
+    const endsAtMs = startedAtMs + Math.max(600, (total / 1.9) * 1000);
+    this.interiorWalk = { move, target: dest, forAction, path, totalDistance: total, startedAtMs, endsAtMs };
+    this.currentAction = move.action;
+    this.actionStartedAtMs = startedAtMs;
+    this.actionEndsAtMs = endsAtMs;
+    this.awaitingDecision = false;
+    if (move.speech && move.speech.trim()) this.setSpeech(move.speech, move.action);
+    else this.setSpeech(null);
+    this.emit("action_started", {
+      action: move.action === "exit_building" ? "exit_building" : move.action === "enter_building" ? "enter_building" : "walk_to_prop",
+      location: room.location_id,
+      label: `Binnen in ${room.name_nl}`,
+      why: move.why,
+      source: move.source,
+    });
+    return true;
+  }
+
+  private advanceInteriorWalk(): void {
+    const walk = this.interiorWalk;
+    if (!walk || !this.interior) {
+      this.interiorWalk = null;
+      return;
+    }
+    const span = Math.max(1, walk.endsAtMs - walk.startedAtMs);
+    const t = Math.min(1, Math.max(0, (this.simNowMs - walk.startedAtMs) / span));
+    const pos = positionOnRoute(walk.path, t * walk.totalDistance);
+    this.interior.x = round3(pos.x);
+    this.interior.z = round3(pos.z);
+    if (t < 1) return;
+    this.interior.x = walk.target.x;
+    this.interior.z = walk.target.z;
+    this.interiorWalk = null;
+    this.currentAction = null;
+    this.actionStartedAtMs = null;
+    this.actionEndsAtMs = null;
+    if (walk.move.action === "walk_to_prop") {
+      const pid = typeof walk.move.target === "string" ? walk.move.target : null;
+      if (pid) this.interior.prop_id = pid;
+    }
+    const forAction = walk.forAction;
+    if (forAction) {
+      if (forAction.action === "exit_building") {
+        const room = this.interiors.getRoom(this.interior.building_id);
+        if (room) {
+          this.beginAction(forAction, this.interiors.exitDef(room), this.location);
+          return;
+        }
+      }
+      const started = this.dispatchMove(forAction);
+      if (started) return;
+    }
+    this.continueAfterWork();
+  }
+
   /* ------------------------------- hulpacties ------------------------------- */
 
   private helpCfg(kind: HelpKind): HelpActionConfig {
@@ -1382,14 +1729,19 @@ export class WorldEngine implements WorldEnginePort {
   private resolveHelpTarget(action: HelpActionRecord): string {
     const cfg = this.helpCfg(action.kind);
     let target = cfg.target_location;
+    const fallback = this.pathfinder.isLocationOpen(this.lastLocation)
+      ? this.lastLocation
+      : this.pathfinder.isLocationOpen(this.location)
+        ? this.location
+        : this.pathfinder.closestOpenLocation(this.position) || this.roostId;
     if (target === "$alder") {
-      target = this.location;
+      target = fallback;
     } else if (target === "$task") {
       const taskId = typeof action.payload?.task_id === "string" ? action.payload.task_id : "";
       const task = this.config.help.tasks.find((item) => item.id === taskId) ?? this.config.help.tasks[0];
-      target = task?.location ?? this.location;
+      target = task?.location ?? fallback;
     }
-    return this.pathfinder.hasLocation(target) ? target : this.location;
+    return this.pathfinder.isLocationOpen(target) ? target : fallback;
   }
 
   private helpDuration(action: HelpActionRecord, cfg: HelpActionConfig): number {
@@ -1409,7 +1761,7 @@ export class WorldEngine implements WorldEnginePort {
 
   /** Start de oudste wachtende hulpactie zodra Alder wakker en vrij is. */
   private maybeStartHelp(): boolean {
-    if (this.sleeping || this.active || this.walking || this.queue.length > 0) return false;
+    if (this.sleeping || this.active || this.walking || this.interiorWalk || this.queue.length > 0) return false;
     const action = this.nextQueuedHelp();
     if (!action) return false;
     const target = this.resolveHelpTarget(action);
@@ -1550,6 +1902,7 @@ export class WorldEngine implements WorldEnginePort {
     const actions: AvailableAction[] = [];
 
     for (const loc of this.config.town.locations) {
+      if (!this.pathfinder.isLocationOpen(loc.id)) continue;
       for (const def of loc.actions) {
         if (def.requires_pending_offering && pending <= 0) continue;
         if (def.requires_companion_flipped && !flipped) continue;
@@ -1588,12 +1941,50 @@ export class WorldEngine implements WorldEnginePort {
       });
     }
 
-    for (const loc of this.config.town.locations) {
-      if (loc.id === this.location) continue;
+    if (this.interior) {
+      const room = this.interiors.getRoom(this.interior.building_id);
+      if (room) {
+        for (const prop of room.props) {
+          for (const interaction of prop.interactions) {
+            actions.push({
+              action: "interact_with_prop",
+              label: interaction.label,
+              target: prop.id,
+              duration_sec: interaction.duration_sec,
+              kind: "special",
+              params: { building_id: room.building_id, interaction: interaction.action },
+              needs: interaction.need_deltas ?? {},
+            });
+          }
+        }
+        actions.push({
+          action: "exit_building",
+          label: `Verlaat ${room.name_nl}`,
+          target: room.building_id,
+          duration_sec: 1,
+          kind: "special",
+        });
+      }
+    } else {
+      for (const room of this.interiors.listRooms()) {
+        if (!this.pathfinder.isLocationOpen(room.location_id)) continue;
+        actions.push({
+          action: "enter_building",
+          label: `Ga naar binnen in ${room.name_nl}`,
+          target: room.building_id,
+          duration_sec: 1,
+          kind: "special",
+        });
+      }
+    }
+
+    for (const nodeId of this.pathfinder.openNodeIds()) {
+      if (nodeId === this.location) continue;
+      const node = this.pathfinder.getNode(nodeId);
       actions.push({
         action: WALK_TO,
-        label: `Reis naar ${loc.name_nl}`,
-        target: loc.id,
+        label: `Reis naar ${node.name}`,
+        target: nodeId,
         kind: "walk",
       });
     }
@@ -1602,7 +1993,16 @@ export class WorldEngine implements WorldEnginePort {
   }
 
   getDecisionContext(trigger: TriggerReason): DecisionContext {
-    const nearby = [...new Set([this.location, ...this.pathfinder.neighbors(this.location), this.companion.getState().location])];
+    const companionLocation = this.companion.getState().location;
+    const nearby = [
+      ...new Set([
+        this.location,
+        ...this.pathfinder.openNeighbors(this.location),
+        ...(this.pathfinder.hasNode(companionLocation) && this.pathfinder.isNodeOpen(companionLocation)
+          ? [companionLocation]
+          : []),
+      ]),
+    ];
     const offerings = this.store.listOfferings({ status: "pending", limit: 5 });
     const activeRequests = [...offerings].reverse().map((o) => ({
       id: o.id,
@@ -1678,6 +2078,29 @@ export class WorldEngine implements WorldEnginePort {
         .filter((artifact) => ["drawing", "code", "music_patch"].includes(artifact.kind))
         .slice(0, 8)
         .map((artifact) => ({ kind: artifact.kind, title: artifact.title })),
+      position: { x: this.position.x, z: this.position.z },
+      reachable_nodes: this.pathfinder.openNodeIds(),
+      interior: this.interior
+        ? {
+            building_id: this.interior.building_id,
+            name_nl: this.interiors.getRoom(this.interior.building_id)?.name_nl ?? this.interior.building_id,
+            prop_id: this.interior.prop_id,
+          }
+        : null,
+      interiors: this.interiors.listRooms().map((room) => ({
+        building_id: room.building_id,
+        location_id: room.location_id,
+        name_nl: room.name_nl,
+        props: room.props.map((prop) => ({
+          id: prop.id,
+          name_nl: prop.name_nl ?? prop.name,
+          interactions: prop.interactions.map((item) => ({
+            action: item.action,
+            label: item.label,
+            duration_sec: item.duration_sec,
+          })),
+        })),
+      })),
     };
   }
 
@@ -1685,11 +2108,20 @@ export class WorldEngine implements WorldEnginePort {
 
   getNow(nowIso?: string): NowResponse {
     const at = nowIso ?? this.isoNow();
-    const def = this.currentAction ? findActionDef(this.config.town, this.currentAction) : undefined;
+    const def =
+      (this.currentAction ? findActionDef(this.config.town, this.currentAction) : undefined) ??
+      (this.active ? (this.interiorActionDef(this.active.move) ?? undefined) : undefined);
     const activeHelp = this.active?.move.help ?? null;
+    const interiorRoom = this.interior ? this.interiors.getRoom(this.interior.building_id) : null;
     let label: string;
     if (this.sleeping) {
       label = "Slapen in De Roost";
+    } else if (this.interior && interiorRoom && this.interiorWalk) {
+      label = `Binnen in ${interiorRoom.name_nl}`;
+    } else if (this.interior && interiorRoom && this.currentAction === "exit_building") {
+      label = `Verlaat ${interiorRoom.name_nl}`;
+    } else if (this.interior && interiorRoom && !this.currentAction) {
+      label = `In ${interiorRoom.name_nl}`;
     } else if (this.currentAction === WALK_TO) {
       const target = this.walking?.targetLocation ?? this.active?.move.target ?? null;
       label = target ? `Onderweg naar ${this.pathfinder.locationName(target)}` : "Onderweg";
@@ -1760,6 +2192,13 @@ export class WorldEngine implements WorldEnginePort {
       },
       companion: this.companion.getState(),
       active_offering_count: this.store.countPendingOfferings(),
+      interior: this.interior
+        ? {
+            building_id: this.interior.building_id,
+            name_nl: interiorRoom?.name_nl ?? this.interior.building_id,
+            prop_id: this.interior.prop_id,
+          }
+        : null,
     };
   }
 
@@ -1833,6 +2272,8 @@ export class WorldEngine implements WorldEnginePort {
       sleepCycleDay: this.sleepCycleDay,
       sleepNotifiedCycleDay: this.sleepNotifiedCycleDay,
       lastDateKey: this.lastDateKey,
+      interior: this.interior,
+      interiorWalk: this.interiorWalk,
     };
     this.store.setKv(RUNTIME_KV_KEY, JSON.stringify(runtime));
     this.store.saveCompanionState(this.companion.getState());

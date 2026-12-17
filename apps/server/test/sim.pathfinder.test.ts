@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { TownLayout } from "@alders-hollow/shared";
 import { loadConfig } from "../src/config";
 import { Pathfinder } from "../src/sim/Pathfinder";
 
@@ -17,7 +18,7 @@ describe("Pathfinder", () => {
     expect(pathfinder.findPath("atelier", "atelier")).toEqual(["atelier"]);
   });
 
-  it("vindt een geldig pad tussen elk tweetal locaties", () => {
+  it("vindt een geldig pad tussen elk tweetal open locaties", () => {
     const ids = config.town.locations.map((l) => l.id);
     for (const from of ids) {
       for (const to of ids) {
@@ -25,7 +26,7 @@ describe("Pathfinder", () => {
         expect(path[0]).toBe(from);
         expect(path[path.length - 1]).toBe(to);
         for (let i = 1; i < path.length; i += 1) {
-          expect(pathfinder.neighbors(path[i - 1]!)).toContain(path[i]);
+          expect(pathfinder.openNeighbors(path[i - 1]!)).toContain(path[i]);
         }
       }
     }
@@ -48,12 +49,55 @@ describe("Pathfinder", () => {
       "terminal",
     ]);
     // Waypoints zijn ook knopen met een positie en naam.
-    expect(pathfinder.getNode("bridge_mid")).toMatchObject({ id: "bridge_mid", isLocation: false });
+    expect(pathfinder.getNode("bridge_mid")).toMatchObject({ id: "bridge_mid", isLocation: false, isOpen: true });
     expect(pathfinder.getNode("bridge_mid").name).toBe("Brug midden");
     expect(pathfinder.getNode("old_bridge").isLocation).toBe(true);
-    expect(pathfinder.allNodeIds()).toHaveLength(23);
+    expect(pathfinder.allNodeIds()).toHaveLength(33);
     expect(pathfinder.allLocationIds()).toHaveLength(14);
+    expect(pathfinder.openNodeIds()).toHaveLength(29);
+    expect(pathfinder.openLocationIds()).toHaveLength(14);
     expect(pathfinder.findPath("roost", "old_bridge")).toContain("bridge_mid");
+    // Nieuwe open ringwaypoints zijn bereikbaar.
+    expect(pathfinder.findPath("roost", "west_meadow").at(-1)).toBe("west_meadow");
+    expect(pathfinder.findPath("roost", "north_fields").at(-1)).toBe("north_fields");
+    expect(pathfinder.findPath("roost", "south_shore").at(-1)).toBe("south_shore");
+    expect(pathfinder.findPath("roost", "southwest_turn").at(-1)).toBe("southwest_turn");
+  });
+
+  it("houdt afgesloten toekomstzones dicht en opent ze zodra de zone is vrijgegeven", () => {
+    const gates = ["orchard_gate", "clock_yard", "marsh_edge", "ridge_path"];
+    for (const gate of gates) {
+      expect(pathfinder.hasNode(gate)).toBe(true);
+      expect(pathfinder.isNodeOpen(gate)).toBe(false);
+      expect(pathfinder.openNodeIds()).not.toContain(gate);
+      for (const neighbour of pathfinder.openNeighbors(gate)) expect(pathfinder.isNodeOpen(neighbour)).toBe(true);
+      expect(() => pathfinder.findPath("roost", gate)).toThrow(/Afgesloten zone/);
+    }
+    expect(pathfinder.zoneOf("orchard_gate")).toBe("sunken_orchard");
+    expect(pathfinder.zoneIsOpen("sunken_orchard")).toBe(false);
+    expect(pathfinder.zoneIsOpen("hearth_ring")).toBe(true);
+    expect(pathfinder.zoneIsOpen(null)).toBe(true);
+    expect(pathfinder.isNodeOpen("onbekend")).toBe(false);
+
+    // Dichtstbijzijnde waypoint slaat afgesloten zones standaard over.
+    const nearGate = { x: -32, y: 0, z: -20 };
+    expect(pathfinder.closestWaypoint(nearGate, true)).not.toBe("orchard_gate");
+    expect(pathfinder.closestWaypoint(nearGate, false)).toBe("orchard_gate");
+
+    // Toekomstige interesse geeft de zone vrij: de bestaande poort en paden werken meteen.
+    const unlockedTown: TownLayout = {
+      ...config.town,
+      zones: (config.town.zones ?? []).map((zone) => (zone.id === "sunken_orchard" ? { ...zone, unlocked: true } : zone)),
+    };
+    const opened = new Pathfinder(unlockedTown);
+    expect(opened.isNodeOpen("orchard_gate")).toBe(true);
+    expect(opened.openNodeIds()).toContain("orchard_gate");
+    expect(opened.openNodeIds()).not.toContain("clock_yard");
+    const route = opened.findPath("roost", "orchard_gate");
+    expect(route[0]).toBe("roost");
+    expect(route.at(-1)).toBe("orchard_gate");
+    expect(opened.findPath("orchard_gate", "night_market").at(-1)).toBe("night_market");
+    expect(opened.closestOpenLocation({ x: -32, y: 0, z: -20 })).toBe("night_market");
   });
 
   it("weigert onbekende locaties en niet-verbonden waypoints", () => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import type { TownLayout, TownPalette } from "@alders-hollow/shared";
+import { isNodeOpen } from "@alders-hollow/shared";
 import townLayout from "../../server/config/town-layout.json";
 import {
   applyBayerDither,
@@ -144,11 +145,15 @@ describe("locaties, waypoints en wereldopbouw", () => {
     const ids = new Set(town.locations.map((loc) => loc.id));
     for (const wp of town.waypoints) ids.add(wp.id);
     expect(town.locations).toHaveLength(14);
-    expect(town.waypoints).toHaveLength(9);
-    expect(ids.size).toBe(23);
+    expect(town.waypoints).toHaveLength(19);
+    expect(ids.size).toBe(33);
 
     const graph = town.waypoint_graph as Record<string, string[]>;
     const bounds = town.bounds;
+    expect(bounds.width).toBe(80);
+    expect(bounds.depth).toBe(58);
+    expect((bounds.width * bounds.depth) / (44 * 39)).toBeGreaterThan(2);
+    expect((bounds.width * bounds.depth) / (44 * 39)).toBeLessThan(4);
     for (const node of [...town.locations, ...town.waypoints]) {
       const { x, z } = node.position;
       expect(x).toBeGreaterThanOrEqual(bounds.minX);
@@ -160,6 +165,22 @@ describe("locaties, waypoints en wereldopbouw", () => {
     }
     expect(town.water).toHaveLength(1);
     expect(town.bridges).toHaveLength(1);
+
+    // Vijf zones: de open hearth_ring en vier afgesloten toekomstzones met eigen poort.
+    expect(town.zones).toHaveLength(5);
+    const lockedZones = town.zones!.filter((zone) => zone.unlocked === false);
+    expect(lockedZones).toHaveLength(4);
+    for (const zone of lockedZones) {
+      expect(zone.future_interest).toBeTruthy();
+      const gateWaypoints = town.waypoints.filter((wp) => wp.zone === zone.id);
+      expect(gateWaypoints.length, `poortwaypoint voor ${zone.id}`).toBeGreaterThan(0);
+      for (const gate of gateWaypoints) expect(isNodeOpen(town, gate.id)).toBe(false);
+    }
+    expect(isNodeOpen(town, "roost")).toBe(true);
+    expect(isNodeOpen(town, "west_meadow")).toBe(true);
+    expect(isNodeOpen(town, "orchard_gate")).toBe(false);
+    const unlocked = { ...town, zones: town.zones!.map((zone) => ({ ...zone, unlocked: true })) };
+    expect(isNodeOpen(unlocked, "orchard_gate")).toBe(true);
   });
 
   it("bouwt alle veertien locaties als prop-groepen in de 3D-wereld", () => {

@@ -1,4 +1,29 @@
-import type { TownBounds, TownLayout } from "./types.js";
+import type { TownBounds, TownLayout, TownZone } from "./types.js";
+
+/** Zoekt een zone op id; onbekend of afwezig levert null. */
+export function zoneById(town: Pick<TownLayout, "zones">, zoneId: string | null | undefined): TownZone | null {
+  if (!zoneId) return null;
+  return (town.zones ?? []).find((zone) => zone.id === zoneId) ?? null;
+}
+
+/** Is deze zone open? Nodes zonder zone of met een onbekende zone zijn open; alleen `unlocked: false` sluit af. */
+export function isZoneOpen(town: Pick<TownLayout, "zones">, zoneId: string | null | undefined): boolean {
+  if (!zoneId) return true;
+  const zone = zoneById(town, zoneId);
+  return zone ? zone.unlocked !== false : true;
+}
+
+/** Mag dit knooppunt (locatie of waypoint) nu gebruikt worden? Onbekend of in een afgesloten zone geeft false. */
+export function isNodeOpen(
+  town: Pick<TownLayout, "locations" | "waypoints" | "zones">,
+  nodeId: string,
+): boolean {
+  const loc = town.locations?.find((item) => item.id === nodeId);
+  const wp = loc ? null : (town.waypoints ?? []).find((item) => item.id === nodeId);
+  const node = loc ?? wp;
+  if (!node) return false;
+  return isZoneOpen(town, node.zone ?? null);
+}
 
 /** Kortste afstand van punt (px,pz) tot lijnstuk (ax,az)-(bx,bz). */
 export function distanceToSegment(px: number, pz: number, ax: number, az: number, bx: number, bz: number): number {

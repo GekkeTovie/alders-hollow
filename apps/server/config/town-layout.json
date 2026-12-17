@@ -12,39 +12,69 @@
   },
   "spawn_location": "roost",
   "bounds": {
-    "minX": -22,
-    "maxX": 22,
-    "minZ": -18.5,
-    "maxZ": 20.5,
-    "width": 44,
-    "depth": 39,
-    "previous_width": 22,
-    "previous_depth": 26
+    "minX": -40,
+    "maxX": 40,
+    "minZ": -28,
+    "maxZ": 30,
+    "width": 80,
+    "depth": 58,
+    "previous_width": 44,
+    "previous_depth": 39
   },
   "water": [
-    { "id": "pond", "x": -5.4, "z": 15.7, "rx": 3.6, "rz": 1.9 }
+    {
+      "id": "pond",
+      "x": -5.4,
+      "z": 15.7,
+      "rx": 3.6,
+      "rz": 1.9
+    }
   ],
   "bridges": [
-    { "id": "old_bridge", "x1": -5.0, "z1": 13.5, "x2": -2.4, "z2": 17.8, "width": 2.4 }
+    {
+      "id": "old_bridge",
+      "x1": -5,
+      "z1": 13.5,
+      "x2": -2.4,
+      "z2": 17.8,
+      "width": 2.4
+    }
   ],
   "locations": [
     {
       "id": "roost",
       "name_nl": "De Roost (Toren)",
       "description_nl": "Alders thuisbasis op een kleine verhoging, met een nest, lantaarn en zijn kompas-dagboek.",
-      "position": { "x": 0, "y": 0, "z": -12 },
+      "position": {
+        "x": 0,
+        "y": 0,
+        "z": -12
+      },
       "prop_style": "small_stone_tower_with_warm_window",
-      "waypoints": ["roost"],
+      "waypoints": [
+        "roost"
+      ],
       "lanterns": [
-        { "x": -2.2, "z": -12.8, "height": 2.9 },
-        { "x": 2.2, "z": -11.2, "height": 2.8 }
+        {
+          "x": -2.2,
+          "z": -12.8,
+          "height": 2.9
+        },
+        {
+          "x": 2.2,
+          "z": -11.2,
+          "height": 2.8
+        }
       ],
       "actions": [
         {
           "id": "rest_at_roost",
           "label": "Rusten / Slapen in De Roost",
           "duration_sec": 120,
-          "need_deltas": { "rest": 0.45, "quiet": 0.25 },
+          "need_deltas": {
+            "rest": 0.45,
+            "quiet": 0.25
+          },
           "reactions_nl": [
             "Even mijn ogen sluiten. De nacht wacht wel.",
             "Mijn nest is warm. Ik laat de stilte binnen.",
@@ -55,25 +85,99 @@
           "id": "read_compass",
           "label": "Het kompas en dagboek nalezen",
           "duration_sec": 45,
-          "need_deltas": { "quiet": 0.15, "curiosity": 0.1 },
+          "need_deltas": {
+            "quiet": 0.15,
+            "curiosity": 0.1
+          },
           "reactions_nl": [
             "Het kompas wijst ergens heen. Niet per se vooruit.",
             "De notities van gisteren lezen vreemd terug.",
             "Even tellen hoeveel vragen ik meeneem."
           ]
+        },
+        {
+          "id": "polish_monocle",
+          "label": "Mijn monocle oppoetsen",
+          "duration_sec": 30,
+          "need_deltas": {
+            "quiet": 0.08,
+            "curiosity": 0.04
+          },
+          "reactions_nl": [
+            "Het koper glimt weer. De wereld wordt scherper.",
+            "Een beetje stof, een beetje geduld.",
+            "Zo zie ik de kleine dingen beter."
+          ]
+        },
+        {
+          "id": "tidy_nest",
+          "label": "Het nest netjes leggen",
+          "duration_sec": 40,
+          "need_deltas": {
+            "quiet": 0.1,
+            "expression": 0.05
+          },
+          "reactions_nl": [
+            "Elk takje op zijn plek. Dat lucht op.",
+            "Een opgeruimd nest, een rustiger hoofd.",
+            "Ik schik de bladeren tot het klopt."
+          ]
+        },
+        {
+          "id": "study_old_notes",
+          "label": "Oude aantekeningen bestuderen",
+          "duration_sec": 60,
+          "need_deltas": {
+            "curiosity": 0.12,
+            "stimulation": 0.06
+          },
+          "reactions_nl": [
+            "Daar staat iets wat ik nog niet snap.",
+            "Mijn eigen krabbels lezen vreemd terug.",
+            "Eén zin blijft hangen. Ik denk erover na."
+          ]
+        },
+        {
+          "id": "listen_roof_rain",
+          "label": "Luisteren naar de regen op het dak",
+          "duration_sec": 45,
+          "need_deltas": {
+            "quiet": 0.12,
+            "rest": 0.04
+          },
+          "reactions_nl": [
+            "De druppels tikken een traag ritme.",
+            "Even niets doen, alleen luisteren.",
+            "Het dak praat zachtjes tegen de nacht."
+          ]
         }
-      ]
+      ],
+      "zone": "hearth_ring"
     },
     {
       "id": "atelier",
       "name_nl": "Alchemie-Atelier",
       "description_nl": "Een knusse werkplaats vol inktpotjes, papier, symbolen en schetsen.",
-      "position": { "x": -10, "y": 0, "z": -4 },
+      "position": {
+        "x": -10,
+        "y": 0,
+        "z": -4
+      },
       "prop_style": "timber_workshop_with_easel",
-      "waypoints": ["atelier"],
+      "waypoints": [
+        "atelier"
+      ],
       "lanterns": [
-        { "x": -12.2, "z": -5.2, "height": 2.8 },
-        { "x": -8.4, "z": -2.8, "height": 2.7 }
+        {
+          "x": -12.2,
+          "z": -5.2,
+          "height": 2.8
+        },
+        {
+          "x": -8.4,
+          "z": -2.8,
+          "height": 2.7
+        }
       ],
       "actions": [
         {
@@ -81,32 +185,125 @@
           "label": "Een alchemie-schets of tekening maken",
           "duration_sec": 90,
           "creates_artifact": "drawing",
-          "need_deltas": { "expression": 0.45, "curiosity": 0.1, "rest": -0.08 },
+          "need_deltas": {
+            "expression": 0.45,
+            "curiosity": 0.1,
+            "rest": -0.08
+          },
           "reactions_nl": [
             "De lijnen willen nog niet sluiten.",
             "Eerst de schaduw, dan pas de vorm.",
             "Inkt op papier maakt de gedachte stiller."
           ]
+        },
+        {
+          "id": "mix_ink",
+          "label": "Inkt mengen",
+          "duration_sec": 30,
+          "need_deltas": {
+            "expression": 0.08,
+            "curiosity": 0.05
+          },
+          "reactions_nl": [
+            "Diep blauw met een vleugje koper.",
+            "De inkt ruikt naar een nieuw begin.",
+            "Roeren tot de kleur klopt."
+          ]
+        },
+        {
+          "id": "study_symbols",
+          "label": "Alchemistische symbolen bestuderen",
+          "duration_sec": 50,
+          "need_deltas": {
+            "curiosity": 0.12,
+            "quiet": 0.04
+          },
+          "reactions_nl": [
+            "Elk teken heeft een rand die ik mis.",
+            "Deze cirkel lijkt op iets van gisteren.",
+            "Ik teken het na in mijn hoofd."
+          ]
+        },
+        {
+          "id": "draw_blueprint",
+          "label": "Een schetsplan maken",
+          "duration_sec": 80,
+          "creates_artifact": "drawing",
+          "need_deltas": {
+            "expression": 0.16,
+            "curiosity": 0.06
+          },
+          "reactions_nl": [
+            "Lijnen, maten, een beetje hoop.",
+            "Het plan wordt pas echt als het staat.",
+            "Eerst de vorm, dan de rest."
+          ]
+        },
+        {
+          "id": "clean_brushes",
+          "label": "Kwetspotten en penselen spoelen",
+          "duration_sec": 35,
+          "need_deltas": {
+            "quiet": 0.08,
+            "expression": 0.04
+          },
+          "reactions_nl": [
+            "Schoon water, schone kwasten.",
+            "De verf lost op in het kommetje.",
+            "Straks kan ik weer beginnen."
+          ]
+        },
+        {
+          "id": "sketch_floor_plan",
+          "label": "De indeling van het atelier schetsen",
+          "duration_sec": 70,
+          "need_deltas": {
+            "expression": 0.12,
+            "stimulation": 0.06
+          },
+          "reactions_nl": [
+            "Als de tafel daar staat, past de rest.",
+            "Een plattegrond in ruwe lijnen.",
+            "Ik zie de kamer ineens van boven."
+          ]
         }
-      ]
+      ],
+      "zone": "hearth_ring"
     },
     {
       "id": "terminal",
       "name_nl": "Oude Terminal (Internet Café)",
       "description_nl": "Een hoekje met een zoemende CRT-monitor, stapels floppy disks en een klikkend toetsenbord.",
-      "position": { "x": 10, "y": 0, "z": -4 },
+      "position": {
+        "x": 10,
+        "y": 0,
+        "z": -4
+      },
       "prop_style": "retro_crt_booth_with_green_glow",
-      "waypoints": ["terminal"],
+      "waypoints": [
+        "terminal"
+      ],
       "lanterns": [
-        { "x": 12.2, "z": -5.0, "height": 2.8 },
-        { "x": 8.2, "z": -2.6, "height": 2.7 }
+        {
+          "x": 12.2,
+          "z": -5,
+          "height": 2.8
+        },
+        {
+          "x": 8.2,
+          "z": -2.6,
+          "height": 2.7
+        }
       ],
       "actions": [
         {
           "id": "run_floppy",
           "label": "Een oude floppy disk draaien",
           "duration_sec": 60,
-          "need_deltas": { "curiosity": 0.35, "rest": -0.05 },
+          "need_deltas": {
+            "curiosity": 0.35,
+            "rest": -0.05
+          },
           "reactions_nl": [
             "De floppy draait. Iets ouds zingt zachtjes mee.",
             "Groene letters op een zwart scherm. Vertrouwd.",
@@ -118,33 +315,113 @@
           "label": "Een klein code-brouwsel schrijven",
           "duration_sec": 100,
           "creates_artifact": "code",
-          "need_deltas": { "expression": 0.4, "curiosity": 0.25, "rest": -0.1 },
+          "need_deltas": {
+            "expression": 0.4,
+            "curiosity": 0.25,
+            "rest": -0.1
+          },
           "reactions_nl": [
             "Een klein brouwsel. Kijken of het ademt.",
             "Code is alchemie met strengere regels.",
             "Eén functie. Meer heb ik niet nodig."
           ]
+        },
+        {
+          "id": "read_old_mail",
+          "label": "Oude berichten op het scherm lezen",
+          "duration_sec": 45,
+          "need_deltas": {
+            "curiosity": 0.12,
+            "social": 0.05
+          },
+          "reactions_nl": [
+            "Iemand schreef hier ooit iets kleins.",
+            "De datum zegt weinig, de toon des te meer.",
+            "Een bericht blijft langer dan de afzender."
+          ]
+        },
+        {
+          "id": "check_signal",
+          "label": "Het signaal van de terminal controleren",
+          "duration_sec": 30,
+          "need_deltas": {
+            "curiosity": 0.08,
+            "stimulation": 0.08
+          },
+          "reactions_nl": [
+            "Het lampje knippert ongeduldig.",
+            "Er is ruis, maar ook iets anders.",
+            "Signaal gevonden. Wat doe ik ermee?"
+          ]
+        },
+        {
+          "id": "organize_floppies",
+          "label": "Floppy's op jaar sorteren",
+          "duration_sec": 40,
+          "need_deltas": {
+            "quiet": 0.07,
+            "stimulation": 0.05
+          },
+          "reactions_nl": [
+            "Labels, jaartallen, eenzaam stof.",
+            "Deze stapel wordt eindelijk een rij.",
+            "Ouderdom ruikt naar warm plastic."
+          ]
+        },
+        {
+          "id": "write_tiny_script",
+          "label": "Een klein script schrijven",
+          "duration_sec": 90,
+          "creates_artifact": "code",
+          "need_deltas": {
+            "expression": 0.14,
+            "curiosity": 0.08
+          },
+          "reactions_nl": [
+            "Tien regels die iets kleins doen.",
+            "Een foutmelding is ook een gesprek.",
+            "Het werkt bijna. Ik zie waarom."
+          ]
         }
-      ]
+      ],
+      "zone": "hearth_ring"
     },
     {
       "id": "shrine",
       "name_nl": "Het Offer-Altaar (Shrine)",
       "description_nl": "Een stenen altaar met kleine kaarsjes waar bezoekers briefjes en verzoeken achterlaten.",
-      "position": { "x": 0, "y": 0, "z": 2 },
+      "position": {
+        "x": 0,
+        "y": 0,
+        "z": 2
+      },
       "prop_style": "stone_shrine_with_candles",
       "interactive_for_visitors": true,
-      "waypoints": ["shrine"],
+      "waypoints": [
+        "shrine"
+      ],
       "lanterns": [
-        { "x": -2.4, "z": 2.6, "height": 2.7 },
-        { "x": 2.4, "z": 1.4, "height": 2.7 }
+        {
+          "x": -2.4,
+          "z": 2.6,
+          "height": 2.7
+        },
+        {
+          "x": 2.4,
+          "z": 1.4,
+          "height": 2.7
+        }
       ],
       "actions": [
         {
           "id": "inspect_shrine",
           "label": "Briefjes bij het Offer-Altaar bekijken",
           "duration_sec": 45,
-          "need_deltas": { "social": 0.3, "curiosity": 0.2, "quiet": -0.08 },
+          "need_deltas": {
+            "social": 0.3,
+            "curiosity": 0.2,
+            "quiet": -0.08
+          },
           "reactions_nl": [
             "Er ligt weer een briefje bij de kaarsen.",
             "De woorden van bezoekers ruiken naar buiten.",
@@ -156,57 +433,195 @@
           "label": "Antwoorden op een bezoekersbriefje",
           "requires_pending_offering": true,
           "duration_sec": 60,
-          "need_deltas": { "social": 0.45, "expression": 0.15, "quiet": -0.1 },
+          "need_deltas": {
+            "social": 0.45,
+            "expression": 0.15,
+            "quiet": -0.1
+          },
           "reactions_nl": [
             "Ik heb je briefje gelezen. Ik neem het mee.",
             "Een antwoord in mijn eigen woorden, kort.",
             "Je vraag heeft een plek gekregen."
           ]
+        },
+        {
+          "id": "light_candle",
+          "label": "Een kaarsje aansteken",
+          "duration_sec": 25,
+          "need_deltas": {
+            "quiet": 0.1,
+            "social": 0.05
+          },
+          "reactions_nl": [
+            "Het vlammetje aarzelt, dan blijft het.",
+            "Een beetje licht voor wie straks komt.",
+            "De was geurt naar bijna vergeten zomer."
+          ]
+        },
+        {
+          "id": "tidy_altar",
+          "label": "Het altaar netjes leggen",
+          "duration_sec": 40,
+          "need_deltas": {
+            "quiet": 0.08,
+            "expression": 0.06
+          },
+          "reactions_nl": [
+            "De steentjes weer in een rij.",
+            "Opgeruimd staat vriendelijker.",
+            "Elk briefje krijgt zijn eigen plek."
+          ]
+        },
+        {
+          "id": "sit_in_silence",
+          "label": "In stilte bij het altaar zitten",
+          "duration_sec": 50,
+          "need_deltas": {
+            "quiet": 0.14,
+            "rest": 0.05
+          },
+          "reactions_nl": [
+            "Geen woorden nodig, even niet.",
+            "De nacht ademt mee.",
+            "Stilte is ook een vorm van antwoord."
+          ]
         }
-      ]
+      ],
+      "zone": "hearth_ring"
     },
     {
       "id": "payphone",
       "name_nl": "De Telefooncel",
       "description_nl": "Een verweerde koperkleurige telefooncel die af en toe zacht kraakt met signalen van buiten.",
-      "position": { "x": 11, "y": 0, "z": 7 },
+      "position": {
+        "x": 11,
+        "y": 0,
+        "z": 7
+      },
       "prop_style": "brass_payphone_booth",
-      "waypoints": ["payphone"],
+      "waypoints": [
+        "payphone"
+      ],
       "lanterns": [
-        { "x": 12.6, "z": 7.8, "height": 2.7 },
-        { "x": 9.4, "z": 5.6, "height": 2.7 }
+        {
+          "x": 12.6,
+          "z": 7.8,
+          "height": 2.7
+        },
+        {
+          "x": 9.4,
+          "z": 5.6,
+          "height": 2.7
+        }
       ],
       "actions": [
         {
           "id": "use_payphone",
           "label": "Luisteren naar de telefooncel",
           "duration_sec": 55,
-          "need_deltas": { "social": 0.35, "curiosity": 0.2 },
+          "need_deltas": {
+            "social": 0.35,
+            "curiosity": 0.2
+          },
           "reactions_nl": [
             "De hoorn kraakt. Iemand is ver weg.",
             "Signalen van buiten de rand. Vaag maar echt.",
             "Ik luister naar de ruis tussen de woorden."
           ]
+        },
+        {
+          "id": "check_dial_tone",
+          "label": "De kiestoon controleren",
+          "duration_sec": 25,
+          "need_deltas": {
+            "curiosity": 0.08,
+            "stimulation": 0.06
+          },
+          "reactions_nl": [
+            "Een lange toon, geduldig en vreemd.",
+            "De hoorn voelt koud aan mijn wang.",
+            "Ik luister of er iets doorheen glipt."
+          ]
+        },
+        {
+          "id": "leave_voice_note",
+          "label": "Een kort spraakbericht achterlaten",
+          "duration_sec": 40,
+          "need_deltas": {
+            "social": 0.12,
+            "expression": 0.08
+          },
+          "reactions_nl": [
+            "Ik was hier, deze nacht.",
+            "Mijn stem klinkt kleiner in de hoorn.",
+            "Misschien hoort iemand het ooit."
+          ]
+        },
+        {
+          "id": "listen_static",
+          "label": "Naar de ruis in de hoorn luisteren",
+          "duration_sec": 35,
+          "need_deltas": {
+            "quiet": 0.08,
+            "curiosity": 0.07
+          },
+          "reactions_nl": [
+            "Tussen het ruisen zit een liedje.",
+            "Geen stem, maar wel iets.",
+            "De lijn zingt zachtjes voor zich uit."
+          ]
+        },
+        {
+          "id": "wipe_receiver",
+          "label": "De hoorn schoonvegen",
+          "duration_sec": 20,
+          "need_deltas": {
+            "quiet": 0.05,
+            "social": 0.04
+          },
+          "reactions_nl": [
+            "Een doekje langs het koper.",
+            "Schone hoorn, dun gespreksstof.",
+            "Klaar voor het volgende gesprek."
+          ]
         }
-      ]
+      ],
+      "zone": "hearth_ring"
     },
     {
       "id": "sound_corner",
       "name_nl": "Klankhoek (Synth & Piano)",
       "description_nl": "Een oude staande piano naast een kleine modulaire synth onder een lantaarnpaal.",
-      "position": { "x": -11, "y": 0, "z": 6 },
+      "position": {
+        "x": -11,
+        "y": 0,
+        "z": 6
+      },
       "prop_style": "upright_piano_and_mini_synth",
-      "waypoints": ["sound_corner"],
+      "waypoints": [
+        "sound_corner"
+      ],
       "lanterns": [
-        { "x": -12.6, "z": 6.8, "height": 2.7 },
-        { "x": -9.4, "z": 5.0, "height": 2.7 }
+        {
+          "x": -12.6,
+          "z": 6.8,
+          "height": 2.7
+        },
+        {
+          "x": -9.4,
+          "z": 5,
+          "height": 2.7
+        }
       ],
       "actions": [
         {
           "id": "play_piano",
           "label": "Rustige akkoorden op de piano spelen",
           "duration_sec": 75,
-          "need_deltas": { "expression": 0.35, "quiet": 0.2 },
+          "need_deltas": {
+            "expression": 0.35,
+            "quiet": 0.2
+          },
           "reactions_nl": [
             "Een paar akkoorden. De kamer wordt groter.",
             "De toetsen zijn koud, de klank niet.",
@@ -218,75 +633,298 @@
           "label": "Nieuwe klanken patchen op de synth",
           "duration_sec": 80,
           "creates_artifact": "music_patch",
-          "need_deltas": { "expression": 0.4, "curiosity": 0.15 },
+          "need_deltas": {
+            "expression": 0.4,
+            "curiosity": 0.15
+          },
           "reactions_nl": [
             "Draaien aan de knoppen. De toon kantelt.",
             "Een nieuwe klank zoekt een vorm.",
             "Dit geluid had ik nog niet gehoord."
           ]
+        },
+        {
+          "id": "hum_with_synth",
+          "label": "Meeneuriën met de synth",
+          "duration_sec": 35,
+          "need_deltas": {
+            "expression": 0.1,
+            "quiet": 0.06
+          },
+          "reactions_nl": [
+            "De toon en ik vinden elkaar.",
+            "Een laagje klank onder mijn adem.",
+            "Bijna een wijsje, nog niet helemaal."
+          ]
+        },
+        {
+          "id": "tune_strings",
+          "label": "De piano stemmen",
+          "duration_sec": 45,
+          "need_deltas": {
+            "expression": 0.08,
+            "quiet": 0.05
+          },
+          "reactions_nl": [
+            "De noot zit nog een kier naast waar hij moet.",
+            "Voorzichtig draaien aan de pin.",
+            "Nu klinkt de kamer weer in het gareel."
+          ]
+        },
+        {
+          "id": "write_lullaby",
+          "label": "Een slaapliedje voor Tik maken",
+          "duration_sec": 85,
+          "creates_artifact": "music_patch",
+          "need_deltas": {
+            "expression": 0.16,
+            "quiet": 0.08
+          },
+          "reactions_nl": [
+            "Vier noten die langzaam zakken.",
+            "Een wijsje voor een kevertje van koper.",
+            "Zacht genoeg om zelf bij weg te dromen."
+          ]
+        },
+        {
+          "id": "tap_rhythm",
+          "label": "Een ritme op de synthkast tikken",
+          "duration_sec": 25,
+          "need_deltas": {
+            "stimulation": 0.1,
+            "expression": 0.06
+          },
+          "reactions_nl": [
+            "Tik, tik, tada. Daar komt beweging in.",
+            "Mijn vleugels doen mee met de maat.",
+            "Een simpel ritme, maar het leeft."
+          ]
         }
-      ]
+      ],
+      "zone": "hearth_ring"
     },
     {
       "id": "pond",
       "name_nl": "De Vijver",
       "description_nl": "Stil donker water dat de maan en lantaarns weerspiegelt.",
-      "position": { "x": -5, "y": 0, "z": 13 },
+      "position": {
+        "x": -5,
+        "y": 0,
+        "z": 13
+      },
       "prop_style": "reflective_dark_pond_with_reeds",
-      "waypoints": ["pond"],
+      "waypoints": [
+        "pond"
+      ],
       "lanterns": [
-        { "x": -8.8, "z": 13.4, "height": 2.7 },
-        { "x": -1.4, "z": 13.0, "height": 2.7 }
+        {
+          "x": -8.8,
+          "z": 13.4,
+          "height": 2.7
+        },
+        {
+          "x": -1.4,
+          "z": 13,
+          "height": 2.7
+        }
       ],
       "actions": [
         {
           "id": "stare_at_pond",
           "label": "Stil bij de vijver zitten staren",
           "duration_sec": 70,
-          "need_deltas": { "quiet": 0.45, "rest": 0.1 },
+          "need_deltas": {
+            "quiet": 0.45,
+            "rest": 0.1
+          },
           "reactions_nl": [
             "Het water houdt de maan vast zonder te grijpen.",
             "Rimpels verdwijnen sneller dan gedachten.",
             "Stil kijken. Dat is genoeg."
           ]
+        },
+        {
+          "id": "skip_stones",
+          "label": "Steentjes over het water laten springen",
+          "duration_sec": 35,
+          "need_deltas": {
+            "quiet": 0.08,
+            "stimulation": 0.08
+          },
+          "reactions_nl": [
+            "Plons, en nog een kring.",
+            "Drie sprongen. Vier is voor later.",
+            "Het water sluit zich weer boven de steen."
+          ]
+        },
+        {
+          "id": "watch_reflections",
+          "label": "Naar de weerspiegeling kijken",
+          "duration_sec": 45,
+          "need_deltas": {
+            "quiet": 0.12,
+            "curiosity": 0.06
+          },
+          "reactions_nl": [
+            "Het licht breekt in stukjes op het water.",
+            "Mijn spiegelbeeld knipoogt niet terug.",
+            "De vorm van de vijver lijkt op een oog."
+          ]
+        },
+        {
+          "id": "listen_reeds",
+          "label": "Luisteren naar het riet",
+          "duration_sec": 40,
+          "need_deltas": {
+            "quiet": 0.14,
+            "rest": 0.04
+          },
+          "reactions_nl": [
+            "Het riet fluistert iets wat geen woord is.",
+            "Een zachte ademhaling langs de oever.",
+            "Even vergeet ik de tijd."
+          ]
+        },
+        {
+          "id": "observe_ripples",
+          "label": "Kringen op het water bestuderen",
+          "duration_sec": 50,
+          "need_deltas": {
+            "curiosity": 0.1,
+            "quiet": 0.08
+          },
+          "reactions_nl": [
+            "Eén druppel maakt de hele vijver wakker.",
+            "De kringen weten precies hoe ze groeien.",
+            "Waar de kringen wegvallen, blijft het water kalm."
+          ]
         }
-      ]
+      ],
+      "zone": "hearth_ring"
     },
     {
       "id": "lookout",
       "name_nl": "Het Uitkijkpunt (De Rand)",
       "description_nl": "Een houten reling aan het uiterste puntje van het stadje, uitkijkend over de leegte.",
-      "position": { "x": 6, "y": 0, "z": 14 },
+      "position": {
+        "x": 6,
+        "y": 0,
+        "z": 14
+      },
       "prop_style": "wooden_railing_at_world_edge",
-      "waypoints": ["lookout"],
+      "waypoints": [
+        "lookout"
+      ],
       "lanterns": [
-        { "x": 7.8, "z": 14.6, "height": 2.7 },
-        { "x": 4.2, "z": 13.4, "height": 2.7 }
+        {
+          "x": 7.8,
+          "z": 14.6,
+          "height": 2.7
+        },
+        {
+          "x": 4.2,
+          "z": 13.4,
+          "height": 2.7
+        }
       ],
       "actions": [
         {
           "id": "observe_edge",
           "label": "Over de rand van de wereld turen",
           "duration_sec": 65,
-          "need_deltas": { "curiosity": 0.25, "quiet": 0.3 },
+          "need_deltas": {
+            "curiosity": 0.25,
+            "quiet": 0.3
+          },
           "reactions_nl": [
             "Voorbij de reling houdt het op. Of begint het.",
             "De rand is dichterbij dan gisteren.",
             "Ik tuur naar wat er niet meer is."
           ]
+        },
+        {
+          "id": "watch_horizon",
+          "label": "De horizon afspeuren",
+          "duration_sec": 55,
+          "need_deltas": {
+            "quiet": 0.12,
+            "curiosity": 0.08
+          },
+          "reactions_nl": [
+            "Daar houdt de wereld op, of begint ze?",
+            "De leegte is minder leeg dan ik dacht.",
+            "Ergens pinkt een lichtje dat ik niet ken."
+          ]
+        },
+        {
+          "id": "count_distant_lights",
+          "label": "Verre lichtjes tellen",
+          "duration_sec": 45,
+          "need_deltas": {
+            "curiosity": 0.1,
+            "stimulation": 0.06
+          },
+          "reactions_nl": [
+            "Zeven lichtjes, en nog een flauwe.",
+            "Ik tel ze tot ze stoppen met tellen.",
+            "Elk lichtje heeft een verhaal dat ik niet hoor."
+          ]
+        },
+        {
+          "id": "lean_on_railing",
+          "label": "Over de reling leunen en uitkijken",
+          "duration_sec": 35,
+          "need_deltas": {
+            "quiet": 0.1,
+            "rest": 0.05
+          },
+          "reactions_nl": [
+            "De wind draagt de geur van verre plekken mee.",
+            "Mijn vleugels voelen even lichter.",
+            "Alleen kijken is genoeg."
+          ]
+        },
+        {
+          "id": "map_landmarks",
+          "label": "Herkenningstekens in de verte tekenen",
+          "duration_sec": 70,
+          "need_deltas": {
+            "curiosity": 0.12,
+            "expression": 0.06
+          },
+          "reactions_nl": [
+            "Die bocht onthoud ik. En dat licht.",
+            "Mijn eigen kaart in de lucht geschreven.",
+            "Straks vind ik de weg terug."
+          ]
         }
-      ]
+      ],
+      "zone": "hearth_ring"
     },
     {
       "id": "night_market",
       "name_nl": "Nachtmarkt",
       "description_nl": "Een kleine markt met linnen zeilen, kramen vol kruiden en overal zacht brandende lantaarns.",
-      "position": { "x": -15.4, "y": 0, "z": -5.2 },
+      "position": {
+        "x": -15.4,
+        "y": 0,
+        "z": -5.2
+      },
       "prop_style": "night_market_stall_with_canopy",
-      "waypoints": ["night_market"],
+      "waypoints": [
+        "night_market"
+      ],
       "lanterns": [
-        { "x": -17.4, "z": -6.6, "height": 2.9 },
-        { "x": -13.4, "z": -3.8, "height": 2.9 }
+        {
+          "x": -17.4,
+          "z": -6.6,
+          "height": 2.9
+        },
+        {
+          "x": -13.4,
+          "z": -3.8,
+          "height": 2.9
+        }
       ],
       "actions": [
         {
@@ -294,7 +932,10 @@
           "label": "Langs de kramen van de nachtmarkt slenteren",
           "duration_sec": 45,
           "night_only": true,
-          "need_deltas": { "curiosity": 0.12, "stimulation": 0.18 },
+          "need_deltas": {
+            "curiosity": 0.12,
+            "stimulation": 0.18
+          },
           "reactions_nl": [
             "De markt ruikt naar koper, kruiden en olie.",
             "Elke kraam vertelt een ander verhaal.",
@@ -306,32 +947,110 @@
           "label": "De lantaarns op de nachtmarkt tellen",
           "duration_sec": 40,
           "night_only": true,
-          "need_deltas": { "quiet": 0.08, "curiosity": 0.1 },
+          "need_deltas": {
+            "quiet": 0.08,
+            "curiosity": 0.1
+          },
           "reactions_nl": [
             "Ik tel de lantaarns. Zeventien, als ik goed kijk.",
             "Elk lichtje houdt de duisternis een stap terug.",
             "Tellen maakt de markt overzichtelijk."
           ]
+        },
+        {
+          "id": "taste_spice",
+          "label": "Aan een specerij ruiken en proeven",
+          "duration_sec": 25,
+          "need_deltas": {
+            "food": 0.15,
+            "curiosity": 0.08
+          },
+          "reactions_nl": [
+            "Pittig, warm, een beetje zoet.",
+            "De geur alleen al maakt honger wakker.",
+            "Eén snufje op mijn tong. Genoeg."
+          ]
+        },
+        {
+          "id": "haggle_with_echo",
+          "label": "Met de marktkoopman in mijn hoofd onderhandelen",
+          "duration_sec": 40,
+          "need_deltas": {
+            "social": 0.1,
+            "stimulation": 0.08
+          },
+          "reactions_nl": [
+            "Te duur, zeg ik, en hij lacht.",
+            "Voor de helft en een goed verhaal.",
+            "Ik win het gesprek dat niemand hoort."
+          ]
+        },
+        {
+          "id": "fold_cloth",
+          "label": "Gevouwen stof op de kraam ordenen",
+          "duration_sec": 35,
+          "need_deltas": {
+            "quiet": 0.06,
+            "expression": 0.06
+          },
+          "reactions_nl": [
+            "Strepen recht, randen netjes.",
+            "De stof valt zacht over mijn klauwen.",
+            "Een kraam is pas mooi als het klopt."
+          ]
+        },
+        {
+          "id": "watch_lamps",
+          "label": "De lantaarns van de markt bekijken",
+          "duration_sec": 45,
+          "need_deltas": {
+            "quiet": 0.08,
+            "curiosity": 0.06
+          },
+          "reactions_nl": [
+            "Elke lamp zwaait een beetje in de wind.",
+            "Koper licht op als het leeft.",
+            "Het donker tussen de lampen is net zo mooi."
+          ]
         }
-      ]
+      ],
+      "zone": "hearth_ring"
     },
     {
       "id": "old_bridge",
       "name_nl": "Oude brug",
       "description_nl": "Een oude stenen brug over de vijver, met mos tussen de voegen en uitzicht op het donkere water.",
-      "position": { "x": -3.5, "y": 0, "z": 15.8 },
+      "position": {
+        "x": -3.5,
+        "y": 0,
+        "z": 15.8
+      },
       "prop_style": "old_stone_pond_bridge",
-      "waypoints": ["old_bridge", "bridge_mid"],
+      "waypoints": [
+        "old_bridge",
+        "bridge_mid"
+      ],
       "lanterns": [
-        { "x": -4.8, "z": 13.6, "height": 2.7 },
-        { "x": -2.6, "z": 17.7, "height": 2.7 }
+        {
+          "x": -4.8,
+          "z": 13.6,
+          "height": 2.7
+        },
+        {
+          "x": -2.6,
+          "z": 17.7,
+          "height": 2.7
+        }
       ],
       "actions": [
         {
           "id": "watch_water",
           "label": "Vanaf de oude brug naar het water kijken",
           "duration_sec": 40,
-          "need_deltas": { "quiet": 0.1, "rest": 0.05 },
+          "need_deltas": {
+            "quiet": 0.1,
+            "rest": 0.05
+          },
           "reactions_nl": [
             "Onder de brug beweegt het water traag.",
             "De stenen dragen de nacht zonder klagen.",
@@ -342,32 +1061,110 @@
           "id": "listen_under_bridge",
           "label": "Luisteren naar de echo onder de brug",
           "duration_sec": 50,
-          "need_deltas": { "quiet": 0.14, "curiosity": 0.08 },
+          "need_deltas": {
+            "quiet": 0.14,
+            "curiosity": 0.08
+          },
           "reactions_nl": [
             "De brug echoot kleine geluiden terug.",
             "Onder de stenen zingt water iets ouds.",
             "Even stil. De brug vertelt de rest."
           ]
+        },
+        {
+          "id": "trail_hand_on_rail",
+          "label": "Met mijn vleugel langs de stenen leuning strijken",
+          "duration_sec": 30,
+          "need_deltas": {
+            "quiet": 0.08,
+            "rest": 0.04
+          },
+          "reactions_nl": [
+            "Koud, ruw, en toch bijna vertrouwd.",
+            "De stenen kennen het water.",
+            "Mijn vleugel voelt elke kier."
+          ]
+        },
+        {
+          "id": "count_bridge_stones",
+          "label": "De stenen van de brug tellen",
+          "duration_sec": 50,
+          "need_deltas": {
+            "curiosity": 0.1,
+            "stimulation": 0.06
+          },
+          "reactions_nl": [
+            "Zesenveertig. Of opnieuw, want een steen ontbreekt.",
+            "Elke steen ligt er al langer dan ik.",
+            "Tellen kalmeert de gedachten."
+          ]
+        },
+        {
+          "id": "drop_pebble",
+          "label": "Een steentje in het water laten vallen",
+          "duration_sec": 25,
+          "need_deltas": {
+            "quiet": 0.06,
+            "stimulation": 0.06
+          },
+          "reactions_nl": [
+            "Eén tik, dan stilte.",
+            "Het geluid reist als een klein geheim.",
+            "De brug trilt even mee."
+          ]
+        },
+        {
+          "id": "sketch_arch",
+          "label": "De boog van de brug schetsen",
+          "duration_sec": 65,
+          "creates_artifact": "drawing",
+          "need_deltas": {
+            "expression": 0.12,
+            "quiet": 0.05
+          },
+          "reactions_nl": [
+            "De boog is sterker dan hij lijkt.",
+            "Eerst de curve, dan de schaduw.",
+            "Steen en water in één lijn."
+          ]
         }
-      ]
+      ],
+      "zone": "hearth_ring"
     },
     {
       "id": "kitchen_garden",
       "name_nl": "Moestuin en voedselhoek",
       "description_nl": "Kruidentuinen, groentebedden en een mand met brood bij de rand van de Hollow.",
-      "position": { "x": 14.96, "y": 0, "z": -5.72 },
+      "position": {
+        "x": 14.96,
+        "y": 0,
+        "z": -5.72
+      },
       "prop_style": "vegetable_garden_beds_basket",
-      "waypoints": ["kitchen_garden"],
+      "waypoints": [
+        "kitchen_garden"
+      ],
       "lanterns": [
-        { "x": 13.0, "z": -6.8, "height": 2.7 },
-        { "x": 16.8, "z": -4.6, "height": 2.7 }
+        {
+          "x": 13,
+          "z": -6.8,
+          "height": 2.7
+        },
+        {
+          "x": 16.8,
+          "z": -4.6,
+          "height": 2.7
+        }
       ],
       "actions": [
         {
           "id": "eat_snack",
           "label": "Iets eten in de voedselhoek",
           "duration_sec": 20,
-          "need_deltas": { "food": 0.45, "social": 0.05 },
+          "need_deltas": {
+            "food": 0.45,
+            "social": 0.05
+          },
           "reactions_nl": [
             "Brood en iets warms. Mijn maag is weer stil.",
             "Eten hoort ook bij alchemie.",
@@ -378,32 +1175,112 @@
           "id": "tend_garden",
           "label": "De moestuin verzorgen",
           "duration_sec": 90,
-          "need_deltas": { "expression": 0.1, "stimulation": 0.08, "food": 0.05 },
+          "need_deltas": {
+            "expression": 0.1,
+            "stimulation": 0.08,
+            "food": 0.05
+          },
           "reactions_nl": [
             "De planten drinken langzaam. Ik geef ze tijd.",
             "Onkruid tussen de rijen. Mijn handen weten de weg.",
             "De moestuin ruikt naar natte aarde."
           ]
+        },
+        {
+          "id": "water_herbs",
+          "label": "De kruiden water geven",
+          "duration_sec": 40,
+          "need_deltas": {
+            "expression": 0.08,
+            "food": 0.06,
+            "quiet": 0.05
+          },
+          "reactions_nl": [
+            "De blaadjes drinken gretig.",
+            "Een geur van munt en natte aarde.",
+            "Voorzichtig, ze zijn nog klein."
+          ]
+        },
+        {
+          "id": "pick_beans",
+          "label": "Wortelbonen plukken",
+          "duration_sec": 45,
+          "need_deltas": {
+            "food": 0.12,
+            "stimulation": 0.06
+          },
+          "reactions_nl": [
+            "Zeven bonen in mijn mandje.",
+            "Ze zijn zwaar en glad.",
+            "Het loof ruikt naar zomer."
+          ]
+        },
+        {
+          "id": "smell_soil",
+          "label": "Aan de aarde ruiken",
+          "duration_sec": 25,
+          "need_deltas": {
+            "quiet": 0.06,
+            "curiosity": 0.06
+          },
+          "reactions_nl": [
+            "Donker, vochtig, levend.",
+            "Wortels huizen hieronder.",
+            "De aarde ruikt naar geduld."
+          ]
+        },
+        {
+          "id": "arrange_basket",
+          "label": "Het oogstmandje ordenen",
+          "duration_sec": 50,
+          "need_deltas": {
+            "food": 0.08,
+            "quiet": 0.07
+          },
+          "reactions_nl": [
+            "Rood bij rood, groen bij groen.",
+            "Een volle mand is een rustige gedachte.",
+            "Zonder iets weg te gooien."
+          ]
         }
-      ]
+      ],
+      "zone": "hearth_ring"
     },
     {
       "id": "archive",
       "name_nl": "Nachtarchief",
       "description_nl": "Een stille kamer vol boekenplanken, archiefkasten en stapels papieren die naar stof en geduld ruiken.",
-      "position": { "x": -13.64, "y": 0, "z": 9.88 },
+      "position": {
+        "x": -13.64,
+        "y": 0,
+        "z": 9.88
+      },
       "prop_style": "archive_bookshelf_cabinet",
-      "waypoints": ["archive"],
+      "waypoints": [
+        "archive"
+      ],
       "lanterns": [
-        { "x": -15.4, "z": 9.6, "height": 2.8 },
-        { "x": -12.0, "z": 10.6, "height": 2.8 }
+        {
+          "x": -15.4,
+          "z": 9.6,
+          "height": 2.8
+        },
+        {
+          "x": -12,
+          "z": 10.6,
+          "height": 2.8
+        }
       ],
       "actions": [
         {
           "id": "read_archive",
           "label": "In het nachtarchief lezen",
           "duration_sec": 90,
-          "need_deltas": { "curiosity": 0.2, "stimulation": 0.15, "quiet": 0.05 },
+          "need_deltas": {
+            "curiosity": 0.2,
+            "stimulation": 0.15,
+            "quiet": 0.05
+          },
           "reactions_nl": [
             "Het archief bewaart wat de nacht vergat.",
             "Oude papieren ruiken naar stof en geduld.",
@@ -414,25 +1291,100 @@
           "id": "study_patterns",
           "label": "Patronen in oude papieren bestuderen",
           "duration_sec": 80,
-          "need_deltas": { "curiosity": 0.18, "expression": 0.08 },
+          "need_deltas": {
+            "curiosity": 0.18,
+            "expression": 0.08
+          },
           "reactions_nl": [
             "Patronen in de kantlijn. Ik tel ze nog eens.",
             "Tussen twee regels staat meer dan er staat.",
             "Dit patroon komt terug. Ik noteer het."
           ]
+        },
+        {
+          "id": "copy_passage",
+          "label": "Een passage overschrijven",
+          "duration_sec": 70,
+          "need_deltas": {
+            "expression": 0.1,
+            "quiet": 0.06
+          },
+          "reactions_nl": [
+            "Mijn letters worden met de minuut rustiger.",
+            "De zin staat nu ook in mijn schrift.",
+            "Schrijven is langzamer lezen."
+          ]
+        },
+        {
+          "id": "sort_shelf",
+          "label": "Een plank op onderwerp sorteren",
+          "duration_sec": 55,
+          "need_deltas": {
+            "quiet": 0.08,
+            "stimulation": 0.07
+          },
+          "reactions_nl": [
+            "Alles over sterren naar links.",
+            "De plank krijgt een nieuwe ordening.",
+            "Sommige boeken protesteren zachtjes."
+          ]
+        },
+        {
+          "id": "chase_marginalia",
+          "label": "Kanttekeningen in oude boeken najagen",
+          "duration_sec": 60,
+          "need_deltas": {
+            "curiosity": 0.14,
+            "stimulation": 0.08
+          },
+          "reactions_nl": [
+            "Iemand schreef dit in de marge. Wie?",
+            "De grijze potloodlijnen leiden naar meer.",
+            "Een kleine pijl wijst naar een vergeten bladzijde."
+          ]
+        },
+        {
+          "id": "read_aloud_softly",
+          "label": "Zachtjes een alinea voorlezen",
+          "duration_sec": 45,
+          "need_deltas": {
+            "social": 0.1,
+            "expression": 0.06
+          },
+          "reactions_nl": [
+            "Mijn stem vult het stof.",
+            "De woorden klinken hier anders.",
+            "Alsof de kast meeluistert."
+          ]
         }
-      ]
+      ],
+      "zone": "hearth_ring"
     },
     {
       "id": "watchtower",
       "name_nl": "Houten uitkijktoren",
       "description_nl": "Een hoge houten uitkijktoren met uitzicht over de paden, de vijver en de sterren daarboven.",
-      "position": { "x": 14.96, "y": 0, "z": 10.4 },
+      "position": {
+        "x": 14.96,
+        "y": 0,
+        "z": 10.4
+      },
       "prop_style": "wooden_watchtower",
-      "waypoints": ["watchtower", "tower_top"],
+      "waypoints": [
+        "watchtower",
+        "tower_top"
+      ],
       "lanterns": [
-        { "x": 13.0, "z": 10.8, "height": 3.0 },
-        { "x": 16.8, "z": 10.0, "height": 2.8 }
+        {
+          "x": 13,
+          "z": 10.8,
+          "height": 3
+        },
+        {
+          "x": 16.8,
+          "z": 10,
+          "height": 2.8
+        }
       ],
       "actions": [
         {
@@ -440,7 +1392,11 @@
           "label": "Vanaf de uitkijktoren de hemel observeren",
           "duration_sec": 60,
           "night_only": true,
-          "need_deltas": { "curiosity": 0.12, "expression": 0.08, "quiet": 0.06 },
+          "need_deltas": {
+            "curiosity": 0.12,
+            "expression": 0.08,
+            "quiet": 0.06
+          },
           "reactions_nl": [
             "Vanaf de toren is de hemel een open boek.",
             "De sterren staan anders dan gisteren.",
@@ -452,32 +1408,110 @@
           "label": "De sterren in kaart brengen",
           "duration_sec": 70,
           "night_only": true,
-          "need_deltas": { "curiosity": 0.14, "expression": 0.1 },
+          "need_deltas": {
+            "curiosity": 0.14,
+            "expression": 0.1
+          },
           "reactions_nl": [
             "Ik verbind de sterren tot een kaart.",
             "Deze lijn hoort bij het sterrenbeeld daarboven.",
             "Even de hemel ordenen op papier."
           ]
+        },
+        {
+          "id": "count_roofs",
+          "label": "De daken van het dorp tellen",
+          "duration_sec": 45,
+          "need_deltas": {
+            "curiosity": 0.1,
+            "stimulation": 0.06
+          },
+          "reactions_nl": [
+            "Elk dak vertelt wie er woont.",
+            "Van boven is alles overzichtelijk.",
+            "Dertig daken, en één toren."
+          ]
+        },
+        {
+          "id": "listen_wind_vane",
+          "label": "Naar de windvaan luisteren",
+          "duration_sec": 40,
+          "need_deltas": {
+            "quiet": 0.1,
+            "rest": 0.04
+          },
+          "reactions_nl": [
+            "Het koper piept op het ritme van de wind.",
+            "De wind draait en de vaan volgt.",
+            "Even lijkt de toren te zingen."
+          ]
+        },
+        {
+          "id": "sketch_sky_chart",
+          "label": "Een sterrenkaart schetsen",
+          "duration_sec": 80,
+          "creates_artifact": "drawing",
+          "need_deltas": {
+            "expression": 0.14,
+            "curiosity": 0.1
+          },
+          "reactions_nl": [
+            "De zevende ster van links ontbreekt.",
+            "Lijnen tussen lichtjes vormen een dier.",
+            "Mijn kaart is niet wetenschappelijk, maar klopt."
+          ]
+        },
+        {
+          "id": "descend_slowly",
+          "label": "Rustig de trap afdalen",
+          "duration_sec": 30,
+          "need_deltas": {
+            "quiet": 0.06,
+            "rest": 0.05
+          },
+          "reactions_nl": [
+            "Eén trede tegelijk.",
+            "Mijn veren voelen lichter dan boven.",
+            "De benedenwereld wacht geduldig."
+          ]
         }
-      ]
+      ],
+      "zone": "hearth_ring"
     },
     {
       "id": "dark_grove",
       "name_nl": "Donker bosje",
       "description_nl": "Een dicht bosje aan de rand van de Hollow waar de paden smaller worden en de stilte dieper is.",
-      "position": { "x": 0, "y": 0, "z": 16.12 },
+      "position": {
+        "x": 0,
+        "y": 0,
+        "z": 16.12
+      },
       "prop_style": "dark_grove_gate",
-      "waypoints": ["dark_grove"],
+      "waypoints": [
+        "dark_grove"
+      ],
       "lanterns": [
-        { "x": -1.8, "z": 16.6, "height": 2.7 },
-        { "x": 2.0, "z": 17.4, "height": 2.7 }
+        {
+          "x": -1.8,
+          "z": 16.6,
+          "height": 2.7
+        },
+        {
+          "x": 2,
+          "z": 17.4,
+          "height": 2.7
+        }
       ],
       "actions": [
         {
           "id": "explore_grove",
           "label": "Het donkere bosje verkennen",
           "duration_sec": 75,
-          "need_deltas": { "curiosity": 0.18, "quiet": -0.04 },
+          "need_deltas": {
+            "curiosity": 0.18,
+            "quiet": -0.04
+          },
           "reactions_nl": [
             "Het bosje is donkerder dan de rest van de Hollow.",
             "Tussen de bomen houdt de wereld haar adem in.",
@@ -488,26 +1522,305 @@
           "id": "listen_owls",
           "label": "Luisteren naar de uilen in het bosje",
           "duration_sec": 55,
-          "need_deltas": { "quiet": 0.12, "social": 0.06 },
+          "need_deltas": {
+            "quiet": 0.12,
+            "social": 0.06
+          },
           "reactions_nl": [
             "In het bosje roept een andere uil. Ver weg.",
             "Ik luister. Misschien antwoordt er iets.",
             "Het donker is niet leeg, alleen stil."
           ]
+        },
+        {
+          "id": "follow_fireflies",
+          "label": "De glimwormen volgen",
+          "duration_sec": 50,
+          "need_deltas": {
+            "curiosity": 0.12,
+            "stimulation": 0.08
+          },
+          "reactions_nl": [
+            "Een groen stipje, dan nog een.",
+            "Ze leiden me naar nergens bijzonders.",
+            "Mijn snavel wijst naar het volgende licht."
+          ]
+        },
+        {
+          "id": "touch_bark",
+          "label": "De bast van een oude boom voelen",
+          "duration_sec": 30,
+          "need_deltas": {
+            "quiet": 0.08,
+            "curiosity": 0.05
+          },
+          "reactions_nl": [
+            "Koud en vol geulen.",
+            "Deze stam stond hier al voor het dorp.",
+            "Mijn klauw vindt een oude knoest."
+          ]
+        },
+        {
+          "id": "collect_leaf",
+          "label": "Een bijzonder blad oprapen",
+          "duration_sec": 25,
+          "need_deltas": {
+            "curiosity": 0.06,
+            "expression": 0.05
+          },
+          "reactions_nl": [
+            "Nog niet bruin, nog niet groen.",
+            "Dit blad bewaar ik.",
+            "De rand is gaaf, de nerf fijn."
+          ]
+        },
+        {
+          "id": "sit_between_roots",
+          "label": "Tussen de wortels zitten",
+          "duration_sec": 55,
+          "need_deltas": {
+            "quiet": 0.14,
+            "rest": 0.05
+          },
+          "reactions_nl": [
+            "De aarde is koel en stil.",
+            "Even hoor ik alleen mijn adem.",
+            "De bomen praten niet, maar ze zijn er."
+          ]
         }
-      ]
+      ],
+      "zone": "hearth_ring"
     }
   ],
   "waypoints": [
-    { "id": "market_junction", "name_nl": "Marktkruising", "position": { "x": -7.5, "y": 0, "z": -9.0 }, "kind": "junction", "lantern": true },
-    { "id": "archive_steps", "name_nl": "Archieftrap", "position": { "x": -14.6, "y": 0, "z": 2.2 }, "kind": "steps", "lantern": true },
-    { "id": "bridge_south", "name_nl": "Brug zuid", "position": { "x": -5.0, "y": 0, "z": 13.5 }, "kind": "bridge", "lantern": true },
-    { "id": "bridge_mid", "name_nl": "Brug midden", "position": { "x": -3.8, "y": 0, "z": 15.6 }, "kind": "bridge", "lantern": true },
-    { "id": "bridge_north", "name_nl": "Brug noord", "position": { "x": -2.4, "y": 0, "z": 17.8 }, "kind": "bridge", "lantern": true },
-    { "id": "tower_base", "name_nl": "Voet van de toren", "position": { "x": 12.2, "y": 0, "z": 12.6 }, "kind": "base", "lantern": true },
-    { "id": "tower_top", "name_nl": "Torenpad", "position": { "x": 14.0, "y": 0, "z": 11.3 }, "kind": "top", "lantern": true },
-    { "id": "grove_gate", "name_nl": "Bosjespoort", "position": { "x": 5.5, "y": 0, "z": 16.4 }, "kind": "gate", "lantern": true },
-    { "id": "grove_inner", "name_nl": "Hart van het bosje", "position": { "x": 1.5, "y": 0, "z": 16.6 }, "kind": "inner", "lantern": false }
+    {
+      "id": "market_junction",
+      "name_nl": "Marktkruising",
+      "position": {
+        "x": -7.5,
+        "y": 0,
+        "z": -9
+      },
+      "kind": "junction",
+      "lantern": true,
+      "zone": "hearth_ring"
+    },
+    {
+      "id": "archive_steps",
+      "name_nl": "Archieftrap",
+      "position": {
+        "x": -14.6,
+        "y": 0,
+        "z": 2.2
+      },
+      "kind": "steps",
+      "lantern": true,
+      "zone": "hearth_ring"
+    },
+    {
+      "id": "bridge_south",
+      "name_nl": "Brug zuid",
+      "position": {
+        "x": -5,
+        "y": 0,
+        "z": 13.5
+      },
+      "kind": "bridge",
+      "lantern": true,
+      "zone": "hearth_ring"
+    },
+    {
+      "id": "bridge_mid",
+      "name_nl": "Brug midden",
+      "position": {
+        "x": -3.8,
+        "y": 0,
+        "z": 15.6
+      },
+      "kind": "bridge",
+      "lantern": true,
+      "zone": "hearth_ring"
+    },
+    {
+      "id": "bridge_north",
+      "name_nl": "Brug noord",
+      "position": {
+        "x": -2.4,
+        "y": 0,
+        "z": 17.8
+      },
+      "kind": "bridge",
+      "lantern": true,
+      "zone": "hearth_ring"
+    },
+    {
+      "id": "tower_base",
+      "name_nl": "Voet van de toren",
+      "position": {
+        "x": 12.2,
+        "y": 0,
+        "z": 12.6
+      },
+      "kind": "base",
+      "lantern": true,
+      "zone": "hearth_ring"
+    },
+    {
+      "id": "tower_top",
+      "name_nl": "Torenpad",
+      "position": {
+        "x": 14,
+        "y": 0,
+        "z": 11.3
+      },
+      "kind": "top",
+      "lantern": true,
+      "zone": "hearth_ring"
+    },
+    {
+      "id": "grove_gate",
+      "name_nl": "Bosjespoort",
+      "position": {
+        "x": 5.5,
+        "y": 0,
+        "z": 16.4
+      },
+      "kind": "gate",
+      "lantern": true,
+      "zone": "hearth_ring"
+    },
+    {
+      "id": "grove_inner",
+      "name_nl": "Hart van het bosje",
+      "position": {
+        "x": 1.5,
+        "y": 0,
+        "z": 16.6
+      },
+      "kind": "inner",
+      "lantern": false,
+      "zone": "hearth_ring"
+    },
+    {
+      "id": "west_meadow",
+      "name_nl": "Westweide",
+      "position": {
+        "x": -27,
+        "y": 0,
+        "z": 0
+      },
+      "kind": "crossing",
+      "lantern": true,
+      "zone": "hearth_ring"
+    },
+    {
+      "id": "north_fields",
+      "name_nl": "Noordvelden",
+      "position": {
+        "x": 0,
+        "y": 0,
+        "z": -23
+      },
+      "kind": "crossing",
+      "lantern": true,
+      "zone": "hearth_ring"
+    },
+    {
+      "id": "north_east_turn",
+      "name_nl": "Noordoostbocht",
+      "position": {
+        "x": 22,
+        "y": 0,
+        "z": -17
+      },
+      "kind": "crossing",
+      "lantern": true,
+      "zone": "hearth_ring"
+    },
+    {
+      "id": "east_fields",
+      "name_nl": "Oostvelden",
+      "position": {
+        "x": 27,
+        "y": 0,
+        "z": 2
+      },
+      "kind": "crossing",
+      "lantern": true,
+      "zone": "hearth_ring"
+    },
+    {
+      "id": "south_shore",
+      "name_nl": "Zuidelijke Oever",
+      "position": {
+        "x": 8,
+        "y": 0,
+        "z": 24
+      },
+      "kind": "crossing",
+      "lantern": true,
+      "zone": "hearth_ring"
+    },
+    {
+      "id": "southwest_turn",
+      "name_nl": "Zuidwestbocht",
+      "position": {
+        "x": -24,
+        "y": 0,
+        "z": 18
+      },
+      "kind": "crossing",
+      "lantern": true,
+      "zone": "hearth_ring"
+    },
+    {
+      "id": "orchard_gate",
+      "name_nl": "Toegang tot de Boomgaard",
+      "position": {
+        "x": -32,
+        "y": 0,
+        "z": -20
+      },
+      "kind": "zone_gate",
+      "lantern": false,
+      "zone": "sunken_orchard"
+    },
+    {
+      "id": "clock_yard",
+      "name_nl": "Poort van het Klokkenmakerserf",
+      "position": {
+        "x": 32,
+        "y": 0,
+        "z": -20
+      },
+      "kind": "zone_gate",
+      "lantern": false,
+      "zone": "clockmaker_yard"
+    },
+    {
+      "id": "marsh_edge",
+      "name_nl": "Rand van het Rietmoeras",
+      "position": {
+        "x": -32,
+        "y": 0,
+        "z": 22
+      },
+      "kind": "zone_gate",
+      "lantern": false,
+      "zone": "reed_marsh"
+    },
+    {
+      "id": "ridge_path",
+      "name_nl": "Pad naar de Sterrenkam",
+      "position": {
+        "x": 32,
+        "y": 0,
+        "z": 22
+      },
+      "kind": "zone_gate",
+      "lantern": false,
+      "zone": "observatory_ridge"
+    }
   ],
   "global_actions": [
     {
@@ -515,7 +1828,10 @@
       "label": "Tik het koperen kevertje weer rechtop zetten",
       "requires_companion_flipped": true,
       "duration_sec": 20,
-      "need_deltas": { "social": 0.2, "quiet": 0.1 },
+      "need_deltas": {
+        "social": 0.2,
+        "quiet": 0.1
+      },
       "reactions_nl": [
         "Tik ligt weer op zijn rug. Ik zet hem recht.",
         "Voorzichtig. Zijn veer is kwetsbaar.",
@@ -526,37 +1842,309 @@
       "id": "speak_aloud",
       "label": "Hardop een korte gedachte uitspreken",
       "duration_sec": 15,
-      "need_deltas": { "expression": 0.1 },
+      "need_deltas": {
+        "expression": 0.1
+      },
       "reactions_nl": [
         "Hardop gezegd klinkt het anders.",
         "De nacht hoort me toch.",
         "Een gedachte krijgt pas gewicht als ze klinkt."
       ]
+    },
+    {
+      "id": "stretch_wings",
+      "label": "Mijn vleugels even strekken",
+      "duration_sec": 15,
+      "need_deltas": {
+        "rest": 0.04,
+        "quiet": 0.03
+      },
+      "reactions_nl": [
+        "Nog even voelen of ze goed zitten.",
+        "Een rukje en mijn schouders zakken.",
+        "Tijd voor een beetje lucht."
+      ]
+    },
+    {
+      "id": "hum_low",
+      "label": "Zachtjes een wijsje neuriën",
+      "duration_sec": 15,
+      "need_deltas": {
+        "expression": 0.06,
+        "quiet": 0.03
+      },
+      "reactions_nl": [
+        "Drie noten, meer heb ik niet nodig.",
+        "Het wijsje danst vanzelf verder.",
+        "In mijn eentje klinkt het eerlijk."
+      ]
+    },
+    {
+      "id": "tidy_pouch",
+      "label": "Mijn leren buidel leegmaken en ordenen",
+      "duration_sec": 20,
+      "need_deltas": {
+        "quiet": 0.05,
+        "stimulation": 0.03
+      },
+      "reactions_nl": [
+        "Wat een rommel, en zoveel goed spul.",
+        "Elk ding terug op zijn plek.",
+        "Mijn buidel voelt weer licht."
+      ]
+    },
+    {
+      "id": "watch_sky_briefly",
+      "label": "Even omhoog kijken naar de lucht",
+      "duration_sec": 15,
+      "need_deltas": {
+        "quiet": 0.05,
+        "curiosity": 0.03
+      },
+      "reactions_nl": [
+        "De lucht is een groot, rustig blad.",
+        "Geen sterren vallen. Gelukkig maar.",
+        "Even alleen kijken en niets vragen."
+      ]
     }
   ],
   "waypoint_graph": {
-    "roost": ["atelier", "terminal", "shrine", "market_junction"],
-    "atelier": ["roost", "shrine", "sound_corner", "kitchen_garden"],
-    "terminal": ["roost", "shrine", "payphone", "archive"],
-    "shrine": ["roost", "atelier", "terminal", "sound_corner", "payphone", "pond", "lookout", "night_market", "grove_inner"],
-    "payphone": ["terminal", "shrine", "lookout", "night_market"],
-    "sound_corner": ["atelier", "shrine", "pond"],
-    "pond": ["sound_corner", "shrine", "lookout", "bridge_south"],
-    "lookout": ["payphone", "shrine", "pond", "tower_base"],
-    "night_market": ["market_junction", "payphone", "shrine", "archive_steps"],
-    "old_bridge": ["bridge_mid"],
-    "kitchen_garden": ["bridge_north", "atelier", "dark_grove"],
-    "archive": ["archive_steps", "terminal"],
-    "watchtower": ["tower_top"],
-    "dark_grove": ["kitchen_garden"],
-    "market_junction": ["roost", "night_market"],
-    "archive_steps": ["night_market", "archive"],
-    "bridge_south": ["pond", "bridge_mid"],
-    "bridge_mid": ["bridge_south", "bridge_north", "old_bridge"],
-    "bridge_north": ["bridge_mid", "kitchen_garden"],
-    "tower_base": ["lookout", "tower_top", "grove_gate"],
-    "tower_top": ["tower_base", "watchtower"],
-    "grove_gate": ["tower_base", "grove_inner"],
-    "grove_inner": ["grove_gate", "shrine"]
-  }
+    "roost": [
+      "atelier",
+      "terminal",
+      "shrine",
+      "market_junction",
+      "north_fields"
+    ],
+    "atelier": [
+      "roost",
+      "shrine",
+      "sound_corner",
+      "kitchen_garden"
+    ],
+    "terminal": [
+      "roost",
+      "shrine",
+      "payphone",
+      "archive",
+      "north_east_turn",
+      "east_fields"
+    ],
+    "shrine": [
+      "roost",
+      "atelier",
+      "terminal",
+      "sound_corner",
+      "payphone",
+      "pond",
+      "lookout",
+      "night_market",
+      "grove_inner"
+    ],
+    "payphone": [
+      "terminal",
+      "shrine",
+      "lookout",
+      "night_market"
+    ],
+    "sound_corner": [
+      "atelier",
+      "shrine",
+      "pond"
+    ],
+    "pond": [
+      "sound_corner",
+      "shrine",
+      "lookout",
+      "bridge_south"
+    ],
+    "lookout": [
+      "payphone",
+      "shrine",
+      "pond",
+      "tower_base",
+      "south_shore"
+    ],
+    "night_market": [
+      "market_junction",
+      "payphone",
+      "shrine",
+      "archive_steps",
+      "west_meadow"
+    ],
+    "old_bridge": [
+      "bridge_mid"
+    ],
+    "kitchen_garden": [
+      "bridge_north",
+      "atelier",
+      "dark_grove"
+    ],
+    "archive": [
+      "archive_steps",
+      "terminal",
+      "southwest_turn"
+    ],
+    "watchtower": [
+      "tower_top"
+    ],
+    "dark_grove": [
+      "kitchen_garden"
+    ],
+    "market_junction": [
+      "roost",
+      "night_market",
+      "north_fields"
+    ],
+    "archive_steps": [
+      "night_market",
+      "archive",
+      "west_meadow"
+    ],
+    "bridge_south": [
+      "pond",
+      "bridge_mid"
+    ],
+    "bridge_mid": [
+      "bridge_south",
+      "bridge_north",
+      "old_bridge"
+    ],
+    "bridge_north": [
+      "bridge_mid",
+      "kitchen_garden"
+    ],
+    "tower_base": [
+      "lookout",
+      "tower_top",
+      "grove_gate",
+      "east_fields"
+    ],
+    "tower_top": [
+      "tower_base",
+      "watchtower"
+    ],
+    "grove_gate": [
+      "tower_base",
+      "grove_inner"
+    ],
+    "grove_inner": [
+      "grove_gate",
+      "shrine",
+      "south_shore"
+    ],
+    "west_meadow": [
+      "archive_steps",
+      "night_market",
+      "southwest_turn",
+      "orchard_gate"
+    ],
+    "north_fields": [
+      "market_junction",
+      "roost",
+      "north_east_turn"
+    ],
+    "north_east_turn": [
+      "north_fields",
+      "terminal",
+      "clock_yard"
+    ],
+    "east_fields": [
+      "terminal",
+      "tower_base",
+      "south_shore",
+      "clock_yard"
+    ],
+    "south_shore": [
+      "east_fields",
+      "lookout",
+      "grove_inner",
+      "ridge_path"
+    ],
+    "southwest_turn": [
+      "west_meadow",
+      "archive",
+      "marsh_edge"
+    ],
+    "orchard_gate": [
+      "west_meadow"
+    ],
+    "clock_yard": [
+      "east_fields",
+      "north_east_turn"
+    ],
+    "marsh_edge": [
+      "southwest_turn"
+    ],
+    "ridge_path": [
+      "south_shore"
+    ]
+  },
+  "zones": [
+    {
+      "id": "hearth_ring",
+      "name_nl": "De Binnenring",
+      "description_nl": "Het open hart van de Hollow: alle veertien plekken en de paden eromheen.",
+      "unlocked": true,
+      "future_interest": null,
+      "center": {
+        "x": 0,
+        "y": 0,
+        "z": 1
+      },
+      "radius": 26
+    },
+    {
+      "id": "sunken_orchard",
+      "name_nl": "De Verzonken Boomgaard",
+      "description_nl": "Een oude boomgaard in de westelijke uithoek, nog afgesloten tot iemand er iets om geeft.",
+      "unlocked": false,
+      "future_interest": "tuinieren en planten",
+      "center": {
+        "x": -32,
+        "y": 0,
+        "z": -20
+      },
+      "radius": 9
+    },
+    {
+      "id": "clockmaker_yard",
+      "name_nl": "Het Klokkenmakerserf",
+      "description_nl": "Een stil erf met raderen en wijzers in de noordoosthoek, wachtend op een nieuwsgierige geest.",
+      "unlocked": false,
+      "future_interest": "uurwerken en mechanica",
+      "center": {
+        "x": 32,
+        "y": 0,
+        "z": -20
+      },
+      "radius": 9
+    },
+    {
+      "id": "reed_marsh",
+      "name_nl": "Het Rietmoeras",
+      "description_nl": "Drassige oevers en fluisterend riet in de zuidwesthoek, nog niet vrijgegeven.",
+      "unlocked": false,
+      "future_interest": "water, vogels en muziek",
+      "center": {
+        "x": -32,
+        "y": 0,
+        "z": 22
+      },
+      "radius": 9
+    },
+    {
+      "id": "observatory_ridge",
+      "name_nl": "De Sterrenkam",
+      "description_nl": "Een verre heuvelrug in de zuidoosthoek waar de lucht het donkerst is.",
+      "unlocked": false,
+      "future_interest": "sterrenkunde en navigatie",
+      "center": {
+        "x": 32,
+        "y": 0,
+        "z": 22
+      },
+      "radius": 9
+    }
+  ]
 }

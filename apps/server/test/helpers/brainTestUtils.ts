@@ -10,7 +10,7 @@ import type {
   LlmRuntimeStatus,
   TriggerReason,
 } from "../../src/contracts";
-import type { Decision } from "@alders-hollow/shared";
+import { isNodeOpen, type Decision } from "@alders-hollow/shared";
 import { FakeBrainStore } from "./brainFakeStore";
 
 export const ROOT_DIR = "C:/Users/TovieIT/Projects/alders-hollow";
@@ -61,10 +61,16 @@ export function makeContext(config: AppConfig, overrides: Partial<DecisionContex
       requires: global.requires_pending_offering ? "pending_offering" : global.requires_companion_flipped ? "companion_flipped" : undefined,
     });
   }
-  for (const loc of config.town.locations) {
-    if (loc.id !== "roost") actions.push({ action: "walk_to", label: `Wandel naar ${loc.name_nl}`, target: loc.id, kind: "walk" });
+  const openNodes = [
+    ...config.town.locations.map((loc) => ({ id: loc.id, name: loc.name_nl })),
+    ...config.town.waypoints.map((wp) => ({ id: wp.id, name: wp.name_nl })),
+  ].filter((node) => isNodeOpen(config.town, node.id));
+  for (const node of openNodes) {
+    if (node.id !== "roost") actions.push({ action: "walk_to", label: `Reis naar ${node.name}`, target: node.id, kind: "walk" });
   }
   return {
+    position: { x: 0, z: -12 },
+    reachable_nodes: openNodes.map((node) => node.id).sort(),
     trigger: "startup",
     world_day: 3,
     world_minute: 21 * 60 + 14,

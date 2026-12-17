@@ -3,6 +3,7 @@ import {
   HELP_KINDS,
   NEED_KEYS,
   allActionDefs,
+  isNodeOpen,
   isWalkable,
   pointInWater,
   pointOnBridge,
@@ -28,12 +29,16 @@ const BRIDGE_EDGES = new Set(
   ],
 );
 
-describe("wereldconfig: 3x oppervlakte, 14 locaties, 9 waypoints en veilige brugpaden", () => {
-  it("heeft de nieuwe bounds (3x de oude oppervlakte), water en een brug", () => {
-    expect(town.bounds).toMatchObject({ minX: -22, maxX: 22, minZ: -18.5, maxZ: 20.5, width: 44, depth: 39 });
-    expect(town.bounds.previous_width).toBe(22);
-    expect(town.bounds.previous_depth).toBe(26);
-    expect(town.bounds.width * town.bounds.depth).toBe(3 * town.bounds.previous_width * town.bounds.previous_depth);
+describe("wereldconfig: 2,7x oppervlakte, 14 locaties, 19 waypoints, zones en veilige brugpaden", () => {
+  it("heeft de nieuwe bounds (2-3x de vorige oppervlakte), water en een brug", () => {
+    expect(town.bounds).toMatchObject({ minX: -40, maxX: 40, minZ: -28, maxZ: 30, width: 80, depth: 58 });
+    expect(town.bounds.previous_width).toBe(44);
+    expect(town.bounds.previous_depth).toBe(39);
+    const previousArea = town.bounds.previous_width * town.bounds.previous_depth;
+    const ratio = (town.bounds.width * town.bounds.depth) / previousArea;
+    expect(ratio).toBeGreaterThan(2);
+    expect(ratio).toBeLessThanOrEqual(3);
+    expect(ratio).toBeCloseTo(4640 / 1716, 3);
     expect(town.water.length).toBeGreaterThanOrEqual(1);
     expect(town.water[0]).toMatchObject({ id: "pond" });
     expect(town.bridges.length).toBeGreaterThanOrEqual(1);
@@ -68,7 +73,9 @@ describe("wereldconfig: 3x oppervlakte, 14 locaties, 9 waypoints en veilige brug
       expect(loc.position.x).toBeLessThanOrEqual(b.maxX);
       expect(loc.position.z).toBeGreaterThanOrEqual(b.minZ);
       expect(loc.position.z).toBeLessThanOrEqual(b.maxZ);
-      expect(loc.actions.length).toBeGreaterThan(0);
+      expect(loc.actions.length).toBeGreaterThanOrEqual(4);
+      expect(loc.actions.length).toBeLessThanOrEqual(8);
+      expect(loc.zone).toBe("hearth_ring");
       expect(isWalkable(town, loc.position.x, loc.position.z)).toBe(true);
     }
     // De oude 8 locaties houden hun coördinaten.
@@ -77,9 +84,9 @@ describe("wereldconfig: 3x oppervlakte, 14 locaties, 9 waypoints en veilige brug
     expect(town.locations.find((l) => l.id === "shrine")!.position).toMatchObject({ x: 0, z: 2 });
   });
 
-  it("heeft 9 waypoints binnen de grenzen en unieke namen", () => {
-    expect(town.waypoints).toHaveLength(9);
-    expect(new Set(town.waypoints.map((w) => w.id)).size).toBe(9);
+  it("heeft 19 waypoints binnen de grenzen en unieke namen", () => {
+    expect(town.waypoints).toHaveLength(19);
+    expect(new Set(town.waypoints.map((w) => w.id)).size).toBe(19);
     const locIds = new Set(town.locations.map((l) => l.id));
     const b = town.bounds;
     for (const wp of town.waypoints) {
@@ -97,6 +104,37 @@ describe("wereldconfig: 3x oppervlakte, 14 locaties, 9 waypoints en veilige brug
     }
   });
 
+  it("definieert vijf zones: een open binnenring en vier afgesloten toekomstzones met waypoint", () => {
+    const zones = town.zones ?? [];
+    expect(zones).toHaveLength(5);
+    const byId = new Map(zones.map((zone) => [zone.id, zone]));
+    expect(byId.get("hearth_ring")).toMatchObject({ unlocked: true });
+    expect(byId.get("hearth_ring")!.name_nl.trim().length).toBeGreaterThan(0);
+    const locked = zones.filter((zone) => !zone.unlocked);
+    expect(locked.map((zone) => zone.id).sort()).toEqual([
+      "clockmaker_yard",
+      "observatory_ridge",
+      "reed_marsh",
+      "sunken_orchard",
+    ]);
+    for (const zone of zones) {
+      expect(zone.name_nl.trim().length).toBeGreaterThan(0);
+      expect(zone.description_nl.trim().length).toBeGreaterThan(0);
+      expect(zone.radius).toBeGreaterThan(0);
+    }
+    for (const zone of locked) {
+      expect(typeof zone.future_interest).toBe("string");
+      expect(zone.future_interest!.trim().length).toBeGreaterThan(0);
+      const gates = town.waypoints.filter((wp) => wp.zone === zone.id);
+      expect(gates).toHaveLength(1);
+      const gate = gates[0]!;
+      expect(pathfinder.hasNode(gate.id)).toBe(true);
+      expect(pathfinder.isNodeOpen(gate.id)).toBe(false);
+      expect(town.waypoint_graph[gate.id]?.length ?? 0).toBeGreaterThan(0);
+      expect(isWalkable(town, gate.position.x, gate.position.z)).toBe(true);
+    }
+  });
+
   it("heeft een symmetrische, samenhangende waypointgraph zonder ongeoorloofde waterkruisingen", () => {
     const ids = new Set(nodeIds());
     const edges = new Set<string>();
@@ -111,8 +149,8 @@ describe("wereldconfig: 3x oppervlakte, 14 locaties, 9 waypoints en veilige brug
         degreeSum += 1;
       }
     }
-    expect(degreeSum).toBe(68);
-    expect(edges.size).toBe(34);
+    expect(degreeSum).toBe(104);
+    expect(edges.size).toBe(52);
 
     for (const edge of edges) {
       const [a, b] = edge.split("|") as [string, string];
@@ -134,7 +172,7 @@ describe("wereldconfig: 3x oppervlakte, 14 locaties, 9 waypoints en veilige brug
     expect(isWalkable(town, midX, midZ)).toBe(true);
     expect(pointOnBridge(town, positionOf("old_bridge").x, positionOf("old_bridge").z)).toBe(true);
 
-    // Alle knopen zijn bereikbaar vanaf De Roost.
+    // Alle fysieke knopen zijn bereikbaar vanaf De Roost.
     const seen = new Set<string>();
     const queue = ["roost"];
     while (queue.length > 0) {
@@ -144,6 +182,42 @@ describe("wereldconfig: 3x oppervlakte, 14 locaties, 9 waypoints en veilige brug
       for (const next of town.waypoint_graph[node] ?? []) queue.push(next);
     }
     expect([...seen].sort()).toEqual([...ids].sort());
+
+    // De open wereld (zonder afgesloten zones) is volledig bereikbaar via open knooppunten.
+    const expectedOpen = nodeIds().filter((id) => isNodeOpen(town, id)).sort();
+    expect(expectedOpen).toHaveLength(29);
+    expect(pathfinder.openNodeIds()).toEqual(expectedOpen);
+    expect(pathfinder.openLocationIds()).toEqual(town.locations.map((l) => l.id).sort());
+    expect(pathfinder.openNodeIds().some((id) => id === "orchard_gate" || id === "clock_yard" || id === "marsh_edge" || id === "ridge_path")).toBe(false);
+    const openSeen = new Set<string>();
+    const openQueue = ["roost"];
+    while (openQueue.length > 0) {
+      const node = openQueue.shift()!;
+      if (openSeen.has(node)) continue;
+      openSeen.add(node);
+      for (const next of pathfinder.openNeighbors(node)) openQueue.push(next);
+    }
+    expect([...openSeen].sort()).toEqual(expectedOpen);
+    for (const lockedId of ["orchard_gate", "clock_yard", "marsh_edge", "ridge_path"]) {
+      expect(() => pathfinder.findPath("roost", lockedId)).toThrow(/Afgesloten zone/);
+      for (const neighbour of pathfinder.openNeighbors(lockedId)) {
+        expect(expectedOpen).toContain(neighbour);
+        expect(pathfinder.isNodeOpen(neighbour)).toBe(true);
+      }
+    }
+
+    // Zodra een toekomstige interesse een zone vrijgeeft, wordt de poort bereikbaar via de bestaande paden.
+    const unlockedTown: TownLayout = {
+      ...town,
+      zones: (town.zones ?? []).map((zone) => (zone.id === "sunken_orchard" ? { ...zone, unlocked: true } : zone)),
+    };
+    const unlockedPathfinder = new Pathfinder(unlockedTown);
+    expect(unlockedPathfinder.isNodeOpen("orchard_gate")).toBe(true);
+    expect(unlockedPathfinder.findPath("roost", "orchard_gate").at(-1)).toBe("orchard_gate");
+    expect(unlockedPathfinder.openNodeIds()).toContain("orchard_gate");
+    expect(unlockedPathfinder.openNodeIds()).not.toContain("clock_yard");
+    expect(pathfinder.findPath("roost", "west_meadow").at(-1)).toBe("west_meadow");
+    expect(pathfinder.findPath("west_meadow", "south_shore").length).toBeGreaterThan(2);
 
     // De route naar de oude brug loopt over de waypoints van de brug.
     const toBridge = pathfinder.findPath("roost", "old_bridge");
@@ -180,16 +254,21 @@ describe("wereldconfig: 3x oppervlakte, 14 locaties, 9 waypoints en veilige brug
     expect(() => pathfinder.findPath("roost", "maan")).toThrow();
   });
 
-  it("heeft volledige acties met 7-needs deltas en minstens 3 reacties per actie", () => {
+  it("heeft per locatie 4-8 volledige acties met 7-needs deltas en minstens 3 reacties per actie", () => {
     const defs = allActionDefs(town);
     const locationActions = town.locations.reduce((sum, loc) => sum + loc.actions.length, 0);
-    expect(locationActions).toBe(24);
-    expect(town.global_actions).toHaveLength(2);
-    expect(defs).toHaveLength(26);
+    for (const loc of town.locations) {
+      expect(loc.actions.length, `${loc.id} acties`).toBeGreaterThanOrEqual(4);
+      expect(loc.actions.length, `${loc.id} acties`).toBeLessThanOrEqual(8);
+    }
+    expect(locationActions).toBe(80);
+    expect(town.global_actions).toHaveLength(6);
+    expect(defs).toHaveLength(locationActions + 6);
     expect(new Set(defs.map((d) => d.id)).size).toBe(defs.length);
     for (const def of defs) {
       expect(def.label.trim().length).toBeGreaterThan(0);
-      expect(def.duration_sec).toBeGreaterThan(0);
+      expect(def.duration_sec).toBeGreaterThanOrEqual(10);
+      expect(def.duration_sec).toBeLessThanOrEqual(180);
       const keys = Object.keys(def.need_deltas);
       expect(keys.length).toBeGreaterThan(0);
       for (const key of keys) expect(NEED_KEYS).toContain(key);
@@ -199,8 +278,36 @@ describe("wereldconfig: 3x oppervlakte, 14 locaties, 9 waypoints en veilige brug
       for (const line of def.reactions_nl!) expect(line.trim().length).toBeGreaterThan(0);
       expect(new Set(def.reactions_nl!).size).toBe(def.reactions_nl!.length);
     }
-    for (const id of ["eat_snack", "browse_stall", "watch_water", "read_archive", "observe_sky", "explore_grove", "tend_garden", "map_stars", "listen_owls"]) {
-      expect(defs.some((d) => d.id === id)).toBe(true);
+    for (const id of [
+      "rest_at_roost",
+      "draw_in_atelier",
+      "write_mini_code",
+      "patch_synth",
+      "reply_to_offering",
+      "eat_snack",
+      "browse_stall",
+      "watch_water",
+      "read_archive",
+      "observe_sky",
+      "explore_grove",
+      "tend_garden",
+      "map_stars",
+      "listen_owls",
+    ]) {
+      expect(defs.some((d) => d.id === id), `bestaande actie ${id}`).toBe(true);
+    }
+    // Nieuwe creatie-acties leveren een geldig artifacttype op.
+    for (const [id, kind] of [
+      ["draw_blueprint", "drawing"],
+      ["write_tiny_script", "code"],
+      ["write_lullaby", "music_patch"],
+      ["sketch_arch", "drawing"],
+      ["sketch_sky_chart", "drawing"],
+    ] as const) {
+      expect(defs.find((d) => d.id === id)?.creates_artifact, id).toBe(kind);
+    }
+    for (const globalId of ["help_tik", "speak_aloud", "stretch_wings", "hum_low", "tidy_pouch", "watch_sky_briefly"]) {
+      expect(town.global_actions.some((a) => a.id === globalId), `globale actie ${globalId}`).toBe(true);
     }
   });
 });

@@ -19,6 +19,7 @@ import type {
   WorldStore,
 } from "../contracts";
 import { CharacterSheetManager } from "./CharacterSheetManager";
+import { ContextRetriever } from "./ContextRetriever";
 import { InterestManager } from "./InterestManager";
 import { LlmClient } from "./LlmClient";
 import { MemoryManager } from "./MemoryManager";
@@ -97,8 +98,8 @@ export class DecisionWorker implements DecisionWorkerPort {
   private readonly llm: LlmClientPort;
   private readonly nowMs: () => number;
   private readonly promptBuilder: PromptBuilder;
+  private readonly retriever: ContextRetriever;
   private readonly makerRequests: MakerRequestStore;
-  private readonly memoryManager: MemoryManager;
   private readonly consolidator: { consolidate(day: number): Promise<unknown> };
 
   private running = false;
@@ -128,7 +129,8 @@ export class DecisionWorker implements DecisionWorkerPort {
         nowMs: this.nowMs,
       });
     this.promptBuilder = new PromptBuilder(this.config, this.store, { makerRequests: this.makerRequests });
-    this.memoryManager = new MemoryManager(this.store, this.config.character.evolution_rules.max_long_term_memories, {
+    this.retriever = new ContextRetriever(this.config, this.store);
+    const memoryManager = new MemoryManager(this.store, this.config.character.evolution_rules.max_long_term_memories, {
       nowMs: this.nowMs,
     });
     if (options.sleepConsolidator) {
@@ -143,7 +145,7 @@ export class DecisionWorker implements DecisionWorkerPort {
         store: this.store,
         llm: this.llm,
         promptBuilder: this.promptBuilder,
-        memoryManager: this.memoryManager,
+        memoryManager,
         sheetManager,
         interestManager,
         nowMs: this.nowMs,
@@ -359,43 +361,6 @@ export class DecisionWorker implements DecisionWorkerPort {
       });
   }
 
-  private refreshMemories(context: DecisionContext): DecisionContext {
-    try {
-      const query = [
-        ...context.active_requests.map((r) => r.message),
-        ...context.recent_moves.map((m) => `${m.action_type} ${m.why ?? ""}`),
-        context.feeling_words,
-      ].join(" ");
-      const selected = this.memoryManager.selectRelevant(query, context.world_day, 5);
-      if (selected.length === 0) return context;
-      return {
-        ...context,
-        top_memories: selected.map((m) => ({ text: m.text, kind: m.kind, strength: m.strength })),
-      };
-    } catch {
-      return context;
-    }
-  }
-
-  private logAttempts(worldDay: number, attempts: LlmAttempt[], nowIso: string, overrideLast?: { ok: boolean; outcome: string }): void {
-    attempts.forEach((attempt, index) => {
-      if (!attempt.attempted) return;
-      const last = index === attempts.length - 1;
-      this.store.insertLlmCall({
-        world_day: worldDay,
-        // llm_calls houdt het bestaande small/big-contract; creative-calls tellen als big met hun eigen modelnaam.
-        tier: attempt.tier === "creative" ? "big" : attempt.tier,
-        model_name: attempt.model_name,
-        prompt_tokens: attempt.prompt_tokens,
-        completion_tokens: attempt.completion_tokens,
-        latency_ms: attempt.latency_ms,
-        ok: last && overrideLast ? overrideLast.ok : attempt.ok,
-        outcome: last && overrideLast ? overrideLast.outcome : attempt.outcome,
-        created_at: nowIso,
-      });
-    });
-  }
-
   /** Verwerkt aan het begin van een besliscyclus ongelezen Maker-antwoorden (granted/declined). */
   private processMakerResponses(): void {
     try {
@@ -428,71 +393,149 @@ export class DecisionWorker implements DecisionWorkerPort {
     }
   }
 
-  private async runDecision(trigger: TriggerReason): Promise<void> {
-    let context = this.engine.getDecisionContext(trigger);
-    if (context.sleeping) return;
-    this.processMakerResponses();
-    context = this.refreshMemories(context);
-    const messages = this.promptBuilder.buildDecisionMessages(context);
-    const nowIso = new Date(this.nowMs()).toISOString();
-    const requestedTier = chooseDecisionTier(context);
-    const fallbackTiers = requestedTier === "creative" ? llmFallbackTiers(this.config, "creative") : [];
-
+  /** Verrijkt de context met korte, relevante samenvattingen uit de FTS5-zoeklaag (detail pas op verzoek). */
+  private enrichContext(context: DecisionContext): DecisionContext {
     try {
-      const structured = await callStructured(this.llm, {
-        tier: requestedTier,
-        fallbackTiers,
-        messages,
-        schema: DecisionSchema,
-        maxTokens: this.config.llm.maxTokens,
-        temperature: this.config.llm.temperature,
-        label: "decision",
-      });
-      const decision = structured.value as Decision;
-      this.submitMakerRequest(decision, context);
-      const last = structured.attempts[structured.attempts.length - 1]!;
-      const meta: DecisionMeta = {
-        // API-contract blijft ongewijzigd: beslissingen tellen als small_model; model_name toont de echte tier.
-        source: "small_model",
-        model_name: last.model_name,
-        prompt_tokens: last.prompt_tokens,
-        completion_tokens: last.completion_tokens,
-        latency_ms: last.latency_ms,
-        trigger,
+      const retrieved = this.retriever.retrieve(context, { memoryLimit: 4, factLimit: 5 });
+      return {
+        ...context,
+        retrieved_memories: retrieved.memories,
+        retrieved_facts: retrieved.facts,
+        looked_up_details: undefined,
       };
+    } catch {
+      return { ...context, looked_up_details: undefined };
+    }
+  }
 
-      let applied: ApplyDecisionResult;
-      try {
-        applied = this.engine.applyDecision(structured.value as Decision, meta);
-      } catch (error) {
-        applied = {
-          accepted: 0,
-          rejected: [{ action: "*", reason: error instanceof Error ? error.message : "engine-fout" }],
-        };
-      }
+  private logAttempts(worldDay: number, attempts: LlmAttempt[], nowIso: string, overrideLast?: { ok: boolean; outcome: string }): void {
+    attempts.forEach((attempt, index) => {
+      if (!attempt.attempted) return;
+      const last = index === attempts.length - 1;
+      this.store.insertLlmCall({
+        world_day: worldDay,
+        // llm_calls houdt het bestaande small/big-contract; creative-calls tellen als big met hun eigen modelnaam.
+        tier: attempt.tier === "creative" ? "big" : attempt.tier,
+        model_name: attempt.model_name,
+        prompt_tokens: attempt.prompt_tokens,
+        completion_tokens: attempt.completion_tokens,
+        latency_ms: attempt.latency_ms,
+        ok: last && overrideLast ? overrideLast.ok : attempt.ok,
+        outcome: last && overrideLast ? overrideLast.outcome : attempt.outcome,
+        created_at: nowIso,
+      });
+    });
+  }
 
+  /** Past een gevalideerde beslissing toe, logt de LLM-poging en valt terug als er niets bruikbaars overblijft. */
+  private applyStructuredDecision(
+    structured: { value: unknown; attempts: LlmAttempt[] },
+    context: DecisionContext,
+    trigger: TriggerReason,
+    nowIso: string,
+    logNow: boolean,
+    forcedOutcome?: string,
+  ): void {
+    const decision = structured.value as Decision;
+    this.submitMakerRequest(decision, context);
+    const last = structured.attempts[structured.attempts.length - 1]!;
+    const meta: DecisionMeta = {
+      // API-contract blijft ongewijzigd: beslissingen tellen als small_model; model_name toont de echte tier.
+      source: "small_model",
+      model_name: last.model_name,
+      prompt_tokens: last.prompt_tokens,
+      completion_tokens: last.completion_tokens,
+      latency_ms: last.latency_ms,
+      trigger,
+    };
+
+    let applied: ApplyDecisionResult;
+    try {
+      applied = this.engine.applyDecision(decision, meta);
+    } catch (error) {
+      applied = {
+        accepted: 0,
+        rejected: [{ action: "*", reason: error instanceof Error ? error.message : "engine-fout" }],
+      };
+    }
+
+    if (logNow) {
       this.logAttempts(
         context.world_day,
         structured.attempts,
         nowIso,
-        applied.accepted > 0 ? { ok: true, outcome: "accepted" } : { ok: true, outcome: "no_valid_moves" },
+        forcedOutcome
+          ? { ok: true, outcome: forcedOutcome }
+          : applied.accepted > 0
+            ? { ok: true, outcome: "accepted" }
+            : { ok: true, outcome: "no_valid_moves" },
       );
+    }
 
-      if (applied.accepted === 0) {
+    if (applied.accepted === 0) {
+      try {
+        this.engine.applyFallback(trigger, {
+          source: "fallback",
+          model_name: last.model_name,
+          prompt_tokens: last.prompt_tokens,
+          completion_tokens: last.completion_tokens,
+          latency_ms: last.latency_ms,
+          trigger,
+          note: "geen geldige acties uit modelbeslissing",
+        });
+      } catch {
+        // engine-fout niet laten ontsnappen
+      }
+    }
+  }
+
+  private async runDecision(trigger: TriggerReason): Promise<void> {
+    let context = this.engine.getDecisionContext(trigger);
+    if (context.sleeping) return;
+    this.processMakerResponses();
+    context = this.enrichContext(context);
+    const nowIso = new Date(this.nowMs()).toISOString();
+    const requestedTier = chooseDecisionTier(context);
+    const fallbackTiers = requestedTier === "creative" ? llmFallbackTiers(this.config, "creative") : [];
+    const callOnce = (ctx: DecisionContext, label: string) =>
+      callStructured(this.llm, {
+        tier: requestedTier,
+        fallbackTiers,
+        messages: this.promptBuilder.buildDecisionMessages(ctx),
+        schema: DecisionSchema,
+        maxTokens: this.config.llm.maxTokens,
+        temperature: this.config.llm.temperature,
+        label,
+      });
+
+    try {
+      let structured = await callOnce(context, "decision");
+      const lookup = Array.isArray(structured.value.lookup) ? structured.value.lookup : [];
+      if (lookup.length > 0) {
+        let details: { ref: string; kind: string; detail: string }[] = [];
         try {
-          this.engine.applyFallback(trigger, {
-            source: "fallback",
-            model_name: last.model_name,
-            prompt_tokens: last.prompt_tokens,
-            completion_tokens: last.completion_tokens,
-            latency_ms: last.latency_ms,
-            trigger,
-            note: "geen geldige acties uit modelbeslissing",
-          });
+          details = this.retriever.expand(lookup).slice(0, 3);
         } catch {
-          // engine-fout niet laten ontsnappen
+          details = [];
+        }
+        if (details.length > 0) {
+          // Eerste ronde (samenvattingen + lookup-verzoek) apart loggen; daarna één extra ronde met de details.
+          this.logAttempts(context.world_day, structured.attempts, nowIso, { ok: true, outcome: "lookup_requested" });
+          try {
+            structured = await callOnce({ ...context, looked_up_details: details }, "decision_lookup");
+          } catch (lookupError) {
+            // Tweede ronde mislukt: de eerste beslissing was al geldig; pas die alsnog toe.
+            if (lookupError instanceof StructuredCallError) {
+              this.logAttempts(context.world_day, lookupError.attempts, nowIso);
+            }
+            this.applyStructuredDecision(structured, context, trigger, nowIso, false);
+            return;
+          }
+          this.applyStructuredDecision(structured, context, trigger, nowIso, true);
+          return;
         }
       }
+      this.applyStructuredDecision(structured, context, trigger, nowIso, true);
     } catch (error) {
       if (error instanceof StructuredCallError) {
         this.logAttempts(context.world_day, error.attempts, nowIso);

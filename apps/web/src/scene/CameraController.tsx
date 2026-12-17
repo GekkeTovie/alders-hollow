@@ -1,25 +1,42 @@
 import * as THREE from "three";
-import type { BridgeZone, TownBounds, WaterZone } from "@alders-hollow/shared";
-import { clampToWorldBounds, isWalkable } from "@alders-hollow/shared";
+import type { BridgeZone, Collider2D, DoorTrigger, TownBounds, WaterZone } from "@alders-hollow/shared";
+import { clampToWorldBounds, isWalkable, moveCircle } from "@alders-hollow/shared";
 import { cameraRadiusLimits, normalizeJoystick } from "./worldMath";
 
 export type CameraMode = "first" | "follow" | "orbit";
+
+export interface CameraRoomInfo {
+  entry: { x: number; z: number };
+  outside: { x: number; z: number };
+  colliders: Collider2D[];
+  exit: DoorTrigger | null;
+}
 
 export interface CameraWorldBounds {
   bounds?: TownBounds;
   water?: WaterZone[];
   bridges?: BridgeZone[];
+  /** Gedeelde buitenwereld-colliders (gebouwen, obstakels, lantaarns). */
+  colliders?: Collider2D[];
+  /** Deurtriggers buiten die naar een interieur leiden. */
+  doors?: DoorTrigger[];
+  /** Per gebouw: entreepunt, buitendeur, kamercolliders en binnentrigger. */
+  rooms?: Record<string, CameraRoomInfo>;
+  /** Wordt aangeroepen bij binnenkomen/verlaten van een kamer. */
+  onInteriorChange?: (buildingId: string | null) => void;
 }
 
+const PLAYER_RADIUS = 0.34;
+
 const DEFAULT_BOUNDS: TownBounds = {
-  minX: -22,
-  maxX: 22,
-  minZ: -18.5,
-  maxZ: 20.5,
-  width: 44,
-  depth: 39,
-  previous_width: 22,
-  previous_depth: 26,
+  minX: -40,
+  maxX: 40,
+  minZ: -28,
+  maxZ: 30,
+  width: 80,
+  depth: 58,
+  previous_width: 44,
+  previous_depth: 39,
 };
 const DEFAULT_ORBIT_CENTER = new THREE.Vector3(0, 1.0, 1.2);
 const EYE_HEIGHT = 1.72;
@@ -49,6 +66,14 @@ export class TownCameraController {
   private readonly bounds: TownBounds;
   private readonly water?: WaterZone[];
   private readonly bridges?: BridgeZone[];
+  private readonly colliders: Collider2D[];
+  private readonly doors: DoorTrigger[];
+  private readonly rooms?: Record<string, CameraRoomInfo>;
+  private readonly onInteriorChange?: (buildingId: string | null) => void;
+  private readonly movementWorld: { bounds: TownBounds; water?: WaterZone[]; bridges?: BridgeZone[]; useTerrain: boolean };
+  private activeInterior: string | null = null;
+  private doorArmed = true;
+  private exitArmed = false;
   private mode: CameraMode = "first";
 
   private theta = 0.62;
@@ -80,6 +105,23 @@ export class TownCameraController {
     this.bounds = world.bounds ?? DEFAULT_BOUNDS;
     this.water = world.water;
     this.bridges = world.bridges;
+    this.colliders = world.colliders ?? [];
+    this.doors = world.doors ?? [];
+    this.rooms = world.rooms;
+    this.onInteriorChange = world.onInteriorChange;
+    const inset = 0.9;
+    this.movementWorld = {
+      bounds: {
+        ...this.bounds,
+        minX: this.bounds.minX + inset,
+        maxX: this.bounds.maxX - inset,
+        minZ: this.bounds.minZ + inset,
+        maxZ: this.bounds.maxZ - inset,
+      },
+      water: this.water,
+      bridges: this.bridges,
+      useTerrain: true,
+    };
     if (typeof window !== "undefined") {
       window.addEventListener("keydown", this.onKeyDown);
       window.addEventListener("keyup", this.onKeyUp);
@@ -89,6 +131,48 @@ export class TownCameraController {
 
   getMode(): CameraMode {
     return this.mode;
+  }
+
+  getActiveInterior(): string | null {
+    return this.activeInterior;
+  }
+
+  /** Stap een kamer binnen: eerste persoon op het entreepunt, kamer-colliders actief. */
+  enterInterior(buildingId: string): boolean {
+    const room = this.rooms?.[buildingId];
+    if (!room) return false;
+    this.mode = "first";
+    this.activeInterior = buildingId;
+    this.exitArmed = false;
+    this.doorArmed = false;
+    this.firstPos.set(room.entry.x, 0, room.entry.z);
+    this.firstYaw = 0;
+    this.firstPitch = 0.02;
+    this.applyFirstCamera(0);
+    this.onInteriorChange?.(buildingId);
+    return true;
+  }
+
+  /** Ga weer naar buiten via de deur en zet de speler op het buitenpunt. */
+  exitInterior(): void {
+    if (!this.activeInterior) return;
+    const room = this.rooms?.[this.activeInterior];
+    this.activeInterior = null;
+    this.exitArmed = false;
+    this.doorArmed = false;
+    if (room) {
+      this.firstPos.set(room.outside.x, 0, room.outside.z);
+      this.firstYaw = Math.PI;
+      this.firstPitch = 0.02;
+    }
+    this.applyFirstCamera(0);
+    this.onInteriorChange?.(null);
+  }
+
+  /** Alleen voor tests: zet de eerste-persoonspositie direct. */
+  setFirstPosition(x: number, z: number): void {
+    this.firstPos.set(x, 0, z);
+    this.applyFirstCamera(0);
   }
 
   isDragging(): boolean {
@@ -364,20 +448,49 @@ export class TownCameraController {
         .multiplyScalar(Math.min(1, magnitude));
       const speed = this.keys.has("ShiftLeft") || this.keys.has("ShiftRight") ? 6.4 : 4.0;
       const step = speed * dt;
-      const nx = this.firstPos.x + this.moveVec.x * step;
-      const nz = this.firstPos.z + this.moveVec.z * step;
-      if (this.canStand(nx, nz)) {
-        this.firstPos.x = nx;
-        this.firstPos.z = nz;
-      } else if (this.canStand(nx, this.firstPos.z)) {
-        this.firstPos.x = nx;
-      } else if (this.canStand(this.firstPos.x, nz)) {
-        this.firstPos.z = nz;
+      const dx = this.moveVec.x * step;
+      const dz = this.moveVec.z * step;
+      if (this.activeInterior) {
+        const room = this.rooms?.[this.activeInterior];
+        const moved = moveCircle(room?.colliders ?? [], this.firstPos.x, this.firstPos.z, dx, dz, PLAYER_RADIUS);
+        this.firstPos.x = moved.x;
+        this.firstPos.z = moved.z;
+      } else {
+        const moved = moveCircle(this.colliders, this.firstPos.x, this.firstPos.z, dx, dz, PLAYER_RADIUS, this.movementWorld);
+        this.firstPos.x = moved.x;
+        this.firstPos.z = moved.z;
       }
+      this.updateInteriorTriggers();
+    } else if (this.activeInterior) {
+      this.updateInteriorTriggers();
     }
 
     const bob = moving ? Math.sin(performance.now() * 0.009) * 0.025 * Math.min(1, magnitude) : 0;
     this.applyFirstCamera(bob);
+  }
+
+  /** Buiten: deurtrigger leidt naar de kamer. Binnen: deurtrigger leidt naar buiten. */
+  private updateInteriorTriggers(): void {
+    if (this.activeInterior) {
+      const room = this.rooms?.[this.activeInterior];
+      const exit = room?.exit;
+      if (!exit) return;
+      const dist = Math.hypot(this.firstPos.x - exit.x, this.firstPos.z - exit.z);
+      if (dist > exit.radius + 0.25) this.exitArmed = true;
+      if (this.exitArmed && dist <= Math.max(0.45, exit.radius * 0.65)) this.exitInterior();
+      return;
+    }
+    if (this.doors.length === 0) return;
+    let anyNear = false;
+    for (const door of this.doors) {
+      const dist = Math.hypot(this.firstPos.x - door.x, this.firstPos.z - door.z);
+      if (dist <= Math.max(0.45, door.radius * 0.72) && this.doorArmed && this.rooms?.[door.building_id]) {
+        this.enterInterior(door.building_id);
+        return;
+      }
+      if (dist <= door.radius + 0.72) anyNear = true;
+    }
+    if (!anyNear) this.doorArmed = true;
   }
 
   /* ----------------------------- Input events ----------------------------- */

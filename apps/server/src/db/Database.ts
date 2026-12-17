@@ -27,7 +27,15 @@ import type {
   WaitingRoomStatus,
   WaitingRoomTaskRecord,
 } from "@alders-hollow/shared";
-import type { ActionLogInput, ActionLogQuery, LlmCallInput, MemoryInput, WorldStore } from "../contracts";
+import type {
+  ActionLogInput,
+  ActionLogQuery,
+  KnowledgeHit,
+  KnowledgeKind,
+  LlmCallInput,
+  MemoryInput,
+  WorldStore,
+} from "../contracts";
 import { findProjectRoot, type AppConfig } from "../config";
 
 type DbInput = AppConfig | { dbPath: string; rootDir?: string; schemaPath?: string } | string;
@@ -124,6 +132,49 @@ CREATE INDEX IF NOT EXISTS idx_visitor_tasks_kind_status ON visitor_tasks(kind, 
 `;
 
 const NEEDS_SEMANTICS_KV_KEY = "needs_semantics_v2";
+const KNOWLEDGE_FTS_KV_KEY = "knowledge_fts_version";
+const KNOWLEDGE_FTS_VERSION = "1";
+const KNOWLEDGE_KINDS: KnowledgeKind[] = ["memory", "sheet", "belief", "causal"];
+
+/** Terugval als het migratiebestand niet naast schema.sql staat (bijv. in een gebouwde bundel). */
+const RETRIEVAL_MIGRATION_SQL_FALLBACK = `
+CREATE VIRTUAL TABLE IF NOT EXISTS knowledge_fts USING fts5(
+  kind UNINDEXED,
+  ref_id UNINDEXED,
+  title,
+  summary,
+  detail,
+  tokenize='unicode61 remove_diacritics 2'
+);
+`;
+
+const KNOWLEDGE_STOPWORDS = new Set([
+  "de", "het", "een", "en", "van", "in", "op", "te", "is", "dat", "die", "ik", "je", "hij", "zij", "wij", "met",
+  "voor", "niet", "aan", "er", "om", "als", "maar", "of", "ook", "dan", "nog", "wel", "geen", "naar", "uit", "bij",
+  "door", "over", "tot", "zo", "kan", "kon", "moet", "mag", "wil", "word", "wordt", "zijn", "heeft", "hebben", "had",
+  "was", "waren", "ben", "bent", "dit", "deze", "wat", "wie", "hoe", "waar", "waarom", "wanneer", "weer",
+  "mij", "mijn", "jou", "jouw", "zich", "hem", "haar", "ons", "onze", "jullie", "hun", "al", "na",
+]);
+
+function summarizeKnowledge(text: string, max = 180): string {
+  const clean = text.replace(/\s+/g, " ").trim();
+  return clean.length > max ? `${clean.slice(0, max - 1).trimEnd()}…` : clean;
+}
+
+/** Maakt een veilige FTS5-MATCH-query van vrije tekst (geen syntaxinjectie). */
+function buildFtsMatch(query: string): string {
+  const rawTokens = query
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .map((token) => token.trim())
+    .filter((token) => token.length >= 2 && !KNOWLEDGE_STOPWORDS.has(token));
+  const unique: string[] = [];
+  for (const token of rawTokens) {
+    if (!unique.includes(token)) unique.push(token);
+    if (unique.length >= 12) break;
+  }
+  return unique.map((token) => `"${token.replace(/"/g, "")}"`).join(" OR ");
+}
 
 /**
  * SQLite-opslag (WAL) die WorldStore volledig implementeert.
@@ -164,6 +215,7 @@ export class AppDatabase implements WorldStore {
       const config = input as AppConfig;
       this.initLockedSheet(config.character.character_sheet_locked);
     }
+    this.ensureKnowledgeIndex();
   }
 
   /* -------------------------------- Migraties -------------------------------- */
@@ -202,6 +254,214 @@ export class AppDatabase implements WorldStore {
         );
       }
       this.setKv(NEEDS_SEMANTICS_KV_KEY, "1");
+    }
+
+    const retrievalMigrationPath = path.join(path.dirname(schemaPath), "migrations", "20261217_retrieval_fts.sql");
+    let retrievalSql = RETRIEVAL_MIGRATION_SQL_FALLBACK;
+    if (fs.existsSync(retrievalMigrationPath)) retrievalSql = fs.readFileSync(retrievalMigrationPath, "utf8");
+    this.raw.exec(retrievalSql);
+  }
+
+  /* ----------------------------- Kennis-index (FTS5) ----------------------------- */
+
+  private ensureKnowledgeIndex(): void {
+    try {
+      const version = this.getKv(KNOWLEDGE_FTS_KV_KEY);
+      const sourceRow = this.raw
+        .prepare(
+          `SELECT
+             (SELECT COUNT(*) FROM memories WHERE archived = 0) +
+             (SELECT COUNT(*) FROM character_sheet_lines WHERE active = 1) +
+             (SELECT COUNT(*) FROM beliefs) +
+             (SELECT COUNT(*) FROM causal_learnings) AS c`,
+        )
+        .get() as Row;
+      const indexedRow = this.raw.prepare("SELECT COUNT(*) AS c FROM knowledge_fts").get() as Row;
+      if (version !== KNOWLEDGE_FTS_VERSION || Number(sourceRow.c) !== Number(indexedRow.c)) {
+        this.rebuildKnowledgeIndex();
+      }
+      this.setKv(KNOWLEDGE_FTS_KV_KEY, KNOWLEDGE_FTS_VERSION);
+    } catch {
+      // De zoekindex is optioneel voor de simulatie; een fout mag het starten nooit blokkeren.
+    }
+  }
+
+  /** Herbouwt de compacte FTS5-index uit herinneringen, karakterblad, overtuigingen en causale lessen. */
+  rebuildKnowledgeIndex(): void {
+    const insert = this.raw.prepare(
+      "INSERT INTO knowledge_fts (kind, ref_id, title, summary, detail) VALUES (?, ?, ?, ?, ?)",
+    );
+    const tx = this.raw.transaction(() => {
+      this.raw.prepare("DELETE FROM knowledge_fts").run();
+      const memories = this.raw.prepare("SELECT * FROM memories WHERE archived = 0").all() as Row[];
+      for (const row of memories) {
+        const m = this.mapMemory(row);
+        insert.run("memory", String(m.id), m.kind, summarizeKnowledge(m.text), m.text);
+      }
+      const sheets = this.raw.prepare("SELECT * FROM character_sheet_lines WHERE active = 1").all() as Row[];
+      for (const row of sheets) {
+        const line = this.mapSheetLine(row);
+        insert.run("sheet", String(line.id), line.section, summarizeKnowledge(line.text), line.text);
+      }
+      const beliefs = this.raw.prepare("SELECT * FROM beliefs").all() as Row[];
+      for (const row of beliefs) {
+        const text = String(row.text);
+        insert.run("belief", String(row.id), "overtuiging", summarizeKnowledge(text), text);
+      }
+      const causals = this.raw.prepare("SELECT * FROM causal_learnings").all() as Row[];
+      for (const row of causals) {
+        const record = this.mapCausal(row);
+        insert.run(
+          "causal",
+          `${record.action_type}@${record.location_id}`,
+          record.action_type,
+          summarizeKnowledge(record.effect_summary),
+          `effect: ${record.effect_summary} | stemming ${record.avg_mood_delta} | energie ${record.avg_energy_delta} | bevestigd ${record.borne_out_count}`,
+        );
+      }
+    });
+    tx();
+    this.setKv(KNOWLEDGE_FTS_KV_KEY, KNOWLEDGE_FTS_VERSION);
+  }
+
+  indexKnowledge(kind: KnowledgeKind, refId: string, title: string, summary: string, detail: string): void {
+    this.raw.prepare("DELETE FROM knowledge_fts WHERE kind = ? AND ref_id = ?").run(kind, refId);
+    this.raw
+      .prepare("INSERT INTO knowledge_fts (kind, ref_id, title, summary, detail) VALUES (?, ?, ?, ?, ?)")
+      .run(kind, refId, title, summarizeKnowledge(summary), detail);
+  }
+
+  removeKnowledge(kind: KnowledgeKind, refId: string): void {
+    this.raw.prepare("DELETE FROM knowledge_fts WHERE kind = ? AND ref_id = ?").run(kind, refId);
+  }
+
+  private hasKnowledge(kind: KnowledgeKind, refId: string): boolean {
+    const row = this.raw
+      .prepare("SELECT 1 AS x FROM knowledge_fts WHERE kind = ? AND ref_id = ? LIMIT 1")
+      .get(kind, refId) as Row | undefined;
+    return Boolean(row);
+  }
+
+  private indexMemoryRow(memory: MemoryRecord): void {
+    try {
+      if (memory.archived) this.removeKnowledge("memory", String(memory.id));
+      else this.indexKnowledge("memory", String(memory.id), memory.kind, memory.text, memory.text);
+    } catch {
+      // indexfout negeert de schrijfactie niet
+    }
+  }
+
+  private syncMemoryIndex(id: number): void {
+    try {
+      const row = this.raw.prepare("SELECT * FROM memories WHERE id = ?").get(id) as Row | undefined;
+      if (!row) return;
+      const memory = this.mapMemory(row);
+      if (memory.archived) this.removeKnowledge("memory", String(id));
+      else if (!this.hasKnowledge("memory", String(id))) {
+        this.indexKnowledge("memory", String(id), memory.kind, memory.text, memory.text);
+      }
+    } catch {
+      // negeren
+    }
+  }
+
+  private indexSheetRow(line: CharacterSheetLine): void {
+    try {
+      if (line.active === 1) this.indexKnowledge("sheet", String(line.id), line.section, line.text, line.text);
+      else this.removeKnowledge("sheet", String(line.id));
+    } catch {
+      // negeren
+    }
+  }
+
+  private syncSheetIndex(id: number): void {
+    try {
+      const row = this.raw.prepare("SELECT * FROM character_sheet_lines WHERE id = ?").get(id) as Row | undefined;
+      if (row) this.indexSheetRow(this.mapSheetLine(row));
+    } catch {
+      // negeren
+    }
+  }
+
+  private indexBeliefRow(row: Row): void {
+    try {
+      const id = Number(row.id);
+      const text = String(row.text);
+      this.indexKnowledge("belief", String(id), "overtuiging", text, text);
+    } catch {
+      // negeren
+    }
+  }
+
+  private indexCausalRow(row: Row): void {
+    try {
+      const record = this.mapCausal(row);
+      this.indexKnowledge(
+        "causal",
+        `${record.action_type}@${record.location_id}`,
+        record.action_type,
+        record.effect_summary,
+        `effect: ${record.effect_summary} | stemming ${record.avg_mood_delta} | energie ${record.avg_energy_delta} | bevestigd ${record.borne_out_count}`,
+      );
+    } catch {
+      // negeren
+    }
+  }
+
+  /** Licht zoeken in de FTS5-index; onveilige of lege queries geven rustig een lege lijst. */
+  searchKnowledge(query: string, opts: { kinds?: KnowledgeKind[]; limit?: number } = {}): KnowledgeHit[] {
+    const match = buildFtsMatch(String(query ?? ""));
+    if (!match) return [];
+    const kinds = (opts.kinds ?? []).filter((kind): kind is KnowledgeKind => KNOWLEDGE_KINDS.includes(kind));
+    const rawLimit = opts.limit === undefined ? 5 : Math.trunc(opts.limit);
+    const limit = Math.max(1, Math.min(20, Number.isFinite(rawLimit) ? rawLimit : 5));
+    const kindSql = kinds.length > 0 ? ` AND kind IN (${kinds.map(() => "?").join(",")})` : "";
+    try {
+      const rows = this.raw
+        .prepare(
+          `SELECT kind, ref_id, title, summary, detail, bm25(knowledge_fts) AS rank
+           FROM knowledge_fts
+           WHERE knowledge_fts MATCH ?${kindSql}
+           ORDER BY rank ASC, rowid DESC
+           LIMIT ?`,
+        )
+        .all(match, ...kinds, limit) as Row[];
+      return rows.map((row) => {
+        const rank = Number(row.rank ?? 0);
+        return {
+          kind: String(row.kind) as KnowledgeKind,
+          ref_id: String(row.ref_id),
+          title: String(row.title ?? ""),
+          summary: String(row.summary ?? ""),
+          detail: String(row.detail ?? ""),
+          score: Number.isFinite(rank) ? Math.round(-rank * 1000) / 1000 : 0,
+        };
+      });
+    } catch {
+      return [];
+    }
+  }
+
+  getKnowledgeDetail(kind: KnowledgeKind, refId: string): KnowledgeHit | null {
+    if (!KNOWLEDGE_KINDS.includes(kind)) return null;
+    try {
+      const row = this.raw
+        .prepare(
+          `SELECT kind, ref_id, title, summary, detail FROM knowledge_fts
+           WHERE kind = ? AND ref_id = ? ORDER BY rowid DESC LIMIT 1`,
+        )
+        .get(kind, String(refId)) as Row | undefined;
+      if (!row) return null;
+      return {
+        kind: String(row.kind) as KnowledgeKind,
+        ref_id: String(row.ref_id),
+        title: String(row.title ?? ""),
+        summary: String(row.summary ?? ""),
+        detail: String(row.detail ?? ""),
+        score: 0,
+      };
+    } catch {
+      return null;
     }
   }
 
@@ -357,7 +617,9 @@ export class AppDatabase implements WorldStore {
         input.active === false ? 0 : 1,
       );
     const row = this.raw.prepare("SELECT * FROM character_sheet_lines WHERE id = ?").get(Number(info.lastInsertRowid)) as Row;
-    return this.mapSheetLine(row);
+    const line = this.mapSheetLine(row);
+    this.indexSheetRow(line);
+    return line;
   }
 
   updateSheetLine(
@@ -372,6 +634,7 @@ export class AppDatabase implements WorldStore {
     const update = buildUpdate(clean);
     if (!update) return;
     this.raw.prepare(`UPDATE character_sheet_lines SET ${update.sql} WHERE id = ?`).run(...update.values, id);
+    this.syncSheetIndex(id);
   }
 
   /* --------------------------------- Memories -------------------------------- */
@@ -426,7 +689,9 @@ export class AppDatabase implements WorldStore {
         input.meta_json ?? null,
       );
     const row = this.raw.prepare("SELECT * FROM memories WHERE id = ?").get(Number(info.lastInsertRowid)) as Row;
-    return this.mapMemory(row);
+    const memory = this.mapMemory(row);
+    this.indexMemoryRow(memory);
+    return memory;
   }
 
   updateMemory(
@@ -441,6 +706,7 @@ export class AppDatabase implements WorldStore {
     const update = buildUpdate(clean);
     if (!update) return;
     this.raw.prepare(`UPDATE memories SET ${update.sql} WHERE id = ?`).run(...update.values, id);
+    this.syncMemoryIndex(id);
   }
 
   /* --------------------------------- Beliefs --------------------------------- */
@@ -472,6 +738,7 @@ export class AppDatabase implements WorldStore {
         .prepare("UPDATE beliefs SET confidence = ?, evidence = evidence + ?, updated_at = ? WHERE id = ?")
         .run(confidence, delta, updatedAt, Number(existing.id));
       const updated = this.raw.prepare("SELECT * FROM beliefs WHERE id = ?").get(Number(existing.id)) as Row;
+      this.indexBeliefRow(updated);
       return {
         id: Number(updated.id),
         text: String(updated.text),
@@ -484,6 +751,7 @@ export class AppDatabase implements WorldStore {
       .prepare("INSERT INTO beliefs (text, confidence, evidence, updated_at) VALUES (?, ?, ?, ?)")
       .run(text, confidence, Math.max(1, delta), updatedAt);
     const created = this.raw.prepare("SELECT * FROM beliefs WHERE id = ?").get(Number(info.lastInsertRowid)) as Row;
+    this.indexBeliefRow(created);
     return {
       id: Number(created.id),
       text: String(created.text),
@@ -547,6 +815,7 @@ export class AppDatabase implements WorldStore {
     const row = this.raw
       .prepare("SELECT * FROM causal_learnings WHERE action_type = ? AND location_id = ?")
       .get(input.action_type, input.location_id) as Row;
+    this.indexCausalRow(row);
     return this.mapCausal(row);
   }
 

@@ -654,7 +654,11 @@ describe("WorldEngine", () => {
     expect(engine.getNow().doing.action).toBe("walk_to");
     expect(events.some((e) => e.type === "decision")).toBe(true);
 
-    engine.advance(5);
+    let walkGuard = 0;
+    while (engine.getNow().doing.action !== "draw_in_atelier" && walkGuard < 120) {
+      engine.advance(1);
+      walkGuard += 1;
+    }
     expect(engine.getNow().position.location).toBe("atelier");
     expect(engine.getNow().doing.action).toBe("draw_in_atelier");
     expect(store.logs.some((l) => l.action_type === "walk_to" && l.decision_source === "queued" && l.target_location === "atelier")).toBe(true);
@@ -910,7 +914,11 @@ describe("WorldEngine", () => {
     expect(engine2.getTicks()).toBe(3);
     expect(engine2.getNow().doing.action).toBe("walk_to");
     engine2.setCallbacks({ onDecisionNeeded: () => {} });
-    engine2.advance(2);
+    let resumeGuard = 0;
+    while (engine2.getNow().doing.action !== "draw_in_atelier" && resumeGuard < 120) {
+      engine2.advance(1);
+      resumeGuard += 1;
+    }
     expect(engine2.getNow().position.location).toBe("atelier");
     expect(engine2.getNow().doing.action).toBe("draw_in_atelier");
     engine2.advance(90);

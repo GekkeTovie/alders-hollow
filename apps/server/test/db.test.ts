@@ -36,11 +36,16 @@ describe("AppDatabase", () => {
   it("opent in WAL-modus en zaait de gelockte character sheet idempotent", () => {
     expect(db.raw.pragma("journal_mode", { simple: true })).toBe("wal");
     const lines = db.getSheetLines();
-    expect(lines.length).toBe(15);
-    expect(lines.filter((l) => l.locked === 1).length).toBe(15);
+    const lockedCount = config.character.character_sheet_locked.core.length +
+      config.character.character_sheet_locked.drives.length +
+      config.character.character_sheet_locked.quirks.length +
+      config.character.character_sheet_locked.fears.length;
+    expect(lockedCount).toBe(16);
+    expect(lines.length).toBe(lockedCount);
+    expect(lines.filter((l) => l.locked === 1).length).toBe(lockedCount);
     expect(lines.find((l) => l.section === "core")?.text).toContain("Alder");
     db.initLockedSheet(config.character.character_sheet_locked);
-    expect(db.getSheetLines().length).toBe(15);
+    expect(db.getSheetLines().length).toBe(lockedCount);
     const inserted = db.insertSheetLine({ section: "self_added", text: "Ik vertrouw de vijver.", evidence_nights: 6, last_confirmed_day: 4 });
     expect(inserted.locked).toBe(0);
     expect(inserted.active).toBe(1);
@@ -48,7 +53,7 @@ describe("AppDatabase", () => {
     const updated = db.getSheetLines().find((l) => l.id === inserted.id);
     expect(updated?.evidence_nights).toBe(7);
     expect(updated?.active).toBe(0);
-    expect(db.getSheetLines({ activeOnly: true }).length).toBe(15);
+    expect(db.getSheetLines({ activeOnly: true }).length).toBe(lockedCount);
   });
 
   it("bewaart en herstelt agent_state, kv en companion_state", () => {

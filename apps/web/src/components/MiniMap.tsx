@@ -2,7 +2,8 @@
 
 import { useMemo } from "react";
 import type { KeyboardEvent } from "react";
-import { locations, locationShortName, town, waypoints } from "@/lib/config";
+import { isZoneOpen } from "@alders-hollow/shared";
+import { locations, locationShortName, town, waypoints, zones } from "@/lib/config";
 import { cameraModeLabel, minimapPoint, type CameraMode, type ViewerState } from "@/lib/worldControls";
 import { cn } from "./Ui";
 
@@ -22,12 +23,18 @@ interface MiniMapProps {
   onClose?: () => void;
 }
 
+function nodeZone(id: string): string | null {
+  return locations.find((loc) => loc.id === id)?.zone ?? waypoints.find((wp) => wp.id === id)?.zone ?? null;
+}
+
 function edgePairs(): Array<[string, string]> {
   const graph = town.waypoint_graph as Record<string, string[]>;
   const seen = new Set<string>();
   const pairs: Array<[string, string]> = [];
   for (const [from, neighbours] of Object.entries(graph)) {
+    if (!isZoneOpen(town, nodeZone(from))) continue;
     for (const to of neighbours) {
+      if (!isZoneOpen(town, nodeZone(to))) continue;
       const key = from < to ? `${from}|${to}` : `${to}|${from}`;
       if (seen.has(key)) continue;
       seen.add(key);
@@ -38,6 +45,7 @@ function edgePairs(): Array<[string, string]> {
 }
 
 const EDGES = edgePairs();
+const LOCKED_ZONES = zones.filter((zone) => !zone.unlocked);
 
 export function MiniMap({
   alderX,
@@ -144,6 +152,37 @@ export function MiniMap({
             pointerEvents="none"
           />
         ) : null}
+
+        {LOCKED_ZONES.map((zone) => {
+          const center = point(zone.center.x, zone.center.z);
+          const edge = point(zone.center.x + zone.radius, zone.center.z + zone.radius);
+          const rx = Math.max(4, Math.abs(edge.x - center.x));
+          const ry = Math.max(3, Math.abs(edge.y - center.y));
+          return (
+            <g key={zone.id} pointerEvents="none" aria-hidden="true">
+              <ellipse
+                cx={center.x}
+                cy={center.y}
+                rx={rx}
+                ry={ry}
+                fill="rgba(255,184,76,0.035)"
+                stroke="rgba(232,217,184,0.22)"
+                strokeWidth="0.7"
+                strokeDasharray="3 3"
+              />
+              <text
+                x={center.x}
+                y={center.y + 2}
+                textAnchor="middle"
+                fontSize="5.4"
+                fill="rgba(232,217,184,0.45)"
+                style={{ fontFamily: "ui-sans-serif, system-ui, sans-serif" }}
+              >
+                {zone.name_nl.length > 18 ? `${zone.name_nl.slice(0, 17)}…` : zone.name_nl}
+              </text>
+            </g>
+          );
+        })}
 
         {EDGES.map(([from, to]) => {
           const a = nodePositions.get(from);

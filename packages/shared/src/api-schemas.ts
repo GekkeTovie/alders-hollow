@@ -42,6 +42,8 @@ export const DecisionSchema = z
     feeling_words: wordLimited(12, 160),
     thought: wordLimited(25, 300),
     moves: z.array(DecisionMoveSchema).min(1).max(3),
+    /** Optionele refs (max 3) uit herinneringen/feiten waarvan het brein de volledige details wil zien. */
+    lookup: z.array(z.string().trim().min(2).max(80)).max(3).optional(),
     /** Optioneel Maker-verzoek dat Alder in deze beslissing indient (cooldown/max gecontroleerd door de worker). */
     maker_request: MakerRequestDraftSchema.nullable().optional(),
   })
@@ -139,6 +141,8 @@ export interface NowResponse extends ApiEnvelope {
   position: { x: number; y: number; z: number; location: string };
   companion: CompanionState;
   active_offering_count: number;
+  /** Interieurstatus van Alder (null als hij buiten is). */
+  interior?: { building_id: string; name_nl: string; prop_id: string | null } | null;
 }
 
 export interface FeedItem {

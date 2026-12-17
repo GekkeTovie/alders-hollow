@@ -192,14 +192,44 @@ export class Autopilot {
       scores.set(actionId, (scores.get(actionId) ?? 0) - penalty);
     }
 
+    // Interieur-acties: interacties scoren op hun behoefte-effect, exit/enter krijgen een kleine basiskans.
+    const interiorPool = available.filter((a) => a.kind === "special");
+    const itemKey = (action: AvailableAction): string =>
+      action.kind === "special"
+        ? `${action.action}@${action.target ?? ""}@${String(action.params?.interaction ?? "")}`
+        : action.action;
+    const scoreFor = (action: AvailableAction): number => {
+      if (action.kind === "special" && action.needs && Object.keys(action.needs).length > 0) {
+        let score = 0.03;
+        for (const [needKey, delta] of Object.entries(action.needs)) {
+          if (typeof delta !== "number" || delta <= 0) continue;
+          const urgency = Math.max(0, 1 - (context.needs[needKey as NeedKey] ?? 0.5));
+          score += urgency * delta * 4.2;
+        }
+        for (const recentAction of recentActions) {
+          if (recentAction === "interact_with_prop") score -= 0.04;
+        }
+        return score;
+      }
+      if (action.action === "exit_building") return 0.02;
+      if (action.action === "enter_building") return 0.025;
+      return (scores.get(action.action) ?? 0.01) + (action.action === "walk_to" ? 0 : 0.001);
+    };
+
     // Acties zonder score krijgen een kleine basiskans zodat er altijd iets te kiezen valt.
     const candidates = [...availableByAction.values()]
       .map((action, index) => ({
         action,
-        score: (scores.get(action.action) ?? 0.01) + (action.action === "walk_to" ? 0 : 0.001),
+        score: scoreFor(action),
         index,
       }))
       .sort((a, b) => b.score - a.score || a.index - b.index);
+    // Interieur-interacties zijn meerdere kandidaten met dezelfde actie-id; voeg ze apart toe.
+    for (const action of interiorPool) {
+      if (action.action !== "interact_with_prop") continue;
+      candidates.push({ action, score: scoreFor(action), index: candidates.length });
+    }
+    candidates.sort((a, b) => b.score - a.score || a.index - b.index);
 
     const strongestUrgency = 1 - topNeed(context.needs, this.config.needs).value;
     const desiredCount = Math.min(3, Math.max(1, pool.length >= 2 ? (strongestUrgency >= 0.5 ? 3 : 2) : 1));
@@ -216,7 +246,7 @@ export class Autopilot {
     );
     if (urgent) {
       chosen.push(urgent.action);
-      seenActions.add(urgent.action.action);
+      seenActions.add(itemKey(urgent.action));
       seenTargets.add(actionKey(urgent.action.action, urgent.action.target));
     }
 
@@ -225,9 +255,9 @@ export class Autopilot {
     if (urgent?.action.action === "reply_to_offering" && firstRequest) {
       const wanted = requestedCreativeFor(firstRequest.message);
       const creative = wanted ? availableByAction.get(wanted) : undefined;
-      if (creative && !seenActions.has(creative.action)) {
+      if (creative && !seenActions.has(itemKey(creative))) {
         chosen.push(creative);
-        seenActions.add(creative.action);
+        seenActions.add(itemKey(creative));
         seenTargets.add(actionKey(creative.action, creative.target));
       }
     }
@@ -235,11 +265,12 @@ export class Autopilot {
     for (const candidate of candidates) {
       if (chosen.length >= desiredCount) break;
       const a = candidate.action;
-      if (seenActions.has(a.action)) continue;
+      const key = itemKey(a);
+      if (seenActions.has(key)) continue;
       const targetKey = actionKey(a.action, a.target);
-      if (seenTargets.has(targetKey)) continue;
+      if (a.kind !== "special" && seenTargets.has(targetKey)) continue;
       chosen.push(a);
-      seenActions.add(a.action);
+      seenActions.add(key);
       seenTargets.add(targetKey);
     }
 
@@ -253,7 +284,26 @@ export class Autopilot {
       let params: Record<string, unknown> = {};
       let speech: string | null = null;
 
-      if (action.action === "reply_to_offering") {
+      if (action.kind === "special") {
+        if (action.action === "interact_with_prop") {
+          const needed = Object.entries(action.needs ?? {})
+            .filter(([, delta]) => typeof delta === "number" && delta > 0)
+            .sort((a, b) => context.needs[a[0] as NeedKey] - context.needs[b[0] as NeedKey])[0];
+          const needKey = needed ? (needed[0] as NeedKey) : primary.key;
+          why = WHY_BY_NEED[needKey] ?? "Er staat hier iets om even bij stil te staan.";
+          params = { ...(action.params ?? {}) };
+          speech = pickReaction(
+            ["Even stilstaan bij dit spul.", "Klein werk, rustig gedaan.", "Dit is het bekijken waard."],
+            [context.world_day, context.clock, action.target ?? "", index],
+          );
+        } else if (action.action === "exit_building") {
+          why = "Buiten ligt de nacht weer open.";
+          speech = "Ik stap naar buiten.";
+        } else {
+          why = "Binnen valt iets te onderzoeken.";
+          speech = "Ik stap even naar binnen.";
+        }
+      } else if (action.action === "reply_to_offering") {
         why = "Er ligt een briefje dat om een antwoord vraagt.";
         const request = firstRequest;
         if (request) {

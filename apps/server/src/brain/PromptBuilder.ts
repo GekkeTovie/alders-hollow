@@ -1,14 +1,17 @@
 import {
   sortedMissingNeeds,
+  type ActionDef,
   type CharacterCoreWithExtensions,
   type CharacterSheetLine,
   type CuriosityEngineConfig,
   type MakerProtocolConfig,
   type MakerRequestRecord,
   type SheetSection,
+  type TownLayout,
+  type TownZone,
 } from "@alders-hollow/shared";
 import type { AppConfig } from "../config";
-import type { AvailableAction, ChatMessage, DecisionContext, WorldStore } from "../contracts";
+import type { ChatMessage, DecisionContext, WorldStore } from "../contracts";
 import { CuriosityEngine } from "../maker/CuriosityEngine";
 import { MakerRequestStore } from "../maker/MakerRequestStore";
 
@@ -41,13 +44,14 @@ const DECISION_SCHEMA_TEXT = `{
   "thought": "interne gedachte in eerste persoon (max 25 woorden)",
   "moves": [
     {
-      "action": "actie-id uit available_actions",
-      "target": "locatie-id of null",
+      "action": "actie-id uit de kaart, of walk_to/roam",
+      "target": "locatie-id of waypoint-id uit de kaart, of null",
       "params": {},
       "why": "korte reden in eigen woorden",
       "speech": "korte, situationele uitspraak bij deze actie (max 12 woorden, nooit null)"
     }
   ],
+  "lookup": ["m:12"],
   "maker_request": null
 }`;
 
@@ -85,23 +89,24 @@ function motifOfArtifact(artifact: { kind: string; title: string; content: strin
   return artifact.title.replace(/^(Schets|Klankpatch):\s*/i, "").trim();
 }
 
-function paramsHint(action: string): string | null {
-  switch (action) {
-    case "reply_to_offering":
-      return '{"offering_id": <id uit open_verzoeken>, "reject": false}';
-    case "draw_in_atelier":
-      return '{"motif": "kort, concreet beeld voor je tekening (max 44 tekens)"}';
-    case "write_mini_code":
-      return '{"idea": "kort, concreet idee voor je code-brouwsel (max 40 tekens)"}';
-    case "patch_synth":
-      return '{"idea": "korte klanknaam of sfeer (max 36 tekens)", "name": "optionele naam"}';
-    case "help_tik":
-      return "{}";
-    case "speak_aloud":
-      return '{"speech": "korte droge uitspraak"}';
-    default:
-      return null;
-  }
+function round1(value: number): number {
+  return Math.round(value * 10) / 10;
+}
+
+function zoneIsOpen(town: TownLayout, zoneId: string | null | undefined): boolean {
+  if (!zoneId) return true;
+  const zone = (town.zones ?? []).find((item: TownZone) => item.id === zoneId);
+  return zone ? zone.unlocked !== false : true;
+}
+
+/** Korte params-markering voor acties met een bijzondere parameter. */
+function paramTag(def: ActionDef): string {
+  if (def.creates_artifact === "drawing") return "[motif]";
+  if (def.creates_artifact === "code") return "[idea]";
+  if (def.creates_artifact === "music_patch") return "[idea,name]";
+  if (def.id === "reply_to_offering") return "[offering_id]";
+  if (def.id === "speak_aloud") return "[speech]";
+  return "";
 }
 
 export class PromptBuilder {
@@ -167,21 +172,25 @@ export class PromptBuilder {
       sheet,
       "",
       "## Kerninstructie",
-      "Je bent Alder. Kies 1 tot 3 opeenvolgende acties uitsluitend uit available_actions. Verzin geen acties buiten de lijst. Antwoord UITSLUITEND met geldig JSON volgens het schema.",
+      "Je bent Alder. Je beslist zelf wat je doet. Kies 1 tot 3 opeenvolgende moves uit de kaart (locatieacties en globale acties) of loop vrij rond. Verzin geen actie-ids buiten de kaart. Antwoord UITSLUITEND met geldig JSON volgens het schema.",
       "",
       "## Spelregels",
       "- Schrijf in het Nederlands. Praat kort, droog en bedachtzaam; nooit als een assistent.",
-      "- Kies wat past bij je behoeften, de tijd, je herinneringen en wat er in de buurt gebeurt.",
+      "- Kies wat past bij je behoeften, de tijd, je herinneringen en wat er in de buurt gebeurt. Volg geen vaste routine als je iets beters ziet; routine en automatische piloot zijn alleen terugval als het denken faalt.",
       "- Je behoeften lopen van 0 (groot tekort) tot 1 (volledig vervuld). Lage waarden zijn tekorten; hoge waarden zijn voldaan.",
       "- Als een behoefte onder de drempel zit, noem je tekort expliciet in je gedachte of uitspraak, bijvoorbeeld 'Ik heb honger', 'Ik verveel me' of 'Ik mis bezoek'.",
-      "- Als je een locatieactie kiest, zet de locatie-id in target; de simulatie wandelt er automatisch heen.",
-      "- Kies geen actie die niet in available_actions staat. Herhaal niet eindeloos dezelfde actie zonder reden.",
+      "- Vrij lopen: de kaart toont alle open locaties, waypoints (knooppunten), paden tussen knooppunten en zones, plus je huidige locatie en positie. Kies walk_to (of roam) met target = elke locatie-id of waypoint-id uit de kaart om daarheen te lopen; de simulatie loopt via de paden. Je mag ook alleen naar een punt lopen en daar weer beslissen; je hoeft niet per se een locatieactie te kiezen.",
+      "- Locatieacties: zet de locatie-id in target; de simulatie wandelt er automatisch heen. Kies geen actie-id die niet in de kaart staat.",
+      "- Binnen: je kunt gebouwen binnenstappen. enter_building met target = gebouw-id (bijv. roost, atelier, terminal, archive, watchtower) brengt je naar binnen; de simulatie loopt er zelf heen. Binnen kies je walk_to_prop of interact_with_prop met target = prop-id en params { building_id, interaction } (de interactie-id staat in de kaart onder binnen.kamers). Met exit_building en target = gebouw-id ga je weer naar buiten. Je kunt ook buiten interact_with_prop kiezen; je loopt dan zelf naar binnen.",
+      "- Binnen zijn dezelfde regels: korte, droge uitspraken; gebruik een reactie die bij het spul past.",
+      "- Zones met open: false zijn nog afgesloten voor toekomstige interesses; kies die niet als doel en gebruik geen acties daar.",
+      "- Je herinneringen (herinneringen) en feiten (feiten) in de prompt zijn korte samenvattingen met een ref. Wil je ergens meer over weten, zet maximaal 3 refs in lookup (bijvoorbeeld [\"m:12\"]). Je krijgt dan één extra ronde met de volledige details in opgevraagde_details; doe dat alleen als je het echt nodig hebt.",
       "- feeling_words: maximaal 12 woorden. thought: maximaal 25 woorden, eerste persoon.",
       "- moves: 1 tot 3 items, in de volgorde waarin je ze wilt doen.",
       "- Elke move heeft precies de velden action, target, params, why en speech.",
-      "- Elke move heeft een korte, situationele uitspraak in speech (max 12 woorden, Nederlands, kort en droog) die past bij die actie en dit moment. Gebruik nooit null en herhaal geen uitspraak uit recente_uitspraken.",
+      "- Elke move heeft een korte, situationele uitspraak in speech (max 12 woorden, Nederlands, kort en droog) die past bij deze actie en dit moment. Gebruik nooit null en herhaal geen uitspraak uit recente_uitspraken.",
       "- reply_to_offering: gebruik het offering_id uit open_verzoeken in params; zet eventueel reject op true.",
-      "- Creatieve acties mogen in params een korte, concrete noot hebben: draw_in_atelier {motif}, write_mini_code {idea}, patch_synth {idea, name}.",
+      "- Acties met [motif], [idea] of [idea,name] in de kaart mogen in params een korte, concrete noot hebben: tekeningen {motif}, code {idea}, klank {idea, name}. speak_aloud gebruikt {speech}.",
       "- Maak iets nieuws: herhaal geen motief, klanknaam of code-idee uit recente_creaties of recente_motieven. Kies bij voorkeur een nieuw beeld uit de wereld (nachtmarkt, oude brug, moestuin, nachtarchief, uitkijktoren, donker bosje, Tik, altaar, vijver, kompas) in plaats van steeds de maan of jezelf.",
       "- Zoek bij keuzes en interesses naar een kleine verdieping: wat je eerder leerde, wat je nog niet begrijpt, of een vraag die je openhoudt. Blijf kort en in je eigen stem.",
       "- Gebruik geen tekst buiten de JSON. Geen markdown, geen uitleg eromheen.",
@@ -195,7 +204,7 @@ export class PromptBuilder {
       "## Maker Protocol",
       `- Je spreekt de Maker aan als ${this.makerConfig?.address_as ?? "de Maker"}. Toon: ${this.makerConfig?.tone ?? "Droog, beleefd, nieuwsgierig en licht filosofisch."}`,
       `- Kanaal: ${this.makerConfig?.channel ?? "Leg een officieel verzoek op het Offer-Altaar of bel via de Telefooncel."}`,
-      "- Verzoekvelden: type (tool|building|api_ingredient), title, channel (offer_altaar|telefooncel), reason_boredom, first_experiment, world_fit.",
+      "- Verzoekvelden: type (tool|building|api_ingredient|interior_prop), title, channel (offer_altaar|telefooncel), reason_boredom, first_experiment, world_fit. Gebruik interior_prop voor een nieuw meubelstuk of deco-item in een van je kamers; zet in world_fit in welk gebouw en bij welke prop het hoort.",
       "- Dien alleen een verzoek in als maker.mag_indienen true is. Zet dan in je JSON een maker_request-object; anders laat je maker_request weg of null.",
       "",
       "## JSON-schema",
@@ -203,9 +212,75 @@ export class PromptBuilder {
     ].join("\n");
   }
 
-  /** Compacte user-prompt met alleen dynamische context. */
+  /** Compacte user-prompt met dynamische context, inclusief de volledige open wereldkaart. */
   buildDecisionMessages(context: DecisionContext): ChatMessage[] {
-    const actions = context.available_actions.map((a) => this.compactAction(a));
+    const town = this.config.town;
+    const openLocations = town.locations.filter((loc) => zoneIsOpen(town, loc.zone));
+    const openWaypoints = (town.waypoints ?? []).filter((wp) => zoneIsOpen(town, wp.zone));
+    const availableIds = new Set(context.available_actions.map((a) => a.action));
+    const hasPendingOffering = context.active_requests.length > 0;
+    const companionFlipped = context.companion.mode === "flipped";
+    const isAvailable = (def: ActionDef): boolean => {
+      if (availableIds.size > 0 && !availableIds.has(def.id)) return false;
+      if (def.requires_pending_offering && !hasPendingOffering) return false;
+      if (def.requires_companion_flipped && !companionFlipped) return false;
+      return true;
+    };
+    const locaties = openLocations.map((loc) => ({
+      id: loc.id,
+      naam: trimText(loc.name_nl, 36),
+      x: round1(loc.position.x),
+      z: round1(loc.position.z),
+      zone: loc.zone ?? null,
+      acties: loc.actions
+        .filter(isAvailable)
+        .map((def) => {
+          const tag = paramTag(def);
+          return `${def.id}: ${trimText(def.label, 34)} (${def.duration_sec}s)${tag ? ` ${tag}` : ""}`;
+        }),
+    }));
+    const openNodeIds = new Set<string>([
+      ...openLocations.map((loc) => loc.id),
+      ...openWaypoints.map((wp) => wp.id),
+    ]);
+    const zones = (town.zones ?? []).map((zone) => ({
+      id: zone.id,
+      naam: trimText(zone.name_nl, 40),
+      open: zone.unlocked !== false,
+      toekomst: zone.future_interest ? trimText(zone.future_interest, 40) : null,
+    }));
+    const paden: Record<string, string[]> = {};
+    for (const from of [...openNodeIds].sort()) {
+      const neighbours = (town.waypoint_graph[from] ?? []).filter((to) => openNodeIds.has(to)).slice().sort();
+      if (neighbours.length > 0) paden[from] = neighbours;
+    }
+    const globaleActies = (town.global_actions ?? [])
+      .filter(isAvailable)
+      .map((def) => {
+        const tag = paramTag(def);
+        return `${def.id}: ${trimText(def.label, 34)} (${def.duration_sec}s)${tag ? ` ${tag}` : ""}`;
+      });
+    const kaart = {
+      huidige_locatie: context.location,
+      positie: context.position ? { x: round1(context.position.x), z: round1(context.position.z) } : null,
+      zones,
+      locaties,
+      waypoints: openWaypoints.map((wp) => ({
+        id: wp.id,
+        naam: trimText(wp.name_nl, 36),
+        x: round1(wp.position.x),
+        z: round1(wp.position.z),
+      })),
+      paden,
+      globale_acties: globaleActies,
+      afgesloten_zones: (town.zones ?? [])
+        .filter((zone) => zone.unlocked === false)
+        .map((zone) => ({
+          id: zone.id,
+          naam: trimText(zone.name_nl, 40),
+          toekomst: zone.future_interest ?? null,
+        })),
+    };
     const recentArtifacts = this.store.listArtifacts({ limit: 16 });
     const recentCreations = recentArtifacts
       .filter((artifact) => ["drawing", "code", "music_patch"].includes(artifact.kind))
@@ -237,10 +312,20 @@ export class PromptBuilder {
       }));
     const reflectie = this.buildReflectie();
     const makerView = this.buildMakerView(context.world_day);
+    const hasRetrievedMemories = Array.isArray(context.retrieved_memories);
+    const hasRetrievedFacts = Array.isArray(context.retrieved_facts);
+    const herinneringen = hasRetrievedMemories
+      ? context.retrieved_memories!.slice(0, 5).map((m) => ({
+          ref: m.ref,
+          soort: m.kind,
+          samenvatting: trimText(m.summary, 140),
+        }))
+      : context.top_memories.slice(0, 5).map((m) => trimText(m.text, 140));
     const payload: Record<string, unknown> = {
       tijd: { dag: context.world_day, klok: context.clock, weer: context.weather },
       locatie: context.location,
-      dichtbij: context.nearby.slice(0, 8),
+      kaart,
+      dichtbij: context.nearby.slice(0, 6),
       toestand: {
         needs: {
           rest: round3(context.needs.rest),
@@ -270,28 +355,76 @@ export class PromptBuilder {
         waarom: m.why ? trimText(m.why, 100) : null,
         dag: m.world_day,
       })),
-      herinneringen: context.top_memories.slice(0, 5).map((m) => trimText(m.text, 180)),
-      causale_hints: context.causal_hints.slice(0, 4).map((h) => ({
-        actie: h.action_type,
-        locatie: h.location_id,
-        effect: trimText(h.effect_summary, 140),
-        stemming: round3(h.avg_mood_delta),
-        energie: round3(h.avg_energy_delta),
-        bevestigd: h.borne_out_count,
-      })),
+      herinneringen,
+      ...(hasRetrievedFacts
+        ? {
+            feiten: context.retrieved_facts!.slice(0, 5).map((f) => ({
+              ref: f.ref,
+              soort: f.kind,
+              samenvatting: trimText(f.summary, 140),
+            })),
+          }
+        : {
+            causale_hints: context.causal_hints.slice(0, 4).map((h) => ({
+              actie: h.action_type,
+              locatie: h.location_id,
+              effect: trimText(h.effect_summary, 140),
+              stemming: round3(h.avg_mood_delta),
+              energie: round3(h.avg_energy_delta),
+              bevestigd: h.borne_out_count,
+            })),
+            overtuigingen: context.current_beliefs.slice(0, 5).map((b) => ({
+              tekst: trimText(b.text, 140),
+              zekerheid: round3(b.confidence),
+            })),
+          }),
+      ...(context.looked_up_details && context.looked_up_details.length > 0
+        ? {
+            opgevraagde_details: context.looked_up_details.slice(0, 3).map((detail) => ({
+              ref: detail.ref,
+              soort: detail.kind,
+              detail: trimText(detail.detail, 400),
+            })),
+          }
+        : {}),
       open_verzoeken: context.active_requests.slice(0, 5).map((r) => ({
         id: r.id,
         van: trimText(r.visitor_name, 40),
         bericht: trimText(r.message, 300),
       })),
       reflectie,
+      ...(context.interiors && context.interiors.length > 0
+        ? {
+            binnen: {
+              aanwezig: context.interior ?? null,
+              acties: context.available_actions
+                .filter((a) => a.kind === "special")
+                .slice(0, 40)
+                .map((a) => ({
+                  actie: a.action,
+                  doel: a.target,
+                  label: trimText(a.label, 50),
+                  params: a.params ?? {},
+                })),
+              kamers: context.interiors.map((room) => ({
+                id: room.building_id,
+                locatie: room.location_id,
+                naam: trimText(room.name_nl, 40),
+                spullen: room.props.map((prop) => ({
+                  id: prop.id,
+                  naam: trimText(prop.name_nl, 40),
+                  interacties: prop.interactions.map((item) => ({
+                    id: item.action,
+                    label: trimText(item.label, 50),
+                    duur: item.duration_sec,
+                  })),
+                })),
+              })),
+            },
+          }
+        : {}),
       maker: makerView,
-      beschikbare_acties: actions,
       kompas: context.current_compass ? trimText(context.current_compass, 280) : null,
-      overtuigingen: context.current_beliefs.slice(0, 5).map((b) => ({
-        tekst: trimText(b.text, 140),
-        zekerheid: round3(b.confidence),
-      })),
       interesses: interests,
       recente_creaties: recentCreations,
       recente_motieven: recentMotifs,
@@ -301,19 +434,6 @@ export class PromptBuilder {
       { role: "system", content: this.decisionSystemPrompt() },
       { role: "user", content: JSON.stringify(payload) },
     ];
-  }
-
-  private compactAction(action: AvailableAction): Record<string, unknown> {
-    const hint = paramsHint(action.action);
-    const item: Record<string, unknown> = {
-      action: action.action,
-      label: trimText(action.label, 72),
-      target: action.target,
-    };
-    if (action.duration_sec !== undefined) item.seconden = action.duration_sec;
-    if (action.requires) item.nodig = action.requires;
-    if (hint) item.params_hint = hint;
-    return item;
   }
 
   private buildReflectie(): Record<string, unknown> | null {

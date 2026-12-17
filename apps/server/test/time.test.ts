@@ -169,4 +169,55 @@ describe("wereldklok = echte lokale tijd (Europe/Amsterdam)", () => {
     expect(now.speech).toBeNull();
     engine2.stop();
   });
+
+  it("regressie: om 12:52 Amsterdamse tijd staat de klok op 12:52 met slaapstand (niet 06:16 met sleeping false)", () => {
+    // 11:52 UTC = 12:52 CET: Alder hoort te slapen in De Roost.
+    const midday = new WorldEngine(config, makeStore(config), {
+      nowMs: Date.UTC(2026, 11, 17, 11, 52, 0),
+      tickMs: 1000,
+      seed: 1,
+    });
+    const middayNow = midday.getNow();
+    expect(middayNow.world.clock).toBe("12:52");
+    expect(middayNow.world.minute).toBeCloseTo(12 * 60 + 52, 1);
+    expect(middayNow.world.sleeping).toBe(true);
+    expect(middayNow.world.phase).toBe("sleep");
+    expect(middayNow.doing.action).toBe("rest_at_roost");
+    expect(middayNow.position.location).toBe("roost");
+    expect(midday.getAvailableActions()).toEqual([]);
+
+    // Ook in wall-clockmodus (Date.now) precies dezelfde Amsterdamse tijd en slaapfase.
+    const nowSpy = vi.spyOn(Date, "now").mockReturnValue(Date.UTC(2026, 11, 17, 11, 52, 0));
+    const wallStore = new FakeBrainStore();
+    wallStore.initLockedSheet(config.character.character_sheet_locked);
+    const wall = new WorldEngine(config, wallStore, { tickMs: 1000, seed: 5 });
+    expect(wall.getNow().world.clock).toBe("12:52");
+    expect(wall.getNow().world.sleeping).toBe(true);
+    expect(wall.isSleeping()).toBe(true);
+    expect(wall.getNow().world.phase).toBe("sleep");
+    wall.stop();
+
+    // 05:16 UTC = 06:16 CET: binnen het nachtritme (18:00-08:00), dus wakker met klok 06:16.
+    nowSpy.mockReturnValue(Date.UTC(2026, 11, 17, 5, 16, 0));
+    const early = new WorldEngine(config, makeStore(config), { tickMs: 1000, seed: 6 });
+    const earlyNow = early.getNow();
+    expect(earlyNow.world.clock).toBe("06:16");
+    expect(earlyNow.world.minute).toBeCloseTo(6 * 60 + 16, 1);
+    expect(earlyNow.world.sleeping).toBe(false);
+    expect(earlyNow.world.phase).toBe("active");
+    expect(early.getAvailableActions().length).toBeGreaterThan(0);
+    early.stop();
+
+    // Zomertijd (CEST): 10:55 UTC = 12:55 in Amsterdam, nog steeds slaapstand overdag.
+    const summer = new WorldEngine(config, makeStore(config), {
+      nowMs: Date.UTC(2026, 6, 1, 10, 55, 0),
+      tickMs: 1000,
+      seed: 7,
+    });
+    const summerNow = summer.getNow();
+    expect(summerNow.world.clock).toBe("12:55");
+    expect(summerNow.world.minute).toBeCloseTo(12 * 60 + 55, 1);
+    expect(summerNow.world.sleeping).toBe(true);
+    expect(summerNow.world.phase).toBe("sleep");
+  });
 });

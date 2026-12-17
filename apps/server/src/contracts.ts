@@ -31,6 +31,19 @@ import type {
   WaitingRoomTaskRecord,
 } from "@alders-hollow/shared";
 
+/* ------------------------------ Kennis-index ----------------------------- */
+
+export type KnowledgeKind = "memory" | "sheet" | "belief" | "causal";
+
+export interface KnowledgeHit {
+  kind: KnowledgeKind;
+  ref_id: string;
+  title: string;
+  summary: string;
+  detail: string;
+  score: number;
+}
+
 /* ------------------------------- Database ------------------------------- */
 
 export interface MemoryInput {
@@ -87,6 +100,13 @@ export interface ActionLogQuery {
 export interface WorldStore {
   getAgentState(): PersistedAgentState | null;
   saveAgentState(state: PersistedAgentState): void;
+
+  /** Optionele FTS5-zoeklaag (aanwezig op de echte database; tests mogen dit weglaten). */
+  searchKnowledge?(
+    query: string,
+    opts?: { kinds?: KnowledgeKind[]; limit?: number },
+  ): KnowledgeHit[];
+  getKnowledgeDetail?(kind: KnowledgeKind, refId: string): KnowledgeHit | null;
 
   initLockedSheet(sheet: CharacterCore["character_sheet_locked"], nowIso?: string): void;
   getSheetLines(opts?: { activeOnly?: boolean }): CharacterSheetLine[];
@@ -240,6 +260,10 @@ export interface AvailableAction {
   duration_sec?: number;
   requires?: string;
   kind: "walk" | "location" | "global" | "special";
+  /** Extra parameters die bij de actie horen (bijv. interieur-interactie). */
+  params?: Record<string, unknown>;
+  /** Behoefte-effect van een interieur-interactie (voor de autopilot). */
+  needs?: Partial<Record<NeedKey, number>>;
 }
 
 export interface DecisionContext {
@@ -265,6 +289,24 @@ export interface DecisionContext {
   current_beliefs: { text: string; confidence: number }[];
   missing_needs?: MissingNeed[];
   recent_creations?: { kind: ArtifactKind; title: string }[];
+  /** Huidige positie (x,z) voor de kaart in de prompt. */
+  position?: { x: number; z: number };
+  /** Open knooppunten (locaties + waypoints) die Alder nu mag kiezen. */
+  reachable_nodes?: string[];
+  /** Compacte, relevante samenvattingen uit de FTS5-zoeklaag (eerst samenvatting, detail op verzoek). */
+  retrieved_memories?: { ref: string; kind: MemoryKind; summary: string; strength: number }[];
+  retrieved_facts?: { ref: string; kind: KnowledgeKind; summary: string }[];
+  /** Details die het model met lookup heeft opgevraagd (alleen in de tweede beslisronde). */
+  looked_up_details?: { ref: string; kind: string; detail: string }[];
+  /** Huidige binnenruimte van Alder (null als hij buiten is). */
+  interior?: { building_id: string; name_nl: string; prop_id: string | null } | null;
+  /** Compacte beschrijving van alle interieurs voor de kaart in de prompt. */
+  interiors?: {
+    building_id: string;
+    location_id: string;
+    name_nl: string;
+    props: { id: string; name_nl: string; interactions: { action: string; label: string; duration_sec: number }[] }[];
+  }[];
 }
 
 export interface DecisionMeta {

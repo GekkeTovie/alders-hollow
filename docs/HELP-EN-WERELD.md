@@ -82,6 +82,20 @@ Alder kiest nu uit meer dan twintig motieven die bij de wereld horen (vijver, br
 
 De nieuwe locaties en decoraties gebruiken nu procedurele low-poly placeholders in de bestaande stijl. De TRELLIS-sessie levert later de echte GLB's en het manifest in `apps/web/public/assets/trellis/`. Zodra dat manifest er staat, laadt de app de modellen automatisch en verdwijnen de placeholders; ontbreekt het (of is het ongeldig), dan blijft alles gewoon werken. De specificatie voor de assets staat in `docs/trellis-assets.md`.
 
+## Meer te doen en vrij rondlopen
+
+Alder heeft op elke plek nu vijf of zes dingen te doen (samen tachtig locatieacties), plus zes algemene acties zoals zijn vleugels strekken, zachtjes neuriën of zijn buidel ordenen. Hij hoeft niet meer alleen van locatie naar locatie te gaan: hij kent de hele kaart met alle paden en waypoints en kan naar elk open punt lopen. Onderweg beslist hij zelf of hij doorloopt of iets gaat doen. De automatische piloot gebruikt hij alleen als het model niet antwoordt.
+
+De wereld is ruim twee keer zo groot als bij de vorige uitbreiding: 80 × 58 in plaats van 44 × 39. Je kunt verder naar het westen, noorden, oosten en zuiden wandelen; de veertien plekken staan op hun oude plek.
+
+## Zones die later opengaan
+
+In de hoeken van de wereld liggen vier afgesloten zones: de Verzonken Boomgaard (tuinieren en planten), het Klokkenmakerserf (uurwerken en mechanica), het Rietmoeras (water, vogels en muziek) en de Sterrenkam (sterrenkunde en navigatie). Je ziet ze als een stenen ring met een wegwijzer; de paden erheen zijn nog dicht. Ze staan klaar om vrij te geven zodra Alder of jij daar iets om geeft. Tot die tijd kan Alder er niet lopen of acties doen.
+
+## Zuinig met het contextvenster
+
+Alder krijgt niet elke keer al zijn herinneringen en feiten volledig mee. De server haalt uit een lichte zoekindex in de bestaande database alleen de vier herinneringen en vijf feiten die nu het meest relevant zijn, als korte samenvattingen. Wil hij meer weten, dan vraagt hij om details van hooguit drie daarvan; hij krijgt dan één extra ronde met de volledige tekst. Zo blijft de prompt compact en betaalbaar.
+
 ## Als er iets niet klopt
 
 - **Klok wijkt af:** herstart de server; de klok synchroniseert bij de start op Europe/Amsterdam en corrigeert daarna drift automatisch. Controleer `/api/v1/now` → `world.clock`.

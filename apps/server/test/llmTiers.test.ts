@@ -334,11 +334,12 @@ describe("callStructured fallback en creative beslissingen", () => {
     });
     const system = messages[0]?.content ?? "";
     const user = messages[1]?.content ?? "";
-    expect(system).toContain("patch_synth {idea, name}");
+    expect(system).toContain("[idea,name]");
     expect(system).toContain("recente_creaties");
     expect(user).toContain("recente_creaties");
     expect(user).toContain("interesses");
     expect(user).toContain("tekenen");
-    expect(builder.estimateTokens(messages)).toBeLessThan(2800);
+    expect(user).toContain("kaart");
+    expect(builder.estimateTokens(messages)).toBeLessThan(5000);
   });
 });

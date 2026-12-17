@@ -1,41 +1,62 @@
-import type { TownLayout, TownLocation, Vec3 } from "@alders-hollow/shared";
+import type { TownLayout, TownLocation, TownZone, Vec3 } from "@alders-hollow/shared";
 
 export interface PathNode {
   id: string;
   name: string;
   position: Vec3;
   isLocation: boolean;
+  zone: string | null;
+  isOpen: boolean;
 }
 
 /**
  * Kortste route over de waypoint_graph uit town-layout.json.
  * De graph bevat zowel locaties (met acties) als tussenliggende waypoints
- * (kruisingen, brug, trap, poort). Alle randen zijn ongericht en hebben de
- * Euclidische afstand tussen knooppunten als gewicht.
+ * (kruisingen, brug, trap, poort, zones). Alle randen zijn ongericht en hebben
+ * de Euclidische afstand tussen knooppunten als gewicht.
+ *
+ * Zones met `unlocked: false` staan klaar voor toekomstige interesses: hun
+ * knooppunten bestaan fysiek, maar `isNodeOpen` is false en `findPath` loopt
+ * er niet doorheen tot de zone op `unlocked: true` staat.
  */
 export class Pathfinder {
   private readonly locations = new Map<string, TownLocation>();
   private readonly nodes = new Map<string, PathNode>();
   private readonly adjacency = new Map<string, Set<string>>();
+  private readonly zones = new Map<string, TownZone>();
 
   constructor(town: TownLayout) {
+    for (const zone of town.zones ?? []) this.zones.set(zone.id, zone);
+
+    const zoneIsOpen = (zoneId: string | null | undefined): boolean => {
+      if (!zoneId) return true;
+      const zone = this.zones.get(zoneId);
+      return zone ? zone.unlocked !== false : true;
+    };
+
     for (const loc of town.locations) {
       this.locations.set(loc.id, loc);
+      const zone = loc.zone ?? null;
       this.nodes.set(loc.id, {
         id: loc.id,
         name: loc.name_nl,
         position: loc.position,
         isLocation: true,
+        zone,
+        isOpen: zoneIsOpen(zone),
       });
       this.adjacency.set(loc.id, new Set());
     }
     for (const waypoint of town.waypoints ?? []) {
       if (this.nodes.has(waypoint.id)) continue;
+      const zone = waypoint.zone ?? null;
       this.nodes.set(waypoint.id, {
         id: waypoint.id,
         name: waypoint.name_nl,
         position: waypoint.position,
         isLocation: false,
+        zone,
+        isOpen: zoneIsOpen(zone),
       });
       this.adjacency.set(waypoint.id, new Set());
     }
@@ -55,18 +76,49 @@ export class Pathfinder {
     return this.locations.has(id);
   }
 
+  /** Bestaat het knooppunt fysiek (ook als de zone nog dicht is)? */
   hasNode(id: string): boolean {
     return this.nodes.has(id);
   }
 
-  /** Alle knooppunt-ids (locaties en waypoints), gesorteerd. */
+  /** Is de zone van dit knooppunt open (of heeft het knooppunt geen zone)? */
+  zoneIsOpen(zoneId: string | null | undefined): boolean {
+    if (!zoneId) return true;
+    const zone = this.zones.get(zoneId);
+    return zone ? zone.unlocked !== false : true;
+  }
+
+  zoneOf(id: string): string | null {
+    return this.nodes.get(id)?.zone ?? null;
+  }
+
+  isNodeOpen(id: string): boolean {
+    const node = this.nodes.get(id);
+    return Boolean(node && this.zoneIsOpen(node.zone));
+  }
+
+  isLocationOpen(id: string): boolean {
+    return this.locations.has(id) && this.isNodeOpen(id);
+  }
+
+  /** Alle knooppunt-ids (locaties en waypoints, ook afgesloten), gesorteerd. */
   allNodeIds(): string[] {
     return [...this.nodes.keys()].sort();
   }
 
-  /** Locaties alleen (voor UI/overzichten). */
+  /** Locaties alleen (voor UI/overzichten), gesorteerd. */
   allLocationIds(): string[] {
     return [...this.locations.keys()].sort();
+  }
+
+  /** Alleen knooppunten in een open zone, gesorteerd. */
+  openNodeIds(): string[] {
+    return this.allNodeIds().filter((id) => this.isNodeOpen(id));
+  }
+
+  /** Alleen locaties in een open zone, gesorteerd. */
+  openLocationIds(): string[] {
+    return this.allLocationIds().filter((id) => this.isNodeOpen(id));
   }
 
   getLocation(id: string): TownLocation {
@@ -86,8 +138,14 @@ export class Pathfinder {
     return this.nodes.get(id)?.name ?? id;
   }
 
+  /** Alle fysieke buren (ook afgesloten), gesorteerd. */
   neighbors(id: string): string[] {
     return [...(this.adjacency.get(id) ?? new Set<string>())].sort();
+  }
+
+  /** Alleen buren in open zones, gesorteerd. */
+  openNeighbors(id: string): string[] {
+    return this.neighbors(id).filter((neighbor) => this.isNodeOpen(neighbor));
   }
 
   distanceBetween(a: string, b: string): number {
@@ -104,26 +162,29 @@ export class Pathfinder {
     return total;
   }
 
-  /** Dijkstra; geeft het pad inclusief start- en eindpunt terug. */
+  /** Dijkstra over open knooppunten; geeft het pad inclusief start- en eindpunt terug. */
   findPath(from: string, to: string): string[] {
     if (!this.nodes.has(from)) throw new Error(`Onbekende locatie: ${from}`);
     if (!this.nodes.has(to)) throw new Error(`Onbekende locatie: ${to}`);
+    if (!this.isNodeOpen(from)) throw new Error(`Afgesloten zone: ${from}`);
+    if (!this.isNodeOpen(to)) throw new Error(`Afgesloten zone: ${to}`);
     if (from === to) return [from];
 
+    const openNodes = this.openNodeIds();
     const dist = new Map<string, number>();
     const prev = new Map<string, string | null>();
     const visited = new Set<string>();
 
-    for (const id of this.nodes.keys()) {
+    for (const id of openNodes) {
       dist.set(id, Number.POSITIVE_INFINITY);
       prev.set(id, null);
     }
     dist.set(from, 0);
 
-    while (visited.size < this.nodes.size) {
+    while (visited.size < openNodes.length) {
       let current: string | null = null;
       let currentDist = Number.POSITIVE_INFINITY;
-      for (const id of [...this.nodes.keys()].sort()) {
+      for (const id of openNodes) {
         if (visited.has(id)) continue;
         const d = dist.get(id) ?? Number.POSITIVE_INFINITY;
         if (d < currentDist) {
@@ -135,7 +196,7 @@ export class Pathfinder {
       if (current === to) break;
       visited.add(current);
 
-      for (const next of this.neighbors(current)) {
+      for (const next of this.openNeighbors(current)) {
         if (visited.has(next)) continue;
         const candidate = currentDist + this.distanceBetween(current, next);
         if (candidate < (dist.get(next) ?? Number.POSITIVE_INFINITY)) {
@@ -159,11 +220,26 @@ export class Pathfinder {
     return path;
   }
 
-  /** Dichtstbijzijnde knooppunt (locatie of waypoint) voor een willekeurige positie. */
-  closestWaypoint(position: Vec3): string {
+  /** Dichtstbijzijnde knooppunt (standaard alleen open knooppunten) voor een positie. */
+  closestWaypoint(position: Vec3, openOnly = true): string {
     let best = "";
     let bestDist = Number.POSITIVE_INFINITY;
-    for (const id of this.allNodeIds()) {
+    for (const id of openOnly ? this.openNodeIds() : this.allNodeIds()) {
+      const p = this.nodes.get(id)!.position;
+      const d = Math.hypot(p.x - position.x, p.z - position.z);
+      if (d < bestDist) {
+        best = id;
+        bestDist = d;
+      }
+    }
+    return best;
+  }
+
+  /** Dichtstbijzijnde open locatie (voor o.a. `$alder`-hulpdoelen als Alder op een waypoint staat). */
+  closestOpenLocation(position: Vec3): string {
+    let best = "";
+    let bestDist = Number.POSITIVE_INFINITY;
+    for (const id of this.openLocationIds()) {
       const p = this.nodes.get(id)!.position;
       const d = Math.hypot(p.x - position.x, p.z - position.z);
       if (d < bestDist) {

@@ -5,6 +5,8 @@ import * as THREE from "three";
 import type {
   CharacterCore,
   CompanionState,
+  InteriorInteractionDef,
+  InteriorPropDef,
   Needs,
   NeedsConfig,
   NowResponse,
@@ -16,8 +18,17 @@ import characterCoreJson from "../../../server/config/character-core.json";
 import needsConfigJson from "../../../server/config/needs.json";
 import { createAlderMesh } from "./AlderMesh";
 import { createTikMesh } from "./TikMesh";
-import { TownCameraController, type CameraMode } from "./CameraController";
+import { TownCameraController, type CameraMode, type CameraRoomInfo } from "./CameraController";
 import { createTownWorld } from "./TownWorld";
+import { createInteriorRoom, type InteriorRig } from "./InteriorWorld";
+import { createColliderDebug, disposeColliderDebug } from "./ColliderDebug";
+import {
+  EXTERIOR_COLLIDERS,
+  EXTERIOR_ENTRY_TRIGGERS,
+  INTERIORS_BY_BUILDING,
+  interiorColliders,
+  interiorExitTrigger,
+} from "../lib/interiorsConfig";
 import { loadTrellisAssets, matchAssetLocation } from "./TrellisAssets";
 import { computeSky } from "./WorldProps";
 import {
@@ -40,6 +51,7 @@ export interface ViewerState {
   mode: CameraMode;
   nearbyLocationId: string | null;
   hoveredLocationId?: string | null;
+  interior?: { building_id: string; name_nl: string; prop_id: string | null } | null;
 }
 
 export interface FocusRequest {
@@ -149,6 +161,13 @@ function clockLabel(snap: NowResponse): string {
   const raw = (snap.world.clock ?? "").trim();
   if (/^\d{2}:\d{2}$/.test(raw)) return raw;
   return formatWorldClock(snap.world.minute);
+}
+
+/** Actuele scèneklok (met terugval als `now` nog niet geladen is); ook zonder animatieframe meteen goed. */
+function sceneClockText(now: NowResponse | null | undefined): string {
+  const snap = normalizeNow(now, FALLBACK_COMPANION);
+  const phase = worldPhase(snap.world.minute);
+  return `Dag ${snap.world.day} · ${clockLabel(snap)} · ${phase.icon} ${phase.label}`;
 }
 
 const BUBBLE_BASE_STYLE: React.CSSProperties = {
@@ -264,6 +283,10 @@ export default function TownScene({
   const thoughtTextRef = useRef<HTMLSpanElement | null>(null);
   const speechTextRef = useRef<HTMLSpanElement | null>(null);
   const clockTextRef = useRef<HTMLSpanElement | null>(null);
+  const interiorHudRef = useRef<HTMLDivElement | null>(null);
+  const interiorTitleRef = useRef<HTMLSpanElement | null>(null);
+  const interiorHintRef = useRef<HTMLSpanElement | null>(null);
+  const interiorSpeechRef = useRef<HTMLSpanElement | null>(null);
   const [webglError, setWebglError] = useState<string | null>(null);
 
   nowRef.current = now;
@@ -367,10 +390,129 @@ export default function TownScene({
     const tik = createTikMesh(CHARACTER, PALETTE.dither_color_levels || 6);
     scene.add(tik.group);
 
+    /* --------------------------- Interieurs & colliders --------------------------- */
+    const debugColliders = new URLSearchParams(window.location.search).get("debugColliders") === "1";
+    const exteriorDebug = debugColliders ? createColliderDebug(EXTERIOR_COLLIDERS, EXTERIOR_ENTRY_TRIGGERS) : null;
+    if (exteriorDebug) scene.add(exteriorDebug);
+    const interiorRigs = new Map<string, InteriorRig>();
+    const roomInfos: Record<string, CameraRoomInfo> = {};
+    for (const room of Object.values(INTERIORS_BY_BUILDING)) {
+      roomInfos[room.building_id] = {
+        entry: { x: room.entry_point.x, z: room.entry_point.z },
+        outside: { x: room.outside_door.x, z: room.outside_door.z },
+        colliders: interiorColliders(room.building_id),
+        exit: interiorExitTrigger(room),
+      };
+    }
+    let activeRoomId: string | null = null;
+    let interiorRig: InteriorRig | null = null;
+    let interiorDebug: THREE.Group | null = null;
+    let nearestProp: { prop: InteriorPropDef; interaction: InteriorInteractionDef } | null = null;
+    let interiorSpeechUntil = 0;
+    let lastHintText = "\u0000";
+    let lastTitleText = "\u0000";
+    let lastInteriorSpeech = "\u0000";
+
+    const getRig = (buildingId: string): InteriorRig | null => {
+      const existing = interiorRigs.get(buildingId);
+      if (existing) return existing;
+      const room = INTERIORS_BY_BUILDING[buildingId];
+      if (!room) return null;
+      const rig = createInteriorRoom(room);
+      interiorRigs.set(buildingId, rig);
+      return rig;
+    };
+
+    const showInterior = (buildingId: string): void => {
+      const room = INTERIORS_BY_BUILDING[buildingId];
+      if (!room) return;
+      activeRoomId = buildingId;
+      world.group.visible = false;
+      alder.group.visible = false;
+      tik.group.visible = false;
+      if (exteriorDebug) exteriorDebug.visible = false;
+      interiorRig = getRig(buildingId);
+      if (interiorRig) {
+        interiorRig.group.visible = true;
+        if (interiorRig.group.parent !== scene) scene.add(interiorRig.group);
+      }
+      if (debugColliders) {
+        if (interiorDebug) {
+          scene.remove(interiorDebug);
+          disposeColliderDebug(interiorDebug);
+        }
+        interiorDebug = createColliderDebug(interiorColliders(buildingId), [interiorExitTrigger(room)]);
+        scene.add(interiorDebug);
+      }
+      scene.background = new THREE.Color(room.ambience?.fog_color ?? "#120F18");
+      fog.color.set(room.ambience?.fog_color ?? "#120F18");
+      fog.density = 0.006;
+      hemisphere.intensity = 0.2;
+      sunLight.intensity = 0.12;
+      nearestProp = null;
+      interiorSpeechUntil = 0;
+      if (interiorHudRef.current) interiorHudRef.current.style.display = "block";
+      if (interiorSpeechRef.current) interiorSpeechRef.current.style.display = "none";
+    };
+
+    const hideInterior = (): void => {
+      activeRoomId = null;
+      nearestProp = null;
+      interiorSpeechUntil = 0;
+      world.group.visible = true;
+      alder.group.visible = true;
+      tik.group.visible = true;
+      if (exteriorDebug) exteriorDebug.visible = true;
+      if (interiorRig) interiorRig.group.visible = false;
+      if (interiorDebug) {
+        scene.remove(interiorDebug);
+        disposeColliderDebug(interiorDebug);
+        interiorDebug = null;
+      }
+      scene.background = skyColor;
+      fog.color.set(PALETTE.night_sky);
+      fog.density = 0.012;
+      if (interiorHudRef.current) interiorHudRef.current.style.display = "none";
+      if (interiorSpeechRef.current) interiorSpeechRef.current.style.display = "none";
+    };
+
+    const onInteriorKeyDown = (event: KeyboardEvent): void => {
+      if (event.code !== "KeyE") return;
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target;
+      if (target instanceof HTMLElement) {
+        const tag = target.tagName;
+        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target.isContentEditable) return;
+      }
+      if (typeof document !== "undefined" && document.querySelector('[role="dialog"]')) return;
+      if (!activeRoomId || !nearestProp) return;
+      const lines = nearestProp.interaction.reactions_nl ?? [];
+      const line = lines.length > 0 ? lines[Math.floor(Math.random() * lines.length)]! : nearestProp.interaction.label;
+      interiorSpeechUntil = performance.now() + 4500;
+      lastInteriorSpeech = line;
+      if (interiorSpeechRef.current) {
+        interiorSpeechRef.current.textContent = line;
+        interiorSpeechRef.current.style.display = "block";
+      }
+      void lastInteriorSpeech;
+    };
+    window.addEventListener("keydown", onInteriorKeyDown);
+
     const controller = new TownCameraController(camera, canvas, {
       bounds: TOWN.bounds,
       water: TOWN.water,
       bridges: TOWN.bridges,
+      colliders: EXTERIOR_COLLIDERS,
+      doors: EXTERIOR_ENTRY_TRIGGERS,
+      rooms: roomInfos,
+      onInteriorChange: (buildingId) => {
+        if (buildingId) {
+          showInterior(buildingId);
+          if (modeRef.current !== "first") callbacksRef.current.onCameraModeChange("first");
+        } else {
+          hideInterior();
+        }
+      },
     });
     controllerRef.current = controller;
     const initialAlder = new THREE.Vector3(initialSnap.position.x, initialSnap.position.y, initialSnap.position.z);
@@ -616,14 +758,47 @@ export default function TownScene({
       const snap = normalizeNow(nowRef.current, FALLBACK_COMPANION);
       const sky = computeSky(PALETTE, snap.world.minute);
 
-      skyColor.copy(sky.skyColor);
-      fog.color.copy(sky.fogColor);
-      fog.density = sky.fogDensity;
-      hemisphere.color.copy(nightHemi).lerp(dayHemi, sky.dayFactor);
-      hemisphere.intensity = 0.44 + 0.46 * sky.dayFactor;
-      sunLight.color.copy(sky.lightColor);
-      sunLight.intensity = 0.55 + 0.68 * sky.dayFactor;
-      sunLight.position.set(-14 + 28 * sky.dayFactor, 24, 10);
+      if (!activeRoomId) {
+        skyColor.copy(sky.skyColor);
+        fog.color.copy(sky.fogColor);
+        fog.density = sky.fogDensity;
+        hemisphere.color.copy(nightHemi).lerp(dayHemi, sky.dayFactor);
+        hemisphere.intensity = 0.44 + 0.46 * sky.dayFactor;
+        sunLight.color.copy(sky.lightColor);
+        sunLight.intensity = 0.55 + 0.68 * sky.dayFactor;
+        sunLight.position.set(-14 + 28 * sky.dayFactor, 24, 10);
+      } else {
+        // Binnen: zoek het dichtstbijzijnde spul en werk de interieur-HUD bij.
+        const room = INTERIORS_BY_BUILDING[activeRoomId];
+        const pos = controller.getFirstPosition();
+        let best: { prop: InteriorPropDef; interaction: InteriorInteractionDef } | null = null;
+        let bestDist = 1.85;
+        for (const prop of room.props) {
+          const dist = Math.hypot(pos.x - prop.interact_point[0], pos.z - prop.interact_point[2]);
+          if (dist < bestDist) {
+            bestDist = dist;
+            const interaction = prop.interactions[0] ?? null;
+            if (interaction) best = { prop, interaction };
+          }
+        }
+        nearestProp = best;
+        const titleText = room.name_nl;
+        if (titleText !== lastTitleText && interiorTitleRef.current) {
+          lastTitleText = titleText;
+          interiorTitleRef.current.textContent = titleText;
+        }
+        const hintText = best
+          ? `${best.prop.name_nl ?? best.prop.name} — ${best.interaction.label} [E]`
+          : "Loop naar de deur om naar buiten te gaan.";
+        if (hintText !== lastHintText && interiorHintRef.current) {
+          lastHintText = hintText;
+          interiorHintRef.current.textContent = hintText;
+        }
+        if (interiorSpeechUntil > 0 && performance.now() >= interiorSpeechUntil) {
+          interiorSpeechUntil = 0;
+          if (interiorSpeechRef.current) interiorSpeechRef.current.style.display = "none";
+        }
+      }
 
       alderVec.set(snap.position.x, snap.position.y, snap.position.z);
       controller.setJoystick(joystickRef.current?.x ?? 0, joystickRef.current?.y ?? 0);
@@ -655,10 +830,10 @@ export default function TownScene({
       applyHover();
 
       /* Gedachte- en praatbubbel boven Alder's hoofd. */
-      const thought = (snap.thought ?? "").trim();
+      const thought = activeRoomId ? "" : (snap.thought ?? "").trim();
       const expiresAt = snap.speech_expires_at ? Date.parse(snap.speech_expires_at) : NaN;
       const speechExpired = Number.isFinite(expiresAt) && expiresAt <= Date.now();
-      const speech = speechExpired ? "" : (snap.speech ?? "").trim();
+      const speech = activeRoomId || speechExpired ? "" : (snap.speech ?? "").trim();
       if (thought !== lastThought) {
         lastThought = thought;
         if (thoughtTextRef.current) thoughtTextRef.current.textContent = thought;
@@ -691,8 +866,7 @@ export default function TownScene({
       }
 
       /* Leesbare wereldklok in de scène (blijft zichtbaar in fullscreen). */
-      const phase = worldPhase(snap.world.minute);
-      const clockText = `Dag ${snap.world.day} · ${clockLabel(snap)} · ${phase.icon} ${phase.label}`;
+      const clockText = sceneClockText(nowRef.current);
       if (clockText !== lastClockText) {
         lastClockText = clockText;
         if (clockTextRef.current) clockTextRef.current.textContent = clockText;
@@ -707,7 +881,10 @@ export default function TownScene({
         const mode = controller.getMode();
         const refX = mode === "first" ? view.x : snap.position.x;
         const refZ = mode === "first" ? view.z : snap.position.z;
-        const nearbyLocationId = findNearbyLocation(TOWN.locations, refX, refZ, mode === "first" ? 5.4 : 4.8);
+        const activeRoom = activeRoomId ? INTERIORS_BY_BUILDING[activeRoomId] : null;
+        const nearbyLocationId = activeRoom
+          ? null
+          : findNearbyLocation(TOWN.locations, refX, refZ, mode === "first" ? 5.4 : 4.8);
         try {
           viewerCb({
             viewerX: view.x,
@@ -718,6 +895,10 @@ export default function TownScene({
             mode,
             nearbyLocationId,
             hoveredLocationId: hoverId,
+            interior:
+              activeRoom && activeRoomId
+                ? { building_id: activeRoomId, name_nl: activeRoom.name_nl, prop_id: nearestProp?.prop.id ?? null }
+                : null,
           });
         } catch {
           // Een fout in de HUD-callback mag de 3D-lus niet breken.
@@ -736,6 +917,20 @@ export default function TownScene({
     return () => {
       disposed = true;
       cancelAnimationFrame(raf);
+      window.removeEventListener("keydown", onInteriorKeyDown);
+      if (exteriorDebug) {
+        scene.remove(exteriorDebug);
+        disposeColliderDebug(exteriorDebug);
+      }
+      if (interiorDebug) {
+        scene.remove(interiorDebug);
+        disposeColliderDebug(interiorDebug);
+      }
+      for (const rig of interiorRigs.values()) {
+        scene.remove(rig.group);
+        rig.dispose();
+      }
+      interiorRigs.clear();
       resizeObserver.disconnect();
       window.removeEventListener("resize", resize);
       canvas.removeEventListener("pointerleave", onCanvasPointerLeave);
@@ -809,8 +1004,55 @@ export default function TownScene({
 
       <div style={CLOCK_STYLE} aria-label="Wereldklok">
         <span ref={clockTextRef} data-testid="scene-world-clock">
-          Dag 1 · 18:00 · ◐ Schemer
+          {sceneClockText(now)}
         </span>
+      </div>
+
+      <div
+        ref={interiorHudRef}
+        aria-live="polite"
+        style={{
+          display: "none",
+          position: "absolute",
+          left: "50%",
+          bottom: 96,
+          transform: "translateX(-50%)",
+          zIndex: 26,
+          maxWidth: "min(420px, calc(100vw - 32px))",
+          padding: "9px 14px",
+          borderRadius: 14,
+          background: "rgba(8, 13, 22, 0.82)",
+          border: "1px solid rgba(232, 217, 184, 0.22)",
+          color: "#F6ECD7",
+          textAlign: "center",
+          pointerEvents: "none",
+          backdropFilter: "blur(6px)",
+          WebkitBackdropFilter: "blur(6px)",
+        }}
+      >
+        <span
+          ref={interiorTitleRef}
+          style={{
+            display: "block",
+            fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
+            fontSize: 10,
+            letterSpacing: "0.16em",
+            textTransform: "uppercase",
+            color: "rgba(255, 184, 76, 0.85)",
+          }}
+        />
+        <span ref={interiorHintRef} style={{ display: "block", marginTop: 4, fontSize: 13, lineHeight: 1.4 }} />
+        <span
+          ref={interiorSpeechRef}
+          style={{
+            display: "none",
+            marginTop: 6,
+            fontStyle: "italic",
+            color: "#FFF3DC",
+            fontSize: 13,
+            lineHeight: 1.4,
+          }}
+        />
       </div>
 
       {webglError ? (

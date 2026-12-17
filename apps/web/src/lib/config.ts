@@ -1,4 +1,5 @@
-import type { CharacterCore, HelpActionsConfig, TownLayout, TownLocation, TownWaypoint } from "@alders-hollow/shared";
+import type { CharacterCore, HelpActionsConfig, TownLayout, TownLocation, TownWaypoint, TownZone } from "@alders-hollow/shared";
+import { isZoneOpen } from "@alders-hollow/shared";
 import townJson from "../../../server/config/town-layout.json";
 import characterJson from "../../../server/config/character-core.json";
 import helpJson from "../../../server/config/help-actions.json";
@@ -18,6 +19,26 @@ export const waypoints: TownWaypoint[] = town.waypoints ?? [];
 export const waypointsById: Record<string, TownWaypoint> = Object.fromEntries(
   waypoints.map((wp) => [wp.id, wp]),
 );
+
+export const zones: TownZone[] = town.zones ?? [];
+
+export const zonesById: Record<string, TownZone> = Object.fromEntries(zones.map((zone) => [zone.id, zone]));
+
+export function isLocationOpen(id: string | null | undefined): boolean {
+  if (!id) return false;
+  const loc = locationsById[id];
+  if (!loc) return false;
+  return isZoneOpen(town, loc.zone ?? null);
+}
+
+export function isWaypointOpen(id: string | null | undefined): boolean {
+  if (!id) return false;
+  const wp = waypointsById[id];
+  if (!wp) return false;
+  return isZoneOpen(town, wp.zone ?? null);
+}
+
+export const openLocations: TownLocation[] = locations.filter((loc) => isZoneOpen(town, loc.zone ?? null));
 
 export const helpConfig = helpJson as unknown as HelpActionsConfig;
 

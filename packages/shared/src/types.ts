@@ -144,6 +144,18 @@ export interface TownWaypoint {
   position: Vec3;
   kind?: string;
   lantern?: boolean;
+  zone?: string;
+}
+
+/** Vrij te geven gebied. `unlocked: false` houdt de zone (met bijbehorende knooppunten) dicht tot een interesse hem opent. */
+export interface TownZone {
+  id: string;
+  name_nl: string;
+  description_nl: string;
+  unlocked: boolean;
+  future_interest?: string | null;
+  center: Vec3;
+  radius: number;
 }
 
 export interface LanternSpot {
@@ -162,6 +174,7 @@ export interface TownLocation {
   waypoints: string[];
   lanterns: LanternSpot[];
   actions: ActionDef[];
+  zone?: string;
 }
 
 export interface TownPalette {
@@ -184,6 +197,7 @@ export interface TownLayout {
   bridges: BridgeZone[];
   locations: TownLocation[];
   waypoints: TownWaypoint[];
+  zones?: TownZone[];
   global_actions: ActionDef[];
   waypoint_graph: Record<string, string[]>;
 }

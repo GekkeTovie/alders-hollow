@@ -205,3 +205,13 @@ CREATE TABLE IF NOT EXISTS visitor_tasks (
   completed_at TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_visitor_tasks_kind_status ON visitor_tasks(kind, status, id);
+
+-- Compacte FTS5-zoekindex voor contextbesparing (samenvattingen eerst, details op verzoek).
+CREATE VIRTUAL TABLE IF NOT EXISTS knowledge_fts USING fts5(
+  kind UNINDEXED,
+  ref_id UNINDEXED,
+  title,
+  summary,
+  detail,
+  tokenize='unicode61 remove_diacritics 2'
+);

@@ -477,6 +477,14 @@ curl -fsS "$BASE/api/v1/help/actions/<id>"
 curl -fsS -N "$BASE/api/v1/stream"      # SSE; Ctrl+C om te stoppen
 ```
 
+## Wijzigingen tweede uitbreiding (17 december 2026)
+
+Er zijn **geen nieuwe endpoints** en geen wijzigingen aan de request/response-contracten van `/now`, `/state`, `/help/actions` of de realtime-kanalen. De tweede uitbreiding is intern:
+
+- `/api/v1/now` (en alias `/state`) blijft de bron voor de klok (`world.clock`, `Europe/Amsterdam`), `world.sleeping`, `phase`, de zeven needs met `need_meta` en `missing`, `help_actions` en `doing.progress_percent`.
+- De wereldconfig (`town-layout.json`) bevat nu 80 × 58 bounds, 19 waypoints, 52 paden en 5 zones. Afgesloten zones leveren geen acties of `walk_to`-doelen; de engine weigert ze met `Afgesloten zone: <id>`.
+- Het brein gebruikt intern `lookup` (max 3 refs) in het beslisschema; dit is geen publiek API-veld. Retrieval loopt via de lokale SQLite FTS5-index `knowledge_fts` (migratie `20261217_retrieval_fts.sql`, automatisch en idempotent). Er komen geen extra services of poorten bij.
+
 ## Configuratie en beveiliging
 
 - De frontend krijgt alleen dezelfde-origin API-URL (of `NEXT_PUBLIC_API_URL` bij een aparte API-host) en nooit een LLM-sleutel.
