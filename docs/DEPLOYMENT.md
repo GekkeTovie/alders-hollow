@@ -80,7 +80,7 @@ sudo ./systemd/install.sh --app-dir /opt/alders-hollow --user "$USER"
 sudo nano /etc/alders-hollow/alders-hollow.env
 #   HOST=127.0.0.1
 #   PORT=8787
-#   WEB_ORIGIN=https://alders.tovie.it.com     (jouw publieke domein)
+#   WEB_ORIGIN=https://alder.tovie.it.com     (jouw publieke domein)
 #   LLM_SMALL_BASE_URL=http://127.0.0.1:11434/v1  (Ollama op de Pi zelf) of http://aipi:11434/v1
 #   LLM_SMALL_MODEL=<model dat lokaal in Ollama staat>
 #   LLM_BIG_MODEL=<zwaarder model of leeg>
@@ -133,7 +133,7 @@ Kopieer het siteblok uit `deploy/Caddyfile.example` naar je Caddyfile, vervang h
 ```bash
 sudo caddy validate --config /etc/caddy/Caddyfile
 sudo systemctl reload caddy
-curl -fsS https://alders.tovie.it.com/api/v1/health
+curl -fsS https://alder.tovie.it.com/api/v1/health
 ```
 
 Caddy routeert `/api/*` en `/ws/*` naar `127.0.0.1:8787` en de rest naar `127.0.0.1:3000`. Zet in `.env` `WEB_ORIGIN=https://<domein>` en `HOST=127.0.0.1`. Open poorten 8787 en 3000 niet in de firewall; alleen 80/443 horen publiek open te staan.
@@ -172,7 +172,7 @@ curl -fsS http://127.0.0.1:8787/api/v1/health
 
 ### Actuele livegang (17 december 2026)
 
-Alder's Hollow draait 24/7 op de VPS `tovie.it.com` (host `tovieserver`, gebruiker `tovieit`) op **<https://alders-hollow.185.228.82.238.nip.io>**.
+Alder's Hollow draait 24/7 op de VPS `tovie.it.com` (host `tovieserver`, gebruiker `tovieit`) op **<https://alder.tovie.it.com>**.
 
 | Onderdeel | Locatie / instelling |
 |---|---|
@@ -186,60 +186,18 @@ Alder's Hollow draait 24/7 op de VPS `tovie.it.com` (host `tovieserver`, gebruik
 | Caddy | actieve config `/home/tovieit/apps/caddy/Caddyfile` (niet `/etc/caddy/Caddyfile`); reload via admin-API op `127.0.0.1:2019` |
 | LLM | `http://aipi:11434/v1`, model-placeholder `qwen2.5:7b-instruct`; de Pi is niet bereikbaar vanaf de VPS, dus deterministische fallback |
 
-Waarom `nip.io`: voor `alders.tovie.it.com` (en varianten) bestaan geen DNS-records en `alder.socialrejects.xyz` wijst publiek nog naar parkeer-IP's in plaats van naar de VPS. `alders-hollow.185.228.82.238.nip.io` resolvet publiek naar `185.228.82.238` (het VPS-IP) en Caddy haalt daarvoor automatisch een Let's Encrypt-certificaat.
+### Domeinwissel naar `alder.tovie.it.com` (afgerond 17 december 2026)
 
-### Domeinwissel naar `alder.socialrejects.xyz` (geblokkeerd op DNS)
+Op 17 december 2026 is de livegang verhuisd van de tijdelijke nip.io-naam naar `alder.tovie.it.com`:
 
-Op 17 december 2026 (01:12 UTC) is gecontroleerd dat `alder.socialrejects.xyz` nog niet naar de VPS wijst:
+- **DNS:** `alder.tovie.it.com` heeft een A-record naar `185.228.82.238` (gecontroleerd via 1.1.1.1).
+- **Caddy:** `/home/tovieit/apps/caddy/Caddyfile` heeft een siteblok voor `alder.tovie.it.com` met dezelfde instellingen als het oude blok: `import ai_policy`, `import tovieit_security_headers`, `/api/v1/stream` buiten `encode`, `flush_interval -1` op `/api/*` naar `127.0.0.1:8787`, `/ws/*` naar `127.0.0.1:8787` en de rest naar `127.0.0.1:3030`. Back-up: `Caddyfile.bak-alders-domain-*`.
+- **Oude namen:** het nip.io-blok is vervangen door een redirect (`301`) naar `https://alder.tovie.it.com{uri}`. `alder.socialrejects.xyz` is vervallen en heeft geen Caddy-blok.
+- **TLS:** Caddy is gevalideerd en herladen; Let's Encrypt heeft een certificaat uitgegeven voor `alder.tovie.it.com` (geldig tot 17 maart 2027).
+- **Env en services:** in `/home/tovieit/sites/alders-hollow/.env` staat `WEB_ORIGIN=https://alder.tovie.it.com` (back-up `.env.bak-domain-*`); `alders-hollow-server` en `alders-hollow-web` zijn herstart.
+- **Live gecontroleerd:** `https://alder.tovie.it.com/` geeft 200, `/api/v1/health` geeft `ok:true`, `/api/v1/stream` geeft direct `hello` en `state` (ook met `--compressed`), CORS staat alleen `https://alder.tovie.it.com` toe en WebSocket `/ws/world` geeft `hello` voor die Origin en `403` voor een vreemde Origin.
 
-- Nameservers: `ns1.lander.d.parity.domains` en `ns2.lander.d.parity.domains`.
-- A-records: `203.161.32.252` en `104.219.250.37` (parkeer-IP's; bevestigd via 1.1.1.1 en 8.8.8.8).
-- Daardoor faalt HTTPS op `alder.socialrejects.xyz` in de TLS-handshake en is er nog geen Caddy-siteblok voor dit domein opgenomen.
-
-Wat Merlijn bij de DNS-provider/registrar moet doen:
-
-1. Zorg dat de zone van `socialrejects.xyz` de juiste nameservers gebruikt (of beheer de zone waar die nu staat).
-2. Verwijder de parkeer-A-records voor `alder` en zet één A-record: `alder.socialrejects.xyz -> 185.228.82.238` (geen AAAA tenzij de VPS IPv6 heeft; geen proxy/parking).
-3. Controleer met `nslookup alder.socialrejects.xyz 1.1.1.1` dat `185.228.82.238` verschijnt.
-
-Daarna op de VPS (zonder root):
-
-```bash
-# 1. Vervang in /home/tovieit/apps/caddy/Caddyfile het nip.io-siteblok door:
-alder.socialrejects.xyz {
-	import ai_policy
-	import tovieit_security_headers
-	@compressible not path /api/v1/stream
-	encode @compressible zstd gzip
-	request_body {
-		max_size 64KB
-	}
-	handle /api/* {
-		reverse_proxy 127.0.0.1:8787 {
-			flush_interval -1
-		}
-	}
-	handle /ws/* {
-		reverse_proxy 127.0.0.1:8787
-	}
-	handle {
-		reverse_proxy 127.0.0.1:3030
-	}
-}
-# 2. Valideer en herlaad Caddy:
-caddy validate --config /home/tovieit/apps/caddy/Caddyfile --adapter caddyfile
-caddy reload --config /home/tovieit/apps/caddy/Caddyfile --adapter caddyfile --address 127.0.0.1:2019
-# 3. Zet in /home/tovieit/sites/alders-hollow/.env: WEB_ORIGIN=https://alder.socialrejects.xyz
-# 4. Herstart server + web:
-export XDG_RUNTIME_DIR=/run/user/$(id -u)
-export DBUS_SESSION_BUS_ADDRESS=unix:path=$XDG_RUNTIME_DIR/bus
-systemctl --user restart alders-hollow-server alders-hollow-web
-# 5. Test:
-curl -fsS https://alder.socialrejects.xyz/api/v1/health
-curl -sSN --compressed https://alder.socialrejects.xyz/api/v1/stream | head -4
-```
-
-Caddy vraagt automatisch een Let's Encrypt-certificaat aan zodra DNS naar de VPS wijst. Houd het nip.io-blok eventueel als redirect naar het nieuwe domein.
+Voor een nieuwe host of omgeving: neem het siteblok uit `deploy/Caddyfile.example` over (domein `alder.tovie.it.com`) en zet `WEB_ORIGIN=https://alder.tovie.it.com` in `.env`.
 
 ### Desktop-GPU-fallback
 
@@ -265,9 +223,9 @@ caddy reload --config /home/tovieit/apps/caddy/Caddyfile --adapter caddyfile --a
 Lokale checks tegen de publieke URL:
 
 ```bash
-curl -fsS https://alders-hollow.185.228.82.238.nip.io/api/v1/health
-curl -fsS https://alders-hollow.185.228.82.238.nip.io/api/v1/now
-# WebSocket: wss://alders-hollow.185.228.82.238.nip.io/ws/world (Caddy proxyt /ws/* naar 8787)
+curl -fsS https://alder.tovie.it.com/api/v1/health
+curl -fsS https://alder.tovie.it.com/api/v1/now
+# WebSocket: wss://alder.tovie.it.com/ws/world (Caddy proxyt /ws/* naar 8787)
 ```
 
 Let op: de Caddyfile is eigendom van `tovieit` en de Caddy-service draait met een drop-in als `tovieit`. Bewerk altijd `/home/tovieit/apps/caddy/Caddyfile`; `/etc/caddy/Caddyfile` is op deze host niet actief. Er zijn back-ups van de Caddyfile gemaakt vóór de wijzigingen (`Caddyfile.bak-alders-*`). Het siteblok gebruikt `flush_interval -1` op `/api/*` en sluit `/api/v1/stream` uit van `encode`; daardoor blijven SSE-events ook bij gzip/zstd direct stromen.
@@ -292,7 +250,7 @@ DEPLOY_HOST=tovie.it.com DEPLOY_DIR=/opt/alders-hollow SERVICE_USER=tovieit ./sc
 Het script doet **geen** Caddy- of DNS-wijzigingen. Daarna handmatig op de VPS:
 
 1. Zet in `/etc/alders-hollow/alders-hollow.env` (het enige env-bestand van de systemd-services; `deploy-vps.sh` laat `systemd/install.sh` dit aanmaken):
-   `HOST=127.0.0.1`, `PORT=8787`, `WEB_ORIGIN=https://alders.tovie.it.com` en de juiste `LLM_*`-waarden, en herstart daarna met `sudo systemctl restart alders-hollow-server alders-hollow-web`.
+   `HOST=127.0.0.1`, `PORT=8787`, `WEB_ORIGIN=https://alder.tovie.it.com` en de juiste `LLM_*`-waarden, en herstart daarna met `sudo systemctl restart alders-hollow-server alders-hollow-web`.
    Let op: als het LLM op de Pi draait en de VPS niet bij de Pi kan, gebruik dan een bereikbaar OpenAI-compatibel endpoint of laat `LLM_ENABLED=true` met fallback werken. Zet nooit sleutels in git.
 2. Voeg het siteblok uit `deploy/Caddyfile.example` toe aan de Caddyfile (op deze VPS: `/home/tovieit/apps/caddy/Caddyfile`), met het juiste subdomein.
 3. Test en herlaad Caddy:
@@ -302,10 +260,10 @@ Het script doet **geen** Caddy- of DNS-wijzigingen. Daarna handmatig op de VPS:
    ```
 4. Controleer:
    ```bash
-   curl -fsS https://alders.tovie.it.com/api/v1/health
-   curl -fsS https://alders.tovie.it.com/api/v1/now | head -c 400
+   curl -fsS https://alder.tovie.it.com/api/v1/health
+   curl -fsS https://alder.tovie.it.com/api/v1/now | head -c 400
    ```
-   Test de WebSocket daarna in de browser op `wss://alders.tovie.it.com/ws/world` (of laat de frontend automatisch terugvallen op SSE).
+   Test de WebSocket daarna in de browser op `wss://alder.tovie.it.com/ws/world` (of laat de frontend automatisch terugvallen op SSE).
 5. Herstart na env-wijzigingen: `sudo systemctl restart alders-hollow-server alders-hollow-web`.
 
 De `deploy-vps.sh --apply`-route is voorbereid en lokaal alleen syntax-gecontroleerd; de actuele livegang is hierboven beschreven en geverifieerd (HTTPS, SSE, WebSocket en Shrine). Zet geen publieke URL live als `/api/v1/health` of de WebSocket niet werken.
