@@ -96,3 +96,9 @@
 - **Trigger:** een vitest-integratietest start de Python item-forge worker tegen de in-process Fastify-testserver.
 - **Les:** gebruik geen `spawnSync`: dat blokkeert de event loop van hetzelfde Node-proces, zodat de testserver de poll-verzoeken van de worker niet kan beantwoorden en de worker na time-out faalt. Start de worker met async `spawn` (Promise op `close`) zodat de server tijdens het wachten blijft antwoorden.
 - **Bewijs/referentie:** `apps/server/test/v21TrellisPipeline.test.ts` (`runWorker` met `spawn`); `pnpm --filter @alders-hollow/server exec vitest run test/v21TrellisPipeline.test.ts` gaf 3 passed na de wijziging, met `spawnSync` faalde de mock-worker met `TimeoutError: timed out`; commit `4d1f282`.
+
+## 2026-12-17 — Alder's Hollow: Alder is procedureel, geen GLB of clips
+
+- **Trigger:** je wilt Alder hoger-definitie maken of zijn animaties en "clips" nalopen.
+- **Les:** Alder is geen GLB/Blender-model met rig en clips, maar code in `apps/web/src/scene/AlderMesh.tsx` (`createAlderMesh` → `{group, update, dispose}`); alle animaties zijn toestanden in `update()` op basis van `NowResponse`. Pas het daar aan en houd het contract aan (voeten op y=0, front +Z, schaal 1.18, palette uit `character-core.json`, zie `docs/ALDER-MODEL.md`). Gebruik je een CanvasTexture die al de palettekleur bevat, zet dan de materiaalkleur op wit; anders vermenigvuldigt Three.js de kleur dubbel en wordt het model bijna zwart.
+- **Bewijs/referentie:** renderharness (`D:/alder-render-20261217/`) toont open/knipperende oogleden; browsercheck op 390 px en desktop zonder JS-fouten; `pnpm --filter @alders-hollow/web typecheck` en build groen; commit met AlderMesh.tsx en docs/ALDER-MODEL.md.
