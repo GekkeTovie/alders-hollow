@@ -1,0 +1,987 @@
+import fs from "node:fs";
+import path from "node:path";
+import {
+  ItemSlugSchema,
+  type ActiveEffect,
+  type AlchemyRecipe,
+  type CraftingStation,
+  type EffectModifiers,
+  type InventoryItem,
+  type InventorySource,
+  type ItemCatalogEntry,
+  type ItemCategory,
+  type StorageSlot,
+  type TrellisAssetJob,
+} from "@alders-hollow/shared";
+import type { WorldStore } from "../../contracts";
+import { stableHash } from "../NeedsSystem";
+import {
+  asRow,
+  asRows,
+  mapActiveEffectRow,
+  mapCatalogRow,
+  mapInventoryRow,
+  mapRecipeRow,
+  mapTrellisJobRow,
+  num,
+  parseJson,
+  rawDb,
+  str,
+  type Row,
+  type SqlDb,
+} from "./db";
+import { SEED_ITEMS } from "./seedCatalog";
+
+export interface InventoryEngineOptions {
+  publicWebDir?: string;
+  now?: () => string;
+}
+
+export interface AddItemInput {
+  slug: string;
+  quantity?: number;
+  storage_slot?: StorageSlot;
+  source: InventorySource;
+  source_note?: string | null;
+  placed_pos?: { x: number; y: number; z: number } | null;
+  day: number;
+  nowIso?: string;
+  enqueueAsset?: boolean;
+}
+
+export interface BrewResult {
+  recipe: AlchemyRecipe;
+  catalog_item: ItemCatalogEntry;
+  inventory_item: InventoryItem | null;
+  newly_discovered: boolean;
+  consumed: string[];
+  name: string;
+}
+
+export interface InventorySnapshot {
+  satchel: InventoryItem[];
+  roost_shelf: InventoryItem[];
+  atelier_bench: InventoryItem[];
+  world_placed: InventoryItem[];
+  active_effects: ActiveEffect[];
+  recipes: AlchemyRecipe[];
+  known_recipes_count: number;
+  catalog: ItemCatalogEntry[];
+}
+
+const STATION_NAMES: Record<CraftingStation, string> = {
+  atelier: "Alchemy Atelier",
+  sound_corner: "Sound Corner",
+  terminal_cafe: "The Old Terminal",
+  roost: "The Roost",
+};
+
+const NEED_KEYS_V21 = ["rest", "curiosity", "social", "expression", "quiet"] as const;
+const MAX_EFFECT_DEPTH = 1;
+
+function clampNum(value: number, min: number, max: number): number {
+  if (!Number.isFinite(value)) return min;
+  return Math.min(max, Math.max(min, value));
+}
+
+function round2(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+function canonicalIngredients(ingredients: string[]): string[] {
+  return [...ingredients].sort();
+}
+
+function ingredientKey(ingredients: string[]): string {
+  return canonicalIngredients(ingredients).join("|");
+}
+
+function slugPart(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 18);
+}
+
+function uniqueStrings(values: string[], max = 12): string[] {
+  const out: string[] = [];
+  for (const value of values) {
+    const clean = value.trim().slice(0, 40);
+    if (!clean || out.includes(clean)) continue;
+    out.push(clean);
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
+/** Kiest een passende 3D aura/particle-key voor een item of effect. */
+export function visualFxForItem(item: ItemCatalogEntry): string {
+  const tags = new Set(item.alchemy_tags.map((tag) => tag.toLowerCase()));
+  const name = item.name.toLowerCase();
+  if (tags.has("soot_puff") || tags.has("backfire") || tags.has("soot")) return "soot_cloud";
+  if (tags.has("hiccup") || tags.has("fizz")) return "hiccup_mist";
+  if (tags.has("sleep") || tags.has("sleepy") || name.includes("sleep") || name.includes("dream")) return "sleepy_steam";
+  if (item.category === "potion_concoction" || item.category === "food_drink") {
+    return tags.has("warm") || tags.has("tea") || tags.has("calm") ? "warm_amber_motes" : "sparkle";
+  }
+  if (item.effects.mood_delta || item.effects.need_deltas) return "warm_amber_motes";
+  return "none";
+}
+
+/**
+ * SQLite-backed v2.1 inventory, emergent alchemy, active effects and TRELLIS job
+ * queue. Uses the additive Phase 0 tables through AppDatabase.raw; on a store
+ * without raw SQL (some unit-test doubles) it degrades to a no-op.
+ */
+export class InventoryEngine {
+  private readonly db: SqlDb | null;
+  private readonly store: WorldStore;
+  private readonly options: InventoryEngineOptions;
+  private seeded = false;
+
+  constructor(store: WorldStore, options: InventoryEngineOptions = {}) {
+    this.store = store;
+    this.db = rawDb(store);
+    this.options = options;
+  }
+
+  get available(): boolean {
+    return this.db !== null;
+  }
+
+  private nowIso(explicit?: string): string {
+    if (explicit && explicit.trim()) return explicit;
+    if (this.options.now) return this.options.now();
+    return new Date().toISOString();
+  }
+
+  /* ------------------------------ catalog ---------------------------------- */
+
+  ensureSeedCatalog(day = 1, nowIso?: string): void {
+    if (!this.db || this.seeded) return;
+    const now = this.nowIso(nowIso);
+    const createdAt = now;
+    const insert = this.db.prepare(
+      `INSERT OR IGNORE INTO item_catalog
+        (slug, name, category, description, alchemy_tags_json, effects_json,
+         is_custom_invented, invented_by, trellis_prompt, model_glb_url, photo_url,
+         asset_status, created_day, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, 0, NULL, ?, NULL, NULL, 'placeholder', ?, ?)`,
+    );
+    for (const item of SEED_ITEMS) {
+      insert.run(
+        item.slug,
+        item.name,
+        item.category,
+        item.description,
+        JSON.stringify(item.alchemy_tags),
+        JSON.stringify(item.effects),
+        item.trellis_prompt,
+        Math.max(1, Math.floor(day)),
+        createdAt,
+      );
+    }
+    this.seeded = true;
+  }
+
+  private rowToCatalog(row: Row | null): ItemCatalogEntry | null {
+    if (!row) return null;
+    return mapCatalogRow(row);
+  }
+
+  getCatalogItem(slug: string): ItemCatalogEntry | null {
+    if (!this.db) return null;
+    const row = asRow(this.db.prepare("SELECT * FROM item_catalog WHERE slug = ?").get(slug));
+    return this.rowToCatalog(row);
+  }
+
+  listCatalog(): ItemCatalogEntry[] {
+    if (!this.db) return [];
+    this.ensureSeedCatalog();
+    const rows = asRows(this.db.prepare("SELECT * FROM item_catalog ORDER BY category, name COLLATE NOCASE").all());
+    return rows.map((row) => mapCatalogRow(row));
+  }
+
+  private insertCatalogItem(input: {
+    slug: string;
+    name: string;
+    category: ItemCategory;
+    description: string;
+    alchemy_tags: string[];
+    effects: EffectModifiers;
+    is_custom_invented: boolean;
+    invented_by: string | null;
+    trellis_prompt: string;
+    day: number;
+    nowIso: string;
+  }): ItemCatalogEntry | null {
+    if (!this.db) return null;
+    this.db
+      .prepare(
+        `INSERT OR IGNORE INTO item_catalog
+          (slug, name, category, description, alchemy_tags_json, effects_json,
+           is_custom_invented, invented_by, trellis_prompt, model_glb_url, photo_url,
+           asset_status, created_day, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, 'placeholder', ?, ?)`,
+      )
+      .run(
+        input.slug,
+        input.name.slice(0, 120),
+        input.category,
+        input.description.slice(0, 1000),
+        JSON.stringify(uniqueStrings(input.alchemy_tags)),
+        JSON.stringify(input.effects),
+        input.is_custom_invented ? 1 : 0,
+        input.invented_by,
+        input.trellis_prompt.slice(0, 1000),
+        Math.max(1, Math.floor(input.day)),
+        input.nowIso,
+      );
+    return this.getCatalogItem(input.slug);
+  }
+
+  /* ----------------------------- inventory --------------------------------- */
+
+  private inventoryRowById(id: number): InventoryItem | null {
+    if (!this.db) return null;
+    const row = asRow(this.db.prepare("SELECT * FROM inventory_items WHERE id = ?").get(id));
+    if (!row) return null;
+    const item = this.getCatalogItem(str(row.item_slug));
+    if (!item) return null;
+    return mapInventoryRow(row, item);
+  }
+
+  private inventoryRowsFor(slug: string, slot: StorageSlot): Row[] {
+    if (!this.db) return [];
+    return asRows(
+      this.db
+        .prepare("SELECT * FROM inventory_items WHERE item_slug = ? AND storage_slot = ? ORDER BY id ASC")
+        .all(slug, slot),
+    );
+  }
+
+  getQuantity(slug: string, slot: StorageSlot = "satchel"): number {
+    if (!this.db) return 0;
+    const rows = this.inventoryRowsFor(slug, slot);
+    return rows.reduce((sum, row) => sum + num(row.quantity), 0);
+  }
+
+  addItem(input: AddItemInput): InventoryItem | null {
+    if (!this.db) return null;
+    const parsedSlug = ItemSlugSchema.safeParse(input.slug);
+    if (!parsedSlug.success) return null;
+    const slug = parsedSlug.data;
+    const now = this.nowIso(input.nowIso);
+    this.ensureSeedCatalog(input.day, now);
+    const catalog = this.getCatalogItem(slug);
+    if (!catalog) return null;
+    const qty = Math.max(1, Math.floor(input.quantity ?? 1));
+    const slot: StorageSlot = input.storage_slot ?? "satchel";
+    const placedJson =
+      slot === "world_placed" && input.placed_pos
+        ? JSON.stringify(input.placed_pos)
+        : slot === "world_placed"
+          ? JSON.stringify({ x: 0, y: 0, z: 0 })
+          : null;
+
+    const existingRows = this.inventoryRowsFor(slug, slot);
+    let target: Row | undefined;
+    if (slot === "world_placed") {
+      target = existingRows.find((row) => str(row.placed_pos_json) === placedJson);
+    } else {
+      target = existingRows[0];
+    }
+
+    let rowId: number;
+    if (target) {
+      rowId = Math.floor(num(target.id));
+      this.db
+        .prepare("UPDATE inventory_items SET quantity = quantity + ?, updated_at = ? WHERE id = ?")
+        .run(qty, now, rowId);
+      if (input.source_note) {
+        this.db
+          .prepare(
+            "UPDATE inventory_items SET source_note = ? WHERE id = ? AND (source_note IS NULL OR source_note = '')",
+          )
+          .run(input.source_note.slice(0, 240), rowId);
+      }
+    } else {
+      const result = this.db
+        .prepare(
+          `INSERT INTO inventory_items
+            (item_slug, quantity, storage_slot, placed_pos_json, source, source_note, acquired_day, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .run(
+          slug,
+          qty,
+          slot,
+          placedJson,
+          input.source,
+          input.source_note ? input.source_note.slice(0, 240) : null,
+          Math.max(1, Math.floor(input.day)),
+          now,
+        );
+      rowId = Number(result.lastInsertRowid ?? 0);
+    }
+
+    if (input.enqueueAsset !== false) this.ensureTrellisJob(slug, input.day, now);
+    return this.inventoryRowById(rowId);
+  }
+
+  removeQuantity(slug: string, quantity = 1, slot: StorageSlot = "satchel"): boolean {
+    if (!this.db) return false;
+    const wanted = Math.max(1, Math.floor(quantity));
+    const rows = this.inventoryRowsFor(slug, slot);
+    const total = rows.reduce((sum, row) => sum + num(row.quantity), 0);
+    if (total < wanted) return false;
+    let remaining = wanted;
+    const now = this.nowIso();
+    for (const row of rows) {
+      if (remaining <= 0) break;
+      const id = Math.floor(num(row.id));
+      const have = num(row.quantity);
+      const take = Math.min(have, remaining);
+      const left = have - take;
+      if (left <= 0) {
+        this.db.prepare("DELETE FROM inventory_items WHERE id = ?").run(id);
+      } else {
+        this.db.prepare("UPDATE inventory_items SET quantity = ?, updated_at = ? WHERE id = ?").run(left, now, id);
+      }
+      remaining -= take;
+    }
+    return true;
+  }
+
+  hasIngredients(ingredients: string[]): boolean {
+    if (!this.db) return false;
+    const needed = new Map<string, number>();
+    for (const slug of ingredients) needed.set(slug, (needed.get(slug) ?? 0) + 1);
+    for (const [slug, count] of needed) {
+      if (this.getQuantity(slug, "satchel") < count) return false;
+    }
+    return true;
+  }
+
+  placeItem(
+    slug: string,
+    targetSlot: StoreSlotDisplay,
+    day: number,
+    nowIso: string,
+    placedPos?: { x: number; y: number; z: number } | null,
+  ): InventoryItem | null {
+    if (!this.db) return null;
+    const rows = this.inventoryRowsFor(slug, "satchel");
+    const sourceRow = rows.find((row) => num(row.quantity) > 0);
+    if (!sourceRow) return null;
+    const source = str(sourceRow.source, "scavenged") as InventorySource;
+    const note = typeof sourceRow.source_note === "string" ? sourceRow.source_note : null;
+    if (!this.removeQuantity(slug, 1, "satchel")) return null;
+    return this.addItem({
+      slug,
+      quantity: 1,
+      storage_slot: targetSlot,
+      source,
+      source_note: note,
+      placed_pos: targetSlot === "world_placed" ? (placedPos ?? { x: 0, y: 0, z: 0 }) : null,
+      day,
+      nowIso,
+      enqueueAsset: false,
+    });
+  }
+
+  listInventory(nowIso?: string): InventorySnapshot {
+    this.ensureSeedCatalog();
+    const groups: Record<StorageSlot, InventoryItem[]> = {
+      satchel: [],
+      roost_shelf: [],
+      atelier_bench: [],
+      world_placed: [],
+    };
+    if (this.db) {
+      const rows = asRows(
+        this.db.prepare("SELECT * FROM inventory_items WHERE quantity > 0 ORDER BY storage_slot, id").all(),
+      );
+      for (const row of rows) {
+        const item = this.getCatalogItem(str(row.item_slug));
+        if (!item) continue;
+        const mapped = mapInventoryRow(row, item);
+        if (!groups[mapped.storage_slot]) continue;
+        groups[mapped.storage_slot].push(mapped);
+      }
+    }
+    const recipes = this.listRecipes();
+    return {
+      satchel: groups.satchel,
+      roost_shelf: groups.roost_shelf,
+      atelier_bench: groups.atelier_bench,
+      world_placed: groups.world_placed,
+      active_effects: this.listActiveEffects(nowIso),
+      recipes,
+      known_recipes_count: recipes.length,
+      catalog: this.listCatalog(),
+    };
+  }
+
+  /* ---------------------------- active effects ------------------------------ */
+
+  listActiveEffects(nowIso?: string): ActiveEffect[] {
+    if (!this.db) return [];
+    const now = this.nowIso(nowIso);
+    const rows = asRows(this.db.prepare("SELECT * FROM active_effects WHERE expires_at > ? ORDER BY id ASC").all(now));
+    return rows.map((row) => mapActiveEffectRow(row));
+  }
+
+  pruneExpiredEffects(nowIso?: string): number {
+    if (!this.db) return 0;
+    const now = this.nowIso(nowIso);
+    const result = this.db.prepare("DELETE FROM active_effects WHERE expires_at <= ?").run(now);
+    return result.changes;
+  }
+
+  startEffect(input: {
+    effect_key: string;
+    source_item_slug: string | null;
+    label: string;
+    modifiers: EffectModifiers;
+    visual_fx: string | null;
+    started_at: string;
+    expires_at: string;
+  }): ActiveEffect | null {
+    if (!this.db) return null;
+    const result = this.db
+      .prepare(
+        `INSERT INTO active_effects
+          (effect_key, source_item_slug, label, modifiers_json, visual_fx, started_at, expires_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        input.effect_key.slice(0, 80),
+        input.source_item_slug,
+        input.label.slice(0, 120),
+        JSON.stringify(input.modifiers),
+        input.visual_fx ? input.visual_fx.slice(0, 60) : null,
+        input.started_at,
+        input.expires_at,
+      );
+    const row = asRow(
+      this.db.prepare("SELECT * FROM active_effects WHERE id = ?").get(Number(result.lastInsertRowid ?? 0)),
+    );
+    return row ? mapActiveEffectRow(row) : null;
+  }
+
+  /* ----------------------------- alchemy ------------------------------------ */
+
+  private recipeRowToRecipe(row: Row): AlchemyRecipe | null {
+    const item = this.getCatalogItem(str(row.result_item_slug));
+    if (!item) return null;
+    return mapRecipeRow(row, item);
+  }
+
+  listRecipes(): AlchemyRecipe[] {
+    if (!this.db) return [];
+    const rows = asRows(this.db.prepare("SELECT * FROM alchemy_recipes ORDER BY discovered_day DESC, id DESC").all());
+    const out: AlchemyRecipe[] = [];
+    for (const row of rows) {
+      const recipe = this.recipeRowToRecipe(row);
+      if (recipe) out.push(recipe);
+    }
+    return out;
+  }
+
+  listRecipesCount(): number {
+    if (!this.db) return 0;
+    const row = asRow(this.db.prepare("SELECT COUNT(*) AS c FROM alchemy_recipes").get());
+    return row ? num(row.c) : 0;
+  }
+
+  private findRecipe(ingredients: string[], station: CraftingStation): { row: Row; recipe: AlchemyRecipe } | null {
+    if (!this.db) return null;
+    const key = ingredientKey(ingredients);
+    const rows = asRows(this.db.prepare("SELECT * FROM alchemy_recipes ORDER BY id ASC").all());
+    for (const row of rows) {
+      if (str(row.station) !== station) continue;
+      const raw = parseJson<unknown>(row.ingredients_json, []);
+      const list = Array.isArray(raw) ? raw.filter((v): v is string => typeof v === "string") : [];
+      if (ingredientKey(list) !== key) continue;
+      const recipe = this.recipeRowToRecipe(row);
+      if (recipe) return { row, recipe };
+    }
+    return null;
+  }
+
+  private consumedSlugs(ingredients: string[]): void {
+    const counts = new Map<string, number>();
+    for (const slug of ingredients) counts.set(slug, (counts.get(slug) ?? 0) + 1);
+    for (const [slug, count] of counts) this.removeQuantity(slug, count, "satchel");
+  }
+
+  private combinedEffects(ingredientItems: ItemCatalogEntry[]): EffectModifiers {
+    const needDeltas: Record<string, number> = {};
+    let mood = 0;
+    let energy = 0;
+    let creativity = 0;
+    let focus = 0;
+    for (const item of ingredientItems) {
+      const fx = item.effects;
+      if (fx.need_deltas) {
+        for (const [key, value] of Object.entries(fx.need_deltas)) {
+          if (typeof value === "number" && Number.isFinite(value)) {
+            needDeltas[key] = round2((needDeltas[key] ?? 0) + value);
+          }
+        }
+      }
+      mood += fx.mood_delta ?? 0;
+      energy += fx.energy_delta ?? 0;
+      creativity += fx.creativity_boost ?? 0;
+      focus += fx.focus_boost ?? 0;
+    }
+    if (Object.keys(needDeltas).length === 0) {
+      needDeltas.quiet = 0.1;
+      needDeltas.curiosity = 0.08;
+    }
+    const out: EffectModifiers = { need_deltas: needDeltas };
+    if (mood !== 0) out.mood_delta = round2(clampNum(mood, -1, 1));
+    if (energy !== 0) out.energy_delta = round2(clampNum(energy, -1, 1));
+    if (creativity !== 0) out.creativity_boost = round2(clampNum(creativity, -1, 1));
+    if (focus !== 0) out.focus_boost = round2(clampNum(focus, -1, 1));
+    return out;
+  }
+
+  private inventPotion(
+    ingredients: string[],
+    station: CraftingStation,
+    ingredientItems: ItemCatalogEntry[],
+    day: number,
+    nowIso: string,
+  ): { catalog: ItemCatalogEntry | null; description: string; name: string } {
+    const sorted = canonicalIngredients(ingredients);
+    const hash = stableHash([...sorted, station, "potion"]);
+    const adjectives = [
+      "Moonlit",
+      "Copper",
+      "Luminous",
+      "Quiet",
+      "Frosted",
+      "Amber",
+      "Velvet",
+      "Twilight",
+      "Bitter",
+      "Effervescent",
+    ];
+    const nouns = ["Tonic", "Draught", "Elixir", "Infusion", "Tincture", "Cordial", "Decoction", "Philtre"];
+    const backfire = hash % 7 === 0;
+    const lead = ingredientItems[0]?.name.split(/\s+/)[0] ?? "Hollow";
+    const adj = backfire ? "Sooty" : adjectives[hash % adjectives.length]!;
+    const noun = backfire ? "Mishap" : nouns[Math.floor(hash / 7) % nouns.length]!;
+    const name = `${adj} ${lead} ${noun}`.slice(0, 100);
+    const description = backfire
+      ? `A custom potion brewed by Alder at the ${STATION_NAMES[station]} from ${ingredientItems.map((i) => i.name).join(" and ")}. It puffs a little soot and tastes of regret.`
+      : `A custom potion invented by Alder at the ${STATION_NAMES[station]} from ${ingredientItems.map((i) => i.name).join(" and ")}. It hums softly in the bottle, patient and strange.`;
+    const tags = uniqueStrings([
+      ...ingredientItems.flatMap((item) => item.alchemy_tags),
+      ...(backfire ? ["soot_puff", "backfire"] : ["custom_brew"]),
+    ]);
+    const effects: EffectModifiers = backfire
+      ? { need_deltas: { quiet: -0.05, stimulation: -0.04 }, mood_delta: -0.04, energy_delta: -0.03 }
+      : this.combinedEffects(ingredientItems);
+    const slug = `potion_${sorted.map((slug) => slugPart(slug)).join("_")}_${(hash % 10000).toString(36)}`.slice(0, 64);
+    const catalog = this.insertCatalogItem({
+      slug,
+      name,
+      category: "potion_concoction",
+      description,
+      alchemy_tags: tags,
+      effects,
+      is_custom_invented: true,
+      invented_by: "alder",
+      trellis_prompt: `Low-poly alchemy potion bottle "${name}": ${description}`.slice(0, 1000),
+      day,
+      nowIso,
+    });
+    return { catalog, description, name };
+  }
+
+  brewPotion(input: {
+    ingredients: string[];
+    station?: CraftingStation;
+    day: number;
+    nowIso?: string;
+  }): BrewResult | null {
+    if (!this.db) return null;
+    const station: CraftingStation = input.station ?? "atelier";
+    const ingredients = input.ingredients.map((slug) => slug.trim());
+    if (ingredients.length < 2 || ingredients.length > 3) return null;
+    if (!ingredients.every((slug) => ItemSlugSchema.safeParse(slug).success)) return null;
+    const now = this.nowIso(input.nowIso);
+    this.ensureSeedCatalog(input.day, now);
+    const items: ItemCatalogEntry[] = [];
+    for (const slug of ingredients) {
+      const item = this.getCatalogItem(slug);
+      if (!item) return null;
+      items.push(item);
+    }
+    if (!this.hasIngredients(ingredients)) return null;
+    this.consumedSlugs(ingredients);
+
+    const existing = this.findRecipe(ingredients, station);
+    let recipeRow: Row | undefined;
+    let name: string;
+    let newly = false;
+    if (existing) {
+      this.db
+        .prepare("UPDATE alchemy_recipes SET times_crafted = times_crafted + 1 WHERE id = ?")
+        .run(existing.recipe.id);
+      recipeRow =
+        asRow(this.db.prepare("SELECT * FROM alchemy_recipes WHERE id = ?").get(existing.recipe.id)) ?? undefined;
+      name = existing.recipe.result_item.name;
+    } else {
+      const invented = this.inventPotion(ingredients, station, items, input.day, now);
+      if (!invented.catalog) return null;
+      name = invented.name;
+      const insert = this.db
+        .prepare(
+          `INSERT INTO alchemy_recipes
+            (ingredients_json, station, result_item_slug, discovery_note, times_crafted, discovered_day)
+           VALUES (?, ?, ?, ?, 1, ?)`,
+        )
+        .run(
+          JSON.stringify(canonicalIngredients(ingredients)),
+          station,
+          invented.catalog.slug,
+          `First brewed at the ${STATION_NAMES[station]} on day ${Math.max(1, Math.floor(input.day))}.`,
+          Math.max(1, Math.floor(input.day)),
+        );
+      recipeRow =
+        asRow(this.db.prepare("SELECT * FROM alchemy_recipes WHERE id = ?").get(Number(insert.lastInsertRowid ?? 0))) ??
+        undefined;
+      newly = true;
+    }
+    if (!recipeRow) return null;
+    const recipe = this.recipeRowToRecipe(recipeRow);
+    if (!recipe) return null;
+    const inventoryItem = this.addItem({
+      slug: recipe.result_item_slug,
+      quantity: 1,
+      storage_slot: "satchel",
+      source: "brewed",
+      source_note: `Brewed at the ${STATION_NAMES[station]}`,
+      day: input.day,
+      nowIso: now,
+    });
+    return {
+      recipe,
+      catalog_item: recipe.result_item,
+      inventory_item: inventoryItem,
+      newly_discovered: newly,
+      consumed: ingredients,
+      name,
+    };
+  }
+
+  craftAtStation(input: {
+    station: CraftingStation;
+    ingredients: string[];
+    day: number;
+    nowIso?: string;
+  }): BrewResult | null {
+    if (!this.db) return null;
+    const ingredients = input.ingredients.map((slug) => slug.trim());
+    if (ingredients.length < 1 || ingredients.length > 3) return null;
+    if (!ingredients.every((slug) => ItemSlugSchema.safeParse(slug).success)) return null;
+    const now = this.nowIso(input.nowIso);
+    this.ensureSeedCatalog(input.day, now);
+    const items: ItemCatalogEntry[] = [];
+    for (const slug of ingredients) {
+      const item = this.getCatalogItem(slug);
+      if (!item) return null;
+      items.push(item);
+    }
+    if (!this.hasIngredients(ingredients)) return null;
+
+    const existingRecipe = ingredients.length >= 2 ? this.findRecipe(ingredients, input.station) : null;
+    this.consumedSlugs(ingredients);
+
+    const hash = stableHash([...canonicalIngredients(ingredients), input.station, "craft"]);
+    const stationNouns: Record<CraftingStation, string[]> = {
+      atelier: ["Pigment Ink", "Chalk Token", "Rune Tile"],
+      sound_corner: ["Resonant Chime", "Tuned Wire", "Brass Metronome"],
+      terminal_cafe: ["Floppy Script", "Data Chip", "Punch Card"],
+      roost: ["Shelf Charm", "Nest Token", "Quiet Bell"],
+    };
+    const adjectives = ["Copper", "Amber", "Quiet", "Clockwork", "Moonlit", "Twilight"];
+    const noun = stationNouns[input.station][hash % stationNouns[input.station].length]!;
+    const name = `${adjectives[hash % adjectives.length]} ${noun}`;
+    const description = `A crafted ${input.station.replace("_", " ")} artifact made by Alder from ${items.map((i) => i.name).join(" and ")}.`;
+    const tags = uniqueStrings([...items.flatMap((i) => i.alchemy_tags), input.station, "crafted"]);
+    const effects: EffectModifiers = {
+      mood_delta: 0.05,
+      creativity_boost: round2(0.15 + (hash % 5) / 20),
+      focus_boost: round2(0.1 + (hash % 4) / 20),
+    };
+
+    let resultSlug: string;
+    let recipe: AlchemyRecipe | null = null;
+    let newly = false;
+    if (existingRecipe) {
+      resultSlug = existingRecipe.recipe.result_item_slug;
+      this.db
+        .prepare("UPDATE alchemy_recipes SET times_crafted = times_crafted + 1 WHERE id = ?")
+        .run(existingRecipe.recipe.id);
+      const row = asRow(this.db.prepare("SELECT * FROM alchemy_recipes WHERE id = ?").get(existingRecipe.recipe.id));
+      recipe = row ? this.recipeRowToRecipe(row) : existingRecipe.recipe;
+    } else {
+      resultSlug = `craft_${slugPart(input.station)}_${(hash % 100000).toString(36)}`.slice(0, 64);
+      const catalog = this.insertCatalogItem({
+        slug: resultSlug,
+        name,
+        category: "crafted_item",
+        description,
+        alchemy_tags: tags,
+        effects,
+        is_custom_invented: true,
+        invented_by: "alder",
+        trellis_prompt: `Low-poly crafted alchemy artifact "${name}": ${description}`.slice(0, 1000),
+        day: input.day,
+        nowIso: now,
+      });
+      if (!catalog) return null;
+      newly = true;
+      if (ingredients.length >= 2) {
+        const insert = this.db
+          .prepare(
+            `INSERT INTO alchemy_recipes
+              (ingredients_json, station, result_item_slug, discovery_note, times_crafted, discovered_day)
+             VALUES (?, ?, ?, ?, 1, ?)`,
+          )
+          .run(
+            JSON.stringify(canonicalIngredients(ingredients)),
+            input.station,
+            resultSlug,
+            `First crafted at the ${STATION_NAMES[input.station]} on day ${Math.max(1, Math.floor(input.day))}.`,
+            Math.max(1, Math.floor(input.day)),
+          );
+        const row = asRow(
+          this.db.prepare("SELECT * FROM alchemy_recipes WHERE id = ?").get(Number(insert.lastInsertRowid ?? 0)),
+        );
+        recipe = row ? this.recipeRowToRecipe(row) : null;
+      }
+    }
+    const catalogItem = this.getCatalogItem(resultSlug);
+    if (!catalogItem) return null;
+    const inventoryItem = this.addItem({
+      slug: resultSlug,
+      quantity: 1,
+      storage_slot: "satchel",
+      source: "crafted",
+      source_note: `Crafted at the ${STATION_NAMES[input.station]}`,
+      day: input.day,
+      nowIso: now,
+    });
+    if (!recipe) {
+      recipe = {
+        id: 0,
+        ingredients: ingredients.length >= 2 ? canonicalIngredients(ingredients) : [resultSlug, resultSlug],
+        station: input.station,
+        result_item_slug: resultSlug,
+        discovery_note: `Crafted at the ${STATION_NAMES[input.station]} on day ${Math.max(1, Math.floor(input.day))}.`,
+        times_crafted: 1,
+        discovered_day: Math.max(1, Math.floor(input.day)),
+        result_item: catalogItem,
+      };
+    }
+    return {
+      recipe,
+      catalog_item: catalogItem,
+      inventory_item: inventoryItem,
+      newly_discovered: newly,
+      consumed: ingredients,
+      name: catalogItem.name,
+    };
+  }
+
+  /* ------------------------------- TRELLIS ---------------------------------- */
+
+  ensureTrellisJob(slug: string, day?: number, nowIso?: string): TrellisAssetJob | null {
+    if (!this.db) return null;
+    const item = this.getCatalogItem(slug);
+    if (!item) return null;
+    if (item.asset_status === "ready") return null;
+    const now = this.nowIso(nowIso);
+    const existing = asRow(
+      this.db.prepare("SELECT * FROM trellis_asset_jobs WHERE target_type = 'item' AND target_slug = ?").get(slug),
+    );
+    if (existing) {
+      if (str(existing.status) === "failed") {
+        this.db
+          .prepare(
+            "UPDATE trellis_asset_jobs SET status = 'queued', error_msg = NULL, claimed_by = NULL, completed_at = NULL WHERE id = ?",
+          )
+          .run(num(existing.id));
+        this.db
+          .prepare(
+            "UPDATE item_catalog SET asset_status = 'queued' WHERE slug = ? AND asset_status IN ('placeholder','failed')",
+          )
+          .run(slug);
+        const refreshed = asRow(this.db.prepare("SELECT * FROM trellis_asset_jobs WHERE id = ?").get(num(existing.id)));
+        return refreshed ? mapTrellisJobRow(refreshed) : null;
+      }
+      if (item.asset_status === "placeholder" && ["queued", "claimed", "processing"].includes(str(existing.status))) {
+        this.db.prepare("UPDATE item_catalog SET asset_status = 'queued' WHERE slug = ?").run(slug);
+      }
+      return mapTrellisJobRow(existing);
+    }
+    const prompt = (
+      item.trellis_prompt ||
+      `Low-poly alchemy game prop for ${item.name} (${item.category}): ${item.description}`
+    ).slice(0, 1000);
+    const insert = this.db
+      .prepare(
+        `INSERT OR IGNORE INTO trellis_asset_jobs (target_type, target_slug, prompt, status, created_at)
+         VALUES ('item', ?, ?, 'queued', ?)`,
+      )
+      .run(slug, prompt, now);
+    if (insert.changes > 0) {
+      this.db
+        .prepare(
+          "UPDATE item_catalog SET asset_status = 'queued' WHERE slug = ? AND asset_status IN ('placeholder','failed')",
+        )
+        .run(slug);
+    }
+    const row = asRow(
+      this.db.prepare("SELECT * FROM trellis_asset_jobs WHERE target_type = 'item' AND target_slug = ?").get(slug),
+    );
+    return row ? mapTrellisJobRow(row) : null;
+  }
+
+  getJobById(id: number): TrellisAssetJob | null {
+    if (!this.db) return null;
+    const row = asRow(this.db.prepare("SELECT * FROM trellis_asset_jobs WHERE id = ?").get(id));
+    return row ? mapTrellisJobRow(row) : null;
+  }
+
+  claimNextJob(workerId: string): TrellisAssetJob | null {
+    if (!this.db) return null;
+    const worker = workerId.trim().slice(0, 80) || "worker";
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const row = asRow(
+        this.db.prepare("SELECT * FROM trellis_asset_jobs WHERE status = 'queued' ORDER BY id ASC LIMIT 1").get(),
+      );
+      if (!row) return null;
+      const id = num(row.id);
+      const result = this.db
+        .prepare(
+          "UPDATE trellis_asset_jobs SET status = 'claimed', claimed_by = ?, error_msg = NULL WHERE id = ? AND status = 'queued'",
+        )
+        .run(worker, id);
+      if (result.changes === 0) continue;
+      this.db
+        .prepare("UPDATE item_catalog SET asset_status = 'processing' WHERE slug = ? AND asset_status != 'ready'")
+        .run(str(row.target_slug));
+      const claimed = asRow(this.db.prepare("SELECT * FROM trellis_asset_jobs WHERE id = ?").get(id));
+      return claimed ? mapTrellisJobRow(claimed) : null;
+    }
+    return null;
+  }
+
+  private decodeBase64(value: string): Buffer | null {
+    const trimmed = value.trim();
+    const withoutPrefix = trimmed.includes(",") ? trimmed.slice(trimmed.indexOf(",") + 1) : trimmed;
+    const clean = withoutPrefix.replace(/\s+/g, "");
+    if (clean.length === 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(clean)) return null;
+    const buffer = Buffer.from(clean, "base64");
+    return buffer.length > 0 ? buffer : null;
+  }
+
+  completeJobWithFiles(
+    job: TrellisAssetJob,
+    input: {
+      glb_base64: string;
+      photo_base64: string;
+      photo_mime?: "image/webp" | "image/png";
+      nowIso?: string;
+      worker_id: string;
+    },
+  ): { job: TrellisAssetJob; catalog_item: ItemCatalogEntry | null } | { error: string } {
+    if (!this.db) return { error: "UNAVAILABLE" };
+    const glb = this.decodeBase64(input.glb_base64);
+    const photo = this.decodeBase64(input.photo_base64);
+    if (!glb) return { error: "INVALID_GLB" };
+    if (!photo) return { error: "INVALID_PHOTO" };
+    const mime = input.photo_mime ?? "image/webp";
+    const ext = mime === "image/png" ? "png" : "webp";
+    const slug = job.target_slug.replace(/[^a-z0-9_-]/gi, "_");
+    const isItem = job.target_type === "item";
+    const modelRel = isItem ? `/models/items/${slug}.glb` : `/models/trellis/${slug}.glb`;
+    const photoRel = isItem ? `/images/items/${slug}.${ext}` : `/images/trellis/${slug}.${ext}`;
+    const publicDir = this.options.publicWebDir ?? path.join(process.cwd(), "apps", "web", "public");
+    const modelPath = path.join(publicDir, "models", isItem ? "items" : "trellis", `${slug}.glb`);
+    const photoPath = path.join(publicDir, "images", isItem ? "items" : "trellis", `${slug}.${ext}`);
+    try {
+      fs.mkdirSync(path.dirname(modelPath), { recursive: true });
+      fs.mkdirSync(path.dirname(photoPath), { recursive: true });
+      fs.writeFileSync(modelPath, glb);
+      fs.writeFileSync(photoPath, photo);
+    } catch {
+      return { error: "WRITE_FAILED" };
+    }
+    const now = this.nowIso(input.nowIso);
+    this.db
+      .prepare(
+        `UPDATE trellis_asset_jobs
+         SET status = 'completed', claimed_by = COALESCE(claimed_by, ?), glb_path = ?, photo_path = ?, error_msg = NULL, completed_at = ?
+         WHERE id = ?`,
+      )
+      .run(input.worker_id, modelRel, photoRel, now, job.id);
+    let catalogItem: ItemCatalogEntry | null = null;
+    if (isItem) {
+      this.db
+        .prepare(
+          `UPDATE item_catalog
+           SET asset_status = 'ready', model_glb_url = ?, photo_url = ?
+           WHERE slug = ?`,
+        )
+        .run(modelRel, photoRel, job.target_slug);
+      catalogItem = this.getCatalogItem(job.target_slug);
+    }
+    const updated = this.getJobById(job.id);
+    if (!updated) return { error: "NOT_FOUND" };
+    return { job: updated, catalog_item: catalogItem };
+  }
+
+  failJob(
+    job: TrellisAssetJob,
+    input: { error_msg: string; worker_id: string; nowIso?: string },
+  ): { job: TrellisAssetJob; catalog_item: ItemCatalogEntry | null } | null {
+    if (!this.db) return null;
+    const now = this.nowIso(input.nowIso);
+    this.db
+      .prepare(
+        `UPDATE trellis_asset_jobs
+         SET status = 'failed', claimed_by = COALESCE(claimed_by, ?), error_msg = ?, completed_at = ?
+         WHERE id = ?`,
+      )
+      .run(input.worker_id, input.error_msg.slice(0, 500), now, job.id);
+    let catalogItem: ItemCatalogEntry | null = null;
+    if (job.target_type === "item") {
+      this.db.prepare("UPDATE item_catalog SET asset_status = 'failed' WHERE slug = ?").run(job.target_slug);
+      catalogItem = this.getCatalogItem(job.target_slug);
+    }
+    const updated = this.getJobById(job.id);
+    return updated ? { job: updated, catalog_item: catalogItem } : null;
+  }
+
+  snapshot(): Record<string, unknown> {
+    return {
+      available: this.available,
+      catalog: this.listCatalog().length,
+      recipes: this.listRecipesCount(),
+    };
+  }
+}
+
+/** De drie display-slots die Alder met place_item_display mag gebruiken. */
+export type StoreSlotDisplay = Extract<StorageSlot, "roost_shelf" | "atelier_bench" | "world_placed">;
+
+export { MAX_EFFECT_DEPTH, NEED_KEYS_V21 };

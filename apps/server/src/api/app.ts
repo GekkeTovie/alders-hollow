@@ -33,6 +33,9 @@ import { endpointHost, type AppConfig } from "../config";
 import type { DecisionWorkerPort, LlmRuntimeStatus, WorldEnginePort, WorldStore } from "../contracts";
 import { HelpService } from "../help/HelpService";
 import { MakerRequestStore } from "../maker/MakerRequestStore";
+import { InventoryEngine } from "../sim/v21/InventoryEngine";
+import { V21Repository } from "../sim/v21/V21Repository";
+import { registerV21Routes } from "./v21Routes";
 import type { RealtimeHub } from "./wsHub";
 
 export interface WorkerWithStatus extends DecisionWorkerPort {
@@ -219,7 +222,7 @@ export async function buildServer(deps: BuildServerDeps): Promise<FastifyInstanc
       cb(null, isOriginAllowed(origin, config));
     },
     methods: ["GET", "POST", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Accept", "Last-Event-ID"],
+    allowedHeaders: ["Content-Type", "Accept", "Last-Event-ID", "Authorization"],
     maxAge: 600,
   });
 
@@ -749,6 +752,29 @@ export async function buildServer(deps: BuildServerDeps): Promise<FastifyInstanc
     request.raw.on("close", cleanup);
     request.raw.on("error", cleanup);
     raw.on("error", cleanup);
+  });
+
+  /* ---------------------------- v2.1 endpoints ----------------------------- */
+
+  const v21Inventory = new InventoryEngine(store, { publicWebDir: config.publicWebDir, now: nowIso });
+  const v21Repository = new V21Repository(store);
+  v21Inventory.ensureSeedCatalog(engine.getWorldDay(), nowIso());
+  registerV21Routes(app, {
+    config,
+    store,
+    engine,
+    hub,
+    inventory: v21Inventory,
+    repository: v21Repository,
+    envelope,
+    fail,
+    nowIso,
+    limiter,
+    nowMs: () => {
+      const iso = nowIso();
+      const ms = Date.parse(iso);
+      return Number.isFinite(ms) ? ms : Date.now();
+    },
   });
 
   return app;

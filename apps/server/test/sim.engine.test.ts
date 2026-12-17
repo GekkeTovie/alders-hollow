@@ -584,7 +584,7 @@ describe("WorldEngine", () => {
     expect(now.world.clock).toBe("18:00");
     expect(now.world.sleeping).toBe(false);
     expect(now.world.phase).toBe("active");
-    expect(now.world.time_scale).toBe(1);
+    expect(now.world.time_scale).toBe(4.7);
     expect(now.position).toMatchObject({ x: 0, z: -30, location: "roost" });
     expect(now.needs).toEqual({ rest: 0.85, curiosity: 0.55, social: 0.7, expression: 0.65, quiet: 0.8, food: 0.7, stimulation: 0.55 });
     expect(now.doing.action).toBeNull();
@@ -603,15 +603,15 @@ describe("WorldEngine", () => {
     expect(store.getAgentState()).not.toBeNull();
   });
 
-  it("laat de wereldklok met 1Hz en tijdsschaal 1 lopen zonder te blokkeren", () => {
+  it("laat de wereldklok met 1Hz en tijdsschaal 4.7 lopen zonder te blokkeren", () => {
     const store = new FakeStore();
     const engine = makeEngine(store);
     const triggers: TriggerReason[] = [];
     engine.setCallbacks({ onDecisionNeeded: (t) => triggers.push(t) });
     engine.advance(60);
     const now = engine.getNow();
-    expect(now.world.minute).toBeCloseTo(1080 + 1, 8);
-    expect(now.world.clock).toBe("18:01");
+    expect(now.world.minute).toBeCloseTo(1080 + 4.7, 6);
+    expect(now.world.clock).toBe("18:04");
     expect(engine.getTicks()).toBe(60);
     expect(triggers).toContain("idle");
     expect(store.logs.length).toBe(0);
@@ -843,7 +843,7 @@ describe("WorldEngine", () => {
     expect(again.rejected[0]!.reason).toMatch(/Tik ligt niet op zijn rug/);
   });
 
-  it("gaat om 08:00 slapen, roept onSleepBegan eenmalig per cyclus en wordt om 15:00 wakker", () => {
+  it("gaat om 09:00 slapen, roept onSleepBegan eenmalig per cyclus en wordt om 16:00 wakker", () => {
     const store = new FakeStore();
     // Versnelde testklok (4.7/30) zodat de cyclus in tienduizenden ticks past; productie draait op 1:1 (zie sim.time.test.ts).
     const fastConfig = {
@@ -875,7 +875,7 @@ describe("WorldEngine", () => {
     expect(asleep.world.phase).toBe("sleep");
     expect(asleep.world.time_scale).toBe(30);
     expect(asleep.doing.action).toBe("rest_at_roost");
-    expect(asleep.world.clock).toMatch(/^08:0/);
+    expect(asleep.world.clock).toMatch(/^09:0/);
     expect(asleep.position.location).toBe("roost");
     expect(engine.getAvailableActions()).toEqual([]);
     const restAtSleep = asleep.needs.rest;
@@ -896,7 +896,7 @@ describe("WorldEngine", () => {
     const awake = engine.getNow();
     expect(awake.world.day).toBe(2);
     expect(awake.world.time_scale).toBe(4.7);
-    expect(awake.world.clock).toMatch(/^15:0/);
+    expect(awake.world.clock).toMatch(/^16:0/);
     expect(awake.world.sleeping).toBe(false);
   });
 

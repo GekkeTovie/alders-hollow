@@ -1,0 +1,443 @@
+import crypto from "node:crypto";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import {
+  AdminWantUpdateInputSchema,
+  BountySubmissionInputSchema,
+  TrellisJobCompleteInputSchema,
+  TrellisJobNextQuerySchema,
+  VendingGiftInputSchema,
+  type BountiesResponse,
+  type Bounty,
+  type BrainMriResponse,
+  type CreateBountySubmissionResponse,
+  type InventoryResponse,
+  type TrellisJobCompleteResponse,
+  type TrellisJobNextResponse,
+  type VendingGiftResponse,
+  type WantRecord,
+  type WantsResponse,
+  type WorldLayoutResponse,
+} from "@alders-hollow/shared";
+import type { AppConfig } from "../config";
+import type { WorldEnginePort, WorldStore } from "../contracts";
+import { buildBrainMri } from "../sim/v21/BrainMri";
+import { InventoryEngine } from "../sim/v21/InventoryEngine";
+import { V21Repository } from "../sim/v21/V21Repository";
+import { buildWorldLayout } from "../sim/v21/WorldLayout";
+import { canonicalLocationId } from "../sim/v21/db";
+import type { RealtimeHub } from "./wsHub";
+
+export interface V21RouteDeps {
+  config: AppConfig;
+  store: WorldStore;
+  engine: WorldEnginePort;
+  hub: RealtimeHub;
+  inventory: InventoryEngine;
+  repository: V21Repository;
+  envelope: <T extends Record<string, unknown>>(payload: T) => { v: 1; at: string } & T;
+  fail: (
+    reply: FastifyReply,
+    status: number,
+    code: string,
+    message: string,
+    extra?: Record<string, unknown>,
+  ) => FastifyReply;
+  nowIso: () => string;
+  limiter: { check(key: string, nowMs: number): { allowed: boolean; retryAfterSec: number } };
+  nowMs: () => number;
+}
+
+function parsePositiveId(value: unknown): number | null {
+  if (typeof value !== "string" || !/^\d+$/.test(value.trim())) return null;
+  const n = Number(value.trim());
+  return Number.isInteger(n) && n > 0 && n <= 2_147_483_647 ? n : null;
+}
+
+function validationIssues(error: { issues: Array<{ path: Array<string | number>; message: string }> }) {
+  return error.issues.map((issue) => ({ path: issue.path.join("."), message: issue.message }));
+}
+
+function timingSafeEquals(a: string, b: string): boolean {
+  const ba = Buffer.from(a);
+  const bb = Buffer.from(b);
+  if (ba.length !== bb.length) {
+    crypto.timingSafeEqual(ba, ba);
+    return false;
+  }
+  return crypto.timingSafeEqual(ba, bb);
+}
+
+function hasWorkerAuth(request: FastifyRequest, config: AppConfig): boolean {
+  const token = config.trellisWorkerToken;
+  if (!token) return false;
+  const header = request.headers.authorization;
+  if (typeof header !== "string") return false;
+  const match = /^Bearer\s+(.+)$/i.exec(header.trim());
+  if (!match?.[1]) return false;
+  return timingSafeEquals(match[1].trim(), token);
+}
+
+const ACTION_TOAST_ICONS: Record<string, string> = {
+  walk_to: "walk",
+  inspect_inventory: "satchel",
+  use_item: "flask",
+  eat_drink_item: "cup",
+  brew_potion: "flask",
+  craft_at_station: "hammer",
+  place_item_display: "shelf",
+  give_item_tik: "heart",
+  scavenge_yard: "leaf",
+  use_vending: "vending",
+  shake_vending: "vending",
+};
+
+/**
+ * Registreert alle v2.1 REST-endpoints uit docs/V2.1-CONTRACTS.md op de
+ * bestaande Fastify-app. Alle externe input gaat door de gedeelde Zod-schemas.
+ */
+export function registerV21Routes(app: FastifyInstance, deps: V21RouteDeps): void {
+  const { config, store, engine, hub, inventory, repository, envelope, fail, nowIso } = deps;
+
+  const requireWorker = (request: FastifyRequest, reply: FastifyReply): boolean => {
+    if (hasWorkerAuth(request, config)) return true;
+    reply.header("WWW-Authenticate", "Bearer");
+    void fail(reply, 401, "UNAUTHORIZED", "A valid TRELLIS worker bearer token is required.");
+    return false;
+  };
+
+  /* ------------------------------ Brain MRI -------------------------------- */
+
+  app.get("/api/v1/brain/mri", async (_request, reply) => {
+    const at = nowIso();
+    const now = engine.getNow(at);
+    const payload = buildBrainMri(store, now, at);
+    const response: BrainMriResponse = { ...envelope(payload), v: 1, at };
+    reply.header("Cache-Control", "no-store");
+    return response;
+  });
+
+  /* --------------------------------- Wants --------------------------------- */
+
+  app.get("/api/v1/wants", async (_request, reply) => {
+    const worldDay = engine.getWorldDay();
+    const requestExt = config.character as unknown as {
+      maker_protocol?: { cooldown_cycles?: number; max_open_requests?: number };
+    };
+    const cooldown = Math.max(0, Math.floor(requestExt.maker_protocol?.cooldown_cycles ?? 5));
+    const maxOpen = Math.max(1, Math.floor(requestExt.maker_protocol?.max_open_requests ?? 2));
+    const requests = repository.listMakerRequests();
+    const pending = requests.filter((r) => r.status === "pending").length;
+    const lastCycle = repository.lastWantDay();
+    const openSlots = Math.max(0, maxOpen - pending);
+    const canSubmit = openSlots > 0 && (lastCycle === 0 || worldDay - lastCycle >= cooldown);
+    const response: WantsResponse = envelope({
+      meta: { last_request_cycle: lastCycle, cooldown_cycles: cooldown, max_open_requests: maxOpen },
+      requests,
+      pending_count: pending,
+      open_slots: openSlots,
+      can_submit: canSubmit,
+    });
+    reply.header("Cache-Control", "no-store");
+    return response;
+  });
+
+  app.post("/api/v1/admin/wants/:id", async (request, reply) => {
+    const params = request.params as { id?: string };
+    const id = parsePositiveId(params.id);
+    if (id === null) return fail(reply, 400, "VALIDATION_ERROR", "id moet een positief geheel getal zijn.");
+    const parsed = AdminWantUpdateInputSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return fail(reply, 400, "VALIDATION_ERROR", "De Maker-reactie is niet geldig.", {
+        issues: validationIssues(parsed.error),
+      });
+    }
+    const updated: WantRecord | null = repository.updateMakerRequest(
+      id,
+      parsed.data.status,
+      parsed.data.maker_note,
+      nowIso(),
+    );
+    if (!updated) return fail(reply, 404, "NOT_FOUND", "Maker-verzoek niet gevonden.");
+    reply.header("Cache-Control", "no-store");
+    return envelope({ request: updated });
+  });
+
+  /* -------------------------------- Bounties ------------------------------- */
+
+  app.get("/api/v1/bounties", async (_request, reply) => {
+    const items = repository.listBounties();
+    const response: BountiesResponse = envelope({ items, count: items.length });
+    reply.header("Cache-Control", "no-store");
+    return response;
+  });
+
+  app.post("/api/v1/bounties/:id/submit", async (request, reply) => {
+    const params = request.params as { id?: string };
+    const id = parsePositiveId(params.id);
+    if (id === null) return fail(reply, 400, "VALIDATION_ERROR", "id moet een positief geheel getal zijn.");
+    const nowMs = deps.nowMs();
+    const limit = deps.limiter.check(request.ip || request.socket.remoteAddress || "onbekend", nowMs);
+    if (!limit.allowed) {
+      reply.header("Retry-After", String(limit.retryAfterSec));
+      return fail(reply, 429, "RATE_LIMITED", "Too many submissions in a short time. Wait a moment and try again.", {
+        retry_after_seconds: limit.retryAfterSec,
+      });
+    }
+    const parsed = BountySubmissionInputSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return fail(reply, 400, "VALIDATION_ERROR", "The bounty submission is not valid.", {
+        issues: validationIssues(parsed.error),
+      });
+    }
+    const bounty: Bounty | null = repository.getBounty(id);
+    if (!bounty) return fail(reply, 404, "NOT_FOUND", "Bounty not found.");
+    if (bounty.status !== "open") {
+      return fail(reply, 409, "BOUNTY_CLOSED", "This bounty is no longer open for submissions.");
+    }
+    const submission = repository.createBountySubmission(
+      id,
+      {
+        visitor_name: parsed.data.visitor_name,
+        image_url: parsed.data.image_url,
+        caption: parsed.data.caption,
+      },
+      nowIso(),
+    );
+    if (!submission) return fail(reply, 503, "UNAVAILABLE", "Submissions are temporarily unavailable.");
+    const response: CreateBountySubmissionResponse = envelope({ submission });
+    reply.header("Cache-Control", "no-store");
+    return reply.code(201).send(response);
+  });
+
+  /* ------------------------------ Vending gift ----------------------------- */
+
+  app.post("/api/v1/vending/gift", async (request, reply) => {
+    const nowMs = deps.nowMs();
+    const limit = deps.limiter.check(request.ip || request.socket.remoteAddress || "onbekend", nowMs);
+    if (!limit.allowed) {
+      reply.header("Retry-After", String(limit.retryAfterSec));
+      return fail(reply, 429, "RATE_LIMITED", "Too many gifts in a short time. Wait a moment and try again.", {
+        retry_after_seconds: limit.retryAfterSec,
+      });
+    }
+    const parsed = VendingGiftInputSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return fail(reply, 400, "VALIDATION_ERROR", "The vending gift is not valid.", {
+        issues: validationIssues(parsed.error),
+      });
+    }
+    const at = nowIso();
+    const day = engine.getWorldDay();
+    inventory.ensureSeedCatalog(day, at);
+    const catalogItem = inventory.getCatalogItem(parsed.data.item_slug);
+    if (!catalogItem) {
+      return fail(reply, 404, "ITEM_NOT_FOUND", "That item is not in the Hollow's catalog.");
+    }
+    const note = parsed.data.note?.trim()
+      ? `${parsed.data.visitor_name}: ${parsed.data.note.trim()}`
+      : `Vending gift from ${parsed.data.visitor_name}`;
+    const inventoryItem = inventory.addItem({
+      slug: catalogItem.slug,
+      quantity: 1,
+      storage_slot: "satchel",
+      source: "visitor_gift",
+      source_note: note,
+      day,
+      nowIso: at,
+    });
+    if (!inventoryItem) return fail(reply, 503, "UNAVAILABLE", "The vending contraption is temporarily unavailable.");
+    const vendingEventId = repository.recordVendingEvent({
+      item_key: catalogItem.slug,
+      buyer_type: "visitor",
+      buyer_name: parsed.data.visitor_name,
+      stuck: false,
+      shaken_count: 0,
+      resolved: true,
+      nowIso: at,
+    });
+    hub.broadcast({
+      type: "inventory_updated",
+      at,
+      data: {
+        reason: "gifted",
+        item_slug: catalogItem.slug,
+        quantity: 1,
+        storage_slot: "satchel",
+        source: "visitor_gift",
+      },
+    });
+    const now = engine.getNow(at);
+    hub.broadcast({
+      type: "action_toast",
+      at,
+      data: {
+        icon: ACTION_TOAST_ICONS.use_vending ?? "vending",
+        label: `${parsed.data.visitor_name} sent ${catalogItem.name} through the vending contraption`,
+        world_time: now.world.clock,
+        action: "use_vending",
+        source: null,
+      },
+    });
+    const response: VendingGiftResponse = envelope({
+      granted: true as const,
+      guaranteed_drop: true as const,
+      catalog_item: catalogItem,
+      inventory_item: inventoryItem,
+      vending_event_id: vendingEventId,
+    });
+    reply.header("Cache-Control", "no-store");
+    return reply.code(201).send(response);
+  });
+
+  /* -------------------------------- Inventory ------------------------------ */
+
+  app.get("/api/v1/inventory", async (_request, reply) => {
+    const snapshot = inventory.listInventory(nowIso());
+    const response: InventoryResponse = envelope({
+      satchel: snapshot.satchel,
+      roost_shelf: snapshot.roost_shelf,
+      atelier_bench: snapshot.atelier_bench,
+      world_placed: snapshot.world_placed,
+      active_effects: snapshot.active_effects,
+      recipes: snapshot.recipes,
+      known_recipes_count: snapshot.known_recipes_count,
+      catalog: snapshot.catalog,
+    });
+    reply.header("Cache-Control", "no-store");
+    return response;
+  });
+
+  /* ------------------------------- World layout ---------------------------- */
+
+  app.get("/api/v1/world/layout", async (_request, reply) => {
+    const layout = buildWorldLayout(config);
+    const response: WorldLayoutResponse = envelope(layout);
+    reply.header("Cache-Control", "no-store");
+    return response;
+  });
+
+  /* --------------------------------- TRELLIS ------------------------------- */
+
+  app.get("/api/v1/trellis/jobs/next", async (request, reply) => {
+    if (!requireWorker(request, reply)) return reply;
+    const rawQuery = (request.query ?? {}) as Record<string, unknown>;
+    const normalizedQuery: Record<string, unknown> = {};
+    for (const key of Object.keys(rawQuery)) {
+      const value = rawQuery[key];
+      if (value === undefined || value === "") continue;
+      normalizedQuery[key] = value;
+    }
+    const parsed = TrellisJobNextQuerySchema.safeParse(normalizedQuery);
+    if (!parsed.success) {
+      return fail(reply, 400, "VALIDATION_ERROR", "The query is not valid.", {
+        issues: validationIssues(parsed.error),
+      });
+    }
+    const headerWorker = request.headers["x-worker-id"];
+    const fallbackWorker =
+      typeof headerWorker === "string" && headerWorker.trim() ? headerWorker.trim().slice(0, 80) : "trellis-worker";
+    const workerId = parsed.data.worker_id ?? fallbackWorker;
+    const job = inventory.claimNextJob(workerId);
+    const response: TrellisJobNextResponse = envelope({ job });
+    reply.header("Cache-Control", "no-store");
+    return response;
+  });
+
+  app.post("/api/v1/trellis/jobs/:id/complete", { bodyLimit: 64 * 1024 * 1024 }, async (request, reply) => {
+    if (!requireWorker(request, reply)) return reply;
+    const params = request.params as { id?: string };
+    const id = parsePositiveId(params.id);
+    if (id === null) return fail(reply, 400, "VALIDATION_ERROR", "id moet een positief geheel getal zijn.");
+    const parsed = TrellisJobCompleteInputSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return fail(reply, 400, "VALIDATION_ERROR", "The TRELLIS completion payload is not valid.", {
+        issues: validationIssues(parsed.error),
+      });
+    }
+    const job = inventory.getJobById(id);
+    if (!job) return fail(reply, 404, "NOT_FOUND", "TRELLIS job not found.");
+    if (job.target_type !== "item") {
+      return fail(reply, 400, "UNSUPPORTED_TARGET", "Only item jobs can be completed through this endpoint.");
+    }
+    if (job.status !== "claimed" && job.status !== "processing") {
+      return fail(reply, 409, "JOB_NOT_CLAIMED", "This job is not claimed by a worker.");
+    }
+    if (job.claimed_by && job.claimed_by !== parsed.data.worker_id) {
+      return fail(reply, 409, "JOB_CLAIMED_BY_OTHER", "This job was claimed by another worker.");
+    }
+    const at = nowIso();
+    if (parsed.data.status === "failed") {
+      const result = inventory.failJob(job, {
+        error_msg: parsed.data.error_msg ?? "TRELLIS worker reported a failure.",
+        worker_id: parsed.data.worker_id,
+        nowIso: at,
+      });
+      if (!result) return fail(reply, 503, "UNAVAILABLE", "The job could not be updated.");
+      hub.broadcast({
+        type: "item_asset_ready",
+        at,
+        data: {
+          item_slug: job.target_slug,
+          target_type: "item",
+          model_glb_url: result.catalog_item?.model_glb_url ?? null,
+          photo_url: result.catalog_item?.photo_url ?? null,
+          asset_status: result.catalog_item?.asset_status ?? "failed",
+        },
+      });
+      const response: TrellisJobCompleteResponse = envelope({
+        job: result.job,
+        catalog_item: result.catalog_item,
+      });
+      reply.header("Cache-Control", "no-store");
+      return response;
+    }
+    const result = inventory.completeJobWithFiles(job, {
+      glb_base64: parsed.data.glb_base64 ?? "",
+      photo_base64: parsed.data.photo_base64 ?? "",
+      photo_mime: parsed.data.photo_mime,
+      nowIso: at,
+      worker_id: parsed.data.worker_id,
+    });
+    if ("error" in result) {
+      if (result.error === "UNAVAILABLE") return fail(reply, 503, "UNAVAILABLE", "TRELLIS jobs are unavailable.");
+      if (result.error === "WRITE_FAILED") {
+        return fail(reply, 500, "WRITE_FAILED", "The uploaded asset files could not be written.");
+      }
+      return fail(reply, 400, "INVALID_ASSET", "The uploaded base64 asset is not valid.", {
+        reason: result.error,
+      });
+    }
+    hub.broadcast({
+      type: "item_asset_ready",
+      at,
+      data: {
+        item_slug: job.target_slug,
+        target_type: "item",
+        model_glb_url: result.catalog_item?.model_glb_url ?? null,
+        photo_url: result.catalog_item?.photo_url ?? null,
+        asset_status: result.catalog_item?.asset_status ?? "ready",
+      },
+    });
+    const response: TrellisJobCompleteResponse = envelope({
+      job: result.job,
+      catalog_item: result.catalog_item,
+    });
+    reply.header("Cache-Control", "no-store");
+    return response;
+  });
+
+  /* ------------------------- Offering likes (additive) --------------------- */
+
+  app.post("/api/v1/shrine/offerings/:id/like", async (request, reply) => {
+    const params = request.params as { id?: string };
+    const id = parsePositiveId(params.id);
+    if (id === null) return fail(reply, 400, "VALIDATION_ERROR", "id moet een positief geheel getal zijn.");
+    const likes = repository.incrementOfferingLike(id);
+    if (likes === null) return fail(reply, 404, "NOT_FOUND", "Offering niet gevonden.");
+    reply.header("Cache-Control", "no-store");
+    return envelope({ offering_id: id, like_count: likes });
+  });
+
+  // Houd de canonieke locatie-helper in gebruik voor toekomstige toast-labels.
+  void canonicalLocationId;
+}

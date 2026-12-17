@@ -7,77 +7,77 @@ const config = loadConfig({ env: { LLM_ENABLED: "false" }, doNotLoadEnvFile: tru
 describe("TimeSystem", () => {
   const time = new TimeSystem(config.character.rhythm);
 
-  it("gebruikt het nachtritme 15:00-08:00 uit character-core.json", () => {
-    expect(config.character.rhythm.active_start_hour).toBe(15);
-    expect(config.character.rhythm.active_end_hour).toBe(8);
-    expect(time.isActiveMinute(15 * 60)).toBe(true);
+  it("gebruikt het v2.1 nachtritme 16:00-09:00 uit character-core.json", () => {
+    expect(config.character.rhythm.active_start_hour).toBe(16);
+    expect(config.character.rhythm.active_end_hour).toBe(9);
+    expect(time.isActiveMinute(16 * 60)).toBe(true);
     expect(time.isActiveMinute(23 * 60 + 59)).toBe(true);
     expect(time.isActiveMinute(0)).toBe(true);
-    expect(time.isActiveMinute(7 * 60 + 59)).toBe(true);
-    expect(time.isSleepMinute(8 * 60)).toBe(true);
+    expect(time.isActiveMinute(8 * 60 + 59)).toBe(true);
+    expect(time.isSleepMinute(9 * 60)).toBe(true);
     expect(time.isSleepMinute(12 * 60)).toBe(true);
-    expect(time.isSleepMinute(14 * 60 + 59.9)).toBe(true);
-    expect(time.isActiveMinute(8 * 60)).toBe(false);
+    expect(time.isSleepMinute(15 * 60 + 59.9)).toBe(true);
+    expect(time.isActiveMinute(9 * 60)).toBe(false);
   });
 
-  it("bouwt de activiteit op van ontwaken rond 15:00 tot hoog in de nacht en laat af naar 08:00", () => {
+  it("bouwt de activiteit op van ontwaken rond 16:00 tot hoog in de nacht en laat af naar 09:00", () => {
     expect(time.activityForMinute(12 * 60)).toBe(0);
-    expect(time.activityForMinute(8 * 60)).toBe(0);
-    expect(time.activityForMinute(15 * 60)).toBeCloseTo(0.35, 5);
-    expect(time.activityForMinute(15 * 60 + 30)).toBeCloseTo(0.4, 5);
-    expect(time.activityForMinute(17 * 60 + 30)).toBeCloseTo(0.62, 5);
-    expect(time.activityForMinute(21 * 60)).toBeCloseTo(0.95, 5);
-    expect(time.activityForMinute(0)).toBeCloseTo(1, 5);
-    expect(time.activityForMinute(3 * 60)).toBeCloseTo(0.95, 5);
-    expect(time.activityForMinute(7 * 60 + 30)).toBeCloseTo(0.45, 5);
-    expect(time.activityForMinute(15 * 60)).toBeLessThan(time.activityForMinute(18 * 60));
-    expect(time.activityForMinute(18 * 60)).toBeLessThan(time.activityForMinute(21 * 60));
-    expect(time.activityForMinute(21 * 60)).toBeLessThanOrEqual(time.activityForMinute(0));
+    expect(time.activityForMinute(9 * 60)).toBe(0);
+    expect(time.activityForMinute(16 * 60)).toBeCloseTo(0.35, 5);
+    expect(time.activityForMinute(16 * 60 + 30)).toBeCloseTo(0.42, 5);
+    expect(time.activityForMinute(18 * 60 + 30)).toBeCloseTo(0.62, 5);
+    expect(time.activityForMinute(22 * 60)).toBeCloseTo(0.95, 5);
+    expect(time.activityForMinute(1 * 60)).toBeCloseTo(1, 5);
+    expect(time.activityForMinute(4 * 60)).toBeCloseTo(0.95, 5);
+    expect(time.activityForMinute(8 * 60 + 30)).toBeCloseTo(0.45, 5);
+    expect(time.activityForMinute(16 * 60)).toBeLessThan(time.activityForMinute(19 * 60));
+    expect(time.activityForMinute(19 * 60)).toBeLessThan(time.activityForMinute(22 * 60));
+    expect(time.activityForMinute(22 * 60)).toBeLessThanOrEqual(time.activityForMinute(1 * 60));
 
-    const wake = time.rhythmStateForMinute(15 * 60 + 30);
+    const wake = time.rhythmStateForMinute(16 * 60 + 30);
     expect(wake).toMatchObject({
       sleeping: false,
-      phase: "laatste_daglicht",
-      label: "Laatste daglicht",
-      window: "wakker 15:00–08:00",
+      phase: "last_light",
+      label: "Last light",
+      window: "wakker 16:00–09:00",
     });
-    expect(wake.activity).toBeCloseTo(0.4, 5);
+    expect(wake.activity).toBeCloseTo(0.42, 5);
     expect(wake.guidance).toContain("actiever");
     const night = time.rhythmStateForMinute(22 * 60);
-    expect(night.phase).toBe("nacht");
-    expect(night.activity).toBeGreaterThan(0.9);
+    expect(night.phase).toBe("night");
+    expect(night.activity).toBeGreaterThanOrEqual(0.94);
     const asleep = time.rhythmStateForMinute(12 * 60);
     expect(asleep).toMatchObject({ sleeping: true, phase: "slaap", activity: 0 });
   });
 
-  it("loopt 1:1 met de echte tijd: 24 uur per werelddag, ook tijdens slaap", () => {
-    expect(time.timeScaleFor(false)).toBe(1);
-    expect(time.timeScaleFor(true)).toBe(1);
+  it("versnelt de klok: 4.7 wakker en 30 tijdens slaap", () => {
+    expect(time.timeScaleFor(false)).toBe(4.7);
+    expect(time.timeScaleFor(true)).toBe(30);
 
-    const awake = time.advance(1, 1080, 1000, false);
+    const awake = time.advance(1, 960, 60_000, false);
     expect(awake.day).toBe(1);
-    expect(awake.minute).toBeCloseTo(1080 + 1 / 60, 8);
+    expect(awake.minute).toBeCloseTo(960 + 4.7, 8);
 
-    const asleep = time.advance(2, 480, 1000, true);
+    const asleep = time.advance(2, 540, 1000, true);
     expect(asleep.day).toBe(2);
-    expect(asleep.minute).toBeCloseTo(480 + 1 / 60, 8);
+    expect(asleep.minute).toBeCloseTo(540.5, 8);
 
-    const oneMinuteLater = time.advance(1, 1080, 60000, false);
-    expect(oneMinuteLater.minute).toBeCloseTo(1081, 8);
+    const oneMinuteLater = time.advance(1, 960, 60000, false);
+    expect(oneMinuteLater.minute).toBeCloseTo(964.7, 8);
 
-    // Een volledige dag: 17 uur wake (15:00-08:00) + 7 uur slaap (08:00-15:00) = 24 echte uren.
-    const afterFullDay = time.advance(1, 1080, 24 * 3600 * 1000, false);
-    expect(afterFullDay.day).toBe(2);
-    expect(afterFullDay.minute).toBeCloseTo(1080, 8);
+    // 24 echte uren wakker: 24 * 60 * 4.7 = 6768 wereldminuten = 4 dagen + 1008 minuten.
+    const afterFullDay = time.advance(1, 960, 24 * 3600 * 1000, false);
+    expect(afterFullDay.day).toBe(6);
+    expect(afterFullDay.minute).toBeCloseTo(528, 8);
   });
 
   it("telt dagen over middernacht goed door", () => {
     const wrapped = time.advance(1, 1439.9, 60 * 1000, false);
     expect(wrapped.day).toBe(2);
-    expect(wrapped.minute).toBeCloseTo(0.9, 8);
+    expect(wrapped.minute).toBeCloseTo(4.6, 8);
     const newDay = time.advance(2, 0, 1000, true);
     expect(newDay.day).toBe(2);
-    expect(newDay.minute).toBeCloseTo(1 / 60, 8);
+    expect(newDay.minute).toBeCloseTo(0.5, 8);
   });
 
   it("formatteert klok en normaliseert minuten", () => {

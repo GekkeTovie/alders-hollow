@@ -1,9 +1,18 @@
 import {
+  CraftingStationSchema,
+  ItemSlugSchema,
+  NEED_KEYS,
   WALK_TO,
   findActionDef,
   locationOfAction,
   type ActionDef,
+  type ActiveEffect,
   type CompanionState,
+  type CraftingStation,
+  type EffectModifiers,
+  type InventorySource,
+  type ItemCatalogEntry,
+  type StorageSlot,
   type Decision,
   type DecisionMove,
   type DecisionSource,
@@ -51,10 +60,17 @@ import {
   initialNeeds,
   missingNeeds,
   pickReaction,
+  stableHash,
 } from "./NeedsSystem";
 import { Pathfinder } from "./Pathfinder";
 import { InteriorSystem, type InteriorState } from "./InteriorSystem";
 import { SeededRng } from "./rng";
+import { AmbientPulse, type AmbientSnapshot } from "./v21/AmbientPulse";
+import { brainMriTickFromPayload, buildBrainMri } from "./v21/BrainMri";
+import { InventoryEngine, visualFxForItem } from "./v21/InventoryEngine";
+import { V21Repository } from "./v21/V21Repository";
+import { canonicalLocationId, canonicalRoomId } from "./v21/db";
+import { FOOD_DRINK_SLUGS, SCAVENGE_SLUGS, TRINKET_SLUGS } from "./v21/seedCatalog";
 import { daysBetweenDateKeys, formatClock, normalizeMinute, worldMinuteAbsolute, TimeSystem } from "./TimeSystem";
 
 const WALK_SPEED_UNITS_PER_SEC = 2.6;
@@ -62,6 +78,38 @@ const IDLE_DECISION_MAX_DELAY_MS = 2100;
 const IDLE_DECISION_ACTIVITY_SPAN_MS = 1100;
 const RUNTIME_KV_KEY = "engine_runtime";
 const MAX_QUEUE_LENGTH = 6;
+const INVENTORY_ACTIONS = new Set<string>([
+  "inspect_inventory",
+  "use_item",
+  "eat_drink_item",
+  "brew_potion",
+  "craft_at_station",
+  "place_item_display",
+  "give_item_tik",
+  "scavenge_yard",
+  "use_vending",
+  "shake_vending",
+]);
+const INVENTORY_ACTIONS_ALLOWED_INSIDE = new Set<string>([
+  "inspect_inventory",
+  "use_item",
+  "eat_drink_item",
+  "place_item_display",
+  "give_item_tik",
+]);
+const ACTION_TOAST_ICONS: Record<string, string> = {
+  walk_to: "walk",
+  inspect_inventory: "satchel",
+  use_item: "flask",
+  eat_drink_item: "cup",
+  brew_potion: "flask",
+  craft_at_station: "hammer",
+  place_item_display: "shelf",
+  give_item_tik: "heart",
+  scavenge_yard: "leaf",
+  use_vending: "vending",
+  shake_vending: "vending",
+};
 
 export interface WorldEngineOptions {
   nowMs?: number;
@@ -244,10 +292,17 @@ export class WorldEngine implements WorldEnginePort {
 
   private readonly rng: SeededRng;
   private readonly companion: CompanionNpc;
+  private readonly inventory: InventoryEngine;
+  private readonly repo: V21Repository;
+  private readonly companionGiftSim = new SeededRng(0x71c6a17f);
+  private ambientPulse: AmbientPulse | null = null;
+  private ambientSnapshot: AmbientSnapshot | null = null;
+  private lastSavedRoom: string | null | undefined = undefined;
 
   constructor(config: AppConfig, store: WorldStore, options: WorldEngineOptions = {}) {
     this.config = config;
     this.store = store;
+    // Het v2.1 nachtritme (16:00-09:00, schalen 4.7/30) staat in character-core.json.
     this.time = new TimeSystem(config.character.rhythm);
     this.pathfinder = new Pathfinder(config.town);
     this.interiors = new InteriorSystem(config);
@@ -257,13 +312,616 @@ export class WorldEngine implements WorldEnginePort {
     this.speechTtlMs = Math.max(1000, (config.character.speech_ttl_sec ?? 25) * 1000);
     this.simNowMs = options.nowMs ?? Date.now();
     this.rng = new SeededRng(options.seed ?? 0x51f15e);
+    this.inventory = new InventoryEngine(store, {
+      publicWebDir: config.publicWebDir,
+      now: () => this.isoNow(),
+    });
+    this.repo = new V21Repository(store);
 
     for (const loc of config.town.locations) this.locations.set(loc.id, loc);
     this.roostId = this.locations.has("roost") ? "roost" : config.town.spawn_location;
 
     this.restoreOrInit();
+    this.inventory.ensureSeedCatalog(this.day, this.isoNow());
     this.companion = new CompanionNpc(config, () => this.rng.next(), this.store.getCompanionState());
     this.persistState();
+  }
+
+  /* ------------------------------- v2.1 helpers ------------------------------- */
+
+  private isInventoryAction(action: string): boolean {
+    return INVENTORY_ACTIONS.has(action);
+  }
+
+  private currentWeather(): { label: string; modifier: number } {
+    if (this.ambientSnapshot) {
+      return {
+        label: this.ambientSnapshot.weather,
+        modifier: clamp(this.ambientSnapshot.mood_modifier, -0.15, 0.15),
+      };
+    }
+    return this.time.weatherFor(this.day, this.minute);
+  }
+
+  setAmbientSnapshot(snapshot: AmbientSnapshot | null): void {
+    this.ambientSnapshot = snapshot;
+    this.refreshWeather();
+  }
+
+  getAmbientSnapshot(): AmbientSnapshot | null {
+    return this.ambientSnapshot;
+  }
+
+  private inventoryStationFor(action: string, params: Record<string, unknown>): CraftingStation | null {
+    if (action === "brew_potion") {
+      const parsed = CraftingStationSchema.safeParse(params.station);
+      return parsed.success ? parsed.data : "atelier";
+    }
+    if (action === "craft_at_station") {
+      const parsed = CraftingStationSchema.safeParse(params.station);
+      return parsed.success ? parsed.data : null;
+    }
+    return null;
+  }
+
+  /** Bestaande (of canonieke) locatie voor een inventaris-actie, of null voor een lokale actie. */
+  private v21ActionDestination(action: string, params: Record<string, unknown>): string | null {
+    const firstExisting = (candidates: string[]): string | null => {
+      for (const candidate of candidates) {
+        if (this.pathfinder.hasNode(candidate)) return candidate;
+      }
+      return null;
+    };
+    if (action === "brew_potion") return firstExisting(["atelier"]);
+    if (action === "craft_at_station") {
+      const station = this.inventoryStationFor(action, params) ?? "atelier";
+      if (station === "atelier") return firstExisting(["atelier"]);
+      if (station === "roost") return firstExisting(["roost"]);
+      if (station === "sound_corner") return firstExisting(["sound_corner"]);
+      return firstExisting(["terminal", "terminal_cafe"]);
+    }
+    if (action === "scavenge_yard") return firstExisting(["scrap_yard", "kitchen_garden"]);
+    if (action === "use_vending" || action === "shake_vending") {
+      return firstExisting(["vending_contraption", "night_market"]);
+    }
+    if (action === "give_item_tik") {
+      const companionLocation = this.companion.getState().location;
+      return this.pathfinder.hasNode(companionLocation) ? companionLocation : null;
+    }
+    return null;
+  }
+
+  private v21ActionDef(action: string): ActionDef | null {
+    if (!this.isInventoryAction(action)) return null;
+    const defs: Record<string, ActionDef> = {
+      inspect_inventory: {
+        id: "inspect_inventory",
+        label: "Inspect satchel and grimoire",
+        duration_sec: 4,
+        need_deltas: { curiosity: 0.04, quiet: 0.03 },
+        reactions_nl: ["Counting what the satchel holds.", "The grimoire remembers every brew."],
+      },
+      use_item: {
+        id: "use_item",
+        label: "Use an item",
+        duration_sec: 5,
+        need_deltas: { curiosity: 0.03, expression: 0.03 },
+        reactions_nl: ["A small experiment.", "Letting the item do its work."],
+      },
+      eat_drink_item: {
+        id: "eat_drink_item",
+        label: "Eat or drink an item",
+        duration_sec: 5,
+        need_deltas: {},
+        reactions_nl: ["A slow bite and a moment of calm.", "Better than an empty satchel."],
+      },
+      brew_potion: {
+        id: "brew_potion",
+        label: "Brew a potion",
+        duration_sec: 14,
+        need_deltas: { expression: 0.08, curiosity: 0.1 },
+        reactions_nl: ["Measuring twice, pouring once.", "The flask warms in my grip."],
+      },
+      craft_at_station: {
+        id: "craft_at_station",
+        label: "Craft at a station",
+        duration_sec: 12,
+        need_deltas: { expression: 0.06, curiosity: 0.06 },
+        reactions_nl: ["Small parts, careful hands.", "Something useful takes shape."],
+      },
+      place_item_display: {
+        id: "place_item_display",
+        label: "Place an item on display",
+        duration_sec: 4,
+        need_deltas: { expression: 0.03, quiet: 0.03 },
+        reactions_nl: ["A good spot for it.", "There. Let it be seen."],
+      },
+      give_item_tik: {
+        id: "give_item_tik",
+        label: "Give an item to Tik",
+        duration_sec: 5,
+        need_deltas: { social: 0.08 },
+        reactions_nl: ["Tik turns it over with care.", "A small gift for a small friend."],
+      },
+      scavenge_yard: {
+        id: "scavenge_yard",
+        label: "Scavenge the scrap and herb yard",
+        duration_sec: 10,
+        need_deltas: { curiosity: 0.06, expression: 0.04 },
+        reactions_nl: ["Something useful among the scraps.", "The yard always keeps a few secrets."],
+      },
+      use_vending: {
+        id: "use_vending",
+        label: "Use the vending contraption",
+        duration_sec: 6,
+        need_deltas: { stimulation: 0.08, curiosity: 0.04 },
+        reactions_nl: ["Coins in, something out.", "The machine whirs and decides."],
+      },
+      shake_vending: {
+        id: "shake_vending",
+        label: "Shake the vending contraption",
+        duration_sec: 6,
+        need_deltas: { stimulation: 0.04 },
+        reactions_nl: ["A firm nudge. The machine protests.", "Shaking it never fails to rattle something."],
+      },
+    };
+    return defs[action] ?? null;
+  }
+
+  private parseSlug(value: unknown): string | null {
+    const parsed = ItemSlugSchema.safeParse(value);
+    return parsed.success ? parsed.data : null;
+  }
+
+  private validateInventoryParams(action: string, params: Record<string, unknown>): string | null {
+    if (!this.inventory.available) return "Inventaris is niet beschikbaar";
+    const slug = this.parseSlug(params.item_slug);
+    if (action === "use_item" || action === "eat_drink_item" || action === "give_item_tik") {
+      if (!slug) return `${action} requires params.item_slug`;
+      const item = this.inventory.getCatalogItem(slug);
+      if (!item) return `Onbekend item: ${slug}`;
+      if (this.inventory.getQuantity(slug, "satchel") <= 0) return `Niet in de tas: ${slug}`;
+      if (action === "eat_drink_item" && !["food_drink", "potion_concoction"].includes(item.category)) {
+        return `${item.name} is niet om te eten of te drinken`;
+      }
+      if (action === "use_item" && item.category === "food_drink") {
+        return "Gebruik eat_drink_item voor eten en drinken";
+      }
+      return null;
+    }
+    if (action === "place_item_display") {
+      if (!slug) return "place_item_display requires params.item_slug";
+      if (!this.inventory.getCatalogItem(slug)) return `Onbekend item: ${slug}`;
+      if (this.inventory.getQuantity(slug, "satchel") <= 0) return `Niet in de tas: ${slug}`;
+      const slot = params.storage_slot;
+      if (typeof slot !== "string" || !["roost_shelf", "atelier_bench", "world_placed"].includes(slot)) {
+        return "place_item_display requires params.storage_slot (roost_shelf | atelier_bench | world_placed)";
+      }
+      return null;
+    }
+    if (action === "brew_potion") {
+      const ingredients = params.ingredients;
+      if (!Array.isArray(ingredients) || ingredients.length < 2 || ingredients.length > 3) {
+        return "brew_potion requires params.ingredients with 2-3 item slugs";
+      }
+      const slugs: string[] = [];
+      for (const value of ingredients) {
+        const parsed = this.parseSlug(value);
+        if (!parsed) return "brew_potion ingredients must be valid item slugs";
+        if (!this.inventory.getCatalogItem(parsed)) return `Onbekend ingrediënt: ${parsed}`;
+        slugs.push(parsed);
+      }
+      if (params.station !== undefined && !CraftingStationSchema.safeParse(params.station).success) {
+        return "brew_potion params.station must be a crafting station";
+      }
+      if (!this.inventory.hasIngredients(slugs)) return "Niet genoeg ingrediënten in de tas";
+      return null;
+    }
+    if (action === "craft_at_station") {
+      const station = CraftingStationSchema.safeParse(params.station);
+      if (!station.success) return "craft_at_station requires params.station";
+      const ingredients = params.ingredients;
+      if (!Array.isArray(ingredients) || ingredients.length < 1 || ingredients.length > 3) {
+        return "craft_at_station requires params.ingredients with 1-3 item slugs";
+      }
+      const slugs: string[] = [];
+      for (const value of ingredients) {
+        const parsed = this.parseSlug(value);
+        if (!parsed) return "craft_at_station ingredients must be valid item slugs";
+        if (!this.inventory.getCatalogItem(parsed)) return `Onbekend ingrediënt: ${parsed}`;
+        slugs.push(parsed);
+      }
+      if (!this.inventory.hasIngredients(slugs)) return "Niet genoeg ingrediënten in de tas";
+      return null;
+    }
+    return null;
+  }
+
+  private hasEffectModifiers(modifiers: EffectModifiers): boolean {
+    if (modifiers.need_deltas && Object.keys(modifiers.need_deltas).length > 0) return true;
+    return [modifiers.mood_delta, modifiers.energy_delta, modifiers.creativity_boost, modifiers.focus_boost].some(
+      (value) => typeof value === "number" && Math.abs(value) > 0.0001,
+    );
+  }
+
+  private applyEffectModifiers(modifiers: EffectModifiers, factor = 1): void {
+    const deltas: Partial<Record<NeedKey, number>> = {};
+    for (const [key, value] of Object.entries(modifiers.need_deltas ?? {})) {
+      if ((NEED_KEYS as readonly string[]).includes(key) && typeof value === "number" && Number.isFinite(value)) {
+        deltas[key as NeedKey] = value * factor;
+      }
+    }
+    this.needs = applyNeedDeltas(this.needs, deltas);
+    const moodDelta = modifiers.mood_delta ?? 0;
+    const creative = (modifiers.creativity_boost ?? 0) + (modifiers.focus_boost ?? 0);
+    this.recentEventBonus = clamp(
+      this.recentEventBonus + moodDelta * factor + creative * 0.05 * factor,
+      -0.2,
+      0.25,
+    );
+    if (typeof modifiers.energy_delta === "number" && Number.isFinite(modifiers.energy_delta)) {
+      this.needs = applyNeedDeltas(this.needs, { rest: modifiers.energy_delta * factor * 0.5 });
+    }
+  }
+
+  private startItemEffect(
+    item: ItemCatalogEntry,
+    modifiers: EffectModifiers,
+    minutes: number,
+    nowIso: string,
+  ): ActiveEffect | null {
+    const scale = Math.max(0.1, this.time.timeScaleFor(this.sleeping));
+    const durationMs = Math.max(5000, (minutes * 60_000) / scale);
+    const startedAt = nowIso;
+    const expiresAt = isoFromMs(this.simNowMs + durationMs);
+    const visual = visualFxForItem(item);
+    const effect = this.inventory.startEffect({
+      effect_key: `item_${item.slug}`.slice(0, 80),
+      source_item_slug: item.slug,
+      label: `Effect: ${item.name}`.slice(0, 120),
+      modifiers,
+      visual_fx: visual,
+      started_at: startedAt,
+      expires_at: expiresAt,
+    });
+    if (!effect) return null;
+    this.emit("effect_started", {
+      effect_key: effect.effect_key,
+      source_item_slug: effect.source_item_slug,
+      label: effect.label,
+      visual_fx: effect.visual_fx,
+      started_at: effect.started_at,
+      expires_at: effect.expires_at,
+    });
+    return effect;
+  }
+
+  private emitInventoryUpdated(
+    reason: "acquired" | "consumed" | "brewed" | "crafted" | "placed" | "gifted",
+    slug: string,
+    quantity: number,
+    storageSlot: StorageSlot,
+    source: InventorySource | null,
+  ): void {
+    this.emit("inventory_updated", {
+      reason,
+      item_slug: slug,
+      quantity,
+      storage_slot: storageSlot,
+      source,
+    });
+  }
+
+  private tickActiveEffects(deltaSeconds: number): void {
+    if (!this.inventory.available) return;
+    const now = this.isoNow();
+    const effects = this.inventory.listActiveEffects(now);
+    if (effects.length === 0) return;
+    if (!this.sleeping) {
+      const factor = Math.max(0, deltaSeconds * 0.0002);
+      for (const effect of effects) {
+        if (factor <= 0) continue;
+        const mods = effect.modifiers;
+        const deltas: Partial<Record<NeedKey, number>> = {};
+        for (const [key, value] of Object.entries(mods.need_deltas ?? {})) {
+          if ((NEED_KEYS as readonly string[]).includes(key) && typeof value === "number") {
+            deltas[key as NeedKey] = value * factor;
+          }
+        }
+        this.needs = applyNeedDeltas(this.needs, deltas);
+        if (typeof mods.mood_delta === "number") {
+          this.recentEventBonus = clamp(this.recentEventBonus + mods.mood_delta * factor * 2, -0.2, 0.25);
+        }
+      }
+    }
+    this.inventory.pruneExpiredEffects(now);
+  }
+
+  private emitWorldTick(): void {
+    const companion = this.companion.getState();
+    const weather = this.currentWeather();
+    this.emit("world_tick", {
+      alder: {
+        position: { ...this.position },
+        location_id: canonicalLocationId(this.location),
+        room_id: this.interior ? canonicalRoomId(this.interior.building_id) : null,
+        action: this.currentAction,
+        speech: this.speech,
+        sleeping: this.sleeping,
+      },
+      tik: {
+        position: { ...companion.position },
+        location_id: canonicalLocationId(companion.location),
+        mode: companion.mode,
+      },
+      time: {
+        world_day: this.day,
+        world_minute: this.minute,
+        clock: formatClock(this.minute),
+        phase: this.sleeping ? "sleep" : "active",
+      },
+      weather: { weather: weather.label, mood_modifier: this.weatherMod },
+    });
+  }
+
+  private emitBrainMriTick(): void {
+    try {
+      const at = this.isoNow();
+      const payload = buildBrainMri(this.store, this.getNow(at), at);
+      this.emit("brain_mri_tick", brainMriTickFromPayload(payload, payload.callout.source));
+    } catch {
+      // Een MRI-tick mag de simulatie nooit breken.
+    }
+  }
+
+  private giveCompanionGift(): { item_name: string; item_slug: string; found_location: string; gifted_at: string } | null {
+    if (!this.inventory.available) return null;
+    const at = this.isoNow();
+    const index = Math.floor(this.companionGiftSim.next() * TRINKET_SLUGS.length) % TRINKET_SLUGS.length;
+    const slug = TRINKET_SLUGS[index] ?? TRINKET_SLUGS[0];
+    const added = this.inventory.addItem({
+      slug,
+      quantity: 1,
+      storage_slot: "satchel",
+      source: "tik_gift",
+      source_note: "A little gift from Tik",
+      day: this.day,
+      nowIso: at,
+    });
+    if (!added) return null;
+    const foundLocation = canonicalLocationId(this.companion.getState().location);
+    this.repo.recordCompanionGift({
+      item_name: added.item.name,
+      found_location: foundLocation,
+      gifted_at: at,
+      alder_reaction: null,
+    });
+    const data = {
+      item_name: added.item.name,
+      item_slug: slug,
+      found_location: foundLocation,
+      gifted_at: at,
+    };
+    this.emit("companion_gift", data);
+    this.emitInventoryUpdated("gifted", slug, 1, "satchel", "tik_gift");
+    return data;
+  }
+
+  forceCompanionGift(): { item_name: string; item_slug: string; found_location: string; gifted_at: string } | null {
+    return this.giveCompanionGift();
+  }
+
+  private maybeCompanionGift(): void {
+    if (this.sleeping || !this.inventory.available) return;
+    const scale = this.time.timeScaleFor(false);
+    const worldMinutesPerTick = (scale * this.tickMs) / 60_000;
+    const probability = Math.min(1, (0.35 * worldMinutesPerTick) / 60);
+    if (this.companionGiftSim.next() < probability) this.giveCompanionGift();
+  }
+
+  private applyV21Action(move: PlannedMove, nowIso: string, extras: Record<string, unknown>): string | null {
+    if (!this.inventory.available) return null;
+    const action = move.action;
+    const params = move.params ?? {};
+    if (action === "inspect_inventory") {
+      const snap = this.inventory.listInventory(nowIso);
+      const count = snap.satchel.reduce((sum, row) => sum + row.quantity, 0);
+      extras.inventory_item_count = count;
+      extras.known_recipes_count = snap.known_recipes_count;
+      return `The satchel holds ${count} item${count === 1 ? "" : "s"} and ${snap.known_recipes_count} known recipe${snap.known_recipes_count === 1 ? "" : "s"}.`;
+    }
+    if (action === "use_item" || action === "eat_drink_item") {
+      const slug = this.parseSlug(params.item_slug);
+      if (!slug) return null;
+      const item = this.inventory.getCatalogItem(slug);
+      if (!item) return null;
+      if (!this.inventory.removeQuantity(slug, 1, "satchel")) return null;
+      this.emitInventoryUpdated("consumed", slug, 1, "satchel", null);
+      const modifiers: EffectModifiers = this.hasEffectModifiers(item.effects)
+        ? item.effects
+        : { need_deltas: { curiosity: 0.08, quiet: 0.04 }, mood_delta: 0.03 };
+      const isEat = action === "eat_drink_item";
+      this.applyEffectModifiers(modifiers, isEat ? 0.8 : 0.6);
+      const minutes = item.category === "potion_concoction" ? 45 : item.category === "food_drink" ? 20 : 30;
+      this.startItemEffect(item, modifiers, minutes, nowIso);
+      extras.used_item_slug = slug;
+      return isEat ? `Alder takes ${item.name}.` : `Alder uses ${item.name}.`;
+    }
+    if (action === "brew_potion") {
+      const rawIngredients = Array.isArray(params.ingredients) ? params.ingredients : [];
+      const ingredients: string[] = [];
+      for (const entry of rawIngredients) {
+        const slug = this.parseSlug(entry);
+        if (!slug) return null;
+        ingredients.push(slug);
+      }
+      const station = this.inventoryStationFor(action, params) ?? "atelier";
+      const result = this.inventory.brewPotion({ ingredients, station, day: this.day, nowIso });
+      if (!result) return "The mixture refuses to settle.";
+      const counts = new Map<string, number>();
+      for (const slug of ingredients) counts.set(slug, (counts.get(slug) ?? 0) + 1);
+      for (const [slug, quantity] of counts) this.emitInventoryUpdated("consumed", slug, quantity, "satchel", null);
+      this.emitInventoryUpdated("brewed", result.recipe.result_item_slug, 1, "satchel", "brewed");
+      extras.recipe_id = result.recipe.id;
+      extras.result_item_slug = result.recipe.result_item_slug;
+      extras.result_item_name = result.name;
+      extras.newly_discovered = result.newly_discovered;
+      return result.newly_discovered ? `A new recipe: ${result.name}.` : `Brewed ${result.name} again.`;
+    }
+    if (action === "craft_at_station") {
+      const station = this.inventoryStationFor(action, params);
+      if (!station) return null;
+      const rawIngredients = Array.isArray(params.ingredients) ? params.ingredients : [];
+      const ingredients: string[] = [];
+      for (const entry of rawIngredients) {
+        const slug = this.parseSlug(entry);
+        if (!slug) return null;
+        ingredients.push(slug);
+      }
+      const result = this.inventory.craftAtStation({ station, ingredients, day: this.day, nowIso });
+      if (!result) return "The parts do not fit together yet.";
+      const counts = new Map<string, number>();
+      for (const slug of ingredients) counts.set(slug, (counts.get(slug) ?? 0) + 1);
+      for (const [slug, quantity] of counts) this.emitInventoryUpdated("consumed", slug, quantity, "satchel", null);
+      this.emitInventoryUpdated("crafted", result.recipe.result_item_slug, 1, "satchel", "crafted");
+      extras.recipe_id = result.recipe.id;
+      extras.result_item_slug = result.recipe.result_item_slug;
+      extras.result_item_name = result.name;
+      return `Crafted ${result.name}.`;
+    }
+    if (action === "place_item_display") {
+      const slug = this.parseSlug(params.item_slug);
+      const slot = params.storage_slot;
+      if (!slug || typeof slot !== "string" || !["roost_shelf", "atelier_bench", "world_placed"].includes(slot)) {
+        return null;
+      }
+      const targetSlot = slot as "roost_shelf" | "atelier_bench" | "world_placed";
+      const placed = this.inventory.placeItem(
+        slug,
+        targetSlot,
+        this.day,
+        nowIso,
+        targetSlot === "world_placed" ? { x: this.position.x, y: this.position.y, z: this.position.z } : null,
+      );
+      if (!placed) return null;
+      this.emitInventoryUpdated("placed", slug, 1, targetSlot, placed.source ?? null);
+      extras.placed_item_slug = slug;
+      extras.placed_slot = targetSlot;
+      return `Placed ${placed.item.name} on the ${targetSlot.replace(/_/g, " ")}.`;
+    }
+    if (action === "give_item_tik") {
+      const slug = this.parseSlug(params.item_slug);
+      if (!slug) return null;
+      const item = this.inventory.getCatalogItem(slug);
+      if (!item) return null;
+      if (!this.inventory.removeQuantity(slug, 1, "satchel")) return null;
+      this.emitInventoryUpdated("gifted", slug, 1, "satchel", "tik_gift");
+      this.recentEventBonus = clamp(this.recentEventBonus + 0.05, -0.2, 0.25);
+      extras.given_item_slug = slug;
+      return `Alder hands ${item.name} to Tik.`;
+    }
+    if (action === "scavenge_yard") {
+      const hash = stableHash([this.day, Math.floor(this.minute), this.ticks, "scavenge"]);
+      const slug = SCAVENGE_SLUGS[hash % SCAVENGE_SLUGS.length] ?? SCAVENGE_SLUGS[0];
+      const added = this.inventory.addItem({
+        slug,
+        quantity: 1,
+        storage_slot: "satchel",
+        source: "scavenged",
+        source_note: "Found in the scrap and herb yard",
+        day: this.day,
+        nowIso,
+      });
+      if (!added) return null;
+      this.emitInventoryUpdated("acquired", slug, 1, "satchel", "scavenged");
+      extras.scavenged_item_slug = slug;
+      return `Found ${added.item.name} in the yard.`;
+    }
+    if (action === "use_vending") {
+      const hash = stableHash([this.day, Math.floor(this.minute), this.ticks, "vending"]);
+      if (hash % 10 < 3) {
+        const slug = FOOD_DRINK_SLUGS[hash % FOOD_DRINK_SLUGS.length] ?? FOOD_DRINK_SLUGS[0];
+        this.repo.recordVendingEvent({
+          item_key: slug,
+          buyer_type: "alder",
+          buyer_name: "Alder",
+          stuck: true,
+          shaken_count: 0,
+          resolved: false,
+          nowIso,
+        });
+        this.emit("vending_jam", {
+          item_slug: slug,
+          buyer_type: "alder",
+          buyer_name: "Alder",
+          stuck: true,
+          shaken_count: 0,
+          message: "The vending contraption grinds and jams.",
+        });
+        extras.vending_outcome = "jam";
+        return "The vending contraption grinds and jams.";
+      }
+      const slug = FOOD_DRINK_SLUGS[hash % FOOD_DRINK_SLUGS.length] ?? FOOD_DRINK_SLUGS[0];
+      const added = this.inventory.addItem({
+        slug,
+        quantity: 1,
+        storage_slot: "satchel",
+        source: "vending",
+        source_note: "Dropped by the vending contraption",
+        day: this.day,
+        nowIso,
+      });
+      if (!added) return null;
+      this.repo.recordVendingEvent({
+        item_key: slug,
+        buyer_type: "alder",
+        buyer_name: "Alder",
+        stuck: false,
+        shaken_count: 0,
+        resolved: true,
+        nowIso,
+      });
+      this.emitInventoryUpdated("acquired", slug, 1, "satchel", "vending");
+      extras.vending_outcome = "drop";
+      extras.vending_item_slug = slug;
+      return `The vending contraption drops ${added.item.name}.`;
+    }
+    if (action === "shake_vending") {
+      const hash = stableHash([this.day, Math.floor(this.minute), this.ticks, "shake"]);
+      const latest = this.repo.latestStuckAlderVendingEvent();
+      let itemKey: string;
+      let count: number;
+      if (latest) {
+        itemKey = latest.item_key;
+        count = this.repo.shakeVendingEvent(latest.id);
+      } else {
+        itemKey = FOOD_DRINK_SLUGS[hash % FOOD_DRINK_SLUGS.length] ?? FOOD_DRINK_SLUGS[0];
+        this.repo.recordVendingEvent({
+          item_key: itemKey,
+          buyer_type: "alder",
+          buyer_name: "Alder",
+          stuck: true,
+          shaken_count: 0,
+          resolved: false,
+          nowIso,
+        });
+        count = 1;
+      }
+      this.emit("vending_jam", {
+        item_slug: itemKey,
+        buyer_type: "alder",
+        buyer_name: "Alder",
+        stuck: true,
+        shaken_count: count,
+        message:
+          count >= 3
+            ? "The contraption rattles but still holds the item."
+            : "Alder shakes the vending contraption.",
+      });
+      extras.vending_shake = count;
+      return count >= 3 ? "The contraption rattles but still holds the item." : "Alder shakes the vending contraption.";
+    }
+    return null;
   }
 
   /* ----------------------------- setup & restore ----------------------------- */
@@ -535,11 +1193,23 @@ export class WorldEngine implements WorldEnginePort {
   }
 
   private refreshWeather(): void {
-    this.weatherMod = this.time.weatherFor(this.day, this.minute).modifier;
+    this.weatherMod = this.currentWeather().modifier;
   }
 
   start(): void {
     if (this.timer) return;
+    if (this.wallClock && this.config.ambientPulse.enabled && !this.ambientPulse) {
+      const pulse = new AmbientPulse({
+        url: this.config.ambientPulse.url,
+        intervalMs: this.config.ambientPulse.intervalMs,
+        onUpdate: (snapshot) => {
+          this.ambientSnapshot = snapshot;
+          this.refreshWeather();
+        },
+      });
+      this.ambientPulse = pulse;
+      pulse.start();
+    }
     this.notifySleepIfNeeded();
     if (!this.sleeping && this.isIdle && !this.awaitingDecision) {
       if (!this.maybeStartHelp()) this.requestDecision("startup");
@@ -559,6 +1229,10 @@ export class WorldEngine implements WorldEnginePort {
     if (this.timer) {
       clearInterval(this.timer);
       this.timer = null;
+    }
+    if (this.ambientPulse) {
+      this.ambientPulse.stop();
+      this.ambientPulse = null;
     }
     this.persistState();
   }
@@ -611,6 +1285,7 @@ export class WorldEngine implements WorldEnginePort {
     this.refreshWeather();
     this.recentEventBonus *= Math.pow(0.9985, this.tickMs / 1000);
     this.recomputeVitals();
+    this.tickActiveEffects(deltaSeconds);
 
     // Spraak verloopt vanzelf; een oude zin blijft nooit hangen.
     if (this.speech && this.speechExpiresAtMs !== null && this.simNowMs >= this.speechExpiresAtMs) {
@@ -637,6 +1312,7 @@ export class WorldEngine implements WorldEnginePort {
       this.emit("companion", { companion: companionResult.state, reason: "flipped" });
       if (!this.sleeping) this.triggerCompanionFlipped();
     }
+    if (!this.sleeping) this.maybeCompanionGift();
 
     // 4. Beweging, actievoortgang en idle-detectie.
     if (!this.sleeping) {
@@ -652,6 +1328,8 @@ export class WorldEngine implements WorldEnginePort {
       this.idleSinceMs = this.simNowMs;
     }
 
+    this.emitWorldTick();
+    if (this.ticks % 8 === 0) this.emitBrainMriTick();
     if (persist) this.persistState();
     this.emitState();
   }
@@ -796,6 +1474,27 @@ export class WorldEngine implements WorldEnginePort {
       if (target === projected.location) return { ok: false, reason: "Alder is al daar" };
       projected.location = target;
       return { ok: true, move: { action: WALK_TO, target, params, why, speech } };
+    }
+
+    if (this.isInventoryAction(action)) {
+      if (projected.interiorBuilding && !INVENTORY_ACTIONS_ALLOWED_INSIDE.has(action)) {
+        return { ok: false, reason: "Alder is binnen; ga eerst naar buiten met exit_building" };
+      }
+      const problem = this.validateInventoryParams(action, params);
+      if (problem) return { ok: false, reason: problem };
+      const dest = this.v21ActionDestination(action, params);
+      let targetOut: string | null = null;
+      if (dest) {
+        if (!this.pathfinder.hasNode(dest)) {
+          return { ok: false, reason: `Onbekend punt: ${dest}` };
+        }
+        if (!this.pathfinder.isLocationOpen(dest)) {
+          return { ok: false, reason: `Afgesloten zone: ${dest}` };
+        }
+        targetOut = dest;
+        projected.location = dest;
+      }
+      return { ok: true, move: { action, target: targetOut, params, why, speech } };
     }
 
     if (this.interiors.isInteriorAction(action)) {
@@ -1047,6 +1746,22 @@ export class WorldEngine implements WorldEnginePort {
       if (!this.pathfinder.isNodeOpen(move.target)) return false;
       if (move.target === this.location) return false;
       return this.beginWalk(move, move.target, null, false);
+    }
+
+    if (this.isInventoryAction(move.action)) {
+      if (!this.inventory.available) return false;
+      if (this.interior && !INVENTORY_ACTIONS_ALLOWED_INSIDE.has(move.action)) return false;
+      const dest = this.v21ActionDestination(move.action, move.params);
+      if (dest && dest !== this.location) {
+        if (this.interior) return false;
+        if (this.pathfinder.hasNode(dest) && this.pathfinder.isLocationOpen(dest)) {
+          return this.beginWalk(move, dest, move, true);
+        }
+      }
+      const def = this.v21ActionDef(move.action);
+      if (!def) return false;
+      this.beginAction(move, def, this.location);
+      return true;
     }
 
     const def = findActionDef(this.config.town, move.action);
@@ -1308,7 +2023,10 @@ export class WorldEngine implements WorldEnginePort {
     this.actionEndsAtMs = null;
 
     const move = active.move;
-    const def = findActionDef(this.config.town, move.action) ?? this.interiorActionDef(move);
+    const def =
+      findActionDef(this.config.town, move.action) ??
+      this.interiorActionDef(move) ??
+      this.v21ActionDef(move.action);
     const actionLocation = move.help
       ? (move.target ?? this.location)
       : (locationOfAction(this.config.town, move.action) ?? this.location);
@@ -1462,6 +2180,18 @@ export class WorldEngine implements WorldEnginePort {
       }
     }
 
+    if (this.isInventoryAction(move.action)) {
+      const v21Speech = this.applyV21Action(move, nowIso, extras);
+      if (v21Speech) {
+        effectiveSpeech = v21Speech;
+        move.speech = v21Speech;
+        this.setSpeech(v21Speech, move.action);
+      }
+    }
+    if (this.repo.available && canonicalLocationId(actionLocation) === "the_edge") {
+      extras.boundary_curiosity = this.repo.addBoundaryCuriosity(1);
+    }
+
     if (this.interiors.isInteriorAction(move.action)) {
       const desc = this.interiors.describeInteriorMove(move);
       if (desc.ok) {
@@ -1473,12 +2203,40 @@ export class WorldEngine implements WorldEnginePort {
             x: desc.room.entry_point.x,
             z: desc.room.entry_point.z,
           };
+          const roomId = canonicalRoomId(desc.room.building_id);
+          if (roomId) {
+            this.repo.setAgentRoom(roomId);
+            this.lastSavedRoom = roomId;
+            this.emit("interior_transition", {
+              building_id: desc.room.building_id,
+              location_id: canonicalLocationId(desc.room.location_id),
+              room_id: roomId,
+              direction: "inside",
+              position: {
+                x: desc.room.entry_point.x,
+                y: desc.room.entry_point.y ?? 0,
+                z: desc.room.entry_point.z,
+              },
+            });
+          }
         } else if (desc.kind === "exit") {
           this.interior = null;
           this.interiorWalk = null;
           this.location = desc.room.location_id;
           this.lastLocation = desc.room.location_id;
           this.position = { ...desc.room.outside_door };
+          this.repo.setAgentRoom(null);
+          this.lastSavedRoom = null;
+          const roomId = canonicalRoomId(desc.room.building_id);
+          if (roomId) {
+            this.emit("interior_transition", {
+              building_id: desc.room.building_id,
+              location_id: canonicalLocationId(desc.room.location_id),
+              room_id: roomId,
+              direction: "outside",
+              position: { ...desc.room.outside_door },
+            });
+          }
         } else if (desc.kind === "interact" && desc.prop && desc.interaction) {
           extras.prop_id = desc.prop.id;
           extras.interaction = desc.interaction.action;
@@ -1528,6 +2286,18 @@ export class WorldEngine implements WorldEnginePort {
       extras.artifact_id = artifact.id;
       extras.artifact_kind = artifact.kind;
       this.emit("artifact", { artifact });
+      if (artifact.kind === "drawing" && this.repo.available) {
+        const wall = this.repo.assignWallSlot(artifact.id);
+        extras.wall_slot = wall.wall_slot;
+        extras.archived_to_ruins = wall.archived_to_ruins;
+        this.emit("wall_art_updated", {
+          artifact_id: artifact.id,
+          wall_slot: wall.wall_slot,
+          title: artifact.title,
+          image_url: null,
+          archived_to_ruins: wall.archived_to_ruins,
+        });
+      }
     }
 
     this.recomputeVitals();
@@ -1573,6 +2343,13 @@ export class WorldEngine implements WorldEnginePort {
       offering_id: extras.offering_id ?? null,
       help_action_id: extras.help_action_id ?? null,
       help_kind: extras.help_kind ?? null,
+    });
+    this.emit("action_toast", {
+      icon: ACTION_TOAST_ICONS[move.action] ?? (def?.creates_artifact ? "spark" : "gear"),
+      label: move.help ? (helpCfg?.action_label_nl ?? move.action) : (def?.label ?? move.action),
+      world_time: formatClock(this.minute),
+      action: move.action,
+      source: move.source,
     });
 
     this.continueAfterWork();
@@ -1995,6 +2772,106 @@ export class WorldEngine implements WorldEnginePort {
       }
     }
 
+    if (this.inventory.available) {
+      const snap = this.inventory.listInventory(this.isoNow());
+      actions.push({
+        action: "inspect_inventory",
+        label: "Inspect satchel and grimoire",
+        target: null,
+        duration_sec: 4,
+        kind: "special",
+      });
+      const seen = new Set<string>();
+      for (const row of snap.satchel) {
+        if (seen.has(row.item_slug)) continue;
+        seen.add(row.item_slug);
+        const slug = row.item_slug;
+        const item = row.item;
+        if (item.category === "food_drink" || item.category === "potion_concoction") {
+          actions.push({
+            action: "eat_drink_item",
+            label: `Eat or drink ${item.name}`,
+            target: null,
+            duration_sec: 5,
+            kind: "special",
+            params: { item_slug: slug },
+          });
+        }
+        if (item.category !== "food_drink") {
+          actions.push({
+            action: "use_item",
+            label: `Use ${item.name}`,
+            target: null,
+            duration_sec: 5,
+            kind: "special",
+            params: { item_slug: slug },
+          });
+        }
+        const displaySlot =
+          this.location === "roost" ? "roost_shelf" : this.location === "atelier" ? "atelier_bench" : "world_placed";
+        actions.push({
+          action: "place_item_display",
+          label: `Place ${item.name} on display`,
+          target: null,
+          duration_sec: 4,
+          kind: "special",
+          params: { item_slug: slug, storage_slot: displaySlot },
+        });
+        actions.push({
+          action: "give_item_tik",
+          label: `Give ${item.name} to Tik`,
+          target: null,
+          duration_sec: 5,
+          kind: "special",
+          params: { item_slug: slug },
+        });
+      }
+      const ingredients = [...seen].slice(0, 3);
+      if (ingredients.length >= 2) {
+        actions.push({
+          action: "brew_potion",
+          label: "Brew a potion from satchel ingredients",
+          target: null,
+          duration_sec: 14,
+          kind: "special",
+          params: { ingredients: ingredients.slice(0, 2), station: "atelier" },
+        });
+      }
+      if (ingredients.length >= 1) {
+        actions.push({
+          action: "craft_at_station",
+          label: "Craft at the atelier",
+          target: null,
+          duration_sec: 12,
+          kind: "special",
+          params: { station: "atelier", ingredients: ingredients.slice(0, 2) },
+        });
+      }
+      actions.push({
+        action: "scavenge_yard",
+        label: "Scavenge the scrap and herb yard",
+        target: null,
+        duration_sec: 10,
+        kind: "special",
+      });
+      actions.push({
+        action: "use_vending",
+        label: "Use the vending contraption",
+        target: null,
+        duration_sec: 6,
+        kind: "special",
+      });
+      if (this.repo.latestStuckAlderVendingEvent()) {
+        actions.push({
+          action: "shake_vending",
+          label: "Shake the vending contraption",
+          target: null,
+          duration_sec: 6,
+          kind: "special",
+        });
+      }
+    }
+
     for (const nodeId of this.pathfinder.openNodeIds()) {
       if (nodeId === this.location) continue;
       const node = this.pathfinder.getNode(nodeId);
@@ -2074,7 +2951,7 @@ export class WorldEngine implements WorldEnginePort {
       world_minute: this.minute,
       clock: formatClock(this.minute),
       sleeping: this.sleeping,
-      weather: this.time.weatherFor(this.day, this.minute).label,
+      weather: this.currentWeather().label,
       location: this.location,
       nearby,
       needs: cloneNeeds(this.needs),
@@ -2127,7 +3004,8 @@ export class WorldEngine implements WorldEnginePort {
     const at = nowIso ?? this.isoNow();
     const def =
       (this.currentAction ? findActionDef(this.config.town, this.currentAction) : undefined) ??
-      (this.active ? (this.interiorActionDef(this.active.move) ?? undefined) : undefined);
+      (this.active ? (this.interiorActionDef(this.active.move) ?? undefined) : undefined) ??
+      (this.currentAction ? (this.v21ActionDef(this.currentAction) ?? undefined) : undefined);
     const activeHelp = this.active?.move.help ?? null;
     const interiorRoom = this.interior ? this.interiors.getRoom(this.interior.building_id) : null;
     let label: string;
@@ -2160,7 +3038,7 @@ export class WorldEngine implements WorldEnginePort {
       progress = clamp((this.simNowMs - this.actionStartedAtMs) / (this.actionEndsAtMs - this.actionStartedAtMs), 0, 1);
     }
 
-    const weather = this.time.weatherFor(this.day, this.minute);
+    const weather = this.currentWeather();
     const helpActions = this.store
       .listHelpActions({ statuses: ["active", "queued"], limit: 10 })
       .slice()
@@ -2294,5 +3172,10 @@ export class WorldEngine implements WorldEnginePort {
     };
     this.store.setKv(RUNTIME_KV_KEY, JSON.stringify(runtime));
     this.store.saveCompanionState(this.companion.getState());
+    const roomNow = this.interior ? canonicalRoomId(this.interior.building_id) : null;
+    if (roomNow !== this.lastSavedRoom) {
+      this.repo.setAgentRoom(roomNow);
+      this.lastSavedRoom = roomNow;
+    }
   }
 }

@@ -299,9 +299,16 @@ export class Autopilot {
         } else if (action.action === "exit_building") {
           why = "Buiten ligt de nacht weer open.";
           speech = "Ik stap naar buiten.";
-        } else {
+        } else if (action.action === "enter_building") {
           why = "Binnen valt iets te onderzoeken.";
           speech = "Ik stap even naar binnen.";
+        } else {
+          params = { ...(action.params ?? {}) };
+          why = "Een kleine klus met wat ik bij me heb.";
+          speech = pickReaction(
+            ["Eerst even kijken wat ik heb.", "Klein werk, rustig gedaan.", "Mijn handen weten wat te doen."],
+            [context.world_day, context.clock, action.action, index],
+          );
         }
       } else if (action.action === "reply_to_offering") {
         why = "Er ligt een briefje dat om een antwoord vraagt.";

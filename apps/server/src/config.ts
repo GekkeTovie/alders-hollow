@@ -44,6 +44,16 @@ export interface AppConfig {
   help: HelpActionsConfig;
   /** Pad naar maker-requests.json (standaard apps/server/config/maker-requests.json). */
   makerRequestsPath: string;
+  /** Bearer-token voor de TRELLIS pull-worker endpoints (v2.1). Leeg = uitgeschakeld. */
+  trellisWorkerToken: string;
+  /** Map waar de home-GPU worker .glb/.webp bestanden uploadt (standaard apps/web/public). */
+  publicWebDir: string;
+  /** Onzichtbare externe ambient pulse (Open-Meteo, v2.1). */
+  ambientPulse: {
+    enabled: boolean;
+    url: string;
+    intervalMs: number;
+  };
 }
 
 /** Zoek de monorepo-root vanaf de huidige werkmap of een expliciete startmap. */
@@ -105,6 +115,15 @@ export function loadConfig(options: { env?: NodeJS.ProcessEnv; rootDir?: string;
   const needs = readJson<NeedsConfig>(path.join(configDir, "needs.json"));
   const help = readJson<HelpActionsConfig>(path.join(configDir, "help-actions.json"));
   const makerRequestsPath = resolveFrom(rootDir, env.MAKER_REQUESTS_PATH || path.join(configDir, "maker-requests.json"));
+  const publicWebDir = resolveFrom(rootDir, env.PUBLIC_WEB_DIR || path.join("apps", "web", "public"));
+  const trellisWorkerToken = (env.TRELLIS_WORKER_TOKEN || "").trim();
+  const ambientPulse = {
+    enabled: bool(env.AMBIENT_PULSE_ENABLED, !env.VITEST),
+    url:
+      env.AMBIENT_PULSE_URL ||
+      "https://api.open-meteo.com/v1/forecast?latitude=52.37&longitude=4.9&current=weather_code,temperature_2m,cloud_cover&timezone=auto",
+    intervalMs: Math.max(60_000, num(env.AMBIENT_PULSE_INTERVAL_MS, 900_000)),
+  };
 
   const dataDir = resolveFrom(rootDir, env.DATA_DIR || "./data");
   const dbPath = resolveFrom(rootDir, env.DB_PATH || path.join(dataDir, "alders-hollow.db"));
@@ -188,6 +207,9 @@ export function loadConfig(options: { env?: NodeJS.ProcessEnv; rootDir?: string;
     needs,
     help,
     makerRequestsPath,
+    trellisWorkerToken,
+    publicWebDir,
+    ambientPulse,
   };
 }
 

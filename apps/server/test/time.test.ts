@@ -21,24 +21,24 @@ afterEach(() => {
 });
 
 describe("wereldklok = echte lokale tijd (Europe/Amsterdam)", () => {
-  it("gebruikt 1:1 en 24 echte uren per werelddag met het ritme 15:00-08:00", () => {
+  it("gebruikt het v2.1 nachtritme 16:00-09:00 met schalen 4.7 en 30", () => {
     expect(config.character.rhythm.day_length_sec).toBe(86400);
     expect(config.character.rhythm.timezone).toBe("Europe/Amsterdam");
     expect(time.timeZone).toBe("Europe/Amsterdam");
-    expect(time.timeScaleFor(false)).toBe(1);
-    expect(time.timeScaleFor(true)).toBe(1);
-    expect(time.isActiveMinute(15 * 60)).toBe(true);
-    expect(time.isActiveMinute(7 * 60 + 59)).toBe(true);
-    expect(time.isSleepMinute(8 * 60)).toBe(true);
-    expect(time.isSleepMinute(14 * 60 + 59)).toBe(true);
-    expect(time.isActiveMinute(14 * 60 + 59)).toBe(false);
+    expect(time.timeScaleFor(false)).toBe(4.7);
+    expect(time.timeScaleFor(true)).toBe(30);
+    expect(time.isActiveMinute(16 * 60)).toBe(true);
+    expect(time.isActiveMinute(8 * 60 + 59)).toBe(true);
+    expect(time.isSleepMinute(9 * 60)).toBe(true);
+    expect(time.isSleepMinute(15 * 60 + 59)).toBe(true);
+    expect(time.isActiveMinute(15 * 60 + 59)).toBe(false);
 
-    const nextMinute = time.advance(1, 1080, 60_000, false);
+    const nextMinute = time.advance(1, 960, 60_000, false);
     expect(nextMinute.day).toBe(1);
-    expect(nextMinute.minute).toBeCloseTo(1081, 8);
-    const fullDay = time.advance(1, 1080, 24 * 3600 * 1000, false);
-    expect(fullDay.day).toBe(2);
-    expect(fullDay.minute).toBeCloseTo(1080, 8);
+    expect(nextMinute.minute).toBeCloseTo(960 + 4.7, 8);
+    const fullDay = time.advance(1, 960, 24 * 3600 * 1000, false);
+    expect(fullDay.day).toBe(6);
+    expect(fullDay.minute).toBeCloseTo(528, 8);
     expect(formatClock(715)).toBe("11:55");
     expect(normalizeMinute(1440)).toBe(0);
   });
@@ -90,15 +90,15 @@ describe("wereldklok = echte lokale tijd (Europe/Amsterdam)", () => {
     expect(dayNow.position.location).toBe("roost");
     expect(daytime.getAvailableActions()).toEqual([]);
 
-    // 15:30 CET: Alder is wakker in de laatste lichturen.
+    // 16:30 CET: Alder is wakker in de laatste lichturen.
     const afternoonStore = makeStore(config);
     const afternoon = new WorldEngine(config, afternoonStore, {
-      nowMs: Date.UTC(2026, 11, 16, 14, 30, 0),
+      nowMs: Date.UTC(2026, 11, 16, 15, 30, 0),
       tickMs: 1000,
       seed: 1,
     });
     const afternoonNow = afternoon.getNow();
-    expect(afternoonNow.world.clock).toBe("15:30");
+    expect(afternoonNow.world.clock).toBe("16:30");
     expect(afternoonNow.world.sleeping).toBe(false);
     expect(afternoonNow.world.phase).toBe("active");
     expect(afternoonNow.world.day).toBe(1);
@@ -112,10 +112,10 @@ describe("wereldklok = echte lokale tijd (Europe/Amsterdam)", () => {
     expect(eveningNow.world.sleeping).toBe(false);
     expect(eveningNow.world.day).toBe(1);
     expect(eveningNow.doing.action).toBeNull();
-    expect(time.activityForMinute(18 * 60)).toBeGreaterThan(time.activityForMinute(15 * 60 + 30));
+    expect(time.activityForMinute(18 * 60)).toBeGreaterThan(time.activityForMinute(16 * 60 + 30));
   });
 
-  it("syncet in wall-clockmodus elke tick met Date.now(): slaap overdag, wakker om 15:00, dagwissel om 00:00", () => {
+  it("syncet in wall-clockmodus elke tick met Date.now(): slaap overdag, wakker om 16:00, dagwissel om 00:00", () => {
     const store = new FakeBrainStore();
     store.initLockedSheet(config.character.character_sheet_locked);
     const nowSpy = vi.spyOn(Date, "now").mockReturnValue(Date.UTC(2026, 11, 17, 11, 45, 0)); // 12:45 CET
@@ -138,10 +138,10 @@ describe("wereldklok = echte lokale tijd (Europe/Amsterdam)", () => {
     expect(engine.isSleeping()).toBe(true);
     expect(engine.getNow().world.clock).toBe("14:59");
 
-    nowSpy.mockReturnValue(Date.UTC(2026, 11, 17, 14, 0, 0)); // 15:00 CET
+    nowSpy.mockReturnValue(Date.UTC(2026, 11, 17, 15, 0, 0)); // 16:00 CET
     engine.tick();
     expect(engine.isSleeping()).toBe(false);
-    expect(engine.getNow().world.clock).toBe("15:00");
+    expect(engine.getNow().world.clock).toBe("16:00");
     expect(engine.getNow().world.day).toBe(1);
     expect(sleepEvents).toContain(false);
     expect(engine.getNow().thought).toContain("laatste lichturen");
@@ -153,8 +153,8 @@ describe("wereldklok = echte lokale tijd (Europe/Amsterdam)", () => {
     expect(engine.getNow().world.clock).toBe("00:01");
     expect(engine.isSleeping()).toBe(false);
 
-    // 08:00 CET: het slaapritme gaat in en Alder ligt in De Roost.
-    nowSpy.mockReturnValue(Date.UTC(2026, 11, 18, 7, 0, 0)); // 08:00 CET
+    // 09:00 CET: het slaapritme gaat in en Alder ligt in De Roost.
+    nowSpy.mockReturnValue(Date.UTC(2026, 11, 18, 8, 0, 0)); // 09:00 CET
     engine.tick();
     expect(engine.isSleeping()).toBe(true);
     expect(engine.getNow().world.phase).toBe("sleep");
@@ -167,7 +167,7 @@ describe("wereldklok = echte lokale tijd (Europe/Amsterdam)", () => {
   it("herstelt in wall-clockmodus de klok en slaapfase na een herstart", () => {
     const store = new FakeBrainStore();
     store.initLockedSheet(config.character.character_sheet_locked);
-    const nowSpy = vi.spyOn(Date, "now").mockReturnValue(Date.UTC(2026, 11, 17, 14, 0, 0)); // 15:00 CET
+    const nowSpy = vi.spyOn(Date, "now").mockReturnValue(Date.UTC(2026, 11, 17, 15, 0, 0)); // 16:00 CET
     const engine1 = new WorldEngine(config, store, { tickMs: 1000, seed: 3 });
     engine1.setCallbacks({ onDecisionNeeded: () => undefined });
     engine1.tick();
@@ -214,7 +214,7 @@ describe("wereldklok = echte lokale tijd (Europe/Amsterdam)", () => {
     expect(wall.getNow().world.phase).toBe("sleep");
     wall.stop();
 
-    // 05:16 UTC = 06:16 CET: binnen het ritme (15:00-08:00), dus wakker met klok 06:16.
+    // 05:16 UTC = 06:16 CET: binnen het ritme (16:00-09:00), dus wakker met klok 06:16.
     nowSpy.mockReturnValue(Date.UTC(2026, 11, 17, 5, 16, 0));
     const early = new WorldEngine(config, makeStore(config), { tickMs: 1000, seed: 6 });
     const earlyNow = early.getNow();
