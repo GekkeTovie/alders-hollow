@@ -20,6 +20,7 @@ export type PanelView = PanelId | "menu";
 
 export const PANEL_ITEMS: { id: PanelId; label: string; hint: string }[] = [
   { id: "behavior", label: "What Alder is doing", hint: "Action and favours" },
+  { id: "log", label: "Log", hint: "Thoughts, speech and steps" },
   { id: "stats", label: "Stats & needs", hint: "Needs, mood and energy" },
   { id: "interests", label: "Interests", hint: "What Alder is passionate about" },
   { id: "creations", label: "Drawings & creations", hint: "Atelier, code and sound" },

@@ -4,6 +4,7 @@ import type { NowResponse } from "@alders-hollow/shared";
 import { cn } from "./Ui";
 import { dayPhase, dayProgress } from "@/lib/worldControls";
 import { formatClock, worldClockFromMinute } from "@/lib/format";
+import { weatherHudText } from "@/lib/weatherDisplay";
 
 /** Horizontal 24-hour bar with night, dawn, day and dusk; the marker follows the world clock. */
 export function DayNightBar({ minute, className }: { minute: number; className?: string }) {
@@ -52,12 +53,13 @@ export function DayNightClock({
   const clock = formatClock(now.world.clock || worldClockFromMinute(minute));
   const phaseText = now.world.sleeping ? "Asleep" : phase.label;
   const pace = Math.abs(now.world.time_scale - 1) < 0.011 ? "1:1" : `×${now.world.time_scale}`;
+  const weatherText = weatherHudText(now.world);
   return (
     <div
       data-testid="world-clock"
       className={cn("panel pointer-events-auto w-[156px] rounded-2xl px-3 py-2 lg:w-full lg:px-4 lg:py-3", className)}
       role="group"
-      aria-label={`World clock: day ${now.world.day}, ${clock}, ${phaseText}`}
+      aria-label={`World clock: day ${now.world.day}, ${clock}, ${phaseText}, ${weatherText}`}
     >
       <div className="flex items-baseline justify-between gap-2">
         <span className="font-display text-2xl leading-none tracking-tight text-hollow-parchment lg:text-4xl">{clock}</span>
@@ -78,10 +80,11 @@ export function DayNightClock({
         </span>
       </div>
       <DayNightBar minute={minute} className="mt-1.5 h-1.5 lg:mt-2 lg:h-2" />
-      <div className="mt-1.5 hidden flex-wrap gap-x-2 font-mono text-[9px] uppercase tracking-[0.1em] text-white/35 lg:flex">
-        <span>Pace {pace} · 24 h</span>
-        <span aria-hidden="true">·</span>
-        <span className="truncate">Weather: {now.world.weather || "still"}</span>
+      <div className="mt-1.5 flex items-center justify-between gap-2 font-mono text-[9px] uppercase tracking-[0.1em] text-hollow-parchment/75">
+        <span data-testid="hud-weather" className="truncate" title={weatherText}>
+          {weatherText}
+        </span>
+        <span className="hidden shrink-0 text-white/35 lg:inline">Pace {pace} · 24 h</span>
       </div>
     </div>
   );

@@ -17,6 +17,11 @@ import {
 } from "@/lib/quality";
 import { effectRemainingMs, formatRemaining } from "@/lib/v21Ui";
 import {
+  WeatherAudio,
+  readWeatherSoundPreference,
+  writeWeatherSoundPreference,
+} from "@/lib/weatherAudio";
+import {
   cameraModeForShortcut,
   cameraModeLabel,
   cycleCameraMode,
@@ -279,6 +284,8 @@ export default function HomeClient() {
   const [interiorInteract, setInteriorInteract] = useState<InteriorInteractInfo | null>(null);
   const [qualityPreference, setQualityPreference] = useState<QualityPreference>("auto");
   const [quality, setQuality] = useState<QualityLevel>("high");
+  const [weatherSound, setWeatherSound] = useState(false);
+  const audioRef = useRef<WeatherAudio | null>(null);
 
   const [inventory, setInventory] = useState<InventoryResponse | null>(null);
   const [inventoryLoading, setInventoryLoading] = useState(false);
@@ -300,6 +307,45 @@ export default function HomeClient() {
     writeQualityPreference(next);
     setQuality(resolveQuality(next));
   }, []);
+
+  const handleWeatherSoundChange = useCallback((enabled: boolean) => {
+    setWeatherSound(enabled);
+    writeWeatherSoundPreference(enabled);
+  }, []);
+
+  useEffect(() => {
+    setWeatherSound(readWeatherSoundPreference());
+  }, []);
+
+  useEffect(() => {
+    if (!weatherSound) {
+      audioRef.current?.setEnabled(false);
+      return;
+    }
+    if (!audioRef.current) audioRef.current = new WeatherAudio();
+    const audio = audioRef.current;
+    audio.setEnabled(true);
+    const resume = () => audio.resume();
+    window.addEventListener("pointerdown", resume);
+    window.addEventListener("keydown", resume);
+    return () => {
+      window.removeEventListener("pointerdown", resume);
+      window.removeEventListener("keydown", resume);
+    };
+  }, [weatherSound]);
+
+  useEffect(() => {
+    if (!weatherSound || !now) return;
+    audioRef.current?.update(now.world);
+  }, [weatherSound, now]);
+
+  useEffect(
+    () => () => {
+      audioRef.current?.dispose();
+      audioRef.current = null;
+    },
+    [],
+  );
 
   const loadInventory = useCallback(async () => {
     setInventoryLoading(true);
@@ -687,17 +733,6 @@ export default function HomeClient() {
 
       {now ? (
         <>
-          {/* Desktop left column */}
-          <div
-            className={cn(
-              "pointer-events-none absolute left-4 top-4 z-30 hidden w-[318px] flex-col gap-3 lg:flex",
-              chromeHidden && "lg:hidden",
-            )}
-            aria-hidden={chromeHidden}
-          >
-            <DayNightClock now={now} connected={connected} transport={transport} />
-          </div>
-
           {/* Desktop right column */}
           <div
             className={cn(
@@ -804,10 +839,10 @@ export default function HomeClient() {
             </nav>
           ) : null}
 
-          {/* Mobile clock top-left */}
+          {/* World clock: one instance, compact top-left on mobile, full column on desktop */}
           {!chromeHidden ? (
-            <div className="absolute left-3 top-3 z-40 lg:hidden">
-              <DayNightClock now={now} connected={connected} transport={transport} className="!w-[162px]" />
+            <div className="pointer-events-none absolute left-3 top-3 z-40 w-[162px] lg:left-4 lg:top-4 lg:z-30 lg:w-[318px]">
+              <DayNightClock now={now} connected={connected} transport={transport} className="!w-full" />
             </div>
           ) : null}
 
@@ -1083,6 +1118,8 @@ export default function HomeClient() {
             qualityPreference={qualityPreference}
             quality={quality}
             onQualityChange={handleQualityChange}
+            weatherSound={weatherSound}
+            onWeatherSoundChange={handleWeatherSoundChange}
           />
 
           {chromeHidden ? (

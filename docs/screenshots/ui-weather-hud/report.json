@@ -1,0 +1,168 @@
+{
+  "base": "http://127.0.0.1:3100/",
+  "timestamp": "2026-12-18T11:09:23.909Z",
+  "desktop": {
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "scrollWidth": 1440,
+      "overflowX": false
+    },
+    "clock": {
+      "clockCount": 1,
+      "visibleClockCount": 1,
+      "weatherCount": 1,
+      "weatherText": "Partly cloudy · 12°C",
+      "weatherVisible": true,
+      "weatherClipped": false,
+      "weatherFontSize": "9px"
+    },
+    "oldElements": {
+      "statusPill": 0,
+      "needsPanels": 0
+    },
+    "menu": {
+      "panel": "menu",
+      "title": "Panels",
+      "qualityOptions": [
+        "Auto",
+        "Low",
+        "Medium",
+        "High"
+      ],
+      "soundControl": true,
+      "logLaunch": true
+    },
+    "quality": {
+      "low": {
+        "quality": "low",
+        "stored": "low",
+        "pressed": "true"
+      },
+      "medium": {
+        "quality": "medium",
+        "stored": "medium",
+        "pressed": "true"
+      },
+      "high": {
+        "quality": "high",
+        "stored": "high",
+        "pressed": "true"
+      },
+      "auto": {
+        "quality": "high",
+        "stored": "auto",
+        "pressed": "true"
+      }
+    },
+    "sound": {
+      "on": {
+        "pressed": "true",
+        "stored": "on",
+        "label": "On"
+      },
+      "off": {
+        "pressed": "false",
+        "stored": "off",
+        "label": "Off"
+      }
+    },
+    "statsPanel": {
+      "panel": "stats",
+      "title": "Stats & needs",
+      "overflowX": false
+    },
+    "errors": [],
+    "overflowAfter": false
+  },
+  "mobile": {
+    "viewport": {
+      "width": 390,
+      "height": 844,
+      "scrollWidth": 390,
+      "overflowX": false
+    },
+    "clock": {
+      "clockCount": 1,
+      "visibleClockCount": 1,
+      "weatherCount": 1,
+      "weatherText": "Partly cloudy · 12°C",
+      "weatherVisible": true,
+      "weatherClipped": false,
+      "weatherFontSize": "9px",
+      "clockRect": {
+        "left": 12,
+        "top": 12,
+        "width": 162,
+        "height": 94
+      }
+    },
+    "menu": {
+      "panel": "menu",
+      "title": "Panels",
+      "qualityOptions": [
+        "Auto",
+        "Low",
+        "Medium",
+        "High"
+      ],
+      "soundControl": true,
+      "logLaunch": true,
+      "overflowX": false
+    },
+    "quality": {
+      "low": {
+        "quality": "low",
+        "stored": "low",
+        "pressed": "true"
+      },
+      "medium": {
+        "quality": "medium",
+        "stored": "medium",
+        "pressed": "true"
+      },
+      "high": {
+        "quality": "high",
+        "stored": "high",
+        "pressed": "true"
+      },
+      "auto": {
+        "quality": "low",
+        "stored": "auto",
+        "pressed": "true"
+      }
+    },
+    "sound": {
+      "on": {
+        "pressed": "true",
+        "stored": "on",
+        "label": "On"
+      },
+      "off": {
+        "pressed": "false",
+        "stored": "off",
+        "label": "Off"
+      }
+    },
+    "statsViaButton": {
+      "panel": "stats",
+      "title": "Stats & needs",
+      "overflowX": false
+    },
+    "logViaButton": {
+      "panel": "log",
+      "title": "Log",
+      "overflowX": false
+    },
+    "statsViaMenu": {
+      "panel": "stats",
+      "title": "Stats & needs"
+    },
+    "logViaMenu": {
+      "panel": "log",
+      "title": "Log"
+    },
+    "errors": [],
+    "overflowAfter": false
+  }
+}
