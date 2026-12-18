@@ -1,7 +1,7 @@
 {
   "width": 3200,
   "height": 2320,
-  "bytes": 789041,
+  "bytes": 822587,
   "colors": 256,
   "bounds": {
     "minX": -100,
@@ -24,11 +24,6 @@
       "id": "vegetable_garden_bed",
       "file": "vegetable_garden_bed.glb",
       "location": "kitchen_garden"
-    },
-    {
-      "id": "wooden_watchtower",
-      "file": "wooden_watchtower.glb",
-      "location": "watchtower"
     },
     {
       "id": "dark_grove_gate",
@@ -54,6 +49,21 @@
       "id": "building_archive",
       "file": "building_archive.glb",
       "location": "archive"
+    },
+    {
+      "id": "building_watchtower",
+      "file": "building_watchtower.glb",
+      "location": "watchtower"
+    },
+    {
+      "id": "building_sound_corner",
+      "file": "building_sound_corner.glb",
+      "location": "sound_corner"
+    },
+    {
+      "id": "building_museum_newsstand",
+      "file": "building_museum_newsstand.glb",
+      "location": "museum_newsstand"
     }
   ]
 }
