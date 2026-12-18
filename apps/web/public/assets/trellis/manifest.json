@@ -50,38 +50,6 @@
       "preview": "previews/vegetable_garden_bed.png"
     },
     {
-      "id": "archive_bookshelf",
-      "name": "Boekenplank / archiefkast",
-      "file": "archive_bookshelf.glb",
-      "location": "archive",
-      "prop_style": "archive_bookshelf_cabinet",
-      "origin": "ground",
-      "up": "y",
-      "dimensions": {
-        "x": 3.2,
-        "y": 4.2,
-        "z": 1.0
-      },
-      "triangles": 7233,
-      "preview": "previews/archive_bookshelf.png"
-    },
-    {
-      "id": "wooden_watchtower",
-      "name": "Houten uitkijktoren",
-      "file": "wooden_watchtower.glb",
-      "location": "watchtower",
-      "prop_style": "wooden_watchtower",
-      "origin": "ground",
-      "up": "y",
-      "dimensions": {
-        "x": 3.4,
-        "y": 7.0,
-        "z": 3.4
-      },
-      "triangles": 7381,
-      "preview": "previews/wooden_watchtower.png"
-    },
-    {
       "id": "dark_grove_gate",
       "name": "Poort naar donker bosje",
       "file": "dark_grove_gate.glb",
@@ -576,6 +544,36 @@
       },
       "triangles": 7276,
       "preview": "previews/building_terminal.png"
+    },
+    {
+      "id": "building_archive",
+      "name": "archive",
+      "file": "building_archive.glb",
+      "location": "archive",
+      "origin": "ground",
+      "up": "y",
+      "dimensions": {
+        "x": 10,
+        "y": 5.4,
+        "z": 9
+      },
+      "triangles": 7496,
+      "preview": "previews/building_archive.png"
+    },
+    {
+      "id": "building_watchtower",
+      "name": "watchtower",
+      "file": "building_watchtower.glb",
+      "location": "watchtower",
+      "origin": "ground",
+      "up": "y",
+      "dimensions": {
+        "x": 8,
+        "y": 10.5,
+        "z": 8
+      },
+      "triangles": 7450,
+      "preview": "previews/building_watchtower.png"
     }
   ]
 }

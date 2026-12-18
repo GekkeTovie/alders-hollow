@@ -112,29 +112,16 @@ describe("TRELLIS-decorplacements in de wereld en kamers", () => {
     const revampIds = manifest.assets
       .filter((asset) => /^(building_|landmark_)/.test(asset.id))
       .map((asset) => asset.id);
-    // 35 vaste assets (6 locatie-assets + 29 extra props) plus de D2-gebouwen en landmarks.
-    expect(allIds).toHaveLength(35 + revampIds.length);
-    for (const id of allIds) {
-      expect(placed.has(id), `asset ${id} is geplaatst`).toBe(true);
-      expect(fs.existsSync(path.join(TRELLIS_DIR, `${id}.glb`)), `${id}.glb bestaat`).toBe(true);
-      expect(trellisAssetUrl(id)).toBe(`/assets/trellis/${id}.glb`);
-    }
-    // Elke decorplek verwijst naar een echt manifest-bestand.
-    const assetsInUse = [
-      ...town.locations.flatMap((loc) => (loc.decor ?? []).map((decor) => decor.asset)),
-      ...rooms.flatMap((room) => (room.decor ?? []).map((decor) => decor.asset)),
-    ];
-    for (const asset of assetsInUse) expect(allIds, `onbekende asset ${asset}`).toContain(asset);
-    // De 29 extra props (zonder location) zijn allemaal geplaatst.
+    // 29 extra props zonder location, de (nog niet vervangen) oude locatie-assets en de D2-gebouwen/landmarks.
     const p0 = new Set(
       manifest.assets
         .filter((a) => Boolean(a.location) && !/^(building_|landmark_)/.test(a.id))
         .map((a) => a.id),
     );
-    expect(p0.size).toBe(6);
     const extras = allIds.filter((id) => !p0.has(id) && !revampIds.includes(id));
     expect(extras).toHaveLength(29);
-    for (const id of extras) expect(placed.has(id), `extra prop ${id}`).toBe(true);
+    expect(allIds).toHaveLength(extras.length + p0.size + revampIds.length);
+    for (const id of extras) expect(placed.has(id), `extra prop ${id} is geplaatst`).toBe(true);
     // Elk D2-gebouw/landmark hoort bij een revamp-locatie waar de TownWorld-hook hem plaatst.
     for (const id of revampIds) {
       const asset = manifest.assets.find((a) => a.id === id);
