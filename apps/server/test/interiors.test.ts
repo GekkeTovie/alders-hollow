@@ -1,4 +1,6 @@
 import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
   MakerRequestDraftSchema,
@@ -310,5 +312,70 @@ describe("Alder in en om gebouwen", () => {
     engine.applyFallback("startup");
     for (let i = 0; i < 30; i += 1) engine.tick();
     expect(typeof engine.getNow().thought).toBe("string");
+  });
+});
+
+describe("koppelbestand building-interiors.json", () => {
+  const root = fileURLToPath(new URL("../../../", import.meta.url));
+  const link = JSON.parse(fs.readFileSync(path.join(root, "apps/server/config/building-interiors.json"), "utf8"));
+  const manifest = JSON.parse(fs.readFileSync(path.join(root, "apps/web/public/assets/trellis/manifest.json"), "utf8"));
+  const LANDMARKS = ["landmark_shrine", "landmark_night_market", "landmark_payphone", "landmark_old_bridge"];
+
+  it("beschrijft alle zeven gebouwen met deur, vloer, verdiepingen, stijl en alle props", () => {
+    expect(Object.keys(link.buildings).sort()).toEqual([...ALL_ROOMS].sort());
+    for (const room of interiors.listRooms()) {
+      const b = link.buildings[room.building_id];
+      expect(b.interior_config).toBe(`apps/server/config/interiors/${room.building_id}.json`);
+      expect(b.floor.y_m).toBe(0);
+      expect(b.floor.ceiling_height_m).toBeGreaterThan(1.8);
+      expect(b.storeys.interior_levels).toBe(1);
+      expect(b.storeys.interior_floors).toHaveLength(1);
+      expect(b.door.width_m).toBeGreaterThan(0.8);
+      expect(b.door.height_m).toBeGreaterThan(1.8);
+      expect(b.exterior.width_m).toBeGreaterThan(3);
+      expect(b.building_asset.live_in_manifest).toBe(true);
+      expect(b.style.materials.length).toBeGreaterThan(5);
+      expect(b.style.measured_texture_palette.length).toBeGreaterThan(0);
+      expect(b.counts.props_total).toBe(room.props.length);
+      expect(b.counts.glb_present).toBe(b.props.length);
+      expect(b.counts.fits_room).toBe(b.props.length);
+      expect(b.counts.reviewed_ok + b.counts.replaced + b.counts.new).toBe(b.props.length);
+      const cfg = JSON.parse(fs.readFileSync(path.join(root, b.interior_config), "utf8"));
+      for (const prop of b.props) {
+        const cfgProp = cfg.props.find((x: { id: string }) => x.id === prop.id);
+        expect(cfgProp, `${room.building_id}:${prop.id} staat in de kamerconfig`).toBeTruthy();
+        expect(prop.model).toBe(cfgProp.model);
+        expect(prop.model.startsWith(`assets/models/interiors/${room.building_id}/`)).toBe(true);
+        expect(fs.existsSync(path.join(root, "apps/web/public", prop.model))).toBe(true);
+        const m = prop.measured_glb;
+        expect(m, `${prop.id} heeft een gemeten GLB`).toBeTruthy();
+        expect(m.triangles).toBeGreaterThan(0);
+        expect(Math.abs(m.dimensions_m[0] - prop.dimensions_m.width)).toBeLessThanOrEqual(0.05);
+        expect(Math.abs(m.dimensions_m[1] - prop.dimensions_m.height)).toBeLessThanOrEqual(0.05);
+        expect(Math.abs(m.dimensions_m[2] - prop.dimensions_m.depth)).toBeLessThanOrEqual(0.05);
+        expect(prop.fit.inside_room && prop.fit.wall_clear && prop.fit.door_clear).toBe(true);
+        expect(["reviewed_ok", "replaced", "new"]).toContain(prop.status);
+      }
+    }
+  });
+
+  it("houdt de audit, de landmarks en het manifest consistent", () => {
+    expect(link.audit.existing_interiors).toHaveLength(9);
+    for (const a of link.audit.existing_interiors) {
+      expect(["pass", "replaced"]).toContain(a.verdict);
+      expect(a.checks.dimensions_match_collider).toBe(true);
+      expect(a.checks.fits_room && a.checks.door_clear && a.checks.height_under_ceiling && a.checks.floor_y_zero).toBe(true);
+      expect(typeof a.checks.style_review).toBe("string");
+    }
+    expect(link.audit.placement_fixes.length).toBeGreaterThanOrEqual(3);
+    const ids = manifest.assets.map((x: { id: string }) => x.id);
+    expect(ids).toHaveLength(42);
+    for (const slug of LANDMARKS) {
+      expect(link.landmarks[slug]?.live_in_manifest, `${slug} staat in manifest`).toBe(true);
+      expect(ids).toContain(slug);
+      const glb = path.join(root, "apps/web/public", link.landmarks[slug].file);
+      expect(fs.existsSync(glb), `${slug} GLB bestaat`).toBe(true);
+      expect(link.landmarks[slug].measured_glb.triangles).toBeGreaterThan(0);
+    }
   });
 });

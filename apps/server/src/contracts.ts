@@ -603,6 +603,19 @@ export interface DecisionContext {
     echo_sales_left: number;
     professions: { profession: string; level: number; xp: number }[];
   };
+  /** Tempostatus: profiel, restbudget en aandacht. */
+  tempo?: {
+    profile: string;
+    label: string;
+    actions_since_rest: number;
+    rest_due: boolean;
+    actions_last_hour: number;
+    hourly_action_budget: number;
+    attention_focus: number;
+    guidance: string;
+  };
+  /** Affordances: wat Alder hier en nu kan doen met tekenen en muziek. */
+  affordances?: { action: string; label: string; location: string; category: string; available: boolean }[];
   /** Compacte beschrijving van alle interieurs voor de kaart in de prompt. */
   interiors?: {
     building_id: string;
@@ -728,3 +741,4 @@ export interface DecisionWorkerPort {
   /** Non-blocking; een keer per slaapcyclus aanroepen. */
   requestConsolidation(worldDay: number): void;
 }
+

@@ -32,6 +32,7 @@ import {
 import { endpointHost, type AppConfig } from "../config";
 import type { DecisionWorkerPort, LlmRuntimeStatus, WorldEnginePort, WorldStore } from "../contracts";
 import { HelpService } from "../help/HelpService";
+import { LearningPathManager, loadLearningPath } from "../brain/LearningPathManager";
 import { MakerRequestStore } from "../maker/MakerRequestStore";
 import { EconomyEngine } from "../sim/EconomyEngine";
 import { ProfessionManager } from "../sim/ProfessionManager";
@@ -469,6 +470,12 @@ export async function buildServer(deps: BuildServerDeps): Promise<FastifyInstanc
   });
 
   /* ---------------------------------- Facts --------------------------------- */
+
+  app.get("/api/v1/learning", async (_request, reply) => {
+    const learning = new LearningPathManager(store, loadLearningPath(config.rootDir));
+    reply.header("Cache-Control", "no-store");
+    return { v: 1, at: nowIso(), data: learning.view() };
+  });
 
   app.get("/api/v1/facts", async (_request, reply) => {
     const now = nowIso();

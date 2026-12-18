@@ -299,6 +299,79 @@
             "A map in rough lines.",
             "I suddenly see the room from above."
           ]
+        },
+        {
+          "id": "draw_small_sketch",
+          "label": "Draw a small sketch at the drawing table",
+          "duration_sec": 70,
+          "creates_artifact": "drawing",
+          "need_deltas": {
+            "expression": 0.32,
+            "curiosity": 0.08,
+            "quiet": 0.06
+          },
+          "reactions_nl": [
+            "A small thing, drawn slowly.",
+            "First the edge, then the rest.",
+            "The paper is patient with me."
+          ]
+        },
+        {
+          "id": "ink_sketch",
+          "label": "Ink a small sketch",
+          "duration_sec": 55,
+          "creates_artifact": "drawing",
+          "need_deltas": {
+            "expression": 0.28,
+            "quiet": 0.08
+          },
+          "reactions_nl": [
+            "The ink decides where the line ends.",
+            "One careful stroke at a time.",
+            "Dark lines on warm paper."
+          ]
+        },
+        {
+          "id": "mix_pigment",
+          "label": "Mix a small batch of pigment",
+          "duration_sec": 35,
+          "need_deltas": {
+            "curiosity": 0.1,
+            "expression": 0.06
+          },
+          "reactions_nl": [
+            "A little ochre, a little night.",
+            "The color changes when I stop stirring.",
+            "Enough for one small drawing."
+          ]
+        },
+        {
+          "id": "study_small_detail",
+          "label": "Study one small detail before drawing",
+          "duration_sec": 40,
+          "need_deltas": {
+            "curiosity": 0.12,
+            "quiet": 0.08
+          },
+          "reactions_nl": [
+            "How does the light sit on that edge?",
+            "Small enough to remember.",
+            "I look longer than usual."
+          ]
+        },
+        {
+          "id": "sign_drawing",
+          "label": "Sign and date a finished drawing",
+          "duration_sec": 25,
+          "need_deltas": {
+            "expression": 0.12,
+            "quiet": 0.06
+          },
+          "reactions_nl": [
+            "A small mark, and it is done.",
+            "Signed, not rushed.",
+            "This one can stay."
+          ]
         }
       ],
       "zone": "hearth_ring"
@@ -784,6 +857,121 @@
             "Tap, tap, tada. There is movement.",
             "My wings move in time.",
             "A simple rhythm, but it is alive."
+          ]
+        },
+        {
+          "id": "play_kalimba",
+          "label": "Play a few notes on the kalimba",
+          "duration_sec": 50,
+          "need_deltas": {
+            "expression": 0.24,
+            "quiet": 0.1
+          },
+          "reactions_nl": [
+            "Thumb, metal, a small ringing.",
+            "The kalimba leaves space between notes.",
+            "A short phrase, repeated once."
+          ]
+        },
+        {
+          "id": "play_glockenspiel",
+          "label": "Tap a melody on the glockenspiel",
+          "duration_sec": 50,
+          "need_deltas": {
+            "expression": 0.24,
+            "curiosity": 0.06
+          },
+          "reactions_nl": [
+            "Bright notes, then silence.",
+            "Each bar rings longer than I expect.",
+            "A tiny bell tune."
+          ]
+        },
+        {
+          "id": "play_handpan",
+          "label": "Play slow notes on the handpan",
+          "duration_sec": 60,
+          "need_deltas": {
+            "expression": 0.26,
+            "quiet": 0.14
+          },
+          "reactions_nl": [
+            "The handpan breathes.",
+            "One note rolls into the next.",
+            "Slow hands, slow sound."
+          ]
+        },
+        {
+          "id": "play_ocarina",
+          "label": "Play a soft line on the ocarina",
+          "duration_sec": 45,
+          "need_deltas": {
+            "expression": 0.22,
+            "quiet": 0.1
+          },
+          "reactions_nl": [
+            "A breath becomes a note.",
+            "The ocarina sounds like the room at night.",
+            "Four notes are enough."
+          ]
+        },
+        {
+          "id": "play_frame_drum",
+          "label": "Tap a slow rhythm on the frame drum",
+          "duration_sec": 45,
+          "need_deltas": {
+            "expression": 0.2,
+            "stimulation": 0.08
+          },
+          "reactions_nl": [
+            "Low, round, patient.",
+            "The drum keeps time with my breathing.",
+            "A heartbeat, then a rest."
+          ]
+        },
+        {
+          "id": "compose_small_song",
+          "label": "Compose a small song",
+          "duration_sec": 95,
+          "creates_artifact": "music_patch",
+          "need_deltas": {
+            "expression": 0.4,
+            "curiosity": 0.12,
+            "quiet": 0.06
+          },
+          "reactions_nl": [
+            "Four bars, one instrument, one mood.",
+            "The tune is small on purpose.",
+            "I write only the notes that matter."
+          ]
+        },
+        {
+          "id": "record_melody",
+          "label": "Record a short melody",
+          "duration_sec": 70,
+          "creates_artifact": "music_patch",
+          "need_deltas": {
+            "expression": 0.32,
+            "quiet": 0.08
+          },
+          "reactions_nl": [
+            "Press record, breathe, play.",
+            "One take is enough.",
+            "The room is part of the recording."
+          ]
+        },
+        {
+          "id": "tune_instrument",
+          "label": "Tune an instrument by ear",
+          "duration_sec": 40,
+          "need_deltas": {
+            "quiet": 0.1,
+            "curiosity": 0.06
+          },
+          "reactions_nl": [
+            "A little lower. There.",
+            "The note settles into place.",
+            "Tuning is mostly listening."
           ]
         }
       ],

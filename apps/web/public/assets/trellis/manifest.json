@@ -2,38 +2,6 @@
   "version": 1,
   "assets": [
     {
-      "id": "night_market_stall",
-      "name": "Nachtkraam met zeil",
-      "file": "night_market_stall.glb",
-      "location": "night_market",
-      "prop_style": "night_market_stall_with_canopy",
-      "origin": "ground",
-      "up": "y",
-      "dimensions": {
-        "x": 4.4,
-        "y": 3.4,
-        "z": 2.6
-      },
-      "triangles": 7415,
-      "preview": "previews/night_market_stall.png"
-    },
-    {
-      "id": "old_stone_bridge",
-      "name": "Oude stenen brug",
-      "file": "old_stone_bridge.glb",
-      "location": "old_bridge",
-      "prop_style": "old_stone_pond_bridge",
-      "origin": "ground",
-      "up": "y",
-      "dimensions": {
-        "x": 6.5,
-        "y": 1.2,
-        "z": 2.8
-      },
-      "triangles": 7464,
-      "preview": "previews/old_stone_bridge.png"
-    },
-    {
       "id": "vegetable_garden_bed",
       "name": "Moestuinbed met groenten",
       "file": "vegetable_garden_bed.glb",
@@ -604,6 +572,66 @@
       },
       "triangles": 7117,
       "preview": "previews/building_museum_newsstand.png"
+    },
+    {
+      "id": "landmark_shrine",
+      "name": "shrine",
+      "file": "landmark_shrine.glb",
+      "location": "shrine",
+      "origin": "ground",
+      "up": "y",
+      "dimensions": {
+        "x": 6,
+        "y": 3.4,
+        "z": 6
+      },
+      "triangles": 7470,
+      "preview": "previews/landmark_shrine.png"
+    },
+    {
+      "id": "landmark_night_market",
+      "name": "night_market",
+      "file": "landmark_night_market.glb",
+      "location": "night_market",
+      "origin": "ground",
+      "up": "y",
+      "dimensions": {
+        "x": 4.4,
+        "y": 3.4,
+        "z": 2.6
+      },
+      "triangles": 7289,
+      "preview": "previews/landmark_night_market.png"
+    },
+    {
+      "id": "landmark_payphone",
+      "name": "payphone",
+      "file": "landmark_payphone.glb",
+      "location": "payphone",
+      "origin": "ground",
+      "up": "y",
+      "dimensions": {
+        "x": 2.1,
+        "y": 2.8,
+        "z": 2.1
+      },
+      "triangles": 7424,
+      "preview": "previews/landmark_payphone.png"
+    },
+    {
+      "id": "landmark_old_bridge",
+      "name": "old_bridge",
+      "file": "landmark_old_bridge.glb",
+      "location": "old_bridge",
+      "origin": "ground",
+      "up": "y",
+      "dimensions": {
+        "x": 2.9,
+        "y": 1.8,
+        "z": 6.4
+      },
+      "triangles": 7443,
+      "preview": "previews/landmark_old_bridge.png"
     }
   ]
 }

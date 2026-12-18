@@ -537,6 +537,7 @@ export class Autopilot {
       // Inventory/crafting actions have no travel target: do not punish staying put for them.
       if (loc === currentLoc && action.target !== null) score -= 0.35 * Math.min(1, stayStreak / 2 + 0.3);
       if (loc !== currentLoc && loc === lastTarget) score -= 0.1;
+      if (loc !== currentLoc && recentTargets.slice(0, 4).includes(loc)) score -= 0.22;
       // Pivot the medium based on what he actually made lately (no fixed time-slot rotation).
       const artifactKind = ARTIFACT_KIND[action.action];
       if (artifactKind) {
@@ -569,7 +570,8 @@ export class Autopilot {
     });
     candidates.sort((a, b) => b.score - a.score || a.index - b.index);
 
-    const desiredCount = Math.min(3, Math.max(1, pool.length >= 3 ? 3 : pool.length));
+    // Tempo: keep chains short; with a real satchel and crafting tools, allow a third follow-up action.
+    const desiredCount = Math.min(inventoryReady ? 3 : 2, Math.max(1, pool.length));
 
     const chosen: AvailableAction[] = [];
     const seenActions = new Set<string>();

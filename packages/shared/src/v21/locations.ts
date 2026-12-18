@@ -172,6 +172,19 @@ export const V21_FREE_ACTION_IDS = [
 ] as const;
 
 export const V21_ENGINE_ACTION_IDS = [
+  "compose_small_song",
+  "draw_small_sketch",
+  "ink_sketch",
+  "mix_pigment",
+  "play_frame_drum",
+  "play_glockenspiel",
+  "play_handpan",
+  "play_kalimba",
+  "play_ocarina",
+  "record_melody",
+  "sign_drawing",
+  "study_small_detail",
+  "tune_instrument",
   "arrange_basket",
   "browse_notice_board",
   "browse_stall",

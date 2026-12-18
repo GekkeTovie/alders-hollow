@@ -1,0 +1,361 @@
+{
+  "version": 1,
+  "active_profile": "attentive",
+  "profiles": {
+    "steady": {
+      "label": "Steady",
+      "description": "Rustiger dan vroeger, met korte pauzes en een lagere wandelsnelheid.",
+      "duration_scale": 1,
+      "min_duration_scale": 1,
+      "pause_scale": 1,
+      "rest_after_actions": 5,
+      "rest_pause_sec": 35,
+      "hourly_action_budget": 7,
+      "walk_speed_scale": 0.9,
+      "idle_micro_chance": 0.65,
+      "attention_focus": 0.6
+    },
+    "attentive": {
+      "label": "Attentive",
+      "description": "Alder werkt langer aan één ding, pauzeert vaker, kijkt om zich heen en rust echt.",
+      "duration_scale": 1,
+      "min_duration_scale": 1.25,
+      "pause_scale": 1.5,
+      "rest_after_actions": 4,
+      "rest_pause_sec": 50,
+      "hourly_action_budget": 5,
+      "walk_speed_scale": 0.8,
+      "idle_micro_chance": 0.85,
+      "attention_focus": 0.85
+    }
+  },
+  "categories": {
+    "rest": {
+      "id": "rest",
+      "label": "Rust",
+      "min_duration_sec": 45,
+      "pause_after_sec": 4,
+      "attention_weight": 0.9,
+      "budget_cost": 0.5
+    },
+    "creative_drawing": {
+      "id": "creative_drawing",
+      "label": "Tekenen",
+      "min_duration_sec": 60,
+      "pause_after_sec": 14,
+      "attention_weight": 0.9,
+      "budget_cost": 1.4
+    },
+    "creative_music": {
+      "id": "creative_music",
+      "label": "Muziek",
+      "min_duration_sec": 55,
+      "pause_after_sec": 14,
+      "attention_weight": 0.9,
+      "budget_cost": 1.4
+    },
+    "creative_code": {
+      "id": "creative_code",
+      "label": "Code",
+      "min_duration_sec": 55,
+      "pause_after_sec": 12,
+      "attention_weight": 0.8,
+      "budget_cost": 1.3
+    },
+    "observe": {
+      "id": "observe",
+      "label": "Kijken en luisteren",
+      "min_duration_sec": 20,
+      "pause_after_sec": 10,
+      "attention_weight": 0.8,
+      "budget_cost": 0.8
+    },
+    "social": {
+      "id": "social",
+      "label": "Contact",
+      "min_duration_sec": 15,
+      "pause_after_sec": 10,
+      "attention_weight": 0.7,
+      "budget_cost": 0.9
+    },
+    "craft": {
+      "id": "craft",
+      "label": "Ambachtswerk",
+      "min_duration_sec": 20,
+      "pause_after_sec": 10,
+      "attention_weight": 0.7,
+      "budget_cost": 1
+    },
+    "care": {
+      "id": "care",
+      "label": "Zorg",
+      "min_duration_sec": 12,
+      "pause_after_sec": 8,
+      "attention_weight": 0.6,
+      "budget_cost": 0.7
+    },
+    "move": {
+      "id": "move",
+      "label": "Verplaatsen",
+      "min_duration_sec": 4,
+      "pause_after_sec": 3,
+      "attention_weight": 0.3,
+      "budget_cost": 0.3
+    },
+    "inventory": {
+      "id": "inventory",
+      "label": "Spullen",
+      "min_duration_sec": 8,
+      "pause_after_sec": 6,
+      "attention_weight": 0.4,
+      "budget_cost": 0.5
+    },
+    "default": {
+      "id": "default",
+      "label": "Overig",
+      "min_duration_sec": 8,
+      "pause_after_sec": 7,
+      "attention_weight": 0.5,
+      "budget_cost": 0.7
+    }
+  },
+  "action_categories": {
+    "rest_at_roost": "rest",
+    "sit_in_silence": "rest",
+    "sit_between_roots": "rest",
+    "listen_roof_rain": "rest",
+    "draw_in_atelier": "creative_drawing",
+    "draw_blueprint": "creative_drawing",
+    "draw_small_sketch": "creative_drawing",
+    "ink_sketch": "creative_drawing",
+    "mix_pigment": "creative_drawing",
+    "study_small_detail": "creative_drawing",
+    "sign_drawing": "creative_drawing",
+    "sketch_atelier": "creative_drawing",
+    "sketch_arch": "creative_drawing",
+    "sketch_floor_plan": "creative_drawing",
+    "sketch_sky_chart": "creative_drawing",
+    "patch_synth": "creative_music",
+    "play_piano": "creative_music",
+    "write_lullaby": "creative_music",
+    "play_kalimba": "creative_music",
+    "play_glockenspiel": "creative_music",
+    "play_handpan": "creative_music",
+    "play_ocarina": "creative_music",
+    "play_frame_drum": "creative_music",
+    "compose_small_song": "creative_music",
+    "record_melody": "creative_music",
+    "tune_instrument": "creative_music",
+    "tune_strings": "creative_music",
+    "tap_rhythm": "creative_music",
+    "hum_with_synth": "creative_music",
+    "write_mini_code": "creative_code",
+    "code_terminal": "creative_code",
+    "livecode_strudel": "creative_code",
+    "run_floppy": "creative_code",
+    "research_web": "observe",
+    "observe_sky": "observe",
+    "observe_edge": "observe",
+    "observe_ripples": "observe",
+    "watch_pendulum": "observe",
+    "watch_water": "observe",
+    "watch_sky_briefly": "observe",
+    "stare_at_pond": "observe",
+    "listen_owls": "observe",
+    "listen_reeds": "observe",
+    "listen_static": "observe",
+    "listen_under_bridge": "observe",
+    "listen_wind_vane": "observe",
+    "read_archive": "observe",
+    "read_newsstand": "observe",
+    "visit_museum": "observe",
+    "study_symbols": "observe",
+    "study_patterns": "observe",
+    "study_old_notes": "observe",
+    "inspect_notes": "observe",
+    "inspect_flasks": "observe",
+    "examine_crystals": "observe",
+    "check_acoustic_panel": "observe",
+    "listen_to_monitors": "observe",
+    "browse_records": "observe",
+    "browse_stall": "observe",
+    "browse_notice_board": "observe",
+    "reply_to_offering": "social",
+    "reply_offering": "social",
+    "inspect_shrine": "social",
+    "inspect_altar": "social",
+    "use_payphone": "social",
+    "use_phone_booth": "social",
+    "help_tik": "social",
+    "interact_tik": "social",
+    "reply_spark": "social",
+    "visit_wish_npc": "social",
+    "post_bounty": "social",
+    "submit_maker_request": "social",
+    "mix_ink": "craft",
+    "mix_flasks": "craft",
+    "distill_essence": "craft",
+    "stir_cauldron": "craft",
+    "brew_potion": "craft",
+    "craft_at_station": "craft",
+    "paint_wall_glyph": "craft",
+    "scavenge_yard": "craft",
+    "tend_garden": "craft",
+    "water_herbs": "care",
+    "clean_brushes": "care",
+    "tidy_nest": "care",
+    "tidy_pouch": "care",
+    "tidy_altar": "care",
+    "polish_monocle": "care",
+    "stretch_wings": "care",
+    "eat_snack": "care",
+    "walk_to": "move",
+    "roam": "move",
+    "walk_to_room": "move",
+    "walk_to_prop": "move",
+    "enter_building": "move",
+    "exit_building": "move",
+    "inspect_inventory": "inventory",
+    "use_item": "inventory",
+    "eat_drink_item": "inventory",
+    "place_item_display": "inventory",
+    "give_item_tik": "inventory",
+    "use_vending": "inventory",
+    "shake_vending": "inventory"
+  },
+  "idle_micro": [
+    {
+      "id": "look_up",
+      "label": "Kijkt even omhoog",
+      "thought": "The sky is doing something quiet.",
+      "duration_sec": 8,
+      "after_categories": [
+        "creative_drawing",
+        "creative_music",
+        "creative_code",
+        "craft",
+        "observe"
+      ]
+    },
+    {
+      "id": "straighten_paper",
+      "label": "Legt het papier recht",
+      "thought": "One corner of the paper keeps curling.",
+      "duration_sec": 7,
+      "after_categories": [
+        "creative_drawing",
+        "craft"
+      ]
+    },
+    {
+      "id": "listen_room",
+      "label": "Luistert naar de kamer",
+      "thought": "The room settles around the last sound.",
+      "duration_sec": 10,
+      "after_categories": [
+        "creative_music",
+        "creative_drawing",
+        "creative_code"
+      ]
+    },
+    {
+      "id": "flex_wings",
+      "label": "Strekt de vleugels",
+      "thought": "A slow stretch before the next thing.",
+      "duration_sec": 8
+    },
+    {
+      "id": "blink_slow",
+      "label": "Knippert langzaam",
+      "thought": "Nothing needs doing for a moment.",
+      "duration_sec": 9
+    },
+    {
+      "id": "look_out_window",
+      "label": "Kijkt naar buiten",
+      "thought": "The lanterns outside are still on.",
+      "duration_sec": 11
+    },
+    {
+      "id": "check_monocle",
+      "label": "Veegt de monocle schoon",
+      "thought": "A small smudge, a small correction.",
+      "duration_sec": 7
+    },
+    {
+      "id": "rest_breath",
+      "label": "Rust even met de ogen dicht",
+      "thought": "Letting the night catch up with me.",
+      "duration_sec": 22,
+      "rest": true
+    },
+    {
+      "id": "rest_perch",
+      "label": "Zit stil op de rand",
+      "thought": "I am not in a hurry.",
+      "duration_sec": 26,
+      "rest": true
+    },
+    {
+      "id": "rest_tea",
+      "label": "Warmt de vleugels bij de lamp",
+      "thought": "Warm feathers, slow thoughts.",
+      "duration_sec": 20,
+      "rest": true
+    }
+  ],
+  "attention_rules": [
+    {
+      "id": "one_thing",
+      "when": "always",
+      "guidance": "Choose one thing per decision and give it your full attention; do not stack hurried steps."
+    },
+    {
+      "id": "finish_first",
+      "when": "after creative work",
+      "guidance": "Finish what is on the table before you start something new."
+    },
+    {
+      "id": "look_before_move",
+      "when": "after a walk",
+      "guidance": "Look around the new place before you leave again."
+    },
+    {
+      "id": "rest_when_due",
+      "when": "rest_due",
+      "guidance": "Your tempo budget is spent: rest properly, even if something interesting is waiting."
+    }
+  ],
+  "day_shape": [
+    {
+      "start_hour": 16,
+      "end_hour": 19,
+      "label": "Waking up",
+      "guidance": "Start slowly: look around, warm your wings, choose one small task."
+    },
+    {
+      "start_hour": 19,
+      "end_hour": 23,
+      "label": "Attention block",
+      "guidance": "Work in long blocks on drawing or music, with real pauses between them."
+    },
+    {
+      "start_hour": 23,
+      "end_hour": 2,
+      "label": "Quiet hours",
+      "guidance": "Choose soft observations and small experiments; stay close to home."
+    },
+    {
+      "start_hour": 2,
+      "end_hour": 6,
+      "label": "Deep night",
+      "guidance": "Slower and quieter; one project at a time."
+    },
+    {
+      "start_hour": 6,
+      "end_hour": 9,
+      "label": "Winding down",
+      "guidance": "Finish what you were doing and leave the rest for tomorrow."
+    }
+  ]
+}

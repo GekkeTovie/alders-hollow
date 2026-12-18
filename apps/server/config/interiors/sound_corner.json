@@ -76,9 +76,21 @@
       "name": "Old upright piano",
       "name_nl": "Old upright piano",
       "model": "assets/models/interiors/sound_corner/sound_piano.glb",
-      "position": [-3.2, 0, -3.6],
-      "rotation": [0, 0, 0],
-      "scale": [1, 1, 1],
+      "position": [
+        -3.2,
+        0,
+        -3.6
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
       "collider": {
         "type": "box",
         "width": 2,
@@ -86,7 +98,11 @@
         "height": 1.3,
         "padding": 0.05
       },
-      "interact_point": [-2.6, 0, -2.5],
+      "interact_point": [
+        -2.6,
+        0,
+        -2.5
+      ],
       "placeholder": "table",
       "interactions": [
         {
@@ -126,9 +142,21 @@
       "name": "Modular synth rack",
       "name_nl": "Modular synth rack",
       "model": "assets/models/interiors/sound_corner/sound_synth_rack.glb",
-      "position": [3.1, 0, -3.7],
-      "rotation": [0, 0, 0],
-      "scale": [1, 1, 1],
+      "position": [
+        3.1,
+        0,
+        -3.7
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
       "collider": {
         "type": "box",
         "width": 1.9,
@@ -136,7 +164,11 @@
         "height": 1.35,
         "padding": 0.05
       },
-      "interact_point": [2.4, 0, -2.6],
+      "interact_point": [
+        2.4,
+        0,
+        -2.6
+      ],
       "placeholder": "computer_desk",
       "interactions": [
         {
@@ -176,9 +208,21 @@
       "name": "Speaker stack",
       "name_nl": "Speaker stack",
       "model": "assets/models/interiors/sound_corner/sound_speaker_stack.glb",
-      "position": [4.1, 0, -0.8],
-      "rotation": [0, 0, 0],
-      "scale": [1, 1, 1],
+      "position": [
+        4.1,
+        0,
+        -0.8
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
       "collider": {
         "type": "box",
         "width": 1,
@@ -186,7 +230,11 @@
         "height": 1.9,
         "padding": 0.05
       },
-      "interact_point": [3.1, 0, -0.8],
+      "interact_point": [
+        3.1,
+        0,
+        -0.8
+      ],
       "placeholder": "archive_shelf",
       "interactions": [
         {
@@ -211,16 +259,32 @@
       "name": "Round piano stool",
       "name_nl": "Round piano stool",
       "model": "assets/models/interiors/sound_corner/sound_stool.glb",
-      "position": [-2.4, 0, -0.2],
-      "rotation": [0, 0.2, 0],
-      "scale": [1, 1, 1],
+      "position": [
+        -2.4,
+        0,
+        -0.2
+      ],
+      "rotation": [
+        0,
+        0.2,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
       "collider": {
         "type": "cylinder",
         "radius": 0.36,
         "height": 0.8,
         "padding": 0.04
       },
-      "interact_point": [-1.4, 0, -0.2],
+      "interact_point": [
+        -1.4,
+        0,
+        -0.2
+      ],
       "placeholder": "stool",
       "interactions": [
         {
@@ -245,9 +309,21 @@
       "name": "Record cabinet",
       "name_nl": "Record cabinet",
       "model": "assets/models/interiors/sound_corner/sound_record_cabinet.glb",
-      "position": [-4.2, 0, 0.8],
-      "rotation": [0, 0, 0],
-      "scale": [1, 1, 1],
+      "position": [
+        -4.2,
+        0,
+        0.8
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
       "collider": {
         "type": "box",
         "width": 1,
@@ -255,7 +331,11 @@
         "height": 1.2,
         "padding": 0.05
       },
-      "interact_point": [-3.3, 0, 0.8],
+      "interact_point": [
+        -3.3,
+        0,
+        0.8
+      ],
       "placeholder": "chest",
       "interactions": [
         {
@@ -280,9 +360,21 @@
       "name": "Acoustic wall panel",
       "name_nl": "Acoustic wall panel",
       "model": "assets/models/interiors/sound_corner/sound_wall_panel.glb",
-      "position": [0, 2.2, -4.35],
-      "rotation": [0, 0, 0],
-      "scale": [1, 1, 1],
+      "position": [
+        0,
+        1.95,
+        -4.35
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
       "walkable": true,
       "collider": {
         "type": "box",
@@ -291,7 +383,11 @@
         "height": 1.1,
         "padding": 0.02
       },
-      "interact_point": [0, 0, -3.5],
+      "interact_point": [
+        0,
+        0,
+        -3.5
+      ],
       "placeholder": "pinboard",
       "interactions": [
         {
@@ -310,13 +406,210 @@
           ]
         }
       ]
+    },
+    {
+      "id": "sound_instrument_shelf",
+      "name": "Instrument shelf",
+      "name_nl": "Instrument shelf",
+      "model": "assets/models/interiors/sound_corner/sound_instrument_shelf.glb",
+      "position": [
+        4.2,
+        0,
+        2.6
+      ],
+      "rotation": [
+        0,
+        -0.2,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "collider": {
+        "type": "box",
+        "width": 1.4,
+        "depth": 0.5,
+        "height": 1.6,
+        "padding": 0.05
+      },
+      "interact_point": [
+        3,
+        0,
+        2.6
+      ],
+      "placeholder": "bookshelf",
+      "interactions": [
+        {
+          "action": "play_kalimba",
+          "label": "Play a few notes on the kalimba",
+          "duration_sec": 50,
+          "mood_effect": "quiet",
+          "need_deltas": {
+            "expression": 0.24,
+            "quiet": 0.1
+          },
+          "reactions_nl": [
+            "Thumb, metal, a small ringing.",
+            "The kalimba leaves space between notes.",
+            "A short phrase, repeated once."
+          ]
+        },
+        {
+          "action": "play_glockenspiel",
+          "label": "Tap a melody on the glockenspiel",
+          "duration_sec": 50,
+          "mood_effect": "curious",
+          "need_deltas": {
+            "expression": 0.24,
+            "curiosity": 0.06
+          },
+          "reactions_nl": [
+            "Bright notes, then silence.",
+            "Each bar rings longer than I expect.",
+            "A tiny bell tune."
+          ]
+        },
+        {
+          "action": "play_handpan",
+          "label": "Play slow notes on the handpan",
+          "duration_sec": 60,
+          "mood_effect": "quiet",
+          "need_deltas": {
+            "expression": 0.26,
+            "quiet": 0.14
+          },
+          "reactions_nl": [
+            "The handpan breathes.",
+            "One note rolls into the next.",
+            "Slow hands, slow sound."
+          ]
+        },
+        {
+          "action": "play_ocarina",
+          "label": "Play a soft line on the ocarina",
+          "duration_sec": 45,
+          "mood_effect": "quiet",
+          "need_deltas": {
+            "expression": 0.22,
+            "quiet": 0.1
+          },
+          "reactions_nl": [
+            "A breath becomes a note.",
+            "The ocarina sounds like the room at night.",
+            "Four notes are enough."
+          ]
+        },
+        {
+          "action": "play_frame_drum",
+          "label": "Tap a slow rhythm on the frame drum",
+          "duration_sec": 45,
+          "mood_effect": "calm",
+          "need_deltas": {
+            "expression": 0.2,
+            "stimulation": 0.08
+          },
+          "reactions_nl": [
+            "Low, round, patient.",
+            "The drum keeps time with my breathing.",
+            "A heartbeat, then a rest."
+          ]
+        },
+        {
+          "action": "tune_instrument",
+          "label": "Tune an instrument by ear",
+          "duration_sec": 40,
+          "mood_effect": "focused",
+          "need_deltas": {
+            "quiet": 0.1,
+            "curiosity": 0.06
+          },
+          "reactions_nl": [
+            "A little lower. There.",
+            "The note settles into place.",
+            "Tuning is mostly listening."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sound_composition_desk",
+      "name": "Composition desk",
+      "name_nl": "Composition desk",
+      "model": "assets/models/interiors/sound_corner/sound_composition_desk.glb",
+      "position": [
+        0.6,
+        0,
+        1.8
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "collider": {
+        "type": "box",
+        "width": 1.8,
+        "depth": 0.8,
+        "height": 0.9,
+        "padding": 0.05
+      },
+      "interact_point": [
+        0.6,
+        0,
+        2.7
+      ],
+      "placeholder": "desk",
+      "interactions": [
+        {
+          "action": "compose_small_song",
+          "label": "Compose a small song",
+          "duration_sec": 95,
+          "mood_effect": "focused",
+          "need_deltas": {
+            "expression": 0.4,
+            "curiosity": 0.12,
+            "quiet": 0.06
+          },
+          "reactions_nl": [
+            "Four bars, one instrument, one mood.",
+            "The tune is small on purpose.",
+            "I write only the notes that matter."
+          ]
+        },
+        {
+          "action": "record_melody",
+          "label": "Record a short melody",
+          "duration_sec": 70,
+          "mood_effect": "content",
+          "need_deltas": {
+            "expression": 0.32,
+            "quiet": 0.08
+          },
+          "reactions_nl": [
+            "Press record, breathe, play.",
+            "One take is enough.",
+            "The room is part of the recording."
+          ]
+        }
+      ]
     }
   ],
   "decor": [
     {
       "id": "music_stand",
       "asset": "music_stand",
-      "position": [-1.2, 0, -3.5],
+      "position": [
+        -1.2,
+        0,
+        -3.5
+      ],
       "rotation_y": 0.28,
       "collider": {
         "type": "cylinder",
@@ -327,13 +620,21 @@
     {
       "id": "loose_synth",
       "asset": "loose_synth",
-      "position": [1.25, 0, -2.75],
+      "position": [
+        1.25,
+        0,
+        -2.75
+      ],
       "rotation_y": 0.15
     },
     {
       "id": "headphone_hook",
       "asset": "headphone_hook",
-      "position": [-3.3, 0, 2.2],
+      "position": [
+        -3.3,
+        0,
+        2.2
+      ],
       "rotation_y": 0.4
     }
   ]

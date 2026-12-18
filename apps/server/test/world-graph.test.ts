@@ -92,7 +92,7 @@ describe("wereldconfig: 2,5x afstand, 16 locaties, 24 waypoints, zones en veilig
       expect(loc.position.z).toBeGreaterThanOrEqual(b.minZ);
       expect(loc.position.z).toBeLessThanOrEqual(b.maxZ);
       expect(loc.actions.length).toBeGreaterThanOrEqual(4);
-      expect(loc.actions.length).toBeLessThanOrEqual(8);
+      expect(loc.actions.length).toBeLessThanOrEqual(14);
       expect(loc.zone).toBe("hearth_ring");
       expect(isWalkable(town, loc.position.x, loc.position.z)).toBe(true);
     }
@@ -278,9 +278,9 @@ describe("wereldconfig: 2,5x afstand, 16 locaties, 24 waypoints, zones en veilig
     const locationActions = town.locations.reduce((sum, loc) => sum + loc.actions.length, 0);
     for (const loc of town.locations) {
       expect(loc.actions.length, `${loc.id} acties`).toBeGreaterThanOrEqual(4);
-      expect(loc.actions.length, `${loc.id} acties`).toBeLessThanOrEqual(8);
+      expect(loc.actions.length, `${loc.id} acties`).toBeLessThanOrEqual(14);
     }
-    expect(locationActions).toBe(94);
+    expect(locationActions).toBe(107);
     expect(town.global_actions).toHaveLength(6);
     expect(defs).toHaveLength(locationActions + 6);
     expect(new Set(defs.map((d) => d.id)).size).toBe(defs.length);
@@ -438,3 +438,4 @@ describe("tekeningvariatie", () => {
     expect(draft.title).toContain(parsed.motif);
   });
 });
+

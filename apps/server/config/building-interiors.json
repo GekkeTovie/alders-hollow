@@ -1,0 +1,3924 @@
+{
+  "version": 1,
+  "updated": "2026-12-18",
+  "note": "Koppeling tussen de gemounte TRELLIS-gebouwen, hun buitenmaten/deur/vloer en alle interieurprops. De kamerconfigs in apps/server/config/interiors/<gebouw>.json blijven leidend voor de collision; dit bestand legt vast welk interieur bij welk gebouw hoort en hoe het op het gebouw is afgestemd.",
+  "style_rule": {
+    "trellis_style_file": "apps/server/config/trellis-style.json",
+    "interior_source": "prompt per prop met de materialen en het palet van het huidige TRELLIS-gebouw; bronbeeld via dezelfde SDXL-stijl (T2I_SUFFIX) en mesh via TRELLIS.2 (512 reconstructie, 3 texture-stappen, euler)",
+    "dimensions": "breedte x hoogte x diepte exact uit de collider van de kamerconfig (tolerantie 0,5 cm)",
+    "orientation": "oorsprong op de vloer (y=0, midden van de voetafdruk), front naar +Z (de kamer in)",
+    "floor_height": "vloer op y=0; wandgemonteerde props op hun position y met bovenkant <= wall_height",
+    "door_clearance": "geen prop in de deurstrook x = deur.x +- (deur.width/2 + 0.1), z = maxZ - 1.2 .. maxZ"
+  },
+  "buildings": {
+    "roost": {
+      "label": "The Roost",
+      "interior_config": "apps/server/config/interiors/roost.json",
+      "building_asset": {
+        "id": "building_roost",
+        "file": "assets/trellis/building_roost.glb",
+        "triangles": 7047,
+        "dimensions_m": {
+          "x": 10,
+          "y": 8,
+          "z": 9
+        },
+        "live_in_manifest": true
+      },
+      "exterior": {
+        "width_m": 10,
+        "depth_m": 9,
+        "height_m": 8,
+        "footprint_world": {
+          "minX": -5,
+          "maxX": 5,
+          "minZ": -40.35,
+          "maxZ": -31.35
+        },
+        "footprint_glb": {
+          "minX": -5,
+          "maxX": 5,
+          "minZ": -4.5,
+          "maxZ": 4.5
+        }
+      },
+      "door": {
+        "wall": "south (maxZ)",
+        "x_world": 0,
+        "z_world": -31.35,
+        "width_m": 1.7,
+        "height_m": 2.25,
+        "wall_thickness_m": 0.35,
+        "interior_wall_thickness_m": 0.28,
+        "interior_local": {
+          "x": 0,
+          "z": 4.5
+        }
+      },
+      "storeys": {
+        "interior_levels": 1,
+        "interior_floors": [
+          {
+            "level": 0,
+            "y_m": 0,
+            "ceiling_height_m": 3.2,
+            "use": "begane grond; de speelbare interieurlaag"
+          }
+        ],
+        "exterior_height_m": 8,
+        "note": "Het TRELLIS-gebouwmodel toont ook dak/toren boven de begane grond; die bouwlagen hebben geen speelbare interieurruimte."
+      },
+      "floor": {
+        "y_m": 0,
+        "ceiling_height_m": 3.2,
+        "entry_point": {
+          "x": 0,
+          "y": 0,
+          "z": 3.4
+        },
+        "exit_trigger": {
+          "x": 0,
+          "z": 4.15,
+          "radius": 0.85
+        },
+        "outside_door": {
+          "x": 0,
+          "y": 0,
+          "z": -30.4
+        }
+      },
+      "room": {
+        "bounds": {
+          "minX": -5,
+          "maxX": 5,
+          "minZ": -4.5,
+          "maxZ": 4.5
+        },
+        "width_m": 10,
+        "depth_m": 9,
+        "wall_height_m": 3.2,
+        "door": {
+          "x": 0,
+          "z": 4.5,
+          "width": 1.7,
+          "height": 2.25
+        },
+        "ambience": {
+          "floor_color": "#3A3028",
+          "wall_color": "#2E2A3A",
+          "trim_color": "#5C4333",
+          "ceiling_color": "#17151F",
+          "light_color": "#FFB84C",
+          "fog_color": "#120F18"
+        },
+        "lights": [
+          {
+            "x": 0,
+            "y": 2.6,
+            "z": 0.5,
+            "color": "#FFB84C",
+            "intensity": 16,
+            "distance": 10
+          },
+          {
+            "x": -3.8,
+            "y": 1.8,
+            "z": 2.6,
+            "color": "#FFC66B",
+            "intensity": 8,
+            "distance": 7
+          }
+        ]
+      },
+      "style": {
+        "exterior": "small stone owl tower with a steep slate roof and warm copper lantern accents",
+        "materials": "dark slate grey stone, warm brown timber, aged copper trim and a soft amber window glow",
+        "palette": "slate grey #363832 and #615847, warm brown #44200E and #67391E, copper #C1762F and amber #FFB84C",
+        "source_prompt": "Low-poly stylized small stone owl tower with a warm glowing window and a steep slate roof, matte hand-painted dusk palette, warm copper lantern accents.",
+        "measured_texture_palette": [
+          {
+            "hex": "#431F0D",
+            "share": 0.258
+          },
+          {
+            "hex": "#1A100B",
+            "share": 0.245
+          },
+          {
+            "hex": "#4F3828",
+            "share": 0.236
+          },
+          {
+            "hex": "#635A48",
+            "share": 0.16
+          },
+          {
+            "hex": "#B99E70",
+            "share": 0.1
+          }
+        ]
+      },
+      "props": [
+        {
+          "id": "roost_desk",
+          "role": "interactable",
+          "status": "reviewed_ok",
+          "model": "assets/models/interiors/roost/roost_desk.glb",
+          "building_id": "roost",
+          "position": [
+            -2.6,
+            0,
+            -3.8
+          ],
+          "rotation_y": 0,
+          "dimensions_m": {
+            "width": 2,
+            "height": 0.95,
+            "depth": 0.8
+          },
+          "measured_glb": {
+            "triangles": 2792,
+            "dimensions_m": [
+              2,
+              0.95,
+              0.8
+            ]
+          },
+          "fit": {
+            "inside_room": true,
+            "wall_clear": true,
+            "floor_or_wall_mount_ok": true,
+            "door_clear": true,
+            "top_m": 0.95,
+            "aabb": {
+              "minX": -3.6,
+              "maxX": -1.6,
+              "minZ": -4.2,
+              "maxZ": -3.4
+            }
+          },
+          "walkable": false,
+          "actions": [
+            "inspect_notes",
+            "write_note"
+          ]
+        },
+        {
+          "id": "roost_chair",
+          "role": "interactable",
+          "status": "reviewed_ok",
+          "model": "assets/models/interiors/roost/roost_chair.glb",
+          "building_id": "roost",
+          "position": [
+            -0.8,
+            0,
+            -3.6
+          ],
+          "rotation_y": 0.35,
+          "dimensions_m": {
+            "width": 0.6,
+            "height": 0.9,
+            "depth": 0.6
+          },
+          "measured_glb": {
+            "triangles": 2735,
+            "dimensions_m": [
+              0.6,
+              0.9,
+              0.6
+            ]
+          },
+          "fit": {
+            "inside_room": true,
+            "wall_clear": true,
+            "floor_or_wall_mount_ok": true,
+            "door_clear": true,
+            "top_m": 0.9,
+            "aabb": {
+              "minX": -1.18,
+              "maxX": -0.42,
+              "minZ": -3.98,
+              "maxZ": -3.22
+            }
+          },
+          "walkable": false,
+          "actions": [
+            "sit_at_desk"
+          ]
+        },
+        {
+          "id": "roost_bookshelf",
+          "role": "interactable",
+          "status": "reviewed_ok",
+          "model": "assets/models/interiors/roost/roost_bookshelf.glb",
+          "building_id": "roost",
+          "position": [
+            1.4,
+            0,
+            -4
+          ],
+          "rotation_y": 0,
+          "dimensions_m": {
+            "width": 1.9,
+            "height": 2.4,
+            "depth": 0.5
+          },
+          "measured_glb": {
+            "triangles": 4571,
+            "dimensions_m": [
+              1.9,
+              2.4,
+              0.5
+            ]
+          },
+          "fit": {
+            "inside_room": true,
+            "wall_clear": true,
+            "floor_or_wall_mount_ok": true,
+            "door_clear": true,
+            "top_m": 2.4,
+            "aabb": {
+              "minX": 0.45,
+              "maxX": 2.35,
+              "minZ": -4.25,
+              "maxZ": -3.75
+            }
+          },
+          "walkable": false,
+          "actions": [
+            "browse_parchment"
+          ]
+        },
+        {
+          "id": "roost_nest",
+          "role": "interactable",
+          "status": "reviewed_ok",
+          "model": "assets/models/interiors/roost/roost_nest.glb",
+          "building_id": "roost",
+          "position": [
+            3.4,
+            0,
+            1.6
+          ],
+          "rotation_y": -0.4,
+          "dimensions_m": {
+            "width": 1.8,
+            "height": 0.65,
+            "depth": 1.5
+          },
+          "measured_glb": {
+            "triangles": 4549,
+            "dimensions_m": [
+              1.8,
+              0.65,
+              1.5
+            ]
+          },
+          "fit": {
+            "inside_room": true,
+            "wall_clear": true,
+            "floor_or_wall_mount_ok": true,
+            "door_clear": true,
+            "top_m": 0.65,
+            "aabb": {
+              "minX": 2.28,
+              "maxX": 4.52,
+              "minZ": 0.56,
+              "maxZ": 2.64
+            }
+          },
+          "walkable": false,
+          "actions": [
+            "rest_in_nest",
+            "tidy_nest"
+          ]
+        },
+        {
+          "id": "roost_lantern",
+          "role": "interactable",
+          "status": "reviewed_ok",
+          "model": "assets/models/interiors/roost/roost_lantern.glb",
+          "building_id": "roost",
+          "position": [
+            -4.2,
+            0,
+            2.8
+          ],
+          "rotation_y": 0,
+          "dimensions_m": {
+            "width": 0.4,
+            "height": 1.7,
+            "depth": 0.4
+          },
+          "measured_glb": {
+            "triangles": 2778,
+            "dimensions_m": [
+              0.4,
+              1.7,
+              0.4
+            ]
+          },
+          "fit": {
+            "inside_room": true,
+            "wall_clear": true,
+            "floor_or_wall_mount_ok": true,
+            "door_clear": true,
+            "top_m": 1.7,
+            "aabb": {
+              "minX": -4.4,
+              "maxX": -4,
+              "minZ": 2.6,
+              "maxZ": 3
+            }
+          },
+          "walkable": false,
+          "actions": [
+            "check_lantern"
+          ]
+        },
+        {
+          "id": "roost_rug",
+          "role": "interactable",
+          "status": "replaced",
+          "model": "assets/models/interiors/roost/roost_rug.glb",
+          "building_id": "roost",
+          "position": [
+            -0.6,
+            0,
+            0.4
+          ],
+          "rotation_y": 0,
+          "dimensions_m": {
+            "width": 2.4,
+            "height": 0.04,
+            "depth": 1.6
+          },
+          "measured_glb": {
+            "triangles": 2710,
+            "dimensions_m": [
+              2.4,
+              0.04,
+              1.6
+            ]
+          },
+          "fit": {
+            "inside_room": true,
+            "wall_clear": true,
+            "floor_or_wall_mount_ok": true,
+            "door_clear": true,
+            "top_m": 0.04,
+            "aabb": {
+              "minX": -1.8,
+              "maxX": 0.6,
+              "minZ": -0.4,
+              "maxZ": 1.2
+            }
+          },
+          "walkable": true,
+          "actions": [
+            "straighten_rug"
+          ]
+        }
+      ],
+      "decor": [],
+      "counts": {
+        "props_total": 6,
+        "reviewed_ok": 5,
+        "replaced": 1,
+        "new": 0,
+        "glb_present": 6,
+        "fits_room": 6
+      }
+    },
+    "atelier": {
+      "label": "Alchemy Atelier",
+      "interior_config": "apps/server/config/interiors/atelier.json",
+      "building_asset": {
+        "id": "building_atelier",
+        "file": "assets/trellis/building_atelier.glb",
+        "triangles": 7285,
+        "dimensions_m": {
+          "x": 11,
+          "y": 6,
+          "z": 9
+        },
+        "live_in_manifest": true
+      },
+      "exterior": {
+        "width_m": 11,
+        "depth_m": 9,
+        "height_m": 6,
+        "footprint_world": {
+          "minX": -30.5,
+          "maxX": -19.5,
+          "minZ": -20.35,
+          "maxZ": -11.35
+        },
+        "footprint_glb": {
+          "minX": -5.5,
+          "maxX": 5.5,
+          "minZ": -4.5,
+          "maxZ": 4.5
+        }
+      },
+      "door": {
+        "wall": "south (maxZ)",
+        "x_world": -25,
+        "z_world": -11.35,
+        "width_m": 1.7,
+        "height_m": 2.25,
+        "wall_thickness_m": 0.35,
+        "interior_wall_thickness_m": 0.28,
+        "interior_local": {
+          "x": 0,
+          "z": 4.5
+        }
+      },
+      "storeys": {
+        "interior_levels": 1,
+        "interior_floors": [
+          {
+            "level": 0,
+            "y_m": 0,
+            "ceiling_height_m": 3.2,
+            "use": "begane grond; de speelbare interieurlaag"
+          }
+        ],
+        "exterior_height_m": 6,
+        "note": "Het TRELLIS-gebouwmodel toont ook dak/toren boven de begane grond; die bouwlagen hebben geen speelbare interieurruimte."
+      },
+      "floor": {
+        "y_m": 0,
+        "ceiling_height_m": 3.2,
+        "entry_point": {
+          "x": 0,
+          "y": 0,
+          "z": 3.4
+        },
+        "exit_trigger": {
+          "x": 0,
+          "z": 4.15,
+          "radius": 0.85
+        },
+        "outside_door": {
+          "x": -25,
+          "y": 0,
+          "z": -10.4
+        }
+      },
+      "room": {
+        "bounds": {
+          "minX": -5.5,
+          "maxX": 5.5,
+          "minZ": -4.5,
+          "maxZ": 4.5
+        },
+        "width_m": 11,
+        "depth_m": 9,
+        "wall_height_m": 3.2,
+        "door": {
+          "x": 0,
+          "z": 4.5,
+          "width": 1.7,
+          "height": 2.25
+        },
+        "ambience": {
+          "floor_color": "#352D27",
+          "wall_color": "#2B2A33",
+          "trim_color": "#5A4130",
+          "ceiling_color": "#15141B",
+          "light_color": "#FFB84C",
+          "fog_color": "#141018"
+        },
+        "lights": [
+          {
+            "x": 0,
+            "y": 2.6,
+            "z": 0.2,
+            "color": "#FFB84C",
+            "intensity": 15,
+            "distance": 10
+          },
+          {
+            "x": 3.1,
+            "y": 1.5,
+            "z": -3,
+            "color": "#7FD6C0",
+            "intensity": 7,
+            "distance": 6
+          }
+        ]
+      },
+      "style": {
+        "exterior": "timber alchemy workshop with a crooked slate-blue tiled roof and an easel",
+        "materials": "weathered timber, slate-blue roof tiles, aged copper fittings and glass flasks",
+        "palette": "weathered timber #3E2B1F and #594B3F, grey-brown #706759, slate-blue #5B6563, copper #C1762F",
+        "source_prompt": "Low-poly stylized timber alchemy workshop with an easel outside, crooked tiled roof, warm workshop window, matte hand-painted dusk palette.",
+        "measured_texture_palette": [
+          {
+            "hex": "#1D1D1B",
+            "share": 0.265
+          },
+          {
+            "hex": "#4B2D1C",
+            "share": 0.232
+          },
+          {
+            "hex": "#5A4B3F",
+            "share": 0.231
+          },
+          {
+            "hex": "#70685A",
+            "share": 0.163
+          },
+          {
+            "hex": "#8D988F",
+            "share": 0.109
+          }
+        ]
+      },
+      "props": [
+        {
+          "id": "atelier_workbench",
+          "role": "interactable",
+          "status": "reviewed_ok",
+          "model": "assets/models/interiors/atelier/atelier_workbench.glb",
+          "building_id": "atelier",
+          "position": [
+            0,
+            0,
+            -3.7
+          ],
+          "rotation_y": 0,
+          "dimensions_m": {
+            "width": 2.4,
+            "height": 1,
+            "depth": 0.9
+          },
+          "measured_glb": {
+            "triangles": 4516,
+            "dimensions_m": [
+              2.4,
+              1,
+              0.9
+            ]
+          },
+          "fit": {
+            "inside_room": true,
+            "wall_clear": true,
+            "floor_or_wall_mount_ok": true,
+            "door_clear": true,
+            "top_m": 1,
+            "aabb": {
+              "minX": -1.2,
+              "maxX": 1.2,
+              "minZ": -4.15,
+              "maxZ": -3.25
+            }
+          },
+          "walkable": false,
+          "actions": [
+            "mix_flasks",
+            "inspect_notes"
+          ]
+        },
+        {
+          "id": "atelier_flask_rack",
+          "role": "interactable",
+          "status": "reviewed_ok",
+          "model": "assets/models/interiors/atelier/atelier_flask_rack.glb",
+          "building_id": "atelier",
+          "position": [
+            -4.4,
+            0,
+            -3.6
+          ],
+          "rotation_y": 0.35,
+          "dimensions_m": {
+            "width": 1.6,
+            "height": 1.8,
+            "depth": 0.5
+          },
+          "measured_glb": {
+            "triangles": 4736,
+            "dimensions_m": [
+              1.6,
+              1.8,
+              0.5
+            ]
+          },
+          "fit": {
+            "inside_room": true,
+            "wall_clear": true,
+            "floor_or_wall_mount_ok": true,
+            "door_clear": true,
+            "top_m": 1.8,
+            "aabb": {
+              "minX": -5.24,
+              "maxX": -3.56,
+              "minZ": -4.11,
+              "maxZ": -3.09
+            }
+          },
+          "walkable": false,
+          "actions": [
+            "inspect_flasks"
+          ]
+        },
+        {
+          "id": "atelier_alembic",
+          "role": "interactable",
+          "status": "reviewed_ok",
+          "model": "assets/models/interiors/atelier/atelier_alembic.glb",
+          "building_id": "atelier",
+          "position": [
+            3.9,
+            0,
+            -3.4
+          ],
+          "rotation_y": 0,
+          "dimensions_m": {
+            "width": 0.84,
+            "height": 1.6,
+            "depth": 0.84
+          },
+          "measured_glb": {
+            "triangles": 2834,
+            "dimensions_m": [
+              0.84,
+              1.6,
+              0.84
+            ]
+          },
+          "fit": {
+            "inside_room": true,
+            "wall_clear": true,
+            "floor_or_wall_mount_ok": true,
+            "door_clear": true,
+            "top_m": 1.6,
+            "aabb": {
+              "minX": 3.48,
+              "maxX": 4.32,
+              "minZ": -3.82,
+              "maxZ": -2.98
+            }
+          },
+          "walkable": false,
+          "actions": [
+            "distill_essence"
+          ]
+        },
+        {
+          "id": "atelier_crystal_stand",
+          "role": "interactable",
+          "status": "new",
+          "model": "assets/models/interiors/atelier/atelier_crystal_stand.glb",
+          "building_id": "atelier",
+          "position": [
+            4.2,
+            0,
+            -0.6
+          ],
+          "rotation_y": 0,
+          "dimensions_m": {
+            "width": 0.72,
+            "height": 1.4,
+            "depth": 0.72
+          },
+          "measured_glb": {
+            "triangles": 2799,
+            "dimensions_m": [
+              0.72,
+              1.4,
+              0.72
+            ]
+          },
+          "fit": {
+            "inside_room": true,
+            "wall_clear": true,
+            "floor_or_wall_mount_ok": true,
+            "door_clear": true,
+            "top_m": 1.4,
+            "aabb": {
+              "minX": 3.84,
+              "maxX": 4.56,
+              "minZ": -0.96,
+              "maxZ": -0.24
+            }
+          },
+          "walkable": false,
+          "actions": [
+            "examine_crystals"
+          ]
+        },
+        {
+          "id": "atelier_cauldron",
+          "role": "interactable",
+          "status": "new",
+          "model": "assets/models/interiors/atelier/atelier_cauldron.glb",
+          "building_id": "atelier",
+          "position": [
+            -4,
+            0,
+            -0.4
+          ],
+          "rotation_y": 0,
+          "dimensions_m": {
+            "width": 1.24,
+            "height": 0.9,
+            "depth": 1.24
+          },
+          "measured_glb": {
+            "triangles": 4641,
+            "dimensions_m": [
+              1.24,
+              0.9,
+              1.24
+            ]
+          },
+          "fit": {
+            "inside_room": true,
+            "wall_clear": true,
+            "floor_or_wall_mount_ok": true,
+            "door_clear": true,
+            "top_m": 0.9,
+            "aabb": {
+              "minX": -4.62,
+              "maxX": -3.38,
+              "minZ": -1.02,
+              "maxZ": 0.22
+            }
+          },
+          "walkable": false,
+          "actions": [
+            "stir_cauldron"
+          ]
+        },
+        {
+          "id": "atelier_stool",
+          "role": "interactable",
+          "status": "new",
+          "model": "assets/models/interiors/atelier/atelier_stool.glb",
+          "building_id": "atelier",
+          "position": [
+            1.5,
+            0,
+            -2.2
+          ],
+          "rotation_y": 0.2,
+          "dimensions_m": {
+            "width": 0.54,
+            "height": 0.7,
+            "depth": 0.54
+          },
+          "measured_glb": {
+            "triangles": 2691,
+            "dimensions_m": [
+              0.54,
+              0.7,
+              0.54
+            ]
+          },
+          "fit": {
+            "inside_room": true,
+            "wall_clear": true,
+            "floor_or_wall_mount_ok": true,
+            "door_clear": true,
+            "top_m": 0.7,
+            "aabb": {
+              "minX": 1.18,
+              "maxX": 1.82,
+              "minZ": -2.52,
+              "maxZ": -1.88
+            }
+          },
+          "walkable": false,
+          "actions": [
+            "sit_on_stool"
+          ]
+        }
+      ],
+      "decor": [
+        {
+          "id": "lectern",
+          "asset": "lectern",
+          "position": [
+            -2.4,
+            0,
+            -3.4
+          ],
+          "rotation_y": 0.35,
+          "collider": {
+            "type": "box",
+            "width": 0.55,
+            "depth": 0.5,
+            "height": 1.25
+          }
+        },
+        {
+          "id": "brush_pot",
+          "asset": "brush_pot",
+          "position": [
+            -1.9,
+            0,
+            -2.55
+          ],
+          "rotation_y": 0.2
+        },
+        {
+          "id": "paper_roll",
+          "asset": "paper_roll",
+          "position": [
+            0.75,
+            0,
+            -2.8
+          ],
+          "rotation_y": -0.25
+        }
+      ],
+      "counts": {
+        "props_total": 9,
+        "reviewed_ok": 3,
+        "replaced": 0,
+        "new": 3,
+        "glb_present": 6,
+        "fits_room": 6
+      }
+    },
+    "terminal": {
+      "label": "The Old Terminal",
+      "interior_config": "apps/server/config/interiors/terminal.json",
+      "building_asset": {
+        "id": "building_terminal",
+        "file": "assets/trellis/building_terminal.glb",
+        "triangles": 7276,
+        "dimensions_m": {
+          "x": 10,
+          "y": 5.6,
+          "z": 9
+        },
+        "live_in_manifest": true
+      },
+      "exterior": {
+        "width_m": 10,
+        "depth_m": 9,
+        "height_m": 5.6,
+        "footprint_world": {
+          "minX": 20,
+          "maxX": 30,
+          "minZ": -20.35,
+          "maxZ": -11.35
+        },
+        "footprint_glb": {
+          "minX": -5,
+          "maxX": 5,
+          "minZ": -4.5,
+          "maxZ": 4.5
+        }
+      },
+      "door": {
+        "wall": "south (maxZ)",
+        "x_world": 25,
+        "z_world": -11.35,
+        "width_m": 1.8,
+        "height_m": 2.25,
+        "wall_thickness_m": 0.35,
+        "interior_wall_thickness_m": 0.28,
+        "interior_local": {
+          "x": 0,
+          "z": 4.5
+        }
+      },
+      "storeys": {
+        "interior_levels": 1,
+        "interior_floors": [
+          {
+            "level": 0,
+            "y_m": 0,
+            "ceiling_height_m": 3.1,
+            "use": "begane grond; de speelbare interieurlaag"
+          }
+        ],
+        "exterior_height_m": 5.6,
+        "note": "Het TRELLIS-gebouwmodel toont ook dak/toren boven de begane grond; die bouwlagen hebben geen speelbare interieurruimte."
+      },
+      "floor": {
+        "y_m": 0,
+        "ceiling_height_m": 3.1,
+        "entry_point": {
+          "x": 0,
+          "y": 0,
+          "z": 3.4
+        },
+        "exit_trigger": {
+          "x": 0,
+          "z": 4.15,
+          "radius": 0.85
+        },
+        "outside_door": {
+          "x": 25,
+          "y": 0,
+          "z": -10.4
+        }
+      },
+      "room": {
+        "bounds": {
+          "minX": -5,
+          "maxX": 5,
+          "minZ": -4.5,
+          "maxZ": 4.5
+        },
+        "width_m": 10,
+        "depth_m": 9,
+        "wall_height_m": 3.1,
+        "door": {
+          "x": 0,
+          "z": 4.5,
+          "width": 1.8,
+          "height": 2.25
+        },
+        "ambience": {
+          "floor_color": "#2F3138",
+          "wall_color": "#33343E",
+          "trim_color": "#4B4D57",
+          "ceiling_color": "#13141A",
+          "light_color": "#5CE28D",
+          "fog_color": "#0F1414"
+        },
+        "lights": [
+          {
+            "x": 0,
+            "y": 2.5,
+            "z": -0.3,
+            "color": "#5CE28D",
+            "intensity": 12,
+            "distance": 9
+          },
+          {
+            "x": 0,
+            "y": 2.2,
+            "z": 2.6,
+            "color": "#FFB84C",
+            "intensity": 8,
+            "distance": 8
+          }
+        ]
+      },
+      "style": {
+        "exterior": "retro teal CRT terminal booth with a glowing green screen",
+        "materials": "weathered teal painted boards, dark retro casing, aged brass and a soft green screen glow",
+        "palette": "teal #486C60 and #408677, dark teal #2F4C45, weathered wood #31231A, copper #C1762F and green #5CE28D",
+        "source_prompt": "Low-poly stylized retro CRT terminal booth with a small green glowing screen, weathered boards and brass fittings, matte hand-painted dusk palette.",
+        "measured_texture_palette": [
+          {
+            "hex": "#302017",
+            "share": 0.252
+          },
+          {
+            "hex": "#476D61",
+            "share": 0.235
+          },
+          {
+            "hex": "#454C41",
+            "share": 0.234
+          },
+          {
+            "hex": "#4E8373",
+            "share": 0.18
+          },
+          {
+            "hex": "#5F9D88",
+            "share": 0.099
+          }
+        ]
+      },
+      "props": [
+        {
+          "id": "terminal_computer_desk",
+          "role": "interactable",
+          "status": "new",
+          "model": "assets/models/interiors/terminal/terminal_computer_desk.glb",
+          "building_id": "terminal",
+          "position": [
+            0,
+            0,
+            -3.7
+          ],
+          "rotation_y": 0,
+          "dimensions_m": {
+            "width": 2.2,
+            "height": 0.95,
+            "depth": 0.9
+          },
+          "measured_glb": {
+            "triangles": 4538,
+            "dimensions_m": [
+              2.2,
+              0.95,
+              0.9
+            ]
+          },
+          "fit": {
+            "inside_room": true,
+            "wall_clear": true,
+            "floor_or_wall_mount_ok": true,
+            "door_clear": true,
+            "top_m": 0.95,
+            "aabb": {
+              "minX": -1.1,
+              "maxX": 1.1,
+              "minZ": -4.15,
+              "maxZ": -3.25
+            }
+          },
+          "walkable": false,
+          "actions": [
+            "run_floppy",
+            "check_signal"
+          ]
+        },
+        {
+          "id": "terminal_crt_monitor",
+          "role": "interactable",
+          "status": "new",
+          "model": "assets/models/interiors/terminal/terminal_crt_monitor.glb",
+          "building_id": "terminal",
+          "position": [
+            0.15,
+            0.95,
+            -3.85
+          ],
+          "rotation_y": 0,
+          "dimensions_m": {
+            "width": 0.8,
+            "height": 0.55,
+            "depth": 0.65
+          },
+          "measured_glb": {
+            "triangles": 2641,
+            "dimensions_m": [
+              0.8,
+              0.55,
+              0.65
+            ]
+          },
+          "fit": {
+            "inside_room": true,
+            "wall_clear": true,
+            "floor_or_wall_mount_ok": true,
+            "door_clear": true,
+            "top_m": 1.5,
+            "aabb": {
+              "minX": -0.25,
+              "maxX": 0.55,
+              "minZ": -4.17,
+              "maxZ": -3.52
+            }
+          },
+          "walkable": true,
+          "actions": [
+            "read_screen"
+          ]
+        },
+        {
+          "id": "terminal_chair",
+          "role": "interactable",
+          "status": "new",
+          "model": "assets/models/interiors/terminal/terminal_chair.glb",
+          "building_id": "terminal",
+          "position": [
+            1.5,
+            0,
+            -2.2
+          ],
+          "rotation_y": 0.3,
+          "dimensions_m": {
+            "width": 0.68,
+            "height": 0.95,
+            "depth": 0.68
+          },
+          "measured_glb": {
+            "triangles": 2744,
+            "dimensions_m": [
+              0.68,
+              0.95,
+              0.68
+            ]
+          },
+          "fit": {
+            "inside_room": true,
+            "wall_clear": true,
+            "floor_or_wall_mount_ok": true,
+            "door_clear": true,
+            "top_m": 0.95,
+            "aabb": {
+              "minX": 1.07,
+              "maxX": 1.93,
+              "minZ": -2.63,
+              "maxZ": -1.77
+            }
+          },
+          "walkable": false,
+          "actions": [
+            "sit_at_terminal"
+          ]
+        },
+        {
+          "id": "terminal_mug",
+          "role": "interactable",
+          "status": "new",
+          "model": "assets/models/interiors/terminal/terminal_mug.glb",
+          "building_id": "terminal",
+          "position": [
+            -0.75,
+            0.95,
+            -3.75
+          ],
+          "rotation_y": 0,
+          "dimensions_m": {
+            "width": 0.4,
+            "height": 0.25,
+            "depth": 0.35
+          },
+          "measured_glb": {
+            "triangles": 912,
+            "dimensions_m": [
+              0.4,
+              0.25,
+              0.35
+            ]
+          },
+          "fit": {
+            "inside_room": true,
+            "wall_clear": true,
+            "floor_or_wall_mount_ok": true,
+            "door_clear": true,
+            "top_m": 1.2,
+            "aabb": {
+              "minX": -0.95,
+              "maxX": -0.55,
+              "minZ": -3.92,
+              "maxZ": -3.58
+            }
+          },
+          "walkable": true,
+          "actions": [
+            "sip_tea"
+          ]
+        },
+        {
+          "id": "terminal_pinboard",
+          "role": "interactable",
+          "status": "new",
+          "model": "assets/models/interiors/terminal/terminal_pinboard.glb",
+          "building_id": "terminal",
+          "position": [
+            4.72,
+            1.55,
+            -1.6
+          ],
+          "rotation_y": -1.5708,
+          "dimensions_m": {
+            "width": 1.5,
+            "height": 1.1,
+            "depth": 0.12
+          },
+          "measured_glb": {
+            "triangles": 2827,
+            "dimensions_m": [
+              1.5,
+              1.1,
+              0.12
+            ]
+          },
+          "fit": {
+            "inside_room": true,
+            "wall_clear": true,
+            "floor_or_wall_mount_ok": true,
+            "door_clear": true,
+            "top_m": 2.65,
+            "aabb": {
+              "minX": 4.66,
+              "maxX": 4.78,
+              "minZ": -2.35,
+              "maxZ": -0.85
+            }
+          },
+          "walkable": true,
+          "actions": [
+            "inspect_pinboard"
+          ]
+        },
+        {
+          "id": "terminal_plant",
+          "role": "interactable",
+          "status": "new",
+          "model": "assets/models/interiors/terminal/terminal_plant.glb",
+          "building_id": "terminal",
+          "position": [
+            -4.2,
+            0,
+            2.8
+          ],
+          "rotation_y": 0,
+          "dimensions_m": {
+            "width": 0.6,
+            "height": 0.9,
+            "depth": 0.6
+          },
+          "measured_glb": {
+            "triangles": 2688,
+            "dimensions_m": [
+              0.6,
+              0.9,
+              0.6
+            ]
+          },
+          "fit": {
+            "inside_room": true,
+            "wall_clear": true,
+            "floor_or_wall_mount_ok": true,
+            "door_clear": true,
+            "top_m": 0.9,
+            "aabb": {
+              "minX": -4.5,
+              "maxX": -3.9,
+              "minZ": 2.5,
+              "maxZ": 3.1
+            }
+          },
+          "walkable": false,
+          "actions": [
+            "water_plant"
+          ]
+        }
+      ],
+      "decor": [
+        {
+          "id": "floppy_box",
+          "asset": "floppy_box",
+          "position": [
+            -2,
+            0,
+            -3.65
+          ],
+          "rotation_y": 0.2
+        },
+        {
+          "id": "keyboard",
+          "asset": "keyboard",
+          "position": [
+            -0.85,
+            0,
+            -2.55
+          ],
+          "rotation_y": 0.1
+        },
+        {
+          "id": "cable_reel",
+          "asset": "cable_reel",
+          "position": [
+            2.4,
+            0,
+            3.5
+          ],
+          "rotation_y": 0.5
+        }
+      ],
+      "counts": {
+        "props_total": 6,
+        "reviewed_ok": 0,
+        "replaced": 0,
+        "new": 6,
+        "glb_present": 6,
+        "fits_room": 6
+      }
+    },
+    "archive": {
+      "label": "The Ruins / Old Cellar",
+      "interior_config": "apps/server/config/interiors/archive.json",
+      "building_asset": {
+        "id": "building_archive",
+        "file": "assets/trellis/building_archive.glb",
+        "triangles": 7496,
+        "dimensions_m": {
+          "x": 10,
+          "y": 5.4,
+          "z": 9
+        },
+        "live_in_manifest": true
+      },
+      "exterior": {
+        "width_m": 10,
+        "depth_m": 9,
+        "height_m": 5.4,
+        "footprint_world": {
+          "minX": -39.1,
+          "maxX": -29.1,
+          "minZ": 14.35,
+          "maxZ": 23.35
+        },
+        "footprint_glb": {
+          "minX": -5,
+          "maxX": 5,
+          "minZ": -4.5,
+          "maxZ": 4.5
+        }
+      },
+      "door": {
+        "wall": "south (maxZ)",
+        "x_world": -34.1,
+        "z_world": 23.35,
+        "width_m": 1.7,
+        "height_m": 2.25,
+        "wall_thickness_m": 0.35,
+        "interior_wall_thickness_m": 0.28,
+        "interior_local": {
+          "x": 0,
+          "z": 4.5
+        }
+      },
+      "storeys": {
+        "interior_levels": 1,
+        "interior_floors": [
+          {
+            "level": 0,
+            "y_m": 0,
+            "ceiling_height_m": 3.3,
+            "use": "begane grond; de speelbare interieurlaag"
+          }
+        ],
+        "exterior_height_m": 5.4,
+        "note": "Het TRELLIS-gebouwmodel toont ook dak/toren boven de begane grond; die bouwlagen hebben geen speelbare interieurruimte."
+      },
+      "floor": {
+        "y_m": 0,
+        "ceiling_height_m": 3.3,
+        "entry_point": {
+          "x": 0,
+          "y": 0,
+          "z": 3.4
+        },
+        "exit_trigger": {
+          "x": 0,
+          "z": 4.15,
+          "radius": 0.85
+        },
+        "outside_door": {
+          "x": -34.1,
+          "y": 0,
+          "z": 24.3
+        }
+      },
+      "room": {
+        "bounds": {
+          "minX": -5,
+          "maxX": 5,
+          "minZ": -4.5,
+          "maxZ": 4.5
+        },
+        "width_m": 10,
+        "depth_m": 9,
+        "wall_height_m": 3.3,
+        "door": {
+          "x": 0,
+          "z": 4.5,
+          "width": 1.7,
+          "height": 2.25
+        },
+        "ambience": {
+          "floor_color": "#33291F",
+          "wall_color": "#2A2631",
+          "trim_color": "#5C4333",
+          "ceiling_color": "#15131A",
+          "light_color": "#FFC66B",
+          "fog_color": "#121017"
+        },
+        "lights": [
+          {
+            "x": -2.4,
+            "y": 2.4,
+            "z": -0.6,
+            "color": "#FFC66B",
+            "intensity": 13,
+            "distance": 9
+          },
+          {
+            "x": 2.4,
+            "y": 2.3,
+            "z": 2.2,
+            "color": "#FFB84C",
+            "intensity": 8,
+            "distance": 8
+          }
+        ]
+      },
+      "style": {
+        "exterior": "old mossy stone cellar ruin with an arched doorway and built-in bookshelves",
+        "materials": "mossy grey stone blocks, dark oak, old parchment and soft moss",
+        "palette": "moss green #303F2B and #567159, grey stone #525B43, dark shadow #18251B and copper #C1762F",
+        "source_prompt": "Low-poly stylized old stone cellar ruin with bookshelves, mossy stone blocks and a dark arched doorway, matte hand-painted dusk palette.",
+        "measured_texture_palette": [
+          {
+            "hex": "#3D5943",
+            "share": 0.256
+          },
+          {
+            "hex": "#16221A",
+            "share": 0.225
+          },
+          {
+            "hex": "#3D4127",
+            "share": 0.201
+          },
+          {
+            "hex": "#7E8C74",
+            "share": 0.192
+          },
+          {
+            "hex": "#203C2B",
+            "share": 0.127
+          }
+        ]
+      },
+      "props": [
+        {
+          "id": "archive_shelf",
+          "role": "interactable",
+          "status": "new",
+          "model": "assets/models/interiors/archive/archive_shelf.glb",
+          "building_id": "archive",
+          "position": [
+            0,
+            0,
+            -4
+          ],
+          "rotation_y": 0,
+          "dimensions_m": {
+            "width": 2.6,
+            "height": 3,
+            "depth": 0.55
+          },
+          "measured_glb": {
+            "triangles": 4506,
+            "dimensions_m": [
+              2.6,
+              3,
+              0.55
+            ]
+          },
+          "fit": {
+            "inside_room": true,
+            "wall_clear": true,
+            "floor_or_wall_mount_ok": true,
+            "door_clear": true,
+            "top_m": 3,
+            "aabb": {
+              "minX": -1.3,
+              "maxX": 1.3,
+              "minZ": -4.28,
+              "maxZ": -3.73
+            }
+          },
+          "walkable": false,
+          "actions": [
+            "browse_shelf",
+            "sort_shelf"
+          ]
+        },
+        {
+          "id": "archive_reading_table",
+          "role": "interactable",
+          "status": "new",
+          "model": "assets/models/interiors/archive/archive_reading_table.glb",
+          "building_id": "archive",
+          "position": [
+            -2.4,
+            0,
+            -0.6
+          ],
+          "rotation_y": 0,
+          "dimensions_m": {
+            "width": 1.9,
+            "height": 0.9,
+            "depth": 1
+          },
+          "measured_glb": {
+            "triangles": 4676,
+            "dimensions_m": [
+              1.9,
+              0.9,
+              1
+            ]
+          },
+          "fit": {
+            "inside_room": true,
+            "wall_clear": true,
+            "floor_or_wall_mount_ok": true,
+            "door_clear": true,
+            "top_m": 0.9,
+            "aabb": {
+              "minX": -3.35,
+              "maxX": -1.45,
+              "minZ": -1.1,
+              "maxZ": -0.1
+            }
+          },
+          "walkable": false,
+          "actions": [
+            "read_table"
+          ]
+        },
+        {
+          "id": "archive_book_cart",
+          "role": "interactable",
+          "status": "new",
+          "model": "assets/models/interiors/archive/archive_book_cart.glb",
+          "building_id": "archive",
+          "position": [
+            2.6,
+            0,
+            -2.8
+          ],
+          "rotation_y": -0.25,
+          "dimensions_m": {
+            "width": 0.95,
+            "height": 1.1,
+            "depth": 0.6
+          },
+          "measured_glb": {
+            "triangles": 2801,
+            "dimensions_m": [
+              0.95,
+              1.1,
+              0.6
+            ]
+          },
+          "fit": {
+            "inside_room": true,
+            "wall_clear": true,
+            "floor_or_wall_mount_ok": true,
+            "door_clear": true,
+            "top_m": 1.1,
+            "aabb": {
+              "minX": 2.07,
+              "maxX": 3.13,
+              "minZ": -3.21,
+              "maxZ": -2.39
+            }
+          },
+          "walkable": false,
+          "actions": [
+            "sort_cart"
+          ]
+        },
+        {
+          "id": "archive_globe",
+          "role": "interactable",
+          "status": "new",
+          "model": "assets/models/interiors/archive/archive_globe.glb",
+          "building_id": "archive",
+          "position": [
+            4.2,
+            0,
+            0.4
+          ],
+          "rotation_y": 0,
+          "dimensions_m": {
+            "width": 0.66,
+            "height": 1.3,
+            "depth": 0.66
+          },
+          "measured_glb": {
+            "triangles": 2805,
+            "dimensions_m": [
+              0.66,
+              1.3,
+              0.66
+            ]
+          },
+          "fit": {
+            "inside_room": true,
+            "wall_clear": true,
+            "floor_or_wall_mount_ok": true,
+            "door_clear": true,
+            "top_m": 1.3,
+            "aabb": {
+              "minX": 3.87,
+              "maxX": 4.53,
+              "minZ": 0.07,
+              "maxZ": 0.73
+            }
+          },
+          "walkable": false,
+          "actions": [
+            "spin_globe"
+          ]
+        },
+        {
+          "id": "archive_armchair",
+          "role": "interactable",
+          "status": "new",
+          "model": "assets/models/interiors/archive/archive_armchair.glb",
+          "building_id": "archive",
+          "position": [
+            2.6,
+            0,
+            2.2
+          ],
+          "rotation_y": -0.6,
+          "dimensions_m": {
+            "width": 0.95,
+            "height": 1,
+            "depth": 0.9
+          },
+          "measured_glb": {
+            "triangles": 4654,
+            "dimensions_m": [
+              0.95,
+              1,
+              0.9
+            ]
+          },
+          "fit": {
+            "inside_room": true,
+            "wall_clear": true,
+            "floor_or_wall_mount_ok": true,
+            "door_clear": true,
+            "top_m": 1,
+            "aabb": {
+              "minX": 1.95,
+              "maxX": 3.25,
+              "minZ": 1.56,
+              "maxZ": 2.84
+            }
+          },
+          "walkable": false,
+          "actions": [
+            "rest_in_armchair"
+          ]
+        },
+        {
+          "id": "archive_floor_lamp",
+          "role": "interactable",
+          "status": "new",
+          "model": "assets/models/interiors/archive/archive_floor_lamp.glb",
+          "building_id": "archive",
+          "position": [
+            -4.3,
+            0,
+            2.6
+          ],
+          "rotation_y": 0,
+          "dimensions_m": {
+            "width": 0.44,
+            "height": 1.7,
+            "depth": 0.44
+          },
+          "measured_glb": {
+            "triangles": 2713,
+            "dimensions_m": [
+              0.44,
+              1.7,
+              0.44
+            ]
+          },
+          "fit": {
+            "inside_room": true,
+            "wall_clear": true,
+            "floor_or_wall_mount_ok": true,
+            "door_clear": true,
+            "top_m": 1.7,
+            "aabb": {
+              "minX": -4.52,
+              "maxX": -4.08,
+              "minZ": 2.38,
+              "maxZ": 2.82
+            }
+          },
+          "walkable": false,
+          "actions": [
+            "light_reading_lamp"
+          ]
+        }
+      ],
+      "decor": [
+        {
+          "id": "paper_roll_archive",
+          "asset": "paper_roll",
+          "position": [
+            0.4,
+            0,
+            2.2
+          ],
+          "rotation_y": 0.7
+        }
+      ],
+      "counts": {
+        "props_total": 6,
+        "reviewed_ok": 0,
+        "replaced": 0,
+        "new": 6,
+        "glb_present": 6,
+        "fits_room": 6
+      }
+    },
+    "watchtower": {
+      "label": "Wooden Watchtower",
+      "interior_config": "apps/server/config/interiors/watchtower.json",
+      "building_asset": {
+        "id": "building_watchtower",
+        "file": "assets/trellis/building_watchtower.glb",
+        "triangles": 7450,
+        "dimensions_m": {
+          "x": 8,
+          "y": 10.5,
+          "z": 8
+        },
+        "live_in_manifest": true
+      },
+      "exterior": {
+        "width_m": 8,
+        "depth_m": 8,
+        "height_m": 10.5,
+        "footprint_world": {
+          "minX": 33.4,
+          "maxX": 41.4,
+          "minZ": 16.65,
+          "maxZ": 24.65
+        },
+        "footprint_glb": {
+          "minX": -4,
+          "maxX": 4,
+          "minZ": -4,
+          "maxZ": 4
+        }
+      },
+      "door": {
+        "wall": "south (maxZ)",
+        "x_world": 37.4,
+        "z_world": 24.65,
+        "width_m": 1.6,
+        "height_m": 2.25,
+        "wall_thickness_m": 0.35,
+        "interior_wall_thickness_m": 0.28,
+        "interior_local": {
+          "x": 0,
+          "z": 4
+        }
+      },
+      "storeys": {
+        "interior_levels": 1,
+        "interior_floors": [
+          {
+            "level": 0,
+            "y_m": 0,
+            "ceiling_height_m": 3,
+            "use": "begane grond; de speelbare interieurlaag"
+          }
+        ],
+        "exterior_height_m": 10.5,
+        "note": "Het TRELLIS-gebouwmodel toont ook dak/toren boven de begane grond; die bouwlagen hebben geen speelbare interieurruimte."
+      },
+      "floor": {
+        "y_m": 0,
+        "ceiling_height_m": 3,
+        "entry_point": {
+          "x": 0,
+          "y": 0,
+          "z": 3
+        },
+        "exit_trigger": {
+          "x": 0,
+          "z": 3.65,
+          "radius": 0.85
+        },
+        "outside_door": {
+          "x": 37.4,
+          "y": 0,
+          "z": 25.6
+        }
+      },
+      "room": {
+        "bounds": {
+          "minX": -4,
+          "maxX": 4,
+          "minZ": -4,
+          "maxZ": 4
+        },
+        "width_m": 8,
+        "depth_m": 8,
+        "wall_height_m": 3,
+        "door": {
+          "x": 0,
+          "z": 4,
+          "width": 1.6,
+          "height": 2.25
+        },
+        "ambience": {
+          "floor_color": "#3A2E24",
+          "wall_color": "#2B2A33",
+          "trim_color": "#5A4130",
+          "ceiling_color": "#14141C",
+          "light_color": "#FFB84C",
+          "fog_color": "#10121A"
+        },
+        "lights": [
+          {
+            "x": 0,
+            "y": 2.5,
+            "z": 0,
+            "color": "#FFB84C",
+            "intensity": 12,
+            "distance": 8
+          },
+          {
+            "x": -2.9,
+            "y": 1.5,
+            "z": 2.2,
+            "color": "#FFC66B",
+            "intensity": 6,
+            "distance": 6
+          }
+        ]
+      },
+      "style": {
+        "exterior": "wooden watchtower with cross-braced timber legs, a small lookout room and a plank roof",
+        "materials": "warm weathered timber planks, dark iron straps, slate-teal roof and aged brass",
+        "palette": "warm timber #5B3B29 and #75513D, pale wood #9C745E, dark wood #3F2B17 and copper #C1762F",
+        "source_prompt": "Low-poly stylized wooden watchtower with a small lookout room, cross-braced timber legs, a warm lantern and a plank roof, matte hand-painted dusk palette.",
+        "measured_texture_palette": [
+          {
+            "hex": "#694E36",
+            "share": 0.279
+          },
+          {
+            "hex": "#593927",
+            "share": 0.259
+          },
+          {
+            "hex": "#3C2915",
+            "share": 0.236
+          },
+          {
+            "hex": "#A07761",
+            "share": 0.142
+          },
+          {
+            "hex": "#626E67",
+            "share": 0.085
+          }
+        ]
+      },
+      "props": [
+        {
+          "id": "watchtower_telescope",
+          "role": "interactable",
+          "status": "new",
+          "model": "assets/models/interiors/watchtower/watchtower_telescope.glb",
+          "building_id": "watchtower",
+          "position": [
+            0.6,
+            0,
+            -0.4
+          ],
+          "rotation_y": 0.4,
+          "dimensions_m": {
+            "width": 0.84,
+            "height": 1.9,
+            "depth": 0.84
+          },
+          "measured_glb": {
+            "triangles": 4590,
+            "dimensions_m": [
+              0.84,
+              1.9,
+              0.84
+            ]
+          },
+          "fit": {
+            "inside_room": true,
+            "wall_clear": true,
+            "floor_or_wall_mount_ok": true,
+            "door_clear": true,
+            "top_m": 1.9,
+            "aabb": {
+              "minX": 0.05,
+              "maxX": 1.15,
+              "minZ": -0.95,
+              "maxZ": 0.15
+            }
+          },
+          "walkable": false,
+          "actions": [
+            "look_through_telescope"
+          ]
+        },
+        {
+          "id": "watchtower_star_table",
+          "role": "interactable",
+          "status": "new",
+          "model": "assets/models/interiors/watchtower/watchtower_star_table.glb",
+          "building_id": "watchtower",
+          "position": [
+            -2.6,
+            0,
+            -2.9
+          ],
+          "rotation_y": 0,
+          "dimensions_m": {
+            "width": 1.6,
+            "height": 0.9,
+            "depth": 0.85
+          },
+          "measured_glb": {
+            "triangles": 4562,
+            "dimensions_m": [
+              1.6,
+              0.9,
+              0.85
+            ]
+          },
+          "fit": {
+            "inside_room": true,
+            "wall_clear": true,
+            "floor_or_wall_mount_ok": true,
+            "door_clear": true,
+            "top_m": 0.9,
+            "aabb": {
+              "minX": -3.4,
+              "maxX": -1.8,
+              "minZ": -3.32,
+              "maxZ": -2.48
+            }
+          },
+          "walkable": false,
+          "actions": [
+            "study_star_chart"
+          ]
+        },
+        {
+          "id": "watchtower_chest",
+          "role": "interactable",
+          "status": "new",
+          "model": "assets/models/interiors/watchtower/watchtower_chest.glb",
+          "building_id": "watchtower",
+          "position": [
+            2.8,
+            0,
+            -2.9
+          ],
+          "rotation_y": -0.2,
+          "dimensions_m": {
+            "width": 0.95,
+            "height": 0.7,
+            "depth": 0.55
+          },
+          "measured_glb": {
+            "triangles": 2844,
+            "dimensions_m": [
+              0.95,
+              0.7,
+              0.55
+            ]
+          },
+          "fit": {
+            "inside_room": true,
+            "wall_clear": true,
+            "floor_or_wall_mount_ok": true,
+            "door_clear": true,
+            "top_m": 0.7,
+            "aabb": {
+              "minX": 2.28,
+              "maxX": 3.32,
+              "minZ": -3.26,
+              "maxZ": -2.54
+            }
+          },
+          "walkable": false,
+          "actions": [
+            "open_chest"
+          ]
+        },
+        {
+          "id": "watchtower_stool",
+          "role": "interactable",
+          "status": "new",
+          "model": "assets/models/interiors/watchtower/watchtower_stool.glb",
+          "building_id": "watchtower",
+          "position": [
+            2.9,
+            0,
+            1.6
+          ],
+          "rotation_y": 0.5,
+          "dimensions_m": {
+            "width": 0.54,
+            "height": 0.65,
+            "depth": 0.54
+          },
+          "measured_glb": {
+            "triangles": 2748,
+            "dimensions_m": [
+              0.54,
+              0.65,
+              0.54
+            ]
+          },
+          "fit": {
+            "inside_room": true,
+            "wall_clear": true,
+            "floor_or_wall_mount_ok": true,
+            "door_clear": true,
+            "top_m": 0.65,
+            "aabb": {
+              "minX": 2.53,
+              "maxX": 3.27,
+              "minZ": 1.23,
+              "maxZ": 1.97
+            }
+          },
+          "walkable": false,
+          "actions": [
+            "sit_and_listen"
+          ]
+        },
+        {
+          "id": "watchtower_lantern",
+          "role": "interactable",
+          "status": "new",
+          "model": "assets/models/interiors/watchtower/watchtower_lantern.glb",
+          "building_id": "watchtower",
+          "position": [
+            -2.9,
+            0,
+            2.2
+          ],
+          "rotation_y": 0,
+          "dimensions_m": {
+            "width": 0.4,
+            "height": 0.9,
+            "depth": 0.4
+          },
+          "measured_glb": {
+            "triangles": 2737,
+            "dimensions_m": [
+              0.4,
+              0.9,
+              0.4
+            ]
+          },
+          "fit": {
+            "inside_room": true,
+            "wall_clear": true,
+            "floor_or_wall_mount_ok": true,
+            "door_clear": true,
+            "top_m": 0.9,
+            "aabb": {
+              "minX": -3.1,
+              "maxX": -2.7,
+              "minZ": 2,
+              "maxZ": 2.4
+            }
+          },
+          "walkable": false,
+          "actions": [
+            "light_storm_lantern"
+          ]
+        },
+        {
+          "id": "watchtower_chart_shelf",
+          "role": "interactable",
+          "status": "new",
+          "model": "assets/models/interiors/watchtower/watchtower_chart_shelf.glb",
+          "building_id": "watchtower",
+          "position": [
+            -3.55,
+            0,
+            -0.4
+          ],
+          "rotation_y": 1.5708,
+          "dimensions_m": {
+            "width": 1.2,
+            "height": 1.5,
+            "depth": 0.45
+          },
+          "measured_glb": {
+            "triangles": 2818,
+            "dimensions_m": [
+              1.2,
+              1.5,
+              0.45
+            ]
+          },
+          "fit": {
+            "inside_room": true,
+            "wall_clear": true,
+            "floor_or_wall_mount_ok": true,
+            "door_clear": true,
+            "top_m": 1.5,
+            "aabb": {
+              "minX": -3.78,
+              "maxX": -3.32,
+              "minZ": -1,
+              "maxZ": 0.2
+            }
+          },
+          "walkable": false,
+          "actions": [
+            "roll_charts"
+          ]
+        }
+      ],
+      "decor": [],
+      "counts": {
+        "props_total": 6,
+        "reviewed_ok": 0,
+        "replaced": 0,
+        "new": 6,
+        "glb_present": 6,
+        "fits_room": 6
+      }
+    },
+    "sound_corner": {
+      "label": "Sound Corner",
+      "interior_config": "apps/server/config/interiors/sound_corner.json",
+      "building_asset": {
+        "id": "building_sound_corner",
+        "file": "assets/trellis/building_sound_corner.glb",
+        "triangles": 7298,
+        "dimensions_m": {
+          "x": 10,
+          "y": 5.2,
+          "z": 9
+        },
+        "live_in_manifest": true
+      },
+      "exterior": {
+        "width_m": 10,
+        "depth_m": 9,
+        "height_m": 5.2,
+        "footprint_world": {
+          "minX": -32.5,
+          "maxX": -22.5,
+          "minZ": 4.65,
+          "maxZ": 13.65
+        },
+        "footprint_glb": {
+          "minX": -5,
+          "maxX": 5,
+          "minZ": -4.5,
+          "maxZ": 4.5
+        }
+      },
+      "door": {
+        "wall": "south (maxZ)",
+        "x_world": -27.5,
+        "z_world": 13.65,
+        "width_m": 1.7,
+        "height_m": 2.25,
+        "wall_thickness_m": 0.35,
+        "interior_wall_thickness_m": 0.28,
+        "interior_local": {
+          "x": 0,
+          "z": 4.5
+        }
+      },
+      "storeys": {
+        "interior_levels": 1,
+        "interior_floors": [
+          {
+            "level": 0,
+            "y_m": 0,
+            "ceiling_height_m": 3.1,
+            "use": "begane grond; de speelbare interieurlaag"
+          }
+        ],
+        "exterior_height_m": 5.2,
+        "note": "Het TRELLIS-gebouwmodel toont ook dak/toren boven de begane grond; die bouwlagen hebben geen speelbare interieurruimte."
+      },
+      "floor": {
+        "y_m": 0,
+        "ceiling_height_m": 3.1,
+        "entry_point": {
+          "x": 0,
+          "y": 0,
+          "z": 3.4
+        },
+        "exit_trigger": {
+          "x": 0,
+          "z": 4.15,
+          "radius": 0.85
+        },
+        "outside_door": {
+          "x": -27.5,
+          "y": 0,
+          "z": 14.6
+        }
+      },
+      "room": {
+        "bounds": {
+          "minX": -5,
+          "maxX": 5,
+          "minZ": -4.5,
+          "maxZ": 4.5
+        },
+        "width_m": 10,
+        "depth_m": 9,
+        "wall_height_m": 3.1,
+        "door": {
+          "x": 0,
+          "z": 4.5,
+          "width": 1.7,
+          "height": 2.25
+        },
+        "ambience": {
+          "floor_color": "#342C29",
+          "wall_color": "#2A2A36",
+          "trim_color": "#6B4A30",
+          "ceiling_color": "#14131A",
+          "light_color": "#FFB84C",
+          "fog_color": "#121018"
+        },
+        "lights": [
+          {
+            "x": 0,
+            "y": 2.5,
+            "z": -0.6,
+            "color": "#FFB84C",
+            "intensity": 13,
+            "distance": 9
+          },
+          {
+            "x": -3.2,
+            "y": 1.7,
+            "z": -2.6,
+            "color": "#FFC66B",
+            "intensity": 7,
+            "distance": 6
+          },
+          {
+            "x": 3.2,
+            "y": 1.8,
+            "z": -2.8,
+            "color": "#7FD6C0",
+            "intensity": 6,
+            "distance": 6
+          }
+        ]
+      },
+      "style": {
+        "exterior": "little music room with an upright piano and mini synth, timber walls and a warm lamp",
+        "materials": "teal painted timber, dark walnut, aged brass, ivory keys and a soft warm lamp glow",
+        "palette": "teal #4E524D and #5B6563, dark walnut #403127, warm brown #533826, copper #C1762F and amber #FFB84C",
+        "source_prompt": "Low-poly stylized little music room with an upright piano and mini synth hinted at the window, timber walls, warm lamp, matte hand-painted dusk palette.",
+        "measured_texture_palette": [
+          {
+            "hex": "#483325",
+            "share": 0.256
+          },
+          {
+            "hex": "#272625",
+            "share": 0.242
+          },
+          {
+            "hex": "#4E514E",
+            "share": 0.216
+          },
+          {
+            "hex": "#5E6663",
+            "share": 0.186
+          },
+          {
+            "hex": "#868B84",
+            "share": 0.1
+          }
+        ]
+      },
+      "props": [
+        {
+          "id": "sound_piano",
+          "role": "interactable",
+          "status": "new",
+          "model": "assets/models/interiors/sound_corner/sound_piano.glb",
+          "building_id": "sound_corner",
+          "position": [
+            -3.2,
+            0,
+            -3.6
+          ],
+          "rotation_y": 0,
+          "dimensions_m": {
+            "width": 2,
+            "height": 1.3,
+            "depth": 1
+          },
+          "measured_glb": {
+            "triangles": 4532,
+            "dimensions_m": [
+              2,
+              1.3,
+              1
+            ]
+          },
+          "fit": {
+            "inside_room": true,
+            "wall_clear": true,
+            "floor_or_wall_mount_ok": true,
+            "door_clear": true,
+            "top_m": 1.3,
+            "aabb": {
+              "minX": -4.2,
+              "maxX": -2.2,
+              "minZ": -4.1,
+              "maxZ": -3.1
+            }
+          },
+          "walkable": false,
+          "actions": [
+            "play_piano",
+            "tune_piano"
+          ]
+        },
+        {
+          "id": "sound_synth_rack",
+          "role": "interactable",
+          "status": "new",
+          "model": "assets/models/interiors/sound_corner/sound_synth_rack.glb",
+          "building_id": "sound_corner",
+          "position": [
+            3.1,
+            0,
+            -3.7
+          ],
+          "rotation_y": 0,
+          "dimensions_m": {
+            "width": 1.9,
+            "height": 1.35,
+            "depth": 0.8
+          },
+          "measured_glb": {
+            "triangles": 4534,
+            "dimensions_m": [
+              1.9,
+              1.35,
+              0.8
+            ]
+          },
+          "fit": {
+            "inside_room": true,
+            "wall_clear": true,
+            "floor_or_wall_mount_ok": true,
+            "door_clear": true,
+            "top_m": 1.35,
+            "aabb": {
+              "minX": 2.15,
+              "maxX": 4.05,
+              "minZ": -4.1,
+              "maxZ": -3.3
+            }
+          },
+          "walkable": false,
+          "actions": [
+            "patch_synth",
+            "hum_with_synth"
+          ]
+        },
+        {
+          "id": "sound_speaker_stack",
+          "role": "interactable",
+          "status": "new",
+          "model": "assets/models/interiors/sound_corner/sound_speaker_stack.glb",
+          "building_id": "sound_corner",
+          "position": [
+            4.1,
+            0,
+            -0.8
+          ],
+          "rotation_y": 0,
+          "dimensions_m": {
+            "width": 1,
+            "height": 1.9,
+            "depth": 1.2
+          },
+          "measured_glb": {
+            "triangles": 4629,
+            "dimensions_m": [
+              1,
+              1.9,
+              1.2
+            ]
+          },
+          "fit": {
+            "inside_room": true,
+            "wall_clear": true,
+            "floor_or_wall_mount_ok": true,
+            "door_clear": true,
+            "top_m": 1.9,
+            "aabb": {
+              "minX": 3.6,
+              "maxX": 4.6,
+              "minZ": -1.4,
+              "maxZ": -0.2
+            }
+          },
+          "walkable": false,
+          "actions": [
+            "listen_to_monitors"
+          ]
+        },
+        {
+          "id": "sound_stool",
+          "role": "interactable",
+          "status": "new",
+          "model": "assets/models/interiors/sound_corner/sound_stool.glb",
+          "building_id": "sound_corner",
+          "position": [
+            -2.4,
+            0,
+            -0.2
+          ],
+          "rotation_y": 0.2,
+          "dimensions_m": {
+            "width": 0.72,
+            "height": 0.8,
+            "depth": 0.72
+          },
+          "measured_glb": {
+            "triangles": 2693,
+            "dimensions_m": [
+              0.72,
+              0.8,
+              0.72
+            ]
+          },
+          "fit": {
+            "inside_room": true,
+            "wall_clear": true,
+            "floor_or_wall_mount_ok": true,
+            "door_clear": true,
+            "top_m": 0.8,
+            "aabb": {
+              "minX": -2.82,
+              "maxX": -1.98,
+              "minZ": -0.62,
+              "maxZ": 0.22
+            }
+          },
+          "walkable": false,
+          "actions": [
+            "sit_at_piano"
+          ]
+        },
+        {
+          "id": "sound_record_cabinet",
+          "role": "interactable",
+          "status": "new",
+          "model": "assets/models/interiors/sound_corner/sound_record_cabinet.glb",
+          "building_id": "sound_corner",
+          "position": [
+            -4.2,
+            0,
+            0.8
+          ],
+          "rotation_y": 0,
+          "dimensions_m": {
+            "width": 1,
+            "height": 1.2,
+            "depth": 1.9
+          },
+          "measured_glb": {
+            "triangles": 4462,
+            "dimensions_m": [
+              1,
+              1.2,
+              1.9
+            ]
+          },
+          "fit": {
+            "inside_room": true,
+            "wall_clear": true,
+            "floor_or_wall_mount_ok": true,
+            "door_clear": true,
+            "top_m": 1.2,
+            "aabb": {
+              "minX": -4.7,
+              "maxX": -3.7,
+              "minZ": -0.15,
+              "maxZ": 1.75
+            }
+          },
+          "walkable": false,
+          "actions": [
+            "browse_records"
+          ]
+        },
+        {
+          "id": "sound_wall_panel",
+          "role": "interactable",
+          "status": "new",
+          "model": "assets/models/interiors/sound_corner/sound_wall_panel.glb",
+          "building_id": "sound_corner",
+          "position": [
+            0,
+            1.95,
+            -4.35
+          ],
+          "rotation_y": 0,
+          "dimensions_m": {
+            "width": 2.8,
+            "height": 1.1,
+            "depth": 0.12
+          },
+          "measured_glb": {
+            "triangles": 4602,
+            "dimensions_m": [
+              2.8,
+              1.1,
+              0.12
+            ]
+          },
+          "fit": {
+            "inside_room": true,
+            "wall_clear": true,
+            "floor_or_wall_mount_ok": true,
+            "door_clear": true,
+            "top_m": 3.05,
+            "aabb": {
+              "minX": -1.4,
+              "maxX": 1.4,
+              "minZ": -4.41,
+              "maxZ": -4.29
+            }
+          },
+          "walkable": true,
+          "actions": [
+            "check_acoustic_panel"
+          ]
+        }
+      ],
+      "decor": [
+        {
+          "id": "music_stand",
+          "asset": "music_stand",
+          "position": [
+            -1.2,
+            0,
+            -3.5
+          ],
+          "rotation_y": 0.28,
+          "collider": {
+            "type": "cylinder",
+            "radius": 0.2,
+            "height": 1.3
+          }
+        },
+        {
+          "id": "loose_synth",
+          "asset": "loose_synth",
+          "position": [
+            1.25,
+            0,
+            -2.75
+          ],
+          "rotation_y": 0.15
+        },
+        {
+          "id": "headphone_hook",
+          "asset": "headphone_hook",
+          "position": [
+            -3.3,
+            0,
+            2.2
+          ],
+          "rotation_y": 0.4
+        }
+      ],
+      "counts": {
+        "props_total": 8,
+        "reviewed_ok": 0,
+        "replaced": 0,
+        "new": 6,
+        "glb_present": 6,
+        "fits_room": 6
+      }
+    },
+    "museum_newsstand": {
+      "label": "Micro-Museum & Newsstand",
+      "interior_config": "apps/server/config/interiors/museum_newsstand.json",
+      "building_asset": {
+        "id": "building_museum_newsstand",
+        "file": "assets/trellis/building_museum_newsstand.glb",
+        "triangles": 7117,
+        "dimensions_m": {
+          "x": 10,
+          "y": 5.6,
+          "z": 9
+        },
+        "live_in_manifest": true
+      },
+      "exterior": {
+        "width_m": 10,
+        "depth_m": 9,
+        "height_m": 5.6,
+        "footprint_world": {
+          "minX": -43.5,
+          "maxX": -33.5,
+          "minZ": -23.95,
+          "maxZ": -14.95
+        },
+        "footprint_glb": {
+          "minX": -5,
+          "maxX": 5,
+          "minZ": -4.5,
+          "maxZ": 4.5
+        }
+      },
+      "door": {
+        "wall": "south (maxZ)",
+        "x_world": -38.5,
+        "z_world": -14.95,
+        "width_m": 1.8,
+        "height_m": 2.25,
+        "wall_thickness_m": 0.35,
+        "interior_wall_thickness_m": 0.28,
+        "interior_local": {
+          "x": 0,
+          "z": 4.5
+        }
+      },
+      "storeys": {
+        "interior_levels": 1,
+        "interior_floors": [
+          {
+            "level": 0,
+            "y_m": 0,
+            "ceiling_height_m": 3.2,
+            "use": "begane grond; de speelbare interieurlaag"
+          }
+        ],
+        "exterior_height_m": 5.6,
+        "note": "Het TRELLIS-gebouwmodel toont ook dak/toren boven de begane grond; die bouwlagen hebben geen speelbare interieurruimte."
+      },
+      "floor": {
+        "y_m": 0,
+        "ceiling_height_m": 3.2,
+        "entry_point": {
+          "x": 0,
+          "y": 0,
+          "z": 3.4
+        },
+        "exit_trigger": {
+          "x": 0,
+          "z": 4.15,
+          "radius": 0.85
+        },
+        "outside_door": {
+          "x": -38.5,
+          "y": 0,
+          "z": -14
+        }
+      },
+      "room": {
+        "bounds": {
+          "minX": -5,
+          "maxX": 5,
+          "minZ": -4.5,
+          "maxZ": 4.5
+        },
+        "width_m": 10,
+        "depth_m": 9,
+        "wall_height_m": 3.2,
+        "door": {
+          "x": 0,
+          "z": 4.5,
+          "width": 1.8,
+          "height": 2.25
+        },
+        "ambience": {
+          "floor_color": "#38322D",
+          "wall_color": "#2C2D3A",
+          "trim_color": "#6A4C36",
+          "ceiling_color": "#16151D",
+          "light_color": "#FFD082",
+          "fog_color": "#12121A"
+        },
+        "lights": [
+          {
+            "x": 0,
+            "y": 2.6,
+            "z": -0.4,
+            "color": "#FFD082",
+            "intensity": 14,
+            "distance": 10
+          },
+          {
+            "x": -3.2,
+            "y": 1.9,
+            "z": -2.4,
+            "color": "#FFC66B",
+            "intensity": 7,
+            "distance": 7
+          },
+          {
+            "x": 3.4,
+            "y": 1.8,
+            "z": 0.2,
+            "color": "#7FD6C0",
+            "intensity": 6,
+            "distance": 6
+          }
+        ]
+      },
+      "style": {
+        "exterior": "teal kiosk pavilion with a striped awning and a small glass display window",
+        "materials": "deep teal painted boards, cream striped awning fabric, dark wood counter, aged brass and glass display",
+        "palette": "deep teal #1F3838 and #495955, grey-teal #5E746E, dark wood #39342F and #543C2F, copper #C1762F",
+        "source_prompt": "Low-poly stylized micro museum and newsstand pavilion with a striped awning, small display window and brass sign brackets, matte hand-painted dusk palette.",
+        "measured_texture_palette": [
+          {
+            "hex": "#475954",
+            "share": 0.297
+          },
+          {
+            "hex": "#1D3737",
+            "share": 0.239
+          },
+          {
+            "hex": "#818D85",
+            "share": 0.175
+          },
+          {
+            "hex": "#38332D",
+            "share": 0.151
+          },
+          {
+            "hex": "#553B2E",
+            "share": 0.137
+          }
+        ]
+      },
+      "props": [
+        {
+          "id": "museum_display_case",
+          "role": "interactable",
+          "status": "new",
+          "model": "assets/models/interiors/museum_newsstand/museum_display_case.glb",
+          "building_id": "museum_newsstand",
+          "position": [
+            0,
+            0,
+            -3.8
+          ],
+          "rotation_y": 0,
+          "dimensions_m": {
+            "width": 2.4,
+            "height": 1.25,
+            "depth": 0.85
+          },
+          "measured_glb": {
+            "triangles": 4515,
+            "dimensions_m": [
+              2.4,
+              1.25,
+              0.85
+            ]
+          },
+          "fit": {
+            "inside_room": true,
+            "wall_clear": true,
+            "floor_or_wall_mount_ok": true,
+            "door_clear": true,
+            "top_m": 1.25,
+            "aabb": {
+              "minX": -1.2,
+              "maxX": 1.2,
+              "minZ": -4.22,
+              "maxZ": -3.38
+            }
+          },
+          "walkable": false,
+          "actions": [
+            "visit_museum",
+            "polish_display_glass"
+          ]
+        },
+        {
+          "id": "museum_newsstand_rack",
+          "role": "interactable",
+          "status": "new",
+          "model": "assets/models/interiors/museum_newsstand/museum_newsstand_rack.glb",
+          "building_id": "museum_newsstand",
+          "position": [
+            -4.15,
+            0,
+            -1.4
+          ],
+          "rotation_y": 0,
+          "dimensions_m": {
+            "width": 1.05,
+            "height": 1.85,
+            "depth": 2.2
+          },
+          "measured_glb": {
+            "triangles": 4569,
+            "dimensions_m": [
+              1.05,
+              1.85,
+              2.2
+            ]
+          },
+          "fit": {
+            "inside_room": true,
+            "wall_clear": true,
+            "floor_or_wall_mount_ok": true,
+            "door_clear": true,
+            "top_m": 1.85,
+            "aabb": {
+              "minX": -4.68,
+              "maxX": -3.63,
+              "minZ": -2.5,
+              "maxZ": -0.3
+            }
+          },
+          "walkable": false,
+          "actions": [
+            "read_newsstand",
+            "sort_zines"
+          ]
+        },
+        {
+          "id": "museum_reading_desk",
+          "role": "interactable",
+          "status": "new",
+          "model": "assets/models/interiors/museum_newsstand/museum_reading_desk.glb",
+          "building_id": "museum_newsstand",
+          "position": [
+            3.3,
+            0,
+            -3.6
+          ],
+          "rotation_y": 0,
+          "dimensions_m": {
+            "width": 2,
+            "height": 0.95,
+            "depth": 0.9
+          },
+          "measured_glb": {
+            "triangles": 4494,
+            "dimensions_m": [
+              2,
+              0.95,
+              0.9
+            ]
+          },
+          "fit": {
+            "inside_room": true,
+            "wall_clear": true,
+            "floor_or_wall_mount_ok": true,
+            "door_clear": true,
+            "top_m": 0.95,
+            "aabb": {
+              "minX": 2.3,
+              "maxX": 4.3,
+              "minZ": -4.05,
+              "maxZ": -3.15
+            }
+          },
+          "walkable": false,
+          "actions": [
+            "read_article",
+            "clip_notes"
+          ]
+        },
+        {
+          "id": "museum_fossil_cabinet",
+          "role": "interactable",
+          "status": "new",
+          "model": "assets/models/interiors/museum_newsstand/museum_fossil_cabinet.glb",
+          "building_id": "museum_newsstand",
+          "position": [
+            4.2,
+            0,
+            0.5
+          ],
+          "rotation_y": 0,
+          "dimensions_m": {
+            "width": 1,
+            "height": 2.1,
+            "depth": 1.9
+          },
+          "measured_glb": {
+            "triangles": 4495,
+            "dimensions_m": [
+              1,
+              2.1,
+              1.9
+            ]
+          },
+          "fit": {
+            "inside_room": true,
+            "wall_clear": true,
+            "floor_or_wall_mount_ok": true,
+            "door_clear": true,
+            "top_m": 2.1,
+            "aabb": {
+              "minX": 3.7,
+              "maxX": 4.7,
+              "minZ": -0.45,
+              "maxZ": 1.45
+            }
+          },
+          "walkable": false,
+          "actions": [
+            "inspect_fossils"
+          ]
+        },
+        {
+          "id": "museum_magazine_table",
+          "role": "interactable",
+          "status": "new",
+          "model": "assets/models/interiors/museum_newsstand/museum_magazine_table.glb",
+          "building_id": "museum_newsstand",
+          "position": [
+            -3.7,
+            0,
+            1.8
+          ],
+          "rotation_y": 0,
+          "dimensions_m": {
+            "width": 1.6,
+            "height": 0.65,
+            "depth": 0.85
+          },
+          "measured_glb": {
+            "triangles": 2695,
+            "dimensions_m": [
+              1.6,
+              0.65,
+              0.85
+            ]
+          },
+          "fit": {
+            "inside_room": true,
+            "wall_clear": true,
+            "floor_or_wall_mount_ok": true,
+            "door_clear": true,
+            "top_m": 0.65,
+            "aabb": {
+              "minX": -4.5,
+              "maxX": -2.9,
+              "minZ": 1.38,
+              "maxZ": 2.23
+            }
+          },
+          "walkable": false,
+          "actions": [
+            "browse_magazines"
+          ]
+        },
+        {
+          "id": "museum_postcard_stand",
+          "role": "interactable",
+          "status": "new",
+          "model": "assets/models/interiors/museum_newsstand/museum_postcard_stand.glb",
+          "building_id": "museum_newsstand",
+          "position": [
+            4.2,
+            0,
+            3.6
+          ],
+          "rotation_y": -0.3,
+          "dimensions_m": {
+            "width": 0.8,
+            "height": 1.5,
+            "depth": 0.8
+          },
+          "measured_glb": {
+            "triangles": 2678,
+            "dimensions_m": [
+              0.8,
+              1.5,
+              0.8
+            ]
+          },
+          "fit": {
+            "inside_room": true,
+            "wall_clear": true,
+            "floor_or_wall_mount_ok": true,
+            "door_clear": true,
+            "top_m": 1.5,
+            "aabb": {
+              "minX": 3.7,
+              "maxX": 4.7,
+              "minZ": 3.1,
+              "maxZ": 4.1
+            }
+          },
+          "walkable": false,
+          "actions": [
+            "pick_postcard"
+          ]
+        }
+      ],
+      "decor": [],
+      "counts": {
+        "props_total": 6,
+        "reviewed_ok": 0,
+        "replaced": 0,
+        "new": 6,
+        "glb_present": 6,
+        "fits_room": 6
+      }
+    },
+    "smithy": {
+      "label": "The Smithy",
+      "interior_config": "apps/server/config/interiors/smithy.json",
+      "building_asset": {
+        "id": "building_smithy",
+        "file": "assets/trellis/building_smithy.glb",
+        "triangles": 12,
+        "dimensions_m": {
+          "x": 10,
+          "y": 6,
+          "z": 9
+        },
+        "live_in_manifest": true
+      },
+      "exterior": {
+        "width_m": 10,
+        "depth_m": 9,
+        "height_m": 6,
+        "footprint_world": {
+          "minX": -5,
+          "maxX": 5,
+          "minZ": -4.5,
+          "maxZ": 4.5
+        },
+        "footprint_glb": {
+          "minX": -5,
+          "maxX": 5,
+          "minZ": -4.5,
+          "maxZ": 4.5
+        }
+      },
+      "door": {
+        "wall": "south (maxZ)",
+        "x_world": 0,
+        "z_world": 4.5,
+        "width_m": 1.7,
+        "height_m": 2.25,
+        "wall_thickness_m": 0.35,
+        "interior_wall_thickness_m": 0.28,
+        "interior_local": {
+          "x": 0,
+          "z": 4.5
+        }
+      },
+      "storeys": {
+        "interior_levels": 1,
+        "interior_floors": [
+          {
+            "level": 0,
+            "y_m": 0,
+            "ceiling_height_m": 3.2,
+            "use": "begane grond; de speelbare interieurlaag"
+          }
+        ],
+        "exterior_height_m": 6,
+        "note": "The Smithy has one playable floor."
+      },
+      "floor": {
+        "y_m": 0,
+        "ceiling_height_m": 3.2,
+        "entry_point": {
+          "x": 0,
+          "y": 0,
+          "z": 3.4
+        },
+        "exit_trigger": {
+          "x": 0,
+          "z": 4.15,
+          "radius": 0.85
+        },
+        "outside_door": {
+          "x": 53,
+          "y": 0,
+          "z": -12.4
+        }
+      },
+      "room": {
+        "bounds": {
+          "minX": -5,
+          "maxX": 5,
+          "minZ": -4.5,
+          "maxZ": 4.5
+        },
+        "width_m": 10,
+        "depth_m": 9,
+        "wall_height_m": 3.2,
+        "door": {
+          "x": 0,
+          "z": 4.5,
+          "width": 1.7,
+          "height": 2.25
+        },
+        "ambience": {
+          "floor_color": "#3B3029",
+          "wall_color": "#2F2A2C",
+          "trim_color": "#6B4630",
+          "ceiling_color": "#171319",
+          "light_color": "#FF9E4A",
+          "fog_color": "#1A1214"
+        },
+        "lights": [
+          {
+            "x": 0,
+            "y": 2.6,
+            "z": -1.2,
+            "color": "#FF9E4A",
+            "intensity": 17,
+            "distance": 11
+          },
+          {
+            "x": -3.3,
+            "y": 1.8,
+            "z": -3.1,
+            "color": "#FFB84C",
+            "intensity": 9,
+            "distance": 7
+          },
+          {
+            "x": 3.3,
+            "y": 1.7,
+            "z": 0.6,
+            "color": "#FFD082",
+            "intensity": 6,
+            "distance": 6
+          }
+        ]
+      },
+      "style": {
+        "exterior": "timber and stone smithy with a slate roof and smoking chimney",
+        "materials": "weathered timber, fieldstone, wrought iron, slate tile, clay mortar, quench water",
+        "palette": [
+          "#3B2A20",
+          "#5C4A3A",
+          "#2B2A33",
+          "#FFB84C"
+        ],
+        "source_prompt": "A small timber-and-stone smithy with forge, anvil and tool rack.",
+        "measured_texture_palette": [
+          "#3B2A20",
+          "#5C4A3A",
+          "#2B2A33"
+        ]
+      },
+      "props": [
+        {
+          "id": "anvil",
+          "role": "interactable",
+          "status": "new",
+          "model": "assets/models/interiors/smithy/anvil.glb",
+          "building_id": "smithy",
+          "position": [
+            -0.6,
+            0,
+            -2.2
+          ],
+          "rotation_y": 0,
+          "dimensions_m": {
+            "width": 1.2,
+            "height": 1,
+            "depth": 1.2
+          },
+          "measured_glb": {
+            "triangles": 12,
+            "dimensions_m": [
+              1.2,
+              1,
+              1.2
+            ]
+          },
+          "fit": {
+            "inside_room": true,
+            "wall_clear": true,
+            "floor_or_wall_mount_ok": true,
+            "door_clear": true,
+            "top_m": 1,
+            "aabb": {
+              "minX": -0.6,
+              "maxX": 0.6,
+              "minZ": -0.6,
+              "maxZ": 0.6
+            }
+          },
+          "walkable": false,
+          "actions": [
+            "inspect_anvil"
+          ]
+        },
+        {
+          "id": "forge_oven",
+          "role": "interactable",
+          "status": "new",
+          "model": "assets/models/interiors/smithy/forge_oven.glb",
+          "building_id": "smithy",
+          "position": [
+            -3.7,
+            0,
+            -3.6
+          ],
+          "rotation_y": 0,
+          "dimensions_m": {
+            "width": 2.2,
+            "height": 1.9,
+            "depth": 1.4
+          },
+          "measured_glb": {
+            "triangles": 12,
+            "dimensions_m": [
+              2.2,
+              1.9,
+              1.4
+            ]
+          },
+          "fit": {
+            "inside_room": true,
+            "wall_clear": true,
+            "floor_or_wall_mount_ok": true,
+            "door_clear": true,
+            "top_m": 1.9,
+            "aabb": {
+              "minX": -1.1,
+              "maxX": 1.1,
+              "minZ": -0.7,
+              "maxZ": 0.7
+            }
+          },
+          "walkable": false,
+          "actions": [
+            "tend_forge_fire"
+          ]
+        },
+        {
+          "id": "bellows",
+          "role": "interactable",
+          "status": "new",
+          "model": "assets/models/interiors/smithy/bellows.glb",
+          "building_id": "smithy",
+          "position": [
+            -3.5,
+            0,
+            -2
+          ],
+          "rotation_y": 0,
+          "dimensions_m": {
+            "width": 0.9,
+            "height": 1.1,
+            "depth": 0.9
+          },
+          "measured_glb": {
+            "triangles": 12,
+            "dimensions_m": [
+              0.9,
+              1.1,
+              0.9
+            ]
+          },
+          "fit": {
+            "inside_room": true,
+            "wall_clear": true,
+            "floor_or_wall_mount_ok": true,
+            "door_clear": true,
+            "top_m": 1.1,
+            "aabb": {
+              "minX": -0.45,
+              "maxX": 0.45,
+              "minZ": -0.45,
+              "maxZ": 0.45
+            }
+          },
+          "walkable": false,
+          "actions": [
+            "pump_bellows"
+          ]
+        },
+        {
+          "id": "quench_trough",
+          "role": "interactable",
+          "status": "new",
+          "model": "assets/models/interiors/smithy/quench_trough.glb",
+          "building_id": "smithy",
+          "position": [
+            3.6,
+            0,
+            -2.5
+          ],
+          "rotation_y": 0,
+          "dimensions_m": {
+            "width": 1.9,
+            "height": 0.8,
+            "depth": 0.9
+          },
+          "measured_glb": {
+            "triangles": 12,
+            "dimensions_m": [
+              1.9,
+              0.8,
+              0.9
+            ]
+          },
+          "fit": {
+            "inside_room": true,
+            "wall_clear": true,
+            "floor_or_wall_mount_ok": true,
+            "door_clear": true,
+            "top_m": 0.8,
+            "aabb": {
+              "minX": -0.95,
+              "maxX": 0.95,
+              "minZ": -0.45,
+              "maxZ": 0.45
+            }
+          },
+          "walkable": false,
+          "actions": [
+            "check_quench_water"
+          ]
+        },
+        {
+          "id": "tool_rack",
+          "role": "interactable",
+          "status": "new",
+          "model": "assets/models/interiors/smithy/tool_rack.glb",
+          "building_id": "smithy",
+          "position": [
+            4.55,
+            0,
+            0.2
+          ],
+          "rotation_y": 0,
+          "dimensions_m": {
+            "width": 0.5,
+            "height": 1.8,
+            "depth": 2
+          },
+          "measured_glb": {
+            "triangles": 12,
+            "dimensions_m": [
+              0.5,
+              1.8,
+              2
+            ]
+          },
+          "fit": {
+            "inside_room": true,
+            "wall_clear": true,
+            "floor_or_wall_mount_ok": true,
+            "door_clear": true,
+            "top_m": 1.8,
+            "aabb": {
+              "minX": -0.25,
+              "maxX": 0.25,
+              "minZ": -1,
+              "maxZ": 1
+            }
+          },
+          "walkable": false,
+          "actions": [
+            "arrange_tools"
+          ]
+        },
+        {
+          "id": "workbench",
+          "role": "interactable",
+          "status": "new",
+          "model": "assets/models/interiors/smithy/workbench.glb",
+          "building_id": "smithy",
+          "position": [
+            0.8,
+            0,
+            -4.05
+          ],
+          "rotation_y": 0,
+          "dimensions_m": {
+            "width": 2.3,
+            "height": 0.95,
+            "depth": 0.8
+          },
+          "measured_glb": {
+            "triangles": 12,
+            "dimensions_m": [
+              2.3,
+              0.95,
+              0.8
+            ]
+          },
+          "fit": {
+            "inside_room": true,
+            "wall_clear": true,
+            "floor_or_wall_mount_ok": true,
+            "door_clear": true,
+            "top_m": 0.95,
+            "aabb": {
+              "minX": -1.15,
+              "maxX": 1.15,
+              "minZ": -0.4,
+              "maxZ": 0.4
+            }
+          },
+          "walkable": false,
+          "actions": [
+            "plan_forge_work"
+          ]
+        }
+      ],
+      "decor": [],
+      "counts": {
+        "props_total": 6,
+        "reviewed_ok": 0,
+        "replaced": 0,
+        "new": 6,
+        "glb_present": 6,
+        "fits_room": 6
+      }
+    }
+  },
+  "landmarks": {
+    "landmark_shrine": {
+      "location_id": "shrine",
+      "file": "assets/trellis/landmark_shrine.glb",
+      "dimensions_m": {
+        "width": 6,
+        "height": 3.4,
+        "depth": 6
+      },
+      "measured_glb": {
+        "triangles": 7470,
+        "dimensions_m": [
+          6,
+          3.4,
+          6
+        ]
+      },
+      "live_in_manifest": true,
+      "triangles_manifest": 7470
+    },
+    "landmark_night_market": {
+      "location_id": "night_market",
+      "file": "assets/trellis/landmark_night_market.glb",
+      "dimensions_m": {
+        "width": 4.4,
+        "height": 3.4,
+        "depth": 2.6
+      },
+      "measured_glb": {
+        "triangles": 7289,
+        "dimensions_m": [
+          4.4,
+          3.4,
+          2.6
+        ]
+      },
+      "live_in_manifest": true,
+      "triangles_manifest": 7289
+    },
+    "landmark_payphone": {
+      "location_id": "payphone",
+      "file": "assets/trellis/landmark_payphone.glb",
+      "dimensions_m": {
+        "width": 2.1,
+        "height": 2.8,
+        "depth": 2.1
+      },
+      "measured_glb": {
+        "triangles": 7424,
+        "dimensions_m": [
+          2.1,
+          2.8,
+          2.1
+        ]
+      },
+      "live_in_manifest": true,
+      "triangles_manifest": 7424
+    },
+    "landmark_old_bridge": {
+      "location_id": "old_bridge",
+      "file": "assets/trellis/landmark_old_bridge.glb",
+      "dimensions_m": {
+        "width": 2.9,
+        "height": 1.8,
+        "depth": 6.4
+      },
+      "measured_glb": {
+        "triangles": 7443,
+        "dimensions_m": [
+          2.9,
+          1.8,
+          6.4
+        ]
+      },
+      "live_in_manifest": true,
+      "triangles_manifest": 7443
+    }
+  },
+  "audit": {
+    "date": "2026-12-18",
+    "existing_interiors": [
+      {
+        "id": "roost_desk",
+        "building": "roost",
+        "original_measured": {
+          "dims": [
+            2,
+            0.95,
+            0.8
+          ],
+          "triangles": 2792
+        },
+        "current_measured": {
+          "triangles": 2792,
+          "dimensions_m": [
+            2,
+            0.95,
+            0.8
+          ]
+        },
+        "target_dimensions_m": [
+          2,
+          0.95,
+          0.8
+        ],
+        "checks": {
+          "dimensions_match_collider": true,
+          "fits_room": true,
+          "door_clear": true,
+          "floor_y_zero": true,
+          "height_under_ceiling": true,
+          "style_matches_building": true,
+          "style_review": "warm bruin hout (#55312A, #663F37) met koper/amber; past bij de Roost-toren (bruin hout #44200E/#67391E, koper)",
+          "style_check": "visuele beoordeling van preview en gemeten textuurpalet; geen automatische kleurtoets"
+        },
+        "verdict": "pass",
+        "action": "goedgekeurd, geen wijziging"
+      },
+      {
+        "id": "roost_chair",
+        "building": "roost",
+        "original_measured": {
+          "dims": [
+            0.6,
+            0.9,
+            0.6
+          ],
+          "triangles": 2735
+        },
+        "current_measured": {
+          "triangles": 2735,
+          "dimensions_m": [
+            0.6,
+            0.9,
+            0.6
+          ]
+        },
+        "target_dimensions_m": [
+          0.6,
+          0.9,
+          0.6
+        ],
+        "checks": {
+          "dimensions_match_collider": true,
+          "fits_room": true,
+          "door_clear": true,
+          "floor_y_zero": true,
+          "height_under_ceiling": true,
+          "style_matches_building": true,
+          "style_review": "teal-blauw zitvlak met warm hout en koper; past bij de Roost (teal leien #363832, bruin hout)",
+          "style_check": "visuele beoordeling van preview en gemeten textuurpalet; geen automatische kleurtoets"
+        },
+        "verdict": "pass",
+        "action": "goedgekeurd, geen wijziging"
+      },
+      {
+        "id": "roost_bookshelf",
+        "building": "roost",
+        "original_measured": {
+          "dims": [
+            1.9,
+            2.4,
+            0.5
+          ],
+          "triangles": 4571
+        },
+        "current_measured": {
+          "triangles": 4571,
+          "dimensions_m": [
+            1.9,
+            2.4,
+            0.5
+          ]
+        },
+        "target_dimensions_m": [
+          1.9,
+          2.4,
+          0.5
+        ],
+        "checks": {
+          "dimensions_match_collider": true,
+          "fits_room": true,
+          "door_clear": true,
+          "floor_y_zero": true,
+          "height_under_ceiling": true,
+          "style_matches_building": true,
+          "style_review": "teal kastframe, warm hout en perkament; past bij de Roost (teal leien, bruin hout, koper)",
+          "style_check": "visuele beoordeling van preview en gemeten textuurpalet; geen automatische kleurtoets"
+        },
+        "verdict": "pass",
+        "action": "goedgekeurd, geen wijziging"
+      },
+      {
+        "id": "roost_nest",
+        "building": "roost",
+        "original_measured": {
+          "dims": [
+            1.8,
+            0.65,
+            1.5
+          ],
+          "triangles": 4549
+        },
+        "current_measured": {
+          "triangles": 4549,
+          "dimensions_m": [
+            1.8,
+            0.65,
+            1.5
+          ]
+        },
+        "target_dimensions_m": [
+          1.8,
+          0.65,
+          1.5
+        ],
+        "checks": {
+          "dimensions_match_collider": true,
+          "fits_room": true,
+          "door_clear": true,
+          "floor_y_zero": true,
+          "height_under_ceiling": true,
+          "style_matches_building": true,
+          "style_review": "natuurlijke twijgen, droge bladeren en mos; past bij de stenen Roost-toren",
+          "style_check": "visuele beoordeling van preview en gemeten textuurpalet; geen automatische kleurtoets"
+        },
+        "verdict": "pass",
+        "action": "goedgekeurd, geen wijziging"
+      },
+      {
+        "id": "roost_lantern",
+        "building": "roost",
+        "original_measured": {
+          "dims": [
+            0.4,
+            1.7,
+            0.4
+          ],
+          "triangles": 2778
+        },
+        "current_measured": {
+          "triangles": 2778,
+          "dimensions_m": [
+            0.4,
+            1.7,
+            0.4
+          ]
+        },
+        "target_dimensions_m": [
+          0.4,
+          1.7,
+          0.4
+        ],
+        "checks": {
+          "dimensions_match_collider": true,
+          "fits_room": true,
+          "door_clear": true,
+          "floor_y_zero": true,
+          "height_under_ceiling": true,
+          "style_matches_building": true,
+          "style_review": "koperen lantaarn met amber gloed; past bij de koperen lantaarns van de Roost",
+          "style_check": "visuele beoordeling van preview en gemeten textuurpalet; geen automatische kleurtoets"
+        },
+        "verdict": "pass",
+        "action": "goedgekeurd, geen wijziging"
+      },
+      {
+        "id": "roost_rug",
+        "building": "roost",
+        "original_measured": {
+          "dims": [
+            2.02,
+            0.058,
+            1.6
+          ],
+          "triangles": 2807
+        },
+        "current_measured": {
+          "triangles": 2710,
+          "dimensions_m": [
+            2.4,
+            0.04,
+            1.6
+          ]
+        },
+        "target_dimensions_m": [
+          2.4,
+          0.04,
+          1.6
+        ],
+        "checks": {
+          "dimensions_match_collider": true,
+          "fits_room": true,
+          "door_clear": true,
+          "floor_y_zero": true,
+          "height_under_ceiling": true,
+          "style_matches_building": false,
+          "style_review": "oud kleed was te smal (2,02 m i.p.v. 2,40 m) en te dik (0,058 m i.p.v. 0,04 m); opnieuw gemaakt in Roost-palet",
+          "style_check": "visuele beoordeling van preview en gemeten textuurpalet; geen automatische kleurtoets"
+        },
+        "verdict": "replaced",
+        "action": "opnieuw gegenereerd met TRELLIS in Roost-palet en exact op 2.4 x 0.04 x 1.6 m"
+      },
+      {
+        "id": "atelier_workbench",
+        "building": "atelier",
+        "original_measured": {
+          "dims": [
+            2.4,
+            1,
+            0.9
+          ],
+          "triangles": 4516
+        },
+        "current_measured": {
+          "triangles": 4516,
+          "dimensions_m": [
+            2.4,
+            1,
+            0.9
+          ]
+        },
+        "target_dimensions_m": [
+          2.4,
+          1,
+          0.9
+        ],
+        "checks": {
+          "dimensions_match_collider": true,
+          "fits_room": true,
+          "door_clear": true,
+          "floor_y_zero": true,
+          "height_under_ceiling": true,
+          "style_matches_building": true,
+          "style_review": "donker hout met teal/blauwe flessen; past bij het Atelier (bruin hout, leiblauwe dakpannen, glaswerk)",
+          "style_check": "visuele beoordeling van preview en gemeten textuurpalet; geen automatische kleurtoets"
+        },
+        "verdict": "pass",
+        "action": "goedgekeurd, geen wijziging"
+      },
+      {
+        "id": "atelier_flask_rack",
+        "building": "atelier",
+        "original_measured": {
+          "dims": [
+            1.6,
+            1.8,
+            0.5
+          ],
+          "triangles": 4736
+        },
+        "current_measured": {
+          "triangles": 4736,
+          "dimensions_m": [
+            1.6,
+            1.8,
+            0.5
+          ]
+        },
+        "target_dimensions_m": [
+          1.6,
+          1.8,
+          0.5
+        ],
+        "checks": {
+          "dimensions_match_collider": true,
+          "fits_room": true,
+          "door_clear": true,
+          "floor_y_zero": true,
+          "height_under_ceiling": true,
+          "style_matches_building": true,
+          "style_review": "houten rek met teal/blauwe/groene flessen; past bij het Atelier",
+          "style_check": "visuele beoordeling van preview en gemeten textuurpalet; geen automatische kleurtoets"
+        },
+        "verdict": "pass",
+        "action": "goedgekeurd, geen wijziging"
+      },
+      {
+        "id": "atelier_alembic",
+        "building": "atelier",
+        "original_measured": {
+          "dims": [
+            0.84,
+            1.6,
+            0.84
+          ],
+          "triangles": 2834
+        },
+        "current_measured": {
+          "triangles": 2834,
+          "dimensions_m": [
+            0.84,
+            1.6,
+            0.84
+          ]
+        },
+        "target_dimensions_m": [
+          0.84,
+          1.6,
+          0.84
+        ],
+        "checks": {
+          "dimensions_match_collider": true,
+          "fits_room": true,
+          "door_clear": true,
+          "floor_y_zero": true,
+          "height_under_ceiling": true,
+          "style_matches_building": true,
+          "style_review": "koperen destilleerketel met teal glas; past bij het Atelier (koper, leiblauw, glas)",
+          "style_check": "visuele beoordeling van preview en gemeten textuurpalet; geen automatische kleurtoets"
+        },
+        "verdict": "pass",
+        "action": "goedgekeurd, geen wijziging"
+      }
+    ],
+    "placement_fixes": [
+      {
+        "prop": "terminal_crt_monitor",
+        "config": "apps/server/config/interiors/terminal.json",
+        "change": "position y 0.97 -> 0.95",
+        "reason": "monitor staat nu op het computerbureau (bureauhoogte 0.95 m) in plaats van 2 cm erboven"
+      },
+      {
+        "prop": "terminal_mug",
+        "config": "apps/server/config/interiors/terminal.json",
+        "change": "position [1.65, 0.97, -3.78] -> [-0.75, 0.95, -3.75]; interact_point [0.8, 0, -2.55] -> [-0.75, 0, -2.85]",
+        "reason": "mok zweefde op 0.97 m naast het bureau (bureau is 2.2 m breed, x -1.1..1.1); staat nu op het bureau"
+      },
+      {
+        "prop": "sound_wall_panel",
+        "config": "apps/server/config/interiors/sound_corner.json",
+        "change": "position y 2.2 -> 1.95",
+        "reason": "paneel stak 0.2 m door het plafond (2.2 + 1.1 = 3.3 m > wandhoogte 3.1 m); bovenkant nu 3.05 m"
+      }
+    ]
+  }
+}

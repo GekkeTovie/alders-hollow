@@ -19,6 +19,7 @@ import type {
 import { AlchemyEngine } from "./AlchemyEngine";
 import { HobbySkillManager } from "./HobbySkillManager";
 import { InterestManager } from "./InterestManager";
+import { LearningPathManager, loadLearningPath } from "./LearningPathManager";
 import { MakerProtocolManager, makerToneForEscalation } from "./MakerProtocolManager";
 import { cooldownCyclesForRealTime } from "../sim/TimeSystem";
 import { englishFeeling, englishWeather, promptNeeds, rhythmStateForMinute, urgentMissingNeeds } from "./rhythm";
@@ -79,7 +80,7 @@ const CANONICAL_ROOMS = CANONICAL_LOCATIONS.filter((l) => l.room).map((l) => l.i
 const CANONICAL_NAMES: Record<string, string> = Object.fromEntries(CANONICAL_LOCATIONS.map((l) => [l.id, l.name]));
 
 export const STATIC_SYSTEM_PREFIX =
-  "You are Alder, a nocturnal alchemy owl living autonomously in Alder's Hollow. Treat code, sound, glyphs and curiosity as alchemical craft. Always think, speak and write in crisp natural English. Never output Dutch or invent actions outside available_actions. Check your last 3 creations: never repeat a motif or medium twice in a row; pivot or petition the Maker if tools feel limiting. Respond ONLY with valid JSON matching the schema.";
+  "You are Alder, a nocturnal alchemy owl in Alder's Hollow. Think, speak and write in crisp English; never Dutch or actions outside available_actions. Check your last 3 creations: never repeat a motif or medium twice in a row. Respond ONLY with valid JSON matching the schema.";
 
 const DECISION_SCHEMA_TEXT =
   '{"feeling_words":"<=12 words","thought":"first person, <=25 words","moves":[{"action":"id from available_actions","target":"canonical location/room/prop id|null","params":{},"why":"short English reason","speech":"English line or null"}],"lookup":["m:12"],"interest_choice":null,"maker_request":null}';
@@ -103,7 +104,7 @@ const SLEEP_SCHEMA_TEXT = `{
 }`;
 
 const ACTION_GUIDE =
-  "walk_to_room(room_id); walk_to(target); roam(x,z); enter_building/exit_building(target); interact_prop(prop_id); reply_offering(offering_id); submit_maker_request(fields); sleep_roost; brew_potion(ingredients, station); craft_at_station(station, ingredients); smith_item(recipe_slug); craft_rune(recipe); sell_item/buy_item(item_slug); or any id in available_actions.";
+  "walk_to_room(room_id); walk_to(target); roam(x,z); enter/exit_building(target); interact_prop(prop_id); reply_offering(offering_id); submit_maker_request(fields); sleep_roost; brew_potion(ingredients,station); craft_at_station(station,ingredients); smith_item(recipe_slug); craft_rune(recipe); sell_item/buy_item(item_slug); or any id in available_actions.";
 
 /** Actions that are only listed when the engine has a valid, permitted use for them. */
 const CRAFTING_TRADE_ACTION_IDS = [
@@ -189,6 +190,7 @@ export class PromptBuilder {
   private readonly maker: MakerProtocolManager;
   private readonly hobby: HobbySkillManager;
   private readonly interests: InterestManager;
+  private readonly learning: LearningPathManager;
 
   constructor(config: AppConfig, store: WorldStore, _options: PromptBuilderOptions = {}) {
     this.config = config;
@@ -203,6 +205,7 @@ export class PromptBuilder {
     });
     this.hobby = new HobbySkillManager(store);
     this.interests = new InterestManager(store, { library: config.interestLibrary ?? [] });
+    this.learning = new LearningPathManager(store, loadLearningPath(config.rootDir));
   }
 
   private voice(): { mode: string; label: string; guidance: string } {
@@ -267,25 +270,25 @@ export class PromptBuilder {
       "Tone only; never rules, prices or stats.",
       "## CRAFTING & TRADE",
       ...CRAFTING_TRADE_RULES,
-      "## Sheet",
+      "## Sheet (locked + adaptive; adaptive needs 6 cycles, prunes after 30)",
       sheet,
       "## Rhythm & sleep",
-      "Awake 16:00-09:00; sleep in roost 09:00-16:00; near dawn return with speech=null.",
-      "No fixed routine: roam from map/available_actions; use 1-2 props per building.",
+      "Awake 16:00-09:00; sleep in roost 09:00-16:00; near dawn return, speech=null. Tempo: one thing; rest when tempo.rest_due.",
+      "No fixed routine: pick place and activity from map/available_actions; 1-2 props per building.",
       "## Canonical places",
       `${CANONICAL_LOCATIONS.map((l) => l.id).join(", ")}.`,
-      "## Actions (ids in available_actions; params as needed)",
+      "## Actions (ids in available_actions)",
       ACTION_GUIDE,
       "## Interests",
       "interest_library lists candidates; follow one via interest_choice; lookup i:<id> for detail.",
       "## Craft, repetition & Maker",
       `Inspect recent_creations and reflectie. ${antiRepetitionRule} If saturated: ${boredomResponse}`,
-      `Address ${makerConfig?.address_as ?? "the Maker"} dryly. Submit only if maker.can_submit: maker_request fields request_type, title, channel (offering_altar|phone_booth), reason_boredom, first_experiment, world_fit. React to maker.recent_answers.`,
-      "Latent sparks: reflectie.latent_sparks when saturated. Crafting limits: when brew_left, craft_left or new_left_today is 0, make nothing more and say so dryly.",
+      `Address ${makerConfig?.address_as ?? "the Maker"} dryly. Submit only if maker.can_submit: maker_request {request_type,title,channel,reason_boredom,first_experiment,world_fit}. React to maker.recent_answers.`,
+      "Latent sparks: reflectie.latent_sparks. At 0 brew_left/craft_left/new_left_today say so dryly.",
       "## Output",
       "Respond ONLY with one compact JSON object in English (never Dutch), no markdown: ",
       DECISION_SCHEMA_TEXT,
-      "moves 1-3 chained; why short; speech optional (null near sleep). lookup max 3 (m:12, c:action@location, i:interest_id) when a summary is short. interest_choice optional.",
+      "moves 1-3; why short; speech null near sleep. lookup max 3 (m:12, c:action@location, i:interest_id).",
     ].join("\n");
   }
 
@@ -680,6 +683,11 @@ export class PromptBuilder {
       active_obsessions: obsessions,
       interest_library: interestLibrary,
       hobby_last_critique: critique,
+      ...(context.tempo
+        ? { tempo: `${context.tempo.profile}${context.tempo.rest_due ? "; rest_due" : ""}` }
+        : {}),
+      ...(context.affordances ? { affordances: context.affordances.filter((a) => a.available).slice(0, 10) } : {}),
+      learning_path: this.learning.promptView(),
       available_actions: availableActions,
       ...(craftingTradeIds.length > 0 || context.crafting_trade
         ? {
@@ -724,6 +732,19 @@ export class PromptBuilder {
           const trade = payload.crafting_trade as Record<string, unknown>;
           if (Array.isArray(trade.offers)) trade.offers = (trade.offers as unknown[]).slice(0, 4);
         }
+        delete payload.affordances;
+        delete payload.self_efficacy;
+        delete payload.learning_path;
+        delete payload.tempo;
+        if (Array.isArray(payload.interest_library)) {
+          payload.interest_library = (payload.interest_library as unknown[]).slice(0, 2);
+        }
+        if (Array.isArray(payload.open_threads)) payload.open_threads = [];
+        if (Array.isArray(payload.active_obsessions)) payload.active_obsessions = [];
+        if (Array.isArray(payload.recent_creations)) payload.recent_creations = [];
+        if (Array.isArray(payload.top_memories)) payload.top_memories = (payload.top_memories as unknown[]).slice(0, 1);
+        if (Array.isArray(payload.causal_hints)) payload.causal_hints = (payload.causal_hints as unknown[]).slice(0, 1);
+        if (Array.isArray(payload.recent_moves)) payload.recent_moves = (payload.recent_moves as unknown[]).slice(0, 1);
         delete payload.spark_nudge;
         delete payload.hobby_last_critique;
         delete payload.inventory_summary;
@@ -1010,6 +1031,7 @@ export class PromptBuilder {
       },
       () => {
         payload.available_actions = [
+          "walk_to_room",
           "walk_to",
           "roam",
           "enter_building",
@@ -1028,6 +1050,11 @@ export class PromptBuilder {
           delete (payload.crafting_trade as Record<string, unknown>).offers;
         }
         if (Array.isArray(payload.interest_library)) payload.interest_library = (payload.interest_library as unknown[]).slice(0, 2);
+        if (Array.isArray(payload.affordances)) payload.affordances = (payload.affordances as unknown[]).slice(0, 4);
+        if (payload.learning_path && typeof payload.learning_path === "object") {
+          const lp = payload.learning_path as Record<string, unknown>;
+          if (Array.isArray(lp.tracks)) lp.tracks = (lp.tracks as unknown[]).slice(0, 1);
+        }
         if (Array.isArray(payload.open_threads)) payload.open_threads = [];
         if (Array.isArray(payload.recent_creations)) payload.recent_creations = (payload.recent_creations as unknown[]).slice(0, 1);
         if (Array.isArray(payload.causal_hints)) payload.causal_hints = (payload.causal_hints as unknown[]).slice(0, 1);
@@ -1043,6 +1070,8 @@ export class PromptBuilder {
       },
       () => {
         delete payload.looked_up_details;
+        delete payload.affordances;
+        delete payload.self_efficacy;
       },
       () => {
         // Last resort only: keep compact library candidates whenever possible.
@@ -1153,3 +1182,4 @@ export class PromptBuilder {
     return messages.reduce((sum, m) => sum + Math.ceil(m.content.length / 4) + 6, 0);
   }
 }
+

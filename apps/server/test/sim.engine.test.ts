@@ -691,7 +691,9 @@ describe("WorldEngine", () => {
     expect(events.some((e) => e.type === "speech")).toBe(true);
     expect(events.some((e) => e.type === "state")).toBe(true);
 
-    // Tweede stap is al gestart en runt op 'queued' zonder modelgegevens.
+    // Na de tekenactie volgt eerst een pauze; daarna start de queued stap.
+    expect(engine.getNow().doing.action).toBe("idle_micro");
+    engine.advance(22);
     expect(engine.getNow().doing.action).toBe("speak_aloud");
     engine.advance(15);
     const speakLog = store.logs.find((l) => l.action_type === "speak_aloud")!;

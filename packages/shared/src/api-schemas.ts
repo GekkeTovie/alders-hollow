@@ -133,6 +133,23 @@ export interface NowResponse extends ApiEnvelope {
     ends_at: string | null;
     progress: number | null;
     progress_percent: number | null;
+    /** "action" = bezig, "pause" = idlemicrogedrag of rust tussen acties. */
+    mode?: "action" | "pause" | "sleep";
+    /** Naam van het actieve tempo-profiel (steady/attentive). */
+    pace?: string;
+    /** Idlemicrogedrag tijdens een pauze. */
+    micro?: { id: string; label: string; rest: boolean } | null;
+  };
+  /** Compacte tempostatus voor de UI en API. */
+  tempo?: {
+    profile: string;
+    label: string;
+    actions_since_rest: number;
+    rest_due: boolean;
+    actions_last_hour: number;
+    hourly_action_budget: number;
+    attention_focus: number;
+    guidance: string;
   };
   thought: string;
   speech: string | null;
