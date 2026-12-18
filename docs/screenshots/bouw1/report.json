@@ -1,0 +1,36 @@
+{
+  "desktop": {
+    "title": "Alder's Hollow",
+    "hasHelpPanel": false,
+    "hasHelpTab": false,
+    "hasVoiceLog": true,
+    "helpAlderText": false,
+    "overflowX": false,
+    "nearbyAction": false
+  },
+  "desktopMap": {
+    "mapOpen": true,
+    "mapImage": true,
+    "nightMarketMarker": true
+  },
+  "admin": {
+    "title": "Alder's Hollow",
+    "overflowX": false
+  },
+  "mobile": {
+    "hasHelpPanel": false,
+    "hasHelpDrawer": false,
+    "hasStatsDrawer": true,
+    "hasLogDrawer": true,
+    "hasMenu": true,
+    "overflowX": false,
+    "width": 390
+  },
+  "mobileLog": {
+    "logSheet": true,
+    "voiceLog": true
+  },
+  "mobileAdmin": {
+    "overflowX": false
+  }
+}

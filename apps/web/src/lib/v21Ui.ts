@@ -50,7 +50,7 @@ export const ASSET_STATUS_UI: Record<ItemAssetStatus, UiEncoding> = {
   placeholder: { label: "Alchemy icon", color: V21_PALETTE.slate, symbol: "ring", pattern: "dashed" },
   queued: { label: "Forge queued", color: V21_PALETTE.cyan, symbol: "mote", pattern: "dashed" },
   processing: { label: "Forging model", color: V21_PALETTE.amber, symbol: "gear", pattern: "double" },
-  ready: { label: "Trellis model ready", color: V21_PALETTE.amber, symbol: "star", pattern: "solid" },
+  ready: { label: "3D model ready", color: V21_PALETTE.amber, symbol: "star", pattern: "solid" },
   failed: { label: "Forge failed", color: V21_PALETTE.violet, symbol: "stop", pattern: "dashed" },
 };
 

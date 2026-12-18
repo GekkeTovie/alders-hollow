@@ -561,11 +561,27 @@ export class PromptBuilder {
     const compass = englishPromptValue(context.current_compass, 180, null);
     const currentLocation = canonicalPlace(context.location) ?? "roost";
     const roomOrOutdoor = context.interior ? canonicalPlace(context.interior.building_id) ?? "outdoor" : "outdoor";
+    const weatherCtx = context as DecisionContext & { weather_kind?: string; temperature_c?: number };
+    const weatherRaw = String(weatherCtx.weather_kind ?? context.weather ?? "")
+      .trim()
+      .toLowerCase();
+    const weatherWet = /rain|drizzle|storm|thunder|onweer|regen|motregen/.test(weatherRaw);
+    const weatherTemp =
+      typeof weatherCtx.temperature_c === "number" && Number.isFinite(weatherCtx.temperature_c)
+        ? weatherCtx.temperature_c
+        : null;
+    const weatherCold =
+      weatherTemp !== null ? weatherTemp < 8 : /mist|fog|overcast|mistig/.test(weatherRaw) && (context.world_minute < 8 * 60 || context.world_minute >= 19 * 60);
+    const weatherGuidance =
+      weatherWet || weatherCold
+        ? "Rain or cold: prefer indoors or The Roost when it fits, and mention the weather in your thought or speech."
+        : null;
 
     const payload: Record<string, unknown> = {
       world_day: context.world_day,
       world_time: `${context.clock} (${rhythm.label}; ${rhythm.minutes_until_sleep}m to sleep)`,
       weather_feel: englishWeather(context.weather),
+      ...(weatherGuidance ? { weather_guidance: weatherGuidance } : {}),
       current_location: currentLocation,
       indoor_room_or_outdoor: roomOrOutdoor,
       nearby_props: nearby,

@@ -25,6 +25,9 @@ export function SiteFooter() {
             <Link href="/brain" className="transition hover:text-hollow-lantern">
               Brain MRI
             </Link>
+            <Link href="/memories" className="transition hover:text-hollow-lantern">
+              Memories
+            </Link>
             <Link href="/wants" className="transition hover:text-hollow-lantern">
               Wants
             </Link>
@@ -35,7 +38,7 @@ export function SiteFooter() {
               Admin
             </Link>
             <Link href="/developers" className="transition hover:text-hollow-lantern">
-              API
+              Developers
             </Link>
           </div>
           <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-white/30">GekkeTovie · 24/7 · 1 Hz</p>

@@ -31,7 +31,14 @@ import {
   interiorExitTrigger,
 } from "../lib/interiorsConfig";
 import { loadTrellisAssets, matchAssetLocation } from "./TrellisAssets";
-import { computeSky } from "./WorldProps";
+import { computeSky, makeGlowTexture } from "./WorldProps";
+import type { QualityLevel } from "@/lib/quality";
+import { createSkyDome } from "./weather/SkyDome";
+import { createLightShafts } from "./weather/LightShafts";
+import { createWeatherEffects } from "./weather/WeatherParticles";
+import { createReflections } from "./weather/Reflections";
+import { createPostFX } from "./weather/PostFX";
+import { resolveWeatherVisual, type WeatherVisual } from "./weather/weatherVisual";
 import { applyItemAssetReadyEvent, itemAssetRegistry } from "./ItemAssets";
 import { createItemDisplay, type DisplayItemInput } from "./ItemDisplay";
 import { V21_PORTALS, getV21Collision, roomDisplayName, v21PortalForBuilding } from "./roomsV21";
@@ -41,9 +48,7 @@ import {
   WORLD_CAMERA_FOV,
   clampBubblePosition,
   findNearbyLocation,
-  formatWorldClock,
   projectWorldToOverlay,
-  worldPhase,
 } from "./worldMath";
 
 export type { CameraMode };
@@ -75,6 +80,8 @@ export interface ContextMenuInfo {
 
 export interface TownSceneProps {
   now: NowResponse;
+  /** Graphics quality: low turns shadows, bloom, reflections and some particles off. */
+  quality?: QualityLevel;
   cameraMode: CameraMode;
   onCameraModeChange: (mode: CameraMode) => void;
   onSelectLocation: (locationId: string) => void;
@@ -165,19 +172,6 @@ function normalizeNow(now: NowResponse | null | undefined, fallbackCompanion: Co
   };
 }
 
-function clockLabel(snap: NowResponse): string {
-  const raw = (snap.world.clock ?? "").trim();
-  if (/^\d{2}:\d{2}$/.test(raw)) return raw;
-  return formatWorldClock(snap.world.minute);
-}
-
-/** Actuele scèneklok (met terugval als `now` nog niet geladen is); ook zonder animatieframe meteen goed. */
-function sceneClockText(now: NowResponse | null | undefined): string {
-  const snap = normalizeNow(now, FALLBACK_COMPANION);
-  const phase = worldPhase(snap.world.minute);
-  return `Day ${snap.world.day} · ${clockLabel(snap)} · ${phase.icon} ${phase.label}`;
-}
-
 /** WebSocket URL for the scene's own lightweight live-event feed. */
 function sceneWsUrl(): string {
   if (typeof window === "undefined") return "";
@@ -209,13 +203,6 @@ const BUBBLE_BASE_STYLE: React.CSSProperties = {
   backdropFilter: "blur(6px)",
   WebkitBackdropFilter: "blur(6px)",
   boxShadow: "0 8px 24px rgba(0, 0, 0, 0.42)",
-};
-
-const THOUGHT_BUBBLE_STYLE: React.CSSProperties = {
-  ...BUBBLE_BASE_STYLE,
-  background: "rgba(8, 13, 22, 0.84)",
-  border: "1px solid rgba(232, 217, 184, 0.22)",
-  fontStyle: "italic",
 };
 
 const SPEECH_BUBBLE_STYLE: React.CSSProperties = {
@@ -258,26 +245,6 @@ const BUBBLE_WRAP_STYLE: React.CSSProperties = {
   maxWidth: "min(280px, calc(100vw - 24px))",
 };
 
-const CLOCK_STYLE: React.CSSProperties = {
-  position: "absolute",
-  top: 76,
-  left: "50%",
-  transform: "translateX(-50%)",
-  zIndex: 25,
-  pointerEvents: "none",
-  padding: "4px 10px",
-  borderRadius: 999,
-  background: "rgba(8, 13, 22, 0.72)",
-  border: "1px solid rgba(255, 255, 255, 0.12)",
-  color: "rgba(246, 236, 215, 0.88)",
-  fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
-  fontSize: 10,
-  letterSpacing: "0.08em",
-  whiteSpace: "nowrap",
-  backdropFilter: "blur(6px)",
-  WebkitBackdropFilter: "blur(6px)",
-};
-
 /**
  * Volledige 3D-scene van Alder's Hollow.
  * Krijgt de live snapshot via props en doet zelf geen API-calls.
@@ -285,6 +252,7 @@ const CLOCK_STYLE: React.CSSProperties = {
  */
 export default function TownScene({
   now,
+  quality = "high",
   cameraMode,
   onCameraModeChange,
   onSelectLocation,
@@ -300,17 +268,15 @@ export default function TownScene({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const controllerRef = useRef<TownCameraController | null>(null);
   const nowRef = useRef<NowResponse>(now);
+  const qualityRef = useRef<QualityLevel>(quality);
   const modeRef = useRef<CameraMode>(cameraMode);
   const joystickRef = useRef(joystick);
   const selectedRef = useRef<string | null>(selectedLocationId);
   const focusRequestRef = useRef<FocusRequest | null>(focusRequest);
   const callbacksRef = useRef({ onSelectLocation, onReady, onCameraModeChange, onViewerState, onContextMenu, onInteriorInteract });
   const bubbleWrapRef = useRef<HTMLDivElement | null>(null);
-  const thoughtBoxRef = useRef<HTMLDivElement | null>(null);
   const speechBoxRef = useRef<HTMLDivElement | null>(null);
-  const thoughtTextRef = useRef<HTMLSpanElement | null>(null);
   const speechTextRef = useRef<HTMLSpanElement | null>(null);
-  const clockTextRef = useRef<HTMLSpanElement | null>(null);
   const interiorHudRef = useRef<HTMLDivElement | null>(null);
   const interiorTitleRef = useRef<HTMLSpanElement | null>(null);
   const interiorHintRef = useRef<HTMLSpanElement | null>(null);
@@ -318,6 +284,7 @@ export default function TownScene({
   const [webglError, setWebglError] = useState<string | null>(null);
 
   nowRef.current = now;
+  qualityRef.current = quality;
   modeRef.current = cameraMode;
   joystickRef.current = joystick;
   selectedRef.current = selectedLocationId;
@@ -378,7 +345,10 @@ export default function TownScene({
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile ? 1.5 : 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.NoToneMapping;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.16;
+    renderer.shadowMap.enabled = qualityRef.current !== "low";
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.setClearColor(PALETTE.night_sky, 1);
 
     const scene = new THREE.Scene();
@@ -400,11 +370,32 @@ export default function TownScene({
 
     const sunLight = new THREE.DirectionalLight(0xbfd4ff, 0.75);
     sunLight.position.set(-14, 24, 10);
+    sunLight.castShadow = qualityRef.current !== "low";
+    sunLight.shadow.mapSize.set(2048, 2048);
+    sunLight.shadow.camera.left = -25;
+    sunLight.shadow.camera.right = 25;
+    sunLight.shadow.camera.top = 25;
+    sunLight.shadow.camera.bottom = -25;
+    sunLight.shadow.camera.near = 1;
+    sunLight.shadow.camera.far = 120;
+    sunLight.shadow.bias = -0.0006;
+    sunLight.shadow.normalBias = 0.045;
     scene.add(sunLight);
     scene.add(sunLight.target);
     sunLight.target.position.set(0, 0, 1);
 
+    const ambientLight = new THREE.AmbientLight(0x9fb2d0, 0.16);
+    scene.add(ambientLight);
+    const postfx = createPostFX(renderer, scene, camera, qualityRef.current);
+
     const world = createTownWorld(TOWN, PALETTE.dither_color_levels || 6);
+    world.group.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      mesh.receiveShadow = true;
+      const mat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+      if (mat && !(mat as THREE.Material).transparent) mesh.castShadow = true;
+    });
     scene.add(world.group);
 
     // GLB's van de TRELLIS-sessie (indien manifest aanwezig); anders blijven placeholders staan.
@@ -414,10 +405,65 @@ export default function TownScene({
       if (locationId) world.attachModel(locationId, model);
     }).catch(() => undefined);
 
+    const skyDome = createSkyDome({
+      night_sky: PALETTE.night_sky,
+      dusk_sky: PALETTE.dusk_sky,
+      day_sky: PALETTE.day_sky,
+    });
+    scene.add(skyDome.group);
+    const lightShafts = createLightShafts();
+    scene.add(lightShafts.group);
+    const weatherEffects = createWeatherEffects();
+    scene.add(weatherEffects.group);
+    const reflections = createReflections(TOWN.water);
+    scene.add(reflections.group);
+
+    // Low height mist: a few soft horizontal planes that fade in with foggy weather.
+    const mistTex = makeGlowTexture();
+    const mistGroup = new THREE.Group();
+    mistGroup.name = "weather-ground-mist";
+    const mistMat = new THREE.MeshBasicMaterial({
+      map: mistTex ?? undefined,
+      color: "#93A2B2",
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      fog: true,
+    });
+    const mistPlaneGeo = new THREE.PlaneGeometry(60, 44);
+    const mistBaseX = [-45, -5, 35, -45, -5, 35];
+    const mistPlanes: THREE.Mesh[] = [];
+    for (let i = 0; i < 6; i += 1) {
+      const plane = new THREE.Mesh(mistPlaneGeo, mistMat);
+      plane.rotation.x = -Math.PI / 2;
+      plane.position.set(mistBaseX[i]!, 0.75 + (i % 2) * 0.65, -28 + Math.floor(i / 3) * 42);
+      plane.renderOrder = 1;
+      plane.frustumCulled = false;
+      mistGroup.add(plane);
+      mistPlanes.push(plane);
+    }
+    mistGroup.visible = false;
+    scene.add(mistGroup);
+
     const alder = createAlderMesh(CHARACTER, PALETTE.dither_color_levels || 6);
+    alder.group.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (mesh.isMesh) {
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+      }
+    });
     scene.add(alder.group);
 
     const tik = createTikMesh(CHARACTER, PALETTE.dither_color_levels || 6);
+    tik.group.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (mesh.isMesh) {
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+      }
+    });
     scene.add(tik.group);
 
     /* --------------------- v2.1 item display & hot-swap feed --------------------- */
@@ -906,6 +952,7 @@ export default function TownScene({
       viewWidth = width;
       viewHeight = height;
       renderer.setSize(width, height, false);
+      postfx.setSize(width, height);
       camera.aspect = width / Math.max(1, height);
       camera.updateProjectionMatrix();
     };
@@ -914,6 +961,45 @@ export default function TownScene({
     resizeObserver.observe(container);
     window.addEventListener("resize", resize);
 
+    let appliedQuality: QualityLevel | null = null;
+    const applyQuality = (next: QualityLevel): void => {
+      if (next === appliedQuality) return;
+      const previous = appliedQuality;
+      appliedQuality = next;
+      const shadows = next !== "low";
+      renderer.shadowMap.enabled = shadows;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      sunLight.castShadow = shadows;
+      const mapSize = next === "high" ? 2048 : 1024;
+      const extent = next === "high" ? 25 : 21;
+      if (sunLight.shadow.mapSize.x !== mapSize) {
+        sunLight.shadow.mapSize.set(mapSize, mapSize);
+        if (sunLight.shadow.map) {
+          sunLight.shadow.map.dispose();
+          sunLight.shadow.map = null;
+        }
+        sunLight.shadow.camera.left = -extent;
+        sunLight.shadow.camera.right = extent;
+        sunLight.shadow.camera.top = extent;
+        sunLight.shadow.camera.bottom = -extent;
+        sunLight.shadow.camera.updateProjectionMatrix();
+      }
+      const ratioCap = next === "high" ? 2 : next === "medium" ? 1.5 : 1.25;
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, ratioCap));
+      postfx.setQuality(next);
+      reflections.setQuality(next);
+      if (previous !== null) {
+        scene.traverse((obj) => {
+          const mesh = obj as THREE.Mesh;
+          if (!mesh.isMesh) return;
+          const mats = Array.isArray(mesh.material) ? mesh.material : mesh.material ? [mesh.material] : [];
+          for (const mat of mats) mat.needsUpdate = true;
+        });
+        resize();
+      }
+    };
+    applyQuality(qualityRef.current);
+
     /* ------------------------------- Renderloop ------------------------------ */
     let raf = 0;
     let lastTime = performance.now();
@@ -921,12 +1007,17 @@ export default function TownScene({
     let firstFrame = true;
     let lastFocusSeq = -1;
     let lastViewerEmit = 0;
-    let lastThought = "\u0000";
     let lastSpeech = "\u0000";
-    let lastClockText = "\u0000";
     let lastBubbleTransform = "";
     const alderVec = new THREE.Vector3(initialSnap.position.x, initialSnap.position.y, initialSnap.position.z);
     const bubbleAnchor = new THREE.Vector3();
+    let weatherVisual: WeatherVisual = resolveWeatherVisual({ ...initialSnap.world, minute: initialSnap.world.minute });
+    let weatherKey = "";
+    const weatherTint = new THREE.Color();
+    const sunWarm = new THREE.Color("#FFB27A");
+    const sunHigh = new THREE.Color("#FFF1DC");
+    const moonLight = new THREE.Color("#9FB7E0");
+    const lightDir = new THREE.Vector3();
 
     const frame = (time: number): void => {
       if (contextLost) return;
@@ -954,16 +1045,82 @@ export default function TownScene({
           }
         : snap;
       const sky = computeSky(PALETTE, snap.world.minute);
+      const weatherStateKey = `${snap.world.weather_kind ?? ""}|${snap.world.weather_prev ?? ""}|${Math.round((snap.world.weather_blend ?? 1) * 200)}|${snap.world.temperature_c ?? ""}|${Math.round(snap.world.minute * 10)}`;
+      if (weatherStateKey !== weatherKey) {
+        weatherKey = weatherStateKey;
+        weatherVisual = resolveWeatherVisual({ ...snap.world, minute: snap.world.minute });
+      }
+      const weather = weatherVisual;
+      weatherTint.set(weather.skyTint);
 
       if (!activeRoomId) {
-        skyColor.copy(sky.skyColor);
-        fog.color.copy(sky.fogColor);
-        fog.density = sky.fogDensity * 0.55;
-        hemisphere.color.copy(nightHemi).lerp(dayHemi, sky.dayFactor);
-        hemisphere.intensity = 0.44 + 0.46 * sky.dayFactor;
-        sunLight.color.copy(sky.lightColor);
-        sunLight.intensity = 0.55 + 0.68 * sky.dayFactor;
-        sunLight.position.set(-14 + 28 * sky.dayFactor, 24, 10);
+        const minute = snap.world.minute;
+        const angle = ((minute - 360) / 720) * Math.PI;
+        const sunElev = Math.sin(angle);
+        const useSun = sunElev > -0.02;
+        if (useSun) {
+          lightDir.set(-Math.cos(angle) * 0.78, Math.max(sunElev, 0.2), -0.32 - 0.28 * Math.cos(angle));
+        } else {
+          const moonAngle = angle + Math.PI;
+          lightDir.set(
+            Math.cos(moonAngle) * 0.55,
+            Math.max(Math.sin(moonAngle), 0.24),
+            0.35 + 0.25 * Math.cos(moonAngle),
+          );
+        }
+        lightDir.normalize();
+
+        skyColor.copy(sky.skyColor).lerp(weatherTint, weather.skyTintStrength * 0.45);
+        fog.color.copy(sky.fogColor).lerp(weatherTint, weather.skyTintStrength * 0.55);
+        fog.density = sky.fogDensity * (0.55 + weather.fog * 2.15);
+        hemisphere.color.copy(nightHemi).lerp(dayHemi, sky.dayFactor).lerp(weatherTint, weather.skyTintStrength * 0.35);
+        const flash =
+          weather.lightning > 0.55
+            ? Math.pow(
+                Math.max(0, Math.sin(elapsed * 1.31) * Math.sin(elapsed * 0.47 + 1.1) * Math.sin(elapsed * 2.9 + 0.3)),
+                12,
+              )
+            : 0;
+        hemisphere.intensity = (0.4 + 0.56 * sky.dayFactor) * (1 - weather.sunDim * 0.32) + flash * 0.7;
+        ambientLight.intensity = 0.12 + 0.14 * sky.dayFactor + flash * 0.25;
+        if (useSun) {
+          sunLight.color.copy(sunWarm).lerp(sunHigh, THREE.MathUtils.smoothstep(sunElev, 0.02, 0.38));
+          sunLight.intensity = (0.42 + 1.5 * sky.dayFactor) * (1 - weather.sunDim * 0.62) + flash * 1.5;
+        } else {
+          sunLight.color.copy(moonLight);
+          sunLight.intensity = 0.62 * sky.nightFactor * (1 - weather.sunDim * 0.45) + flash * 1.5;
+        }
+        sunLight.target.position.set(renderSnap.position.x, 0, renderSnap.position.z);
+        sunLight.position.set(
+          renderSnap.position.x + lightDir.x * 46,
+          lightDir.y * 46 + 4,
+          renderSnap.position.z + lightDir.z * 46,
+        );
+        sunLight.target.updateMatrixWorld();
+
+        skyDome.update({
+          minute,
+          weather,
+          fogColor: fog.color,
+          dayFactor: sky.dayFactor,
+          nightFactor: sky.nightFactor,
+          quality: qualityRef.current,
+          time: elapsed,
+        });
+        lightShafts.update({
+          minute,
+          weather,
+          cameraPosition: camera.position,
+          quality: qualityRef.current,
+          nightFactor: sky.nightFactor,
+        });
+        mistGroup.visible = weather.fog > 0.05;
+        if (mistGroup.visible) {
+          mistMat.opacity = Math.min(0.26, weather.fog * 0.28) * (qualityRef.current === "low" ? 0.6 : 1);
+          for (let i = 0; i < mistPlanes.length; i += 1) {
+            mistPlanes[i]!.position.x = mistBaseX[i]! + Math.sin(elapsed * 0.05 + i * 1.7) * 5;
+          }
+        }
       } else {
         // Binnen: zoek het dichtstbijzijnde spul en werk de interieur-HUD bij.
         const room = INTERIORS_BY_BUILDING[activeRoomId];
@@ -1020,25 +1177,28 @@ export default function TownScene({
         }
       }
 
-      world.update(dt, elapsed, snap.world.minute, camera.position);
+      world.update(dt, elapsed, snap.world.minute, camera.position, weather.wind);
       alder.update(renderSnap, dt, elapsed, actorSample?.alder?.yaw);
       tik.update(renderSnap.companion ?? FALLBACK_COMPANION, dt, elapsed, actorSample?.tik?.yaw);
       itemDisplay.setAlderPosition(alderVec);
       itemDisplay.update(dt, elapsed);
+      weatherEffects.update(dt, elapsed, camera.position, alderVec, weather, qualityRef.current);
+      reflections.update({
+        wetness: weather.wetness,
+        elapsed,
+        quality: qualityRef.current,
+        minute: snap.world.minute,
+        nightFactor: sky.nightFactor,
+      });
+      reflections.group.visible = !activeRoomId;
       controller.update(dt, alderVec);
       camera.updateMatrixWorld();
       applyHover();
 
-      /* Gedachte- en praatbubbel boven Alder's hoofd. */
-      const thought = activeRoomId ? "" : (snap.thought ?? "").trim();
+      /* Praatbubbel boven Alder's hoofd. */
       const expiresAt = snap.speech_expires_at ? Date.parse(snap.speech_expires_at) : NaN;
       const speechExpired = Number.isFinite(expiresAt) && expiresAt <= Date.now();
       const speech = activeRoomId || speechExpired ? "" : (snap.speech ?? "").trim();
-      if (thought !== lastThought) {
-        lastThought = thought;
-        if (thoughtTextRef.current) thoughtTextRef.current.textContent = thought;
-        if (thoughtBoxRef.current) thoughtBoxRef.current.style.display = thought ? "block" : "none";
-      }
       if (speech !== lastSpeech) {
         lastSpeech = speech;
         if (speechTextRef.current) speechTextRef.current.textContent = speech;
@@ -1046,7 +1206,7 @@ export default function TownScene({
       }
       const bubbleWrap = bubbleWrapRef.current;
       if (bubbleWrap) {
-        if (thought || speech) {
+        if (speech) {
           bubbleAnchor.set(renderSnap.position.x, renderSnap.position.y + ALDER_BUBBLE_HEIGHT, renderSnap.position.z);
           const projection = projectWorldToOverlay(bubbleAnchor, camera, viewWidth, viewHeight);
           if (projection.visible) {
@@ -1063,13 +1223,6 @@ export default function TownScene({
         } else if (bubbleWrap.style.display !== "none") {
           bubbleWrap.style.display = "none";
         }
-      }
-
-      /* Leesbare wereldklok in de scène (blijft zichtbaar in fullscreen). */
-      const clockText = sceneClockText(nowRef.current);
-      if (clockText !== lastClockText) {
-        lastClockText = clockText;
-        if (clockTextRef.current) clockTextRef.current.textContent = clockText;
       }
 
       /* ~6 Hz stand voor mini-kaart en contextuele actieknop. */
@@ -1105,7 +1258,8 @@ export default function TownScene({
         }
       }
 
-      renderer.render(scene, camera);
+      applyQuality(qualityRef.current);
+      postfx.render(dt);
       if (firstFrame) {
         firstFrame = false;
         signalReady();
@@ -1159,6 +1313,15 @@ export default function TownScene({
       controller.dispose();
       if (controllerRef.current === controller) controllerRef.current = null;
 
+      scene.remove(skyDome.group, lightShafts.group, weatherEffects.group, reflections.group, mistGroup);
+      postfx.dispose();
+      skyDome.dispose();
+      lightShafts.dispose();
+      weatherEffects.dispose();
+      reflections.dispose();
+      mistPlaneGeo.dispose();
+      mistMat.dispose();
+      mistTex?.dispose();
       world.dispose();
       alder.dispose();
       tik.dispose();
@@ -1185,6 +1348,7 @@ export default function TownScene({
     <div
       ref={containerRef}
       data-testid="town-scene"
+      data-quality={quality}
       style={{
         position: "relative",
         width: "100%",
@@ -1208,20 +1372,10 @@ export default function TownScene({
       />
 
       <div ref={bubbleWrapRef} style={BUBBLE_WRAP_STYLE} aria-live="polite" aria-atomic="false">
-        <div ref={thoughtBoxRef} style={{ display: "none", ...THOUGHT_BUBBLE_STYLE }}>
-          <span style={BUBBLE_LABEL_STYLE}>Thought</span>
-          <span ref={thoughtTextRef} data-testid="alder-bubble-thought" />
-        </div>
         <div ref={speechBoxRef} style={{ display: "none", ...SPEECH_BUBBLE_STYLE }}>
           <span style={SPEECH_LABEL_STYLE}>Alder says</span>
           <span ref={speechTextRef} data-testid="alder-bubble-speech" />
         </div>
-      </div>
-
-      <div style={CLOCK_STYLE} aria-label="World clock">
-        <span ref={clockTextRef} data-testid="scene-world-clock">
-          {sceneClockText(now)}
-        </span>
       </div>
 
       <div

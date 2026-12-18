@@ -2,13 +2,52 @@
 
 import { useMemo } from "react";
 import type { KeyboardEvent } from "react";
-import { isZoneOpen } from "@alders-hollow/shared";
-import { locations, locationShortName, town, waypoints, zones } from "@/lib/config";
+import { locations, locationShortName, town, waypoints } from "@/lib/config";
 import { cameraModeLabel, minimapPoint, type CameraMode, type ViewerState } from "@/lib/worldControls";
 import { cn } from "./Ui";
 
 const WIDTH = 220;
 const HEIGHT = 176;
+
+/** Compact labels so all 15 places fit on the small map without overlap. */
+const SHORT_LABELS: Record<string, string> = {
+  roost: "Roost",
+  atelier: "Atelier",
+  terminal: "Terminal",
+  shrine: "Altar",
+  payphone: "Phone",
+  sound_corner: "Sound",
+  pond: "Pond",
+  lookout: "Lookout",
+  night_market: "Market",
+  museum_newsstand: "Museum",
+  old_bridge: "Bridge",
+  kitchen_garden: "Garden",
+  archive: "Ruins",
+  watchtower: "Tower",
+  dark_grove: "Grove",
+};
+
+const LABEL_FONT = 6.6;
+const LABEL_HEIGHT = 9.2;
+const LABEL_CHAR_WIDTH = 3.7;
+
+interface LabelBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+function boxesOverlap(a: LabelBox, b: LabelBox): boolean {
+  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
+
+function boxHitsCircle(box: LabelBox, cx: number, cy: number, radius: number): boolean {
+  const nx = Math.max(box.x, Math.min(cx, box.x + box.w));
+  const ny = Math.max(box.y, Math.min(cy, box.y + box.h));
+  return Math.hypot(cx - nx, cy - ny) < radius;
+}
 
 interface MiniMapProps {
   alderX: number;
@@ -22,30 +61,6 @@ interface MiniMapProps {
   onOverview: () => void;
   onClose?: () => void;
 }
-
-function nodeZone(id: string): string | null {
-  return locations.find((loc) => loc.id === id)?.zone ?? waypoints.find((wp) => wp.id === id)?.zone ?? null;
-}
-
-function edgePairs(): Array<[string, string]> {
-  const graph = town.waypoint_graph as Record<string, string[]>;
-  const seen = new Set<string>();
-  const pairs: Array<[string, string]> = [];
-  for (const [from, neighbours] of Object.entries(graph)) {
-    if (!isZoneOpen(town, nodeZone(from))) continue;
-    for (const to of neighbours) {
-      if (!isZoneOpen(town, nodeZone(to))) continue;
-      const key = from < to ? `${from}|${to}` : `${to}|${from}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      pairs.push([from, to]);
-    }
-  }
-  return pairs;
-}
-
-const EDGES = edgePairs();
-const LOCKED_ZONES = zones.filter((zone) => !zone.unlocked);
 
 export function MiniMap({
   alderX,
@@ -84,9 +99,54 @@ export function MiniMap({
     ? point(viewer.viewerX - Math.sin(viewer.viewerYaw) * 2.2, viewer.viewerZ - Math.cos(viewer.viewerYaw) * 2.2)
     : null;
 
-  const water = town.water?.[0];
-  const waterCenter = water ? point(water.x, water.z) : null;
-  const waterEdge = water ? point(water.x + water.rx, water.z + water.rz) : null;
+  const labelLayout = useMemo(() => {
+    const points = locations.map((loc) => ({
+      id: loc.id,
+      ...minimapPoint(loc.position.x, loc.position.z, bounds, WIDTH, HEIGHT, 12),
+    }));
+    const placed: LabelBox[] = [];
+    const labels = new Map<string, { x: number; y: number; anchor: "start" | "middle" | "end" }>();
+    for (const p of points) {
+      const text = SHORT_LABELS[p.id] ?? locationShortName(p.id);
+      const w = text.length * LABEL_CHAR_WIDTH + 2;
+      const candidates: { x: number; y: number; anchor: "start" | "middle" | "end" }[] = [];
+      const rows = [-4.2, -12.5, -21, 4, 12, 21];
+      for (const dx of [6, 12, 18]) {
+        for (const dy of rows) {
+          candidates.push({ x: p.x + dx, y: p.y + dy, anchor: "start" });
+          candidates.push({ x: p.x - dx - w, y: p.y + dy, anchor: "end" });
+        }
+      }
+      for (const dy of [-12, -20, -28, 4, 12, 20]) {
+        candidates.push({ x: p.x - w / 2, y: p.y + dy, anchor: "middle" });
+      }
+      let best: { x: number; y: number; anchor: "start" | "middle" | "end"; box: LabelBox } | null = null;
+      let bestScore = Infinity;
+      for (const candidate of candidates) {
+        const box: LabelBox = { x: candidate.x, y: candidate.y, w, h: LABEL_HEIGHT };
+        if (box.x < 2 || box.x + box.w > WIDTH - 2 || box.y < 2 || box.y + box.h > HEIGHT - 2) continue;
+        let score = 0;
+        for (const other of placed) {
+          if (boxesOverlap(box, other)) score += 100;
+          else if (boxHitsCircle(box, other.x + other.w / 2, other.y + other.h / 2, 6)) score += 4;
+        }
+        for (const other of points) {
+          if (other.id === p.id) continue;
+          if (boxHitsCircle(box, other.x, other.y, 5)) score += 20;
+        }
+        score += Math.hypot(box.x + box.w / 2 - p.x, box.y + box.h / 2 - p.y) * 0.04;
+        if (score < bestScore) {
+          bestScore = score;
+          best = { ...candidate, box };
+        }
+      }
+      if (best) {
+        placed.push(best.box);
+        labels.set(p.id, { x: best.x, y: best.y, anchor: best.anchor });
+      }
+    }
+    return labels;
+  }, [bounds]);
 
   const handleKey = (event: KeyboardEvent<SVGGElement>, locationId: string) => {
     if (event.key === "Enter" || event.key === " ") {
@@ -125,106 +185,53 @@ export function MiniMap({
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
         className="mt-2 h-auto w-full select-none"
         role="group"
-        aria-label="Click a place to go there"
+        aria-label="Click a place to focus the camera on it"
       >
         <rect x="1" y="1" width={WIDTH - 2} height={HEIGHT - 2} rx="14" fill="#080d16" stroke="rgba(255,255,255,0.1)" />
+        <image
+          href="/assets/map/hollow-map.png"
+          x={point(bounds.minX, bounds.minZ).x}
+          y={point(bounds.minX, bounds.minZ).y}
+          width={Math.max(4, point(bounds.maxX, bounds.maxZ).x - point(bounds.minX, bounds.minZ).x)}
+          height={Math.max(4, point(bounds.maxX, bounds.maxZ).y - point(bounds.minX, bounds.minZ).y)}
+          preserveAspectRatio="none"
+          pointerEvents="none"
+        />
         <rect
           x={point(bounds.minX, bounds.minZ).x}
           y={point(bounds.minX, bounds.minZ).y}
           width={Math.max(4, point(bounds.maxX, bounds.maxZ).x - point(bounds.minX, bounds.minZ).x)}
           height={Math.max(4, point(bounds.maxX, bounds.maxZ).y - point(bounds.minX, bounds.minZ).y)}
           rx="4"
-          fill="rgba(255,255,255,0.02)"
-          stroke="rgba(232,217,184,0.08)"
-          strokeDasharray="3 4"
+          fill="none"
+          stroke="rgba(232,217,184,0.18)"
           pointerEvents="none"
         />
 
-        {waterCenter && waterEdge && water ? (
-          <ellipse
-            cx={waterCenter.x}
-            cy={waterCenter.y}
-            rx={Math.max(2, Math.abs(waterEdge.x - waterCenter.x))}
-            ry={Math.max(1.5, Math.abs(waterEdge.y - waterCenter.y))}
-            fill="rgba(94,180,220,0.22)"
-            stroke="rgba(125,211,252,0.4)"
-            strokeWidth="0.8"
-            pointerEvents="none"
-          />
-        ) : null}
 
-        {LOCKED_ZONES.map((zone) => {
-          const center = point(zone.center.x, zone.center.z);
-          const edge = point(zone.center.x + zone.radius, zone.center.z + zone.radius);
-          const rx = Math.max(4, Math.abs(edge.x - center.x));
-          const ry = Math.max(3, Math.abs(edge.y - center.y));
-          return (
-            <g key={zone.id} pointerEvents="none" aria-hidden="true">
-              <ellipse
-                cx={center.x}
-                cy={center.y}
-                rx={rx}
-                ry={ry}
-                fill="rgba(255,184,76,0.035)"
-                stroke="rgba(232,217,184,0.22)"
-                strokeWidth="0.7"
-                strokeDasharray="3 3"
-              />
-              <text
-                x={center.x}
-                y={center.y + 2}
-                textAnchor="middle"
-                fontSize="5.4"
-                fill="rgba(232,217,184,0.45)"
-                style={{ fontFamily: "ui-sans-serif, system-ui, sans-serif" }}
-              >
-                {zone.name_nl.length > 18 ? `${zone.name_nl.slice(0, 17)}…` : zone.name_nl}
-              </text>
-            </g>
-          );
-        })}
 
-        {EDGES.map(([from, to]) => {
-          const a = nodePositions.get(from);
-          const b = nodePositions.get(to);
-          if (!a || !b) return null;
-          const p1 = point(a.x, a.z);
-          const p2 = point(b.x, b.z);
-          return (
-            <line
-              key={`${from}|${to}`}
-              x1={p1.x}
-              y1={p1.y}
-              x2={p2.x}
-              y2={p2.y}
-              stroke="rgba(232,217,184,0.14)"
-              strokeWidth="1"
-              strokeDasharray="2 3"
-            />
-          );
-        })}
 
         {locations.map((loc) => {
           const p = point(loc.position.x, loc.position.z);
           const selected = selectedLocationId === loc.id;
           const nearby = nearbyLocationId === loc.id;
-          const labelLeft = p.x > WIDTH * 0.62;
+          const label = labelLayout.get(loc.id);
           return (
             <g
               key={loc.id}
               data-testid={`minimap-location-${loc.id}`}
               role="button"
               tabIndex={0}
-              aria-label={`Go to ${loc.name_nl}`}
+              aria-label={`Focus camera on ${loc.name_nl}`}
               onClick={() => onPickLocation(loc.id)}
               onKeyDown={(event) => handleKey(event, loc.id)}
               style={{ cursor: "pointer", outline: "none" }}
             >
               <rect
-                x={labelLeft ? p.x - 68 : p.x - 12}
-                y={p.y - 10}
-                width={80}
-                height={20}
+                x={label ? label.x - 2 : p.x - 12}
+                y={label ? label.y - 1 : p.y - 10}
+                width={label ? (SHORT_LABELS[loc.id] ?? locationShortName(loc.id)).length * LABEL_CHAR_WIDTH + 6 : 24}
+                height={label ? LABEL_HEIGHT + 2 : 20}
                 fill="transparent"
               />
               <circle cx={p.x} cy={p.y} r="12" fill="transparent" />
@@ -235,16 +242,21 @@ export function MiniMap({
                 <circle cx={p.x} cy={p.y} r="8.5" fill="none" stroke="#FFB84C" strokeWidth="1.6" opacity="0.95" />
               ) : null}
               <circle cx={p.x} cy={p.y} r={selected ? 4.2 : 3.2} fill={selected ? "#FFB84C" : "#D49B54"} stroke="#080d16" strokeWidth="1" />
-              <text
-                x={labelLeft ? p.x - 7 : p.x + 7}
-                y={p.y + 3}
-                textAnchor={labelLeft ? "end" : "start"}
-                fontSize="6.6"
-                fill={selected ? "#FFE2AE" : "rgba(232,217,184,0.72)"}
-                style={{ fontFamily: "ui-sans-serif, system-ui, sans-serif", pointerEvents: "none" }}
-              >
-                {locationShortName(loc.id)}
-              </text>
+              {label ? (
+                <text
+                  x={label.x}
+                  y={label.y + 6.3}
+                  textAnchor={label.anchor}
+                  fontSize={LABEL_FONT}
+                  fill={selected ? "#FFE2AE" : "rgba(232,217,184,0.8)"}
+                  stroke="#080d16"
+                  strokeWidth="2.2"
+                  strokeLinejoin="round"
+                  style={{ fontFamily: "ui-sans-serif, system-ui, sans-serif", pointerEvents: "none", paintOrder: "stroke" }}
+                >
+                  {SHORT_LABELS[loc.id] ?? locationShortName(loc.id)}
+                </text>
+              ) : null}
             </g>
           );
         })}
@@ -278,7 +290,7 @@ export function MiniMap({
         <span className="inline-flex items-center gap-1">
           <span className="h-1.5 w-1.5 rounded-full bg-teal-300" aria-hidden="true" /> You
         </span>
-        <span className="truncate">{cameraMode === "first" ? "walking in first person" : "tap to look"}</span>
+        <span className="truncate">{cameraMode === "first" ? "walking in first person" : "click a place to focus"}</span>
       </div>
 
       <div className="mt-2.5 grid grid-cols-2 gap-1.5">

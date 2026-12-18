@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type {
   AlchemyRecipe,
   InventoryItem,
@@ -52,8 +52,8 @@ function previewFromInventory(entry: InventoryItem): ItemPreviewModel {
   if (entry.source_note) meta.push({ label: "Note", value: entry.source_note });
   if (entry.placed_pos) {
     meta.push({
-      label: "Placed at",
-      value: `x ${entry.placed_pos.x.toFixed(1)}, y ${entry.placed_pos.y.toFixed(1)}, z ${entry.placed_pos.z.toFixed(1)}`,
+      label: "Placed",
+      value: "Placed in the world",
     });
   }
   return {
@@ -174,7 +174,7 @@ function RecipeRow({
         <button
           type="button"
           onClick={onInspect}
-          className="btn-ghost min-h-[32px] shrink-0 !px-2.5 !py-1 !text-[10px]"
+          className="btn-ghost min-h-[44px] shrink-0 !px-2.5 !py-1 !text-[10px] sm:min-h-[32px]"
         >
           Inspect
         </button>
@@ -216,7 +216,12 @@ export function InventoryDrawer({
 }) {
   const [tab, setTab] = useState<DrawerTab>("satchel");
   const [preview, setPreview] = useState<ItemPreviewModel | null>(null);
+  const [previewEyebrow, setPreviewEyebrow] = useState("Satchel item · 3D turntable");
   const nowMs = useNowMs(open, 1000);
+
+  useEffect(() => {
+    if (!open) setPreview(null);
+  }, [open]);
 
   const catalogBySlug = useMemo(() => {
     const map = new Map<string, ItemCatalogEntry>();
@@ -245,6 +250,7 @@ export function InventoryDrawer({
       <section
         data-testid="inventory-drawer"
         role="dialog"
+        aria-modal="true"
         aria-label="Satchel and Alchemical Grimoire"
         className="pointer-events-auto fixed inset-x-2 bottom-2 top-16 z-[75] flex select-text flex-col overflow-hidden rounded-2xl border border-white/12 bg-[#0b111c]/97 shadow-[0_26px_70px_rgba(0,0,0,0.6)] backdrop-blur-md lg:inset-x-auto lg:bottom-4 lg:left-auto lg:right-2 lg:top-4 lg:w-[390px]"
       >
@@ -259,7 +265,7 @@ export function InventoryDrawer({
               onClick={onRefresh}
               aria-label="Refresh inventory"
               title="Refresh inventory"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-white/[0.03] text-white/65 transition hover:border-hollow-lantern/45 hover:text-hollow-lantern focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/50"
+              className="inline-flex h-11 w-11 items-center justify-center sm:h-9 sm:w-9 rounded-full border border-white/10 bg-white/[0.03] text-white/65 transition hover:border-hollow-lantern/45 hover:text-hollow-lantern focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/50"
             >
               <Icon name="refresh" className={cn("h-4 w-4", loading && "animate-spin")} />
             </button>
@@ -268,7 +274,7 @@ export function InventoryDrawer({
               data-testid="inventory-close"
               onClick={onClose}
               aria-label="Close satchel and grimoire"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-white/[0.03] text-white/65 transition hover:border-hollow-lantern/45 hover:text-hollow-lantern focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/50"
+              className="inline-flex h-11 w-11 items-center justify-center sm:h-9 sm:w-9 rounded-full border border-white/10 bg-white/[0.03] text-white/65 transition hover:border-hollow-lantern/45 hover:text-hollow-lantern focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/50"
             >
               <Icon name="close" className="h-4 w-4" />
             </button>
@@ -292,7 +298,7 @@ export function InventoryDrawer({
                 data-testid={`inventory-tab-${entry.id}`}
                 onClick={() => setTab(entry.id)}
                 className={cn(
-                  "inline-flex min-h-[34px] min-w-0 flex-1 items-center justify-center gap-1 rounded-full px-1.5 text-[10px] font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/50",
+                  "inline-flex min-h-[44px] min-w-0 flex-1 items-center justify-center gap-1 rounded-full px-1.5 text-[10px] font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/50 sm:min-h-[34px]",
                   tab === entry.id ? "bg-hollow-lantern text-hollow-ink" : "text-white/60 hover:text-hollow-parchment",
                 )}
               >
@@ -350,7 +356,10 @@ export function InventoryDrawer({
                         <ItemRow
                           key={entry.id}
                           entry={entry}
-                          onInspect={() => setPreview(previewFromInventory(entry))}
+                          onInspect={() => {
+                            setPreviewEyebrow("Satchel item · 3D turntable");
+                            setPreview(previewFromInventory(entry));
+                          }}
                         />
                       ))}
                     </div>
@@ -391,6 +400,7 @@ export function InventoryDrawer({
                           { label: "Crafted", value: `${recipe.times_crafted}× since day ${recipe.discovered_day}` },
                         ];
                         if (recipe.discovery_note) extra.push({ label: "Note", value: recipe.discovery_note });
+                        setPreviewEyebrow("Grimoire recipe · 3D turntable");
                         setPreview(previewFromCatalog(recipe.result_item, extra));
                       }}
                     />
@@ -449,18 +459,18 @@ export function InventoryDrawer({
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 px-3 py-2">
           <p className="min-w-0 flex-1 text-[10px] leading-relaxed text-white/40">
-            TRELLIS models and studio photos hot-swap live when the home GPU forge completes.
+            New 3D models and studio photos appear here as soon as they are ready.
           </p>
           {onOpenGift ? (
-            <button type="button" onClick={onOpenGift} className="btn-primary min-h-[34px] !px-3 !py-1.5 !text-[10px]">
+            <button type="button" onClick={onOpenGift} className="btn-primary min-h-[44px] !px-3 !py-1.5 !text-[10px] sm:min-h-[34px]">
               <Icon name="gift" className="h-3.5 w-3.5" />
-              Gift Item
+              Gift to Alder
             </button>
           ) : null}
         </div>
       </section>
 
-      <ItemPreviewModal model={preview} onClose={() => setPreview(null)} />
+      <ItemPreviewModal model={preview} eyebrow={previewEyebrow} onClose={() => setPreview(null)} />
     </>
   );
 }

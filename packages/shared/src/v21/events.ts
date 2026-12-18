@@ -1,3 +1,4 @@
+import type { WeatherKind } from "../api-schemas.js";
 import type { DecisionSource, Vec3 } from "../types.js";
 import type { CanonicalRoomId } from "./locations.js";
 import type { MriEdge, MriNodeId, MindFullness } from "./rest.js";
@@ -50,6 +51,10 @@ export interface WorldTickData {
   };
   weather: {
     weather: string;
+    weather_kind?: WeatherKind;
+    weather_prev?: WeatherKind | null;
+    weather_blend?: number;
+    temperature_c?: number;
     mood_modifier: number;
   };
 }

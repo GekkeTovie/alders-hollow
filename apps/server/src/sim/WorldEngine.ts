@@ -373,7 +373,7 @@ export class WorldEngine implements WorldEnginePort {
     this.config = config;
     this.store = store;
     // Het v2.1 nachtritme (16:00-09:00, schalen 4.7/30) staat in character-core.json.
-    this.time = new TimeSystem(config.character.rhythm);
+    this.time = new TimeSystem(config.character.rhythm, config.weather);
     this.pathfinder = new Pathfinder(config.town);
     this.interiors = new InteriorSystem(config);
     this.movement = new MovementSystem(config, this.interiors.listRooms());
@@ -408,13 +408,7 @@ export class WorldEngine implements WorldEnginePort {
     return INVENTORY_ACTIONS.has(action);
   }
 
-  private currentWeather(): { label: string; modifier: number } {
-    if (this.ambientSnapshot) {
-      return {
-        label: this.ambientSnapshot.weather,
-        modifier: clamp(this.ambientSnapshot.mood_modifier, -0.15, 0.15),
-      };
-    }
+  private currentWeather() {
     return this.time.weatherFor(this.day, this.minute);
   }
 
@@ -735,7 +729,14 @@ export class WorldEngine implements WorldEnginePort {
         clock: formatClock(this.minute),
         phase: this.sleeping ? "sleep" : "active",
       },
-      weather: { weather: weather.label, mood_modifier: this.weatherMod },
+      weather: {
+        weather: weather.label,
+        weather_kind: weather.kind,
+        weather_prev: weather.prevKind,
+        weather_blend: weather.blend,
+        temperature_c: weather.temperatureC,
+        mood_modifier: this.weatherMod,
+      },
     });
   }
 
@@ -1405,18 +1406,6 @@ export class WorldEngine implements WorldEnginePort {
 
   start(): void {
     if (this.timer) return;
-    if (this.wallClock && this.config.ambientPulse.enabled && !this.ambientPulse) {
-      const pulse = new AmbientPulse({
-        url: this.config.ambientPulse.url,
-        intervalMs: this.config.ambientPulse.intervalMs,
-        onUpdate: (snapshot) => {
-          this.ambientSnapshot = snapshot;
-          this.refreshWeather();
-        },
-      });
-      this.ambientPulse = pulse;
-      pulse.start();
-    }
     this.notifySleepIfNeeded();
     if (!this.sleeping && this.isIdle && !this.awaitingDecision) {
       if (!this.maybeStartHelp()) this.requestDecision("startup");
@@ -3449,6 +3438,7 @@ export class WorldEngine implements WorldEnginePort {
       .sort((a, b) => b.confidence - a.confidence)
       .slice(0, 6)
       .map((b) => ({ text: b.text, confidence: b.confidence }));
+    const weather = this.currentWeather();
 
     return {
       trigger,
@@ -3456,7 +3446,11 @@ export class WorldEngine implements WorldEnginePort {
       world_minute: this.minute,
       clock: formatClock(this.minute),
       sleeping: this.sleeping,
-      weather: this.currentWeather().label,
+      weather: weather.label,
+      weather_kind: weather.kind,
+      weather_prev: weather.prevKind,
+      weather_blend: weather.blend,
+      temperature_c: weather.temperatureC,
       location: this.location,
       nearby,
       needs: cloneNeeds(this.needs),
@@ -3646,6 +3640,10 @@ export class WorldEngine implements WorldEnginePort {
         clock: formatClock(this.minute),
         phase: this.sleeping ? "sleep" : "active",
         weather: weather.label,
+        weather_kind: weather.kind,
+        weather_prev: weather.prevKind,
+        weather_blend: weather.blend,
+        temperature_c: weather.temperatureC,
         sleeping: this.sleeping,
         time_scale: this.time.timeScaleFor(this.sleeping),
       },

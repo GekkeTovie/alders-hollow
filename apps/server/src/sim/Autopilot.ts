@@ -38,6 +38,105 @@ const ARTIFACT_KIND: Record<string, "drawing" | "code" | "music_patch"> = {
   patch_synth: "music_patch",
 };
 
+type WeatherContext = DecisionContext & {
+  weather_kind?: string;
+  weather_prev?: string | null;
+  weather_blend?: number;
+  temperature_c?: number;
+};
+
+const WEATHER_KINDS = new Set([
+  "clear",
+  "partly_cloudy",
+  "overcast",
+  "mist",
+  "drizzle",
+  "rain",
+  "thunderstorm",
+]);
+
+const INDOOR_WEATHER_ACTIONS = new Set([
+  "enter_building",
+  "draw_in_atelier",
+  "write_mini_code",
+  "patch_synth",
+  "read_archive",
+  "read_compass",
+  "use_payphone",
+  "brew_potion",
+  "craft_at_station",
+]);
+
+const OUTDOOR_WEATHER_ACTIONS = new Set([
+  "stare_at_pond",
+  "watch_water",
+  "explore_grove",
+  "observe_sky",
+  "listen_under_bridge",
+  "map_stars",
+  "count_lanterns",
+  "observe_edge",
+  "browse_stall",
+  "listen_owls",
+  "tend_garden",
+]);
+
+interface WeatherConditions {
+  kind: string;
+  wet: boolean;
+  cold: boolean;
+}
+
+interface WeatherLine {
+  thought: string;
+  why: string;
+}
+
+function weatherConditions(context: DecisionContext): WeatherConditions {
+  const ctx = context as WeatherContext;
+  const rawLabel = String(ctx.weather_kind ?? ctx.weather ?? "")
+    .trim()
+    .toLowerCase();
+  const normalized = rawLabel.replace(/[\s-]+/g, "_");
+  let kind = WEATHER_KINDS.has(normalized) ? normalized : "";
+  if (!kind) {
+    if (/thunder|storm|onweer/.test(rawLabel)) kind = "thunderstorm";
+    else if (/drizzle|motregen|miez/.test(rawLabel)) kind = "drizzle";
+    else if (/rain|regen/.test(rawLabel)) kind = "rain";
+    else if (/mist|fog/.test(rawLabel)) kind = "mist";
+    else if (/overcast|cloud|bewolkt/.test(rawLabel)) kind = "overcast";
+    else if (/partly/.test(rawLabel)) kind = "partly_cloudy";
+    else kind = "clear";
+  }
+  const wet = kind === "drizzle" || kind === "rain" || kind === "thunderstorm" || /rain|drizzle|storm|thunder|onweer|regen|motregen/.test(rawLabel);
+  const temp = typeof ctx.temperature_c === "number" && Number.isFinite(ctx.temperature_c) ? ctx.temperature_c : null;
+  const night = context.world_minute < 8 * 60 || context.world_minute >= 19 * 60;
+  const cold =
+    temp !== null
+      ? temp < 8
+      : kind === "mist" || ((kind === "overcast" || kind === "rain" || kind === "drizzle" || kind === "thunderstorm") && night);
+  return { kind, wet, cold };
+}
+
+function weatherLineFor(conditions: WeatherConditions): WeatherLine | null {
+  if (!conditions.wet && !conditions.cold) return null;
+  switch (conditions.kind) {
+    case "thunderstorm":
+      return { thought: "Onweer rammelt boven de Hollow.", why: "Het onweert; ik blijf liever binnen." };
+    case "rain":
+      return { thought: "De regen tikt op het dak.", why: "Het regent; ik blijf liever binnen." };
+    case "drizzle":
+      return { thought: "Fijne motregen hangt in de lucht.", why: "Het miezert; ik blijf liever binnen." };
+    case "mist":
+      return { thought: "De mist hangt dik tussen de lantaarns.", why: "Het is mistig; ik blijf liever binnen." };
+    default:
+      if (conditions.cold) {
+        return { thought: "Het is koud buiten.", why: "Het is koud; ik blijf liever binnen." };
+      }
+      return { thought: "Het weer slaat om.", why: "Het weer slaat om; ik blijf liever binnen." };
+  }
+}
+
 function countWords(text: string): number {
   return text.trim().split(/\s+/).filter(Boolean).length;
 }
@@ -149,6 +248,9 @@ export class Autopilot {
       if (!availableByAction.has(item.action)) availableByAction.set(item.action, item);
     }
 
+    const weather = weatherConditions(context);
+    const weatherWetOrCold = weather.wet || weather.cold;
+    const weatherLine = weatherLineFor(weather);
     const recent = context.recent_moves;
     const recentActions = recent.map((m) => m.action_type);
     const recentTargets = recent.map((m) => m.target_location ?? "");
@@ -192,6 +294,23 @@ export class Autopilot {
       for (const actionId of ["draw_in_atelier", "write_mini_code", "patch_synth"]) {
         if (availableByAction.has(actionId)) {
           scores.set(actionId, (scores.get(actionId) ?? 0) + 0.12 * Math.max(0.25, 1 - context.needs.expression));
+        }
+      }
+    }
+
+    // Rain or cold: prefer The Roost and indoor actions, avoid outdoor wandering.
+    if (weatherWetOrCold) {
+      if (availableByAction.has("rest_at_roost")) {
+        scores.set("rest_at_roost", (scores.get("rest_at_roost") ?? 0) + 0.22);
+      }
+      for (const actionId of INDOOR_WEATHER_ACTIONS) {
+        if (availableByAction.has(actionId)) {
+          scores.set(actionId, (scores.get(actionId) ?? 0) + 0.22);
+        }
+      }
+      for (const actionId of OUTDOOR_WEATHER_ACTIONS) {
+        if (availableByAction.has(actionId)) {
+          scores.set(actionId, (scores.get(actionId) ?? 0) - 0.12);
         }
       }
     }
@@ -247,23 +366,25 @@ export class Autopilot {
         score += visitedIndex === -1 ? 0.16 : Math.max(0, 0.06 - visitedIndex * 0.01);
         if (movesSinceIndoor >= 5) score += 0.16;
         if (action.target === lastTarget) score -= 0.12;
+        if (weatherWetOrCold) score += 0.18;
         return score;
       }
       if (action.action === "exit_building") {
         // Stay long enough to actually do something inside: two prop interactions, then leave.
-        if (insideInteractions === 0) return 0.02 + jitter * 0.02;
+        const weatherExit = weatherWetOrCold ? 0.015 : 0;
+        if (insideInteractions === 0) return 0.02 + jitter * 0.02 - weatherExit;
         if (insideInteractions === 1) {
-          return 0.09 + 0.05 * ((curiosityUrgency + stimulationUrgency) / 2) + jitter * 0.02;
+          return 0.09 + 0.05 * ((curiosityUrgency + stimulationUrgency) / 2) + jitter * 0.02 - weatherExit;
         }
         return (
           0.55 +
           0.16 * (stayStreak / 3) +
           0.2 * ((curiosityUrgency + stimulationUrgency) / 2) +
-          jitter * 0.03
+          jitter * 0.03 - weatherExit
         );
       }
       if (action.kind === "special" && action.needs && Object.keys(action.needs).length > 0) {
-        let score = insideInteractions === 0 ? 0.24 : insideInteractions === 1 ? 0.18 : 0.02;
+        let score = (insideInteractions === 0 ? 0.24 : insideInteractions === 1 ? 0.18 : 0.02) + (weatherWetOrCold ? 0.04 : 0);
         for (const [needKey, delta] of Object.entries(action.needs)) {
           if (typeof delta !== "number" || delta <= 0) continue;
           const urgency = Math.max(0, 1 - (context.needs[needKey as NeedKey] ?? 0.5));
@@ -294,6 +415,7 @@ export class Autopilot {
         // Keep the fallback on the core drawing/code/sound actions so their artifacts register in sleep consolidation.
         score -= 0.35;
       }
+      if (weatherWetOrCold && OUTDOOR_WEATHER_ACTIONS.has(action.action)) score -= 0.12;
       return score;
     };
 
@@ -441,6 +563,14 @@ export class Autopilot {
         }
       }
 
+      const indoorAction =
+        action.kind === "special"
+          ? action.action !== "exit_building"
+          : action.action === "rest_at_roost" || INDOOR_WEATHER_ACTIONS.has(action.action);
+      if (weatherLine && index === 0 && indoorAction) {
+        why = weatherLine.why;
+      }
+
       if (speech) usedSpeeches.add(speech);
       return {
         action: action.action,
@@ -460,7 +590,7 @@ export class Autopilot {
       primary.value < 0.45
         ? `Mijn ${needLabel} is laag. Ik kijk wat de nacht vraagt en begin klein.`
         : `Mijn ${needLabel} houdt stand. Ik kijk rustig wat de nacht nodig heeft.`;
-    const thought = trimWords(thoughtBase, 25);
+    const thought = trimWords(weatherLine ? `${weatherLine.thought} ${thoughtBase}` : thoughtBase, 25);
 
     const parsed = DecisionSchema.safeParse({
       feeling_words: trimWords(feeling, 12),

@@ -209,14 +209,6 @@ function renderIcon(name: string) {
       );
     case "menu":
       return <path d="M4 6h16M4 12h16M4 18h16" />;
-    case "help":
-      return (
-        <>
-          <circle cx="12" cy="12" r="9" />
-          <path d="M9.4 9.5a2.7 2.7 0 015.2.8c0 1.6-2.4 1.9-2.4 3.6" />
-          <circle cx="12" cy="17" r="0.75" fill="currentColor" stroke="none" />
-        </>
-      );
     case "log":
       return <path d="M4 6h16M4 12h11M4 18h14" />;
     case "stats":

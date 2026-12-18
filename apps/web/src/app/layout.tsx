@@ -13,7 +13,7 @@ export const metadata: Metadata = {
     template: "%s · Alder's Hollow",
   },
   description:
-    "Alder's Hollow is a living 3D world at the edge of the internet, running 24/7. Meet Alder, a small alchemy owl with seven needs, in first person — help him with food, a task or company, and see what he makes.",
+    "Alder's Hollow is a living 3D world at the edge of the internet, running 24/7. Meet Alder, a small alchemy owl with seven needs, in first person — leave a favour at any place in the Hollow, and see what he makes.",
   applicationName: "Alder's Hollow",
   authors: [{ name: "GekkeTovie" }],
   icons: {

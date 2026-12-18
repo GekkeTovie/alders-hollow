@@ -308,6 +308,10 @@ const buildPondBank: LocationBuilder = (ctx: WorldCtx) => {
   cattails.count = ci;
   cattails.instanceMatrix.needsUpdate = true;
   g.add(reeds, cattails);
+  ctx.windEntries.push(
+    { mesh: reeds, base: Float32Array.from(reeds.instanceMatrix.array as Float32Array), sway: 0.045 },
+    { mesh: cattails, base: Float32Array.from(cattails.instanceMatrix.array as Float32Array), sway: 0.06 },
+  );
 
   for (const [rx, rz, rs] of [
     [-3.7, 0.5, 0.62], [3.6, 0.35, 0.72], [-2.5, -1.95, 0.48], [2.6, -1.8, 0.55], [3.25, -1.25, 0.36],

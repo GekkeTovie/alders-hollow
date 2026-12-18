@@ -25,7 +25,7 @@ export interface TownWorldRig {
   hitTargets: THREE.Object3D[];
   propGroups: Map<string, THREE.Group>;
   attachModel(locationId: string, model: THREE.Object3D): boolean;
-  update(dt: number, elapsed: number, minute: number, cameraPosition?: Vec3): void;
+  update(dt: number, elapsed: number, minute: number, cameraPosition?: Vec3, wind?: number): void;
   setHover(locationId: string | null): void;
   dispose(): void;
 }
@@ -400,6 +400,7 @@ export function createTownWorld(town: TownLayout, levels = town.palette.dither_c
   trunkMesh.computeBoundingSphere();
   foliageMesh.computeBoundingSphere();
   group.add(trunkMesh, foliageMesh);
+  const foliageBase = Float32Array.from(foliageMesh.instanceMatrix.array as Float32Array);
 
   const rocks: { x: number; z: number; s: number }[] = [];
   for (let attempt = 0; attempt < 1200 && rocks.length < 46; attempt += 1) {
@@ -433,73 +434,8 @@ export function createTownWorld(town: TownLayout, levels = town.palette.dither_c
     addCone(group, 0.11, 0.12, 6, shroomMat, sx, 0.23, sz);
   }
 
-  /* ---------------------------- Sterren, maan, zon ---------------------------- */
-  const starGeometry = new THREE.BufferGeometry();
-  const starCount = 520;
-  const starPositions = new Float32Array(starCount * 3);
-  for (let i = 0; i < starCount; i += 1) {
-    const theta = rng() * Math.PI * 2;
-    const y = 0.1 + rng() * 0.88;
-    const radius = 180 + rng() * 70;
-    const horizontal = Math.sqrt(Math.max(0, 1 - y * y)) * radius;
-    starPositions[i * 3] = Math.cos(theta) * horizontal;
-    starPositions[i * 3 + 1] = y * radius + 3;
-    starPositions[i * 3 + 2] = Math.sin(theta) * horizontal;
-  }
-  starGeometry.setAttribute("position", new THREE.BufferAttribute(starPositions, 3));
-  const starMaterial = new THREE.PointsMaterial({
-    size: 0.78,
-    map: glowTex ?? undefined,
-    color: 0xfff0d2,
-    transparent: true,
-    opacity: 0.85,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-    sizeAttenuation: true,
-    fog: false,
-  });
-  const stars = new THREE.Points(starGeometry, starMaterial);
-  stars.frustumCulled = false;
-  group.add(stars);
-
-  const moonMat = new THREE.MeshBasicMaterial({ color: "#EFE4C6", fog: false, transparent: true, opacity: 1 });
-  const moon = new THREE.Mesh(new THREE.SphereGeometry(3.2, 16, 12), moonMat);
-  moon.position.set(-85, 36, -115);
-  group.add(moon);
-  const moonGlowMat = new THREE.SpriteMaterial({
-    map: glowTex ?? undefined,
-    color: "#BFD4FF",
-    transparent: true,
-    opacity: 0.38,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-    fog: false,
-  });
-  const moonGlow = new THREE.Sprite(moonGlowMat);
-  moonGlow.scale.set(26, 26, 1);
-  moonGlow.position.copy(moon.position);
-  group.add(moonGlow);
-
-  const sunMat = new THREE.MeshBasicMaterial({ color: "#FFE2AD", fog: false, transparent: true, opacity: 0 });
-  const sun = new THREE.Mesh(new THREE.SphereGeometry(3.4, 16, 12), sunMat);
-  sun.position.set(77.5, 34, -125);
-  sun.visible = false;
-  group.add(sun);
-  const sunGlowMat = new THREE.SpriteMaterial({
-    map: glowTex ?? undefined,
-    color: "#FFD08A",
-    transparent: true,
-    opacity: 0,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-    fog: false,
-  });
-  const sunGlow = new THREE.Sprite(sunGlowMat);
-  sunGlow.scale.set(22, 22, 1);
-  sunGlow.position.copy(sun.position);
-  group.add(sunGlow);
-
-  // Zwevende eilandjes aan de rand van de grote wereld.
+  // Zwevende eilandjes aan de rand van de grote wereld. De sterren, zon en maan
+  // komen uit de weer-hemel (SkyDome) in TownScene.
   const floating: { group: THREE.Group; baseY: number; phase: number }[] = [];
   for (const [fx, fy, fz, fs, phase] of [
     [-90, 9, -57.5, 1.45, 0.4],
@@ -624,13 +560,21 @@ export function createTownWorld(town: TownLayout, levels = town.palette.dither_c
       model.position.set(loc.position.x, 0.12, loc.position.z);
     }
     model.name = `glb:${locationId}`;
+    model.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      mesh.receiveShadow = true;
+      const mat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+      if (mat && !(mat as THREE.Material).transparent) mesh.castShadow = true;
+    });
     group.add(model);
     return true;
   };
 
   const fireflyPositions = fireflyGeometry.getAttribute("position") as THREE.BufferAttribute;
+  let lastWind = 0;
 
-  const update = (dt: number, elapsed: number, minute: number, cameraPosition?: Vec3): void => {
+  const update = (dt: number, elapsed: number, minute: number, cameraPosition?: Vec3, wind = 0): void => {
     const sky = computeSky(palette, minute);
     locationLights.update(sky.lanternFactor, sky.nightFactor, elapsed);
 
@@ -682,19 +626,33 @@ export function createTownWorld(town: TownLayout, levels = town.palette.dither_c
       );
     }
     fireflyPositions.needsUpdate = true;
-    fireflyMat.opacity = 0.12 + 0.72 * sky.nightFactor;
+    fireflyMat.opacity = (0.12 + 0.72 * sky.nightFactor) * (1 - wind * 0.25);
 
-    starMaterial.opacity = sky.starOpacity;
-    stars.rotation.y += dt * 0.0028;
-    moonMat.opacity = THREE.MathUtils.clamp(sky.nightFactor * 1.15, 0, 1);
-    moon.visible = moonMat.opacity > 0.03;
-    moonGlowMat.opacity = 0.38 * sky.nightFactor;
-    moonGlow.visible = moon.visible;
-
-    sunMat.opacity = sky.dayFactor;
-    sun.visible = sky.dayFactor > 0.04;
-    sunGlowMat.opacity = 0.3 * sky.dayFactor;
-    sunGlow.visible = sun.visible;
+    // Wind sway for the instanced tree foliage and pond reeds/cattails. The local
+    // Y axis is tilted around each instance origin so the base stays in place.
+    if (wind > 0.002 || lastWind > 0.002) {
+      const foliageArr = foliageMesh.instanceMatrix.array as Float32Array;
+      const foliageSway = 0.032 + wind * 0.055;
+      for (let i = 0; i < foliageMesh.count; i += 1) {
+        const o = i * 16;
+        const angle = Math.sin(elapsed * (1.1 + wind * 0.9) + i * 0.41) * foliageSway;
+        foliageArr[o + 4] = foliageBase[o + 4]! + angle;
+        foliageArr[o + 6] = foliageBase[o + 6]! + angle * 0.35;
+      }
+      foliageMesh.instanceMatrix.needsUpdate = true;
+      for (const entry of ctx.windEntries) {
+        const arr = entry.mesh.instanceMatrix.array as Float32Array;
+        for (let i = 0; i < entry.mesh.count; i += 1) {
+          const o = i * 16;
+          const angle =
+            Math.sin(elapsed * (1.5 + wind * 1.3) + i * 0.63 + entry.sway * 10) * entry.sway * (0.35 + wind * 1.15);
+          arr[o + 4] = entry.base[o + 4]! + angle;
+          arr[o + 6] = entry.base[o + 6]! + angle * 0.3;
+        }
+        entry.mesh.instanceMatrix.needsUpdate = true;
+      }
+    }
+    lastWind = wind;
 
     for (const item of floating) {
       item.group.position.y = item.baseY + Math.sin(elapsed * 0.24 + item.phase) * 0.45;

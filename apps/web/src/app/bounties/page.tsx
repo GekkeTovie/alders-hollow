@@ -300,11 +300,23 @@ export default function BountiesPage() {
         meta="LIVE · REFRESHES EVERY 15 S"
       />
       <div className={cn(CONTAINER, "max-w-6xl space-y-5 pt-8")}>
+        <div className="flex items-center justify-end">
+          <button
+            type="button"
+            data-testid="bounties-refresh"
+            onClick={refresh}
+            disabled={loading}
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-3.5 text-[11px] text-white/60 transition hover:border-hollow-lantern/45 hover:text-hollow-lantern disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/50"
+          >
+            <Icon name="refresh" className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
+            {loading ? "Refreshing…" : "Refresh"}
+          </button>
+        </div>
         {error && !data ? <ErrorBlock message={`Bounties could not be read. ${error}`} onRetry={refresh} /> : null}
         {loading && !data ? <LoadingBlock label="Reading bounties…" /> : null}
         {data && data.items.length === 0 ? (
           <EmptyBlock title="No bounties yet">
-            When Alder posts a bounty, it appears here with an upload form for visitors.
+            When Alder posts a bounty, it appears here with an entry form for visitors.
           </EmptyBlock>
         ) : null}
         {data && data.items.length > 0 ? (

@@ -7,6 +7,7 @@ import { cn } from "./Ui";
 const NAV = [
   { href: "/", label: "World" },
   { href: "/brain", label: "Brain MRI" },
+  { href: "/memories", label: "Memories" },
   { href: "/wants", label: "Wants" },
   { href: "/bounties", label: "Bounties" },
   { href: "/admin", label: "Admin" },

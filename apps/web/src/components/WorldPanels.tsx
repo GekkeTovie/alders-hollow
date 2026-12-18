@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import Link from "next/link";
 import type {
   FactsResponse,
   FeedItem,
@@ -12,6 +13,12 @@ import type {
 } from "@alders-hollow/shared";
 import { fetchFacts, fetchMemories, fetchMind, fetchWho } from "@/lib/api";
 import { actionLabel, character, locationName } from "@/lib/config";
+import {
+  QUALITY_LABELS,
+  QUALITY_OPTIONS,
+  type QualityLevel,
+  type QualityPreference,
+} from "@/lib/quality";
 import {
   INTEREST_STAGE_LABELS,
   INTEREST_STAGE_TONES,
@@ -25,21 +32,15 @@ import {
   formatNumber,
   moodWord,
   parseJsonSafe,
-  phaseLabel,
   sourceMeta,
   truncate,
-  worldClockFromMinute,
 } from "@/lib/format";
-import {
-  buildHudNeeds,
-  formatWorldClockLabel,
-  helpStatusLabel,
-  missingSummary,
-  speechVisible,
-} from "@/lib/hud";
+import { buildHudNeeds, helpStatusLabel, missingSummary } from "@/lib/hud";
 import { energyPercent, formatPercent, moodPercent, progressPercent, toPercent } from "@/lib/percent";
+import type { LiveSpeech } from "@/lib/useWorldSocket";
 import { ArtifactGallery } from "./ArtifactGallery";
 import { Badge, EmptyBlock, Meter, cn } from "./Ui";
+import { VoiceLog } from "./VoiceLog";
 import { PANEL_ITEMS, PANEL_TITLES, type PanelId, type PanelView } from "./WorldContextMenu";
 
 const HELP_KIND_LABELS: Record<string, string> = {
@@ -128,7 +129,7 @@ function PanelBlock({ children, className }: { children: ReactNode; className?: 
 
 /* -------------------------------- Behavior -------------------------------- */
 
-function BehaviorPanel({ now, feed, nowMs }: { now: NowResponse | null; feed: FeedItem[]; nowMs: number }) {
+function BehaviorPanel({ now }: { now: NowResponse | null }) {
   if (!now) return <DataState loading={false} error="No world state yet." />;
   const progress =
     now.doing.progress_percent !== null && now.doing.progress_percent !== undefined
@@ -136,24 +137,14 @@ function BehaviorPanel({ now, feed, nowMs }: { now: NowResponse | null; feed: Fe
       : progressPercent(now.doing.progress);
   const doingLabel =
     now.doing.label || (now.doing.action ? actionLabel(now.doing.action) : now.world.sleeping ? "Alder is asleep" : "Alder is thinking");
-  const latestSource = feed[0]?.source ?? null;
-  const source = latestSource ? sourceMeta(latestSource) : null;
-  const speechOk = speechVisible(now.speech, now.speech_expires_at, nowMs);
   const activeHelp = now.help_actions ?? [];
-  const missing = now.missing ?? [];
   return (
     <div className="space-y-4">
       <PanelBlock>
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="min-w-0">
-            <SectionTitle>{now.world.sleeping ? "Alder is resting" : "Doing now"}</SectionTitle>
-            <p className="break-words font-display text-lg leading-snug text-hollow-parchment">{doingLabel}</p>
-            <p className="mt-1 text-[11px] text-white/45">
-              {locationName(now.position.location)} · {phaseLabel(now.world.sleeping)} ·{" "}
-              {formatWorldClockLabel(now.world.clock, now.world.day)}
-            </p>
-          </div>
-          {source ? <Badge tone={source.tone}>{source.label}</Badge> : null}
+        <div className="min-w-0">
+          <SectionTitle>{now.world.sleeping ? "Alder is resting" : "Doing now"}</SectionTitle>
+          <p className="break-words font-display text-lg leading-snug text-hollow-parchment">{doingLabel}</p>
+          <p className="mt-1 text-[11px] text-white/45">{locationName(now.position.location)}</p>
         </div>
         {progress !== null ? (
           <div className="mt-3">
@@ -163,23 +154,9 @@ function BehaviorPanel({ now, feed, nowMs }: { now: NowResponse | null; feed: Fe
         ) : null}
       </PanelBlock>
 
-      {now.thought ? (
-        <PanelBlock>
-          <SectionTitle>Thought</SectionTitle>
-          <p className="break-words font-display text-[15px] italic leading-relaxed text-hollow-parchment/90">“{now.thought}”</p>
-        </PanelBlock>
-      ) : null}
-
-      {now.speech && speechOk ? (
-        <PanelBlock className="border-hollow-lantern/25 bg-hollow-lantern/[0.06]">
-          <SectionTitle>Out loud</SectionTitle>
-          <p className="break-words font-display italic text-hollow-parchment/90">“{now.speech}”</p>
-        </PanelBlock>
-      ) : null}
-
       {activeHelp.length > 0 ? (
         <PanelBlock>
-          <SectionTitle>Help on the way</SectionTitle>
+          <SectionTitle>Favours on the way</SectionTitle>
           <ul className="space-y-1.5">
             {activeHelp.map((action) => (
               <li key={action.id} className="flex flex-wrap items-center justify-between gap-2 text-xs text-white/70">
@@ -193,42 +170,24 @@ function BehaviorPanel({ now, feed, nowMs }: { now: NowResponse | null; feed: Fe
           </ul>
         </PanelBlock>
       ) : null}
-
-      <PanelBlock>
-        <SectionTitle>What Alder is missing</SectionTitle>
-        <p className="text-xs leading-relaxed text-white/65">{missingSummary(missing)}</p>
-        {missing.length > 0 ? (
-          <ul className="mt-2 space-y-1">
-            {missing.map((item) => (
-              <li key={item.key} className="text-[11px] leading-relaxed text-white/55">
-                <span className="text-hollow-parchment/80">{item.label}</span> ({item.percent}%) — “{item.speech}”
-              </li>
-            ))}
-          </ul>
-        ) : null}
-      </PanelBlock>
-
-      {feed.length > 0 ? (
-        <PanelBlock>
-          <SectionTitle>Latest steps</SectionTitle>
-          <ul className="space-y-2">
-            {feed.slice(0, 6).map((item) => (
-              <li key={item.id} className="border-b border-white/5 pb-2 text-xs last:border-b-0 last:pb-0">
-                <div className="flex flex-wrap items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.1em] text-white/35">
-                  <span>{formatWorldClockLabel(worldClockFromMinute(item.world_minute), item.world_day)}</span>
-                  {item.target_location ? <span>· {locationName(item.target_location)}</span> : null}
-                </div>
-                <p className="mt-0.5 break-words text-white/75">{item.text || actionLabel(item.action_type)}</p>
-                {item.speech ? (
-                  <p className="mt-0.5 break-words font-display text-[12px] italic text-hollow-parchment/65">“{item.speech}”</p>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        </PanelBlock>
-      ) : null}
     </div>
   );
+}
+
+/* ----------------------------------- Log ---------------------------------- */
+
+function LogPanel({
+  now,
+  feed,
+  liveSpeech,
+  nowMs,
+}: {
+  now: NowResponse | null;
+  feed: FeedItem[];
+  liveSpeech: LiveSpeech | null;
+  nowMs: number;
+}) {
+  return <VoiceLog now={now} feed={feed} liveSpeech={liveSpeech} nowMs={nowMs} showCurrent hideHeader />;
 }
 
 /* ---------------------------------- Stats --------------------------------- */
@@ -278,20 +237,9 @@ function StatsPanel({ now }: { now: NowResponse | null }) {
             );
           })}
         </ul>
-        <p className="mt-3 text-[11px] leading-relaxed text-white/50">{missingSummary(now.missing ?? [])}</p>
-      </PanelBlock>
-
-      <PanelBlock>
-        <SectionTitle>World</SectionTitle>
-        <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] text-white/60">
-          <span>
-            Clock: <span className="font-mono text-hollow-parchment/85">{now.world.clock}</span>
-          </span>
-          <span>Day: {now.world.day}</span>
-          <span>Phase: {phaseLabel(now.world.sleeping)}</span>
-          <span>Weather: {now.world.weather || "still"}</span>
-          <span>Pace: {Math.abs(now.world.time_scale - 1) < 0.011 ? "1:1" : `×${now.world.time_scale}`}</span>
-          <span>Place: {locationName(now.position.location)}</span>
+        <div className="mt-3 rounded-xl border border-white/10 bg-white/[0.025] p-2.5">
+          <SectionTitle>What Alder is missing</SectionTitle>
+          <p className="text-[11px] leading-relaxed text-white/50">{missingSummary(now.missing ?? [])}</p>
         </div>
       </PanelBlock>
     </div>
@@ -337,7 +285,7 @@ function CreationsPanel({ eventTick }: { eventTick: number }) {
   return (
     <div className="space-y-3">
       <p className="text-[11px] leading-relaxed text-white/45">
-        Drawings, code brews, sound patches, diary and compass from the atelier. Tap a piece to view it.
+        Drawings, code experiments, sound patches, diary and compass from the atelier. Select a piece to view it.
       </p>
       <ArtifactGallery inline reloadKey={eventTick} limit={18} gridClassName="grid gap-3 sm:grid-cols-2" />
     </div>
@@ -366,7 +314,7 @@ function MemoriesPanel({ active }: { active: boolean }) {
               <li key={memory.id} className="rounded-xl border border-white/10 bg-white/[0.025] p-3">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <Badge tone={MEMORY_KIND_TONES[memory.kind]}>{MEMORY_KIND_LABELS[memory.kind]}</Badge>
-                  {isHelp ? <Badge tone="teal">help{meta?.actor ? ` · ${meta.actor}` : ""}</Badge> : null}
+                  {isHelp ? <Badge tone="teal">favour{meta?.actor ? ` · ${meta.actor}` : ""}</Badge> : null}
                   <span className="ml-auto font-mono text-[9px] uppercase tracking-[0.1em] text-white/30">day {memory.created_day}</span>
                 </div>
                 <p className="mt-1.5 break-words text-xs leading-relaxed text-white/75">{memory.text}</p>
@@ -525,63 +473,76 @@ function FactsPanel({ active }: { active: boolean }) {
         </SectionTitle>
         <p className="text-xs leading-relaxed text-white/60">
           {character.world_name} runs deterministically every second; the brain only chooses steps when something changes.
-          The world clock runs 1:1 in your local time (Europe/Amsterdam).
+          The world clock runs 1:1 in Amsterdam time (Europe/Amsterdam).
         </p>
-      </PanelBlock>
-      <PanelBlock>
-        <SectionTitle>Tokens today</SectionTitle>
-        <p className="text-xs text-white/65">
-          {formatNumber(data.tokens_today.prompt)} prompt · {formatNumber(data.tokens_today.completion)} response ·{" "}
-          <span className="text-hollow-parchment/85">{formatNumber(data.tokens_today.total)} total</span>
-        </p>
-      </PanelBlock>
-      <PanelBlock>
-        <SectionTitle>Decision sources (24 h)</SectionTitle>
-        {data.decision_sources_24h.length === 0 ? (
-          <p className="text-xs text-white/45">No decisions recorded yet.</p>
-        ) : (
-          <ul className="space-y-1">
-            {data.decision_sources_24h.map((row) => (
-              <li key={row.source} className="flex items-center justify-between gap-2 text-xs text-white/65">
-                <span>{sourceMeta(row.source).label}</span>
-                <span className="font-mono text-white/45">{row.count}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </PanelBlock>
-      <PanelBlock>
-        <SectionTitle>Brain</SectionTitle>
-        <div className="grid gap-1 text-xs text-white/60">
-          <span>
-            LLM: {data.llm.enabled ? "on" : "off"} {data.llm.circuit_open ? "· circuit open" : ""}
-          </span>
-          <span>
-            Small model: <span className="font-mono text-[11px] text-hollow-parchment/80">{data.llm.small_model}</span>
-          </span>
-          <span>
-            Big model: <span className="font-mono text-[11px] text-hollow-parchment/80">{data.llm.big_model}</span>
-          </span>
-          <span>
-            Endpoint: {data.llm.endpoint_host} · timeout {data.llm.timeout_ms} ms
-          </span>
-          <span>
-            Last latency: {data.llm.last_latency_ms !== null ? `${data.llm.last_latency_ms} ms` : "—"} · fallbacks today:{" "}
-            {data.llm.fallbacks_today}
-          </span>
-          <span>Last success: {formatDateTime(data.llm.last_success_at)}</span>
-        </div>
       </PanelBlock>
       <PanelBlock>
         <SectionTitle>World</SectionTitle>
         <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-white/60">
-          <span>Ticks: {formatNumber(data.world.ticks)}</span>
-          <span>Uptime: {formatDuration(data.world.uptime_seconds)}</span>
           <span>Memories: {data.world.memories_active}</span>
           <span>Creations: {data.world.artifacts_total}</span>
           <span>Notes: {data.world.offerings_total}</span>
         </div>
       </PanelBlock>
+      <details data-testid="facts-technical" className="group rounded-2xl border border-white/10 bg-white/[0.02] px-3.5 py-3">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-[0.14em] text-white/45 transition hover:text-hollow-parchment focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/50">
+          Technical
+          <span aria-hidden="true" className="text-white/35 transition group-open:rotate-180">▾</span>
+        </summary>
+        <div className="mt-3 space-y-4">
+          <div>
+            <SectionTitle>Tokens today</SectionTitle>
+            <p className="text-xs text-white/65">
+              {formatNumber(data.tokens_today.prompt)} prompt · {formatNumber(data.tokens_today.completion)} response ·{" "}
+              <span className="text-hollow-parchment/85">{formatNumber(data.tokens_today.total)} total</span>
+            </p>
+          </div>
+          <div>
+            <SectionTitle>Decision sources (24 h)</SectionTitle>
+            {data.decision_sources_24h.length === 0 ? (
+              <p className="text-xs text-white/45">No decisions recorded yet.</p>
+            ) : (
+              <ul className="space-y-1">
+                {data.decision_sources_24h.map((row) => (
+                  <li key={row.source} className="flex items-center justify-between gap-2 text-xs text-white/65">
+                    <span>{sourceMeta(row.source).label}</span>
+                    <span className="font-mono text-white/45">{row.count}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          <div>
+            <SectionTitle>Brain</SectionTitle>
+            <div className="grid gap-1 text-xs text-white/60">
+              <span>
+                LLM: {data.llm.enabled ? "on" : "off"} {data.llm.circuit_open ? "· circuit open" : ""}
+              </span>
+              <span>
+                Small model: <span className="font-mono text-[11px] text-hollow-parchment/80">{data.llm.small_model}</span>
+              </span>
+              <span>
+                Big model: <span className="font-mono text-[11px] text-hollow-parchment/80">{data.llm.big_model}</span>
+              </span>
+              <span>
+                Endpoint: {data.llm.endpoint_host} · timeout {data.llm.timeout_ms} ms
+              </span>
+              <span>
+                Last latency: {data.llm.last_latency_ms !== null ? `${data.llm.last_latency_ms} ms` : "—"} · fallbacks today:{" "}
+                {data.llm.fallbacks_today}
+              </span>
+              <span>Last success: {formatDateTime(data.llm.last_success_at)}</span>
+            </div>
+          </div>
+          <div>
+            <SectionTitle>World</SectionTitle>
+            <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-white/60">
+              <span>Ticks: {formatNumber(data.world.ticks)}</span>
+              <span>Uptime: {formatDuration(data.world.uptime_seconds)}</span>
+            </div>
+          </div>
+        </div>
+      </details>
     </div>
   );
 }
@@ -592,18 +553,28 @@ export function WorldPanels({
   view,
   onSelect,
   onClose,
+  onOpenShrine,
   now,
   feed,
+  liveSpeech = null,
   eventTick = 0,
   nowMs = Date.now(),
+  qualityPreference = "auto",
+  quality,
+  onQualityChange,
 }: {
   view: PanelView | null;
   onSelect: (view: PanelView) => void;
   onClose: () => void;
+  onOpenShrine?: () => void;
   now: NowResponse | null;
   feed: FeedItem[];
+  liveSpeech?: LiveSpeech | null;
   eventTick?: number;
   nowMs?: number;
+  qualityPreference?: QualityPreference;
+  quality?: QualityLevel;
+  onQualityChange?: (preference: QualityPreference) => void;
 }) {
   if (!view) return null;
   const isMenu = view === "menu";
@@ -613,6 +584,7 @@ export function WorldPanels({
       data-testid="world-panels"
       data-panel={view}
       role="dialog"
+      aria-modal="true"
       aria-label={title}
       className="pointer-events-auto absolute inset-x-2 bottom-2 top-16 z-[70] flex flex-col overflow-hidden rounded-2xl border border-white/12 bg-[#0b111c]/95 shadow-[0_26px_70px_rgba(0,0,0,0.6)] backdrop-blur-md sm:inset-x-auto sm:bottom-4 sm:right-4 sm:top-20 sm:w-[min(560px,calc(100vw-32px))]"
     >
@@ -623,7 +595,7 @@ export function WorldPanels({
               type="button"
               onClick={() => onSelect("menu")}
               aria-label="Back to panels"
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.03] text-white/65 transition hover:border-hollow-lantern/45 hover:text-hollow-lantern focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/50"
+              className="inline-flex h-11 w-11 shrink-0 sm:h-9 sm:w-9 items-center justify-center rounded-full border border-white/10 bg-white/[0.03] text-white/65 transition hover:border-hollow-lantern/45 hover:text-hollow-lantern focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/50"
             >
               <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
                 <path d="M9.5 3.5L5 8l4.5 4.5" strokeLinecap="round" strokeLinejoin="round" />
@@ -640,7 +612,7 @@ export function WorldPanels({
           data-testid="world-panels-close"
           onClick={onClose}
           aria-label="Close panel"
-          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.03] text-white/65 transition hover:border-hollow-lantern/45 hover:text-hollow-lantern focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/50"
+          className="inline-flex h-11 w-11 shrink-0 sm:h-9 sm:w-9 items-center justify-center rounded-full border border-white/10 bg-white/[0.03] text-white/65 transition hover:border-hollow-lantern/45 hover:text-hollow-lantern focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/50"
         >
           <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
             <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" strokeLinecap="round" />
@@ -650,6 +622,7 @@ export function WorldPanels({
 
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 sm:p-4">
         {isMenu ? (
+          <>
           <div className="grid grid-cols-2 gap-2">
             {PANEL_ITEMS.map((item) => (
               <button
@@ -664,8 +637,72 @@ export function WorldPanels({
               </button>
             ))}
           </div>
+          <div className="mt-4 border-t border-white/10 pt-3">
+            <p className="eyebrow">More pages</p>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              {onOpenShrine ? (
+                <button
+                  type="button"
+                  data-testid="panel-more-altar"
+                  onClick={() => {
+                    onClose();
+                    onOpenShrine();
+                  }}
+                  className="flex min-h-[44px] items-center rounded-xl border border-white/10 bg-white/[0.025] px-3 text-left text-xs text-hollow-lantern/90 transition hover:border-hollow-lantern/40 hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/50"
+                >
+                  Offering altar
+                </button>
+              ) : null}
+              {[
+                { href: "/wants", label: "Wants" },
+                { href: "/brain", label: "Brain MRI" },
+                { href: "/memories", label: "Memories" },
+              ].map((link) => (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  className="flex min-h-[44px] items-center rounded-xl border border-white/10 bg-white/[0.025] px-3 text-xs text-white/70 transition hover:border-hollow-lantern/40 hover:text-hollow-parchment focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/50"
+                >
+                  {link.label}
+                </Link>
+              ))}
+            </div>
+          </div>
+          {onQualityChange ? (
+            <div className="mt-4 border-t border-white/10 pt-3" data-testid="quality-control">
+              <p className="eyebrow">Graphics quality</p>
+              <div className="mt-2 grid grid-cols-4 gap-1.5">
+                {QUALITY_OPTIONS.map((option) => {
+                  const active = qualityPreference === option;
+                  return (
+                    <button
+                      key={option}
+                      type="button"
+                      data-testid={`quality-option-${option}`}
+                      aria-pressed={active}
+                      onClick={() => onQualityChange(option)}
+                      className={cn(
+                        "min-h-[44px] rounded-xl border px-2 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/50",
+                        active
+                          ? "border-hollow-lantern/60 bg-hollow-lantern/20 text-hollow-lantern"
+                          : "border-white/10 bg-white/[0.025] text-white/65 hover:border-hollow-lantern/40 hover:text-hollow-parchment",
+                      )}
+                    >
+                      {QUALITY_LABELS[option]}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="mt-2 text-[10px] leading-relaxed text-white/45">
+                Active: {quality ?? "auto"}. Shadows, bloom, reflections and particles scale with this.
+              </p>
+            </div>
+          ) : null}
+          </>
         ) : view === "behavior" ? (
-          <BehaviorPanel now={now} feed={feed} nowMs={nowMs} />
+          <BehaviorPanel now={now} />
+        ) : view === "log" ? (
+          <LogPanel now={now} feed={feed} liveSpeech={liveSpeech} nowMs={nowMs} />
         ) : view === "stats" ? (
           <StatsPanel now={now} />
         ) : view === "interests" ? (

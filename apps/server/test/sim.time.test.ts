@@ -5,7 +5,7 @@ import { TimeSystem, formatClock, normalizeMinute } from "../src/sim/TimeSystem"
 const config = loadConfig({ env: { LLM_ENABLED: "false" }, doNotLoadEnvFile: true });
 
 describe("TimeSystem", () => {
-  const time = new TimeSystem(config.character.rhythm);
+  const time = new TimeSystem(config.character.rhythm, config.weather);
 
   it("gebruikt het v2.1 nachtritme 16:00-09:00 uit character-core.json", () => {
     expect(config.character.rhythm.active_start_hour).toBe(16);
@@ -89,13 +89,17 @@ describe("TimeSystem", () => {
     expect(normalizeMinute(-1)).toBe(1439);
   });
 
-  it("geeft deterministisch weer per dag en tijdsblok", () => {
+  it("geeft deterministisch weer per dag en minuut", () => {
+    const labels = ["clear", "partly cloudy", "overcast", "mist", "drizzle", "rain", "thunderstorm"];
     const a = time.weatherFor(1, 1080);
     const b = time.weatherFor(1, 1080);
     expect(a).toEqual(b);
-    expect(["helder", "mist", "motregen", "stil"]).toContain(a.label);
-    expect(Math.abs(a.modifier)).toBeLessThanOrEqual(0.06);
+    expect(labels).toContain(a.label);
+    expect(Math.abs(a.modifier)).toBeLessThanOrEqual(0.15);
+    expect(a.blend).toBeGreaterThanOrEqual(0);
+    expect(a.blend).toBeLessThanOrEqual(1);
+    expect(Number.isFinite(a.temperatureC)).toBe(true);
     const d = time.weatherFor(1, 1080 + 180);
-    expect(["helder", "mist", "motregen", "stil"]).toContain(d.label);
+    expect(labels).toContain(d.label);
   });
 });

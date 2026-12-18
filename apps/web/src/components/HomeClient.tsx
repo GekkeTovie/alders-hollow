@@ -5,11 +5,16 @@ import Link from "next/link";
 import type { InventoryResponse, NowResponse } from "@alders-hollow/shared";
 import { fetchInventory } from "@/lib/api";
 import { locationName, locationShortName } from "@/lib/config";
-import { clamp, energyWord, errorMessage, moodWord, phaseLabel } from "@/lib/format";
-import { energyPercent, moodPercent } from "@/lib/percent";
-import { alderStatusLabel, buildHudNeeds, missingSummary, speechVisible } from "@/lib/hud";
+import { clamp, errorMessage } from "@/lib/format";
 import { useNowMs } from "@/lib/hooks";
 import { useWorldSocket } from "@/lib/useWorldSocket";
+import {
+  readQualityPreference,
+  resolveQuality,
+  writeQualityPreference,
+  type QualityLevel,
+  type QualityPreference,
+} from "@/lib/quality";
 import { effectRemainingMs, formatRemaining } from "@/lib/v21Ui";
 import {
   cameraModeForShortcut,
@@ -26,7 +31,6 @@ import {
 } from "@/lib/worldControls";
 import { ActionToasts } from "./ActionToasts";
 import { DayNightClock } from "./DayNightClock";
-import { HelpPanel } from "./HelpPanel";
 import { Icon } from "./Icon";
 import { InventoryDrawer } from "./InventoryDrawer";
 import { MiniMap } from "./MiniMap";
@@ -51,7 +55,6 @@ type ToolIconName =
   | "eyeOff"
   | "camera"
   | "menu"
-  | "help"
   | "log"
   | "stats"
   | "zoomIn"
@@ -179,110 +182,6 @@ function isTypingTarget(target: EventTarget | null): boolean {
   return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target.isContentEditable;
 }
 
-const CORE_NEEDS = ["rest", "curiosity", "social", "expression", "quiet"] as const;
-
-function NeedsPillBar({ now }: { now: NowResponse }) {
-  const needs = buildHudNeeds(now.needs, now.need_meta);
-  const core = CORE_NEEDS.map((key) => needs.find((need) => need.key === key)).filter(
-    (need): need is NonNullable<typeof need> => Boolean(need),
-  );
-  return (
-    <div
-      data-testid="needs-pill-bar"
-      aria-label="Core needs"
-      className="pointer-events-none absolute left-1/2 top-3 z-30 hidden -translate-x-1/2 items-stretch gap-1 xl:flex"
-    >
-      {core.map((need) => {
-        const color = need.missing ? "#A78BFA" : need.percent < 60 ? "#FFB84C" : "#38BDF8";
-        return (
-          <span
-            key={need.key}
-            title={`${need.label}: ${need.percent}%${need.missing ? " (urgent)" : ""}`}
-            className="inline-flex min-w-[58px] flex-col gap-1 rounded-full border bg-[#080d16]/80 px-2.5 py-1 backdrop-blur-md"
-            style={{ borderColor: `${color}44` }}
-          >
-            <span className="flex items-baseline justify-between gap-1.5">
-              <span className="text-[9px] font-medium text-white/65">{need.label}</span>
-              <span className="font-mono text-[9px] tabular-nums" style={{ color }}>
-                {need.percent}%
-              </span>
-            </span>
-            <span className="block h-[3px] w-full overflow-hidden rounded-full bg-white/10">
-              <span className="block h-full rounded-full" style={{ width: `${need.percent}%`, backgroundColor: color }} />
-            </span>
-          </span>
-        );
-      })}
-    </div>
-  );
-}
-
-function NeedsCard({ now, className }: { now: NowResponse; className?: string }) {
-  const needs = buildHudNeeds(now.needs, now.need_meta);
-  const missing = now.missing ?? [];
-  const mood = moodPercent(now.feeling.mood);
-  const energy = energyPercent(now.feeling.energy);
-  return (
-    <div
-      data-testid="needs-card"
-      className={cn("panel min-h-0 overflow-y-auto overscroll-contain p-3.5", className)}
-    >
-      <div className="flex items-center justify-between gap-2">
-        <p className="eyebrow">Condition</p>
-        <p className="font-mono text-[8px] uppercase tracking-[0.1em] text-white/30">0% urgent · 100% fulfilled</p>
-      </div>
-      <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-white/55">
-        <span>
-          Mood <span className="font-mono text-hollow-parchment">{mood}%</span>{" "}
-          <span className="text-white/35">({moodWord(now.feeling.mood)})</span>
-        </span>
-        <span>
-          Energy <span className="font-mono text-hollow-parchment">{energy}%</span>{" "}
-          <span className="text-white/35">({energyWord(now.feeling.energy)})</span>
-        </span>
-      </div>
-      {now.feeling.words ? (
-        <p className="mt-1.5 break-words font-display text-[13px] italic text-hollow-parchment/65">“{now.feeling.words}”</p>
-      ) : null}
-
-      <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 lg:grid-cols-1">
-        {needs.map((need) => {
-          const tone = need.missing ? "rose" : need.percent < 60 ? "amber" : "teal";
-          return (
-            <div key={need.key} className="min-w-0" title={need.missing ? `${need.label}: urgent` : need.label}>
-              <div className="mb-1 flex items-baseline justify-between gap-1.5">
-                <span className="truncate text-[11px] text-white/65">{need.label}</span>
-                <span className={cn("shrink-0 font-mono text-[10px]", need.missing ? "text-rose-200/85" : "text-white/45")}>
-                  {need.percent}%
-                </span>
-              </div>
-              <Meter value={need.percent / 100} tone={tone} />
-            </div>
-          );
-        })}
-      </div>
-
-      <div className="mt-3 rounded-xl border border-white/10 bg-white/[0.025] p-2.5">
-        <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-white/35">What Alder is missing</p>
-        {missing.length > 0 ? (
-          <>
-            <p className="mt-1 break-words text-[11px] leading-relaxed text-hollow-parchment/80">{missingSummary(missing)}</p>
-            <ul className="mt-1.5 space-y-1">
-              {missing.slice(0, 3).map((item) => (
-                <li key={item.key} className="break-words text-[10px] leading-relaxed text-white/50">
-                  <span className="text-hollow-parchment/75">{item.label}</span> ({item.percent}%) — “{item.speech}”
-                </li>
-              ))}
-            </ul>
-          </>
-        ) : (
-          <p className="mt-1 text-[11px] leading-relaxed text-white/50">{missingSummary(missing)}</p>
-        )}
-      </div>
-    </div>
-  );
-}
-
 function ActionCard({
   now,
   nowMs,
@@ -297,7 +196,6 @@ function ActionCard({
   onOpenShrine: () => void;
 }) {
   const progress = doingProgress(now, nowMs);
-  const speechOk = speechVisible(now.speech, now.speech_expires_at, nowMs);
   return (
     <div data-testid="action-card" className="panel pointer-events-auto min-w-0 p-3.5">
       <div className="flex items-center gap-2">
@@ -307,11 +205,6 @@ function ActionCard({
         <p className="eyebrow">{now.world.sleeping ? "Alder is resting" : "Alder is doing"}</p>
       </div>
       <p className="mt-1.5 break-words font-display text-lg leading-snug text-hollow-parchment">{doingText(now)}</p>
-      <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] text-white/45">
-        <span>{locationShortName(now.position.location)}</span>
-        <span aria-hidden="true">·</span>
-        <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-white/35">{phaseLabel(now.world.sleeping)}</span>
-      </p>
       {progress !== null ? (
         <div className="mt-2.5">
           <Meter value={progress} tone={now.world.sleeping ? "parchment" : "amber"} />
@@ -320,25 +213,13 @@ function ActionCard({
           </p>
         </div>
       ) : null}
-      {now.thought ? (
-        <div className="mt-3 border-t border-white/10 pt-2.5">
-          <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-white/35">Thought</p>
-          <p className="mt-1 break-words font-display text-[13px] italic leading-relaxed text-hollow-parchment/90">
-            “{now.thought}”
-          </p>
-        </div>
-      ) : null}
-      {now.speech && speechOk ? (
-        <div className="mt-2.5 rounded-xl rounded-bl-sm border border-hollow-lantern/25 bg-hollow-lantern/[0.08] px-3 py-2">
-          <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-hollow-lantern/70">Out loud</p>
-          <p className="mt-0.5 break-words text-[13px] leading-relaxed text-hollow-parchment/90">“{now.speech}”</p>
-        </div>
-      ) : null}
       <div className="mt-3 flex flex-wrap gap-1.5">
         <button
           type="button"
           data-testid="world-camera-cycle"
           onClick={onCycleCamera}
+          aria-label={`Switch camera (now ${cameraModeLabel(cameraMode)})`}
+          title={`Switch camera (now ${cameraModeLabel(cameraMode)})`}
           className="btn-ghost min-h-[36px] !px-3 !py-1.5 !text-[11px]"
         >
           <Icon name="camera" className="h-3.5 w-3.5" />
@@ -350,7 +231,7 @@ function ActionCard({
           onClick={onOpenShrine}
           className="btn-primary min-h-[36px] !px-3 !py-1.5 !text-[11px]"
         >
-          Note for the Shrine
+          Leave a note at the altar
           {now.active_offering_count > 0 ? ` · ${now.active_offering_count}` : ""}
         </button>
       </div>
@@ -358,7 +239,7 @@ function ActionCard({
   );
 }
 
-const DESKTOP_HINTS = ["WASD move", "click to look", "E interact", "right-click panels", "C camera", "F fullscreen", "M map"];
+const DESKTOP_HINTS = ["WASD move", "drag to look", "E interact", "right-click panels", "C camera", "F fullscreen", "M map", "H hide UI"];
 
 export default function HomeClient() {
   const {
@@ -368,7 +249,6 @@ export default function HomeClient() {
     transport,
     error,
     eventTick,
-    helpTick,
     liveSpeech,
     inventoryTick,
     toasts,
@@ -394,11 +274,11 @@ export default function HomeClient() {
   const [focusMode, setFocusMode] = useState(false);
   const [panel, setPanel] = useState<PanelView | null>(null);
   const [contextMenu, setContextMenu] = useState<WorldContextMenuInfo | null>(null);
-  const [mobileDrawer, setMobileDrawer] = useState<"needs" | "help" | "log" | null>(null);
-  const [rightTab, setRightTab] = useState<"help" | "log">("help");
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [giftOpen, setGiftOpen] = useState(false);
   const [interiorInteract, setInteriorInteract] = useState<InteriorInteractInfo | null>(null);
+  const [qualityPreference, setQualityPreference] = useState<QualityPreference>("auto");
+  const [quality, setQuality] = useState<QualityLevel>("high");
 
   const [inventory, setInventory] = useState<InventoryResponse | null>(null);
   const [inventoryLoading, setInventoryLoading] = useState(false);
@@ -408,6 +288,18 @@ export default function HomeClient() {
   const lastViewerPushRef = useRef(-1);
   const lastJoystickPushRef = useRef(0);
   const isImmersive = isFullscreen || focusMode;
+
+  useEffect(() => {
+    const stored = readQualityPreference();
+    setQualityPreference(stored);
+    setQuality(resolveQuality(stored));
+  }, []);
+
+  const handleQualityChange = useCallback((next: QualityPreference) => {
+    setQualityPreference(next);
+    writeQualityPreference(next);
+    setQuality(resolveQuality(next));
+  }, []);
 
   const loadInventory = useCallback(async () => {
     setInventoryLoading(true);
@@ -458,10 +350,18 @@ export default function HomeClient() {
     setObjectPanelOpen(false);
     setPanel(null);
     setContextMenu(null);
-    setMobileDrawer(null);
     setDrawerOpen(false);
     setShrineOpen(true);
   }, [exitImmersive]);
+
+  useEffect(() => {
+    const checkHash = () => {
+      if (/^#offering-\d+$/.test(window.location.hash)) openShrine();
+    };
+    checkHash();
+    window.addEventListener("hashchange", checkHash);
+    return () => window.removeEventListener("hashchange", checkHash);
+  }, [openShrine]);
 
   const openInventory = useCallback(() => {
     exitImmersive();
@@ -469,7 +369,6 @@ export default function HomeClient() {
     setContextMenu(null);
     setShrineOpen(false);
     setObjectPanelOpen(false);
-    setMobileDrawer(null);
     setMapOpen(false);
     setDrawerOpen(true);
   }, [exitImmersive]);
@@ -481,7 +380,6 @@ export default function HomeClient() {
     setShrineOpen(false);
     setDrawerOpen(false);
     setObjectPanelOpen(false);
-    setMobileDrawer(null);
     setGiftOpen(true);
   }, [exitImmersive]);
 
@@ -489,7 +387,6 @@ export default function HomeClient() {
     (locationId: string) => {
       setPanel(null);
       setContextMenu(null);
-      setMobileDrawer(null);
       setSelectedLocationId(locationId);
       if (locationId === "shrine") {
         openShrine();
@@ -597,24 +494,14 @@ export default function HomeClient() {
 
   const openPanel = useCallback((view: PanelView | null) => {
     setContextMenu(null);
-    setMobileDrawer(null);
     setObjectPanelOpen(false);
     setMapOpen(false);
     setDrawerOpen(false);
     setPanel(view);
   }, []);
 
-  const toggleMobileDrawer = useCallback((drawer: "needs" | "help" | "log") => {
-    setPanel(null);
-    setContextMenu(null);
-    setObjectPanelOpen(false);
-    setDrawerOpen(false);
-    setMobileDrawer((current) => (current === drawer ? null : drawer));
-  }, []);
-
   const handleContextMenu = useCallback((info: WorldContextMenuInfo) => {
     setPanel(null);
-    setMobileDrawer(null);
     setObjectPanelOpen(false);
     setMapOpen(false);
     setDrawerOpen(false);
@@ -624,7 +511,6 @@ export default function HomeClient() {
   const showArtifactsFromLocation = useCallback(() => {
     setObjectPanelOpen(false);
     setSelectedLocationId(null);
-    setMobileDrawer(null);
     setMapOpen(false);
     setPanel("creations");
   }, []);
@@ -666,11 +552,6 @@ export default function HomeClient() {
         }
         if (panel) {
           setPanel(null);
-          event.preventDefault();
-          return;
-        }
-        if (mobileDrawer) {
-          setMobileDrawer(null);
           event.preventDefault();
           return;
         }
@@ -751,7 +632,6 @@ export default function HomeClient() {
     handleSelectLocation,
     interiorInteract,
     mapOpen,
-    mobileDrawer,
     nearbyLocationId,
     objectPanelOpen,
     panel,
@@ -763,7 +643,7 @@ export default function HomeClient() {
 
   const activeLocationName = now ? locationShortName(now.position.location) : "the Hollow";
   const showNearbyAction = Boolean(
-    now && !chromeHidden && !objectPanelOpen && !shrineOpen && !giftOpen && !panel && !mobileDrawer && !drawerOpen && nearbyLocationId,
+    now && !chromeHidden && !objectPanelOpen && !shrineOpen && !giftOpen && !panel && !drawerOpen && nearbyLocationId,
   );
   const artifactReloadKey = eventTick + shrineUpdated;
   const panelOpen = panel !== null;
@@ -781,6 +661,7 @@ export default function HomeClient() {
       <div className="absolute inset-0">
         <TownViewport
           now={now}
+          quality={quality}
           cameraMode={cameraMode}
           onCameraModeChange={setCameraMode}
           onSelectLocation={handleSelectLocation}
@@ -794,7 +675,6 @@ export default function HomeClient() {
             setObjectPanelOpen(false);
             setPanel(null);
             setContextMenu(null);
-            setMobileDrawer(null);
             setDrawerOpen(false);
             setInteriorInteract(info);
           }}
@@ -810,38 +690,13 @@ export default function HomeClient() {
           {/* Desktop left column */}
           <div
             className={cn(
-              "pointer-events-none absolute bottom-4 left-4 top-4 z-30 hidden w-[318px] flex-col gap-3 lg:flex",
+              "pointer-events-none absolute left-4 top-4 z-30 hidden w-[318px] flex-col gap-3 lg:flex",
               chromeHidden && "lg:hidden",
             )}
             aria-hidden={chromeHidden}
           >
             <DayNightClock now={now} connected={connected} transport={transport} />
-            <NeedsCard now={now} className="flex-1" />
-            <div className="pointer-events-auto flex gap-2">
-              <button
-                type="button"
-                data-testid="world-open-panels"
-                onClick={() => openPanel(panel === "menu" ? null : "menu")}
-                className="btn-ghost min-h-[40px] flex-1 !px-3 !py-2 !text-xs"
-              >
-                <Icon name="menu" className="h-3.5 w-3.5" />
-                Panels
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMapOpen((value) => !value);
-                }}
-                className="btn-ghost min-h-[40px] flex-1 !px-3 !py-2 !text-xs"
-              >
-                <Icon name="map" className="h-3.5 w-3.5" />
-                Map
-              </button>
-            </div>
           </div>
-
-          {/* Top-center slim needs pill bar (desktop) */}
-          {!chromeHidden ? <NeedsPillBar now={now} /> : null}
 
           {/* Desktop right column */}
           <div
@@ -856,7 +711,7 @@ export default function HomeClient() {
                 testId="world-desktop-menu"
                 label={panelOpen ? "Close panels" : "Open panels"}
                 pressed={panelOpen}
-                onClick={() => openPanel(panel ? null : "menu")}
+                onClick={() => openPanel(panel === "menu" ? null : "menu")}
               >
                 <Icon name="menu" />
               </ToolButton>
@@ -890,41 +745,7 @@ export default function HomeClient() {
             />
 
             <div className="pointer-events-auto flex min-h-0 flex-1 flex-col rounded-2xl border border-white/10 bg-[#0c131f]/85 p-2.5 shadow-[0_18px_50px_rgba(0,0,0,0.28)] backdrop-blur-md">
-              <div className="mb-2 flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.025] p-0.5" role="tablist" aria-label="Help or log">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={rightTab === "help"}
-                  data-testid="hud-tab-help"
-                  onClick={() => setRightTab("help")}
-                  className={cn(
-                    "inline-flex min-h-[34px] flex-1 items-center justify-center gap-1.5 rounded-full px-2 text-[11px] font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/50",
-                    rightTab === "help" ? "bg-hollow-lantern text-hollow-ink" : "text-white/55 hover:text-hollow-parchment",
-                  )}
-                >
-                  <Icon name="help" className="h-3.5 w-3.5" />
-                  Help Alder
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={rightTab === "log"}
-                  data-testid="hud-tab-log"
-                  onClick={() => setRightTab("log")}
-                  className={cn(
-                    "inline-flex min-h-[34px] flex-1 items-center justify-center gap-1.5 rounded-full px-2 text-[11px] font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/50",
-                    rightTab === "log" ? "bg-hollow-lantern text-hollow-ink" : "text-white/55 hover:text-hollow-parchment",
-                  )}
-                >
-                  <Icon name="log" className="h-3.5 w-3.5" />
-                  Log
-                </button>
-              </div>
-              {rightTab === "help" ? (
-                <HelpPanel className="min-h-0 flex-1" helpTick={helpTick} onRefreshNow={refreshNow} />
-              ) : (
-                <VoiceLog className="min-h-0 flex-1" now={now} feed={feed} liveSpeech={liveSpeech} nowMs={nowMs} />
-              )}
+              <VoiceLog className="min-h-0 flex-1" now={now} feed={feed} liveSpeech={liveSpeech} nowMs={nowMs} />
             </div>
           </div>
 
@@ -937,14 +758,14 @@ export default function HomeClient() {
             >
               <RailButton
                 testId="rail-about"
-                label="About Alder & the Hollow"
+                label="About & facts"
                 icon="info"
                 active={panel === "facts"}
                 onClick={() => openPanel(panel === "facts" ? null : "facts")}
               />
               <RailButton
                 testId="rail-journal"
-                label="Alder's journal & creations"
+                label="Drawings & creations"
                 icon="book"
                 active={panel === "creations"}
                 onClick={() => openPanel(panel === "creations" ? null : "creations")}
@@ -959,19 +780,19 @@ export default function HomeClient() {
               <RailButton
                 testId="rail-offerings"
                 label="Offering altar"
-                icon="mail"
+                icon="feather"
                 badge={now.active_offering_count}
                 onClick={openShrine}
               />
               <RailButton
                 testId="rail-calendar"
                 label="Stats & needs"
-                icon="calendar"
+                icon="stats"
                 active={panel === "stats"}
                 onClick={() => openPanel(panel === "stats" ? null : "stats")}
               />
               <RailButton testId="rail-wants" label="Wants" icon="list" href="/wants" />
-              <RailButton testId="rail-brain" label="Live brain MRI" icon="brain" href="/brain" />
+              <RailButton testId="rail-brain" label="Brain MRI" icon="brain" href="/brain" />
               <RailButton
                 testId="rail-inventory"
                 label="Satchel & Grimoire"
@@ -999,7 +820,6 @@ export default function HomeClient() {
                 pressed={mapOpen}
                 onClick={() => {
                   setMapOpen((value) => !value);
-                  setMobileDrawer(null);
                 }}
               >
                 <Icon name="map" />
@@ -1055,20 +875,19 @@ export default function HomeClient() {
                 <div className="flex shrink-0 items-center gap-0.5">
                   {(
                     [
-                      { id: "needs" as const, label: "Stats", icon: "stats" as ToolIconName },
-                      { id: "help" as const, label: "Help", icon: "help" as ToolIconName },
-                      { id: "log" as const, label: "Log", icon: "log" as ToolIconName },
+                      { id: "stats" as const, label: "Stats", icon: "stats" as ToolIconName, testId: "mobile-drawer-needs" },
+                      { id: "log" as const, label: "Log", icon: "log" as ToolIconName, testId: "mobile-drawer-log" },
                     ]
                   ).map((item) => (
                     <button
                       key={item.id}
                       type="button"
-                      data-testid={`mobile-drawer-${item.id}`}
-                      aria-pressed={mobileDrawer === item.id}
-                      onClick={() => toggleMobileDrawer(item.id)}
+                      data-testid={item.testId}
+                      aria-pressed={panel === item.id}
+                      onClick={() => openPanel(panel === item.id ? null : item.id)}
                       className={cn(
                         "inline-flex min-h-[44px] w-[44px] flex-col items-center justify-center gap-0.5 rounded-xl border text-[8px] font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/50",
-                        mobileDrawer === item.id
+                        panel === item.id
                           ? "border-hollow-lantern/55 bg-hollow-lantern/15 text-hollow-lantern"
                           : "border-transparent text-white/65 hover:bg-white/[0.05]",
                       )}
@@ -1080,8 +899,8 @@ export default function HomeClient() {
                   <button
                     type="button"
                     data-testid="mobile-menu-button"
-                    aria-pressed={panel !== null}
-                    onClick={() => openPanel(panel ? null : "menu")}
+                    aria-pressed={panel === "menu"}
+                    onClick={() => openPanel(panel === "menu" ? null : "menu")}
                     className={cn(
                       "inline-flex min-h-[44px] w-[44px] flex-col items-center justify-center gap-0.5 rounded-xl border text-[8px] font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/50",
                       panel !== null
@@ -1141,7 +960,7 @@ export default function HomeClient() {
 
           {/* Contextual nearby actions */}
           {showNearbyAction && nearbyLocationId ? (
-            <div className="pointer-events-none absolute bottom-[9.2rem] left-1/2 z-40 flex w-full max-w-[calc(100vw-1rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 px-2 lg:bottom-[5.6rem]">
+            <div className="pointer-events-none absolute bottom-[14.6rem] left-1/2 z-40 flex w-full max-w-[calc(100vw-1rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 px-2 lg:bottom-[5.6rem]">
               <button
                 type="button"
                 data-testid="world-action-nearby"
@@ -1149,7 +968,7 @@ export default function HomeClient() {
                 className="pointer-events-auto inline-flex min-h-[44px] max-w-[190px] items-center gap-2 rounded-full border border-hollow-lantern/45 bg-[#080d16]/90 px-3.5 text-xs font-semibold text-hollow-lantern shadow-[0_8px_30px_rgba(0,0,0,0.4)] backdrop-blur-md transition hover:bg-hollow-lantern hover:text-hollow-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/60"
               >
                 <span className="truncate">{locationShortName(nearbyLocationId)}</span>
-                <span className="rounded-full border border-current px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em]">E</span>
+                <span className="hidden rounded-full border border-current px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] lg:inline">E</span>
               </button>
             </div>
           ) : null}
@@ -1172,18 +991,6 @@ export default function HomeClient() {
                   ))}
                 </div>
               ) : null}
-              <div
-                data-testid="alder-status-pill"
-                className="pointer-events-auto inline-flex max-w-[min(440px,calc(100vw-780px))] items-center gap-2 rounded-full border border-white/12 bg-[#080d16]/82 px-3.5 py-1.5 backdrop-blur-md"
-              >
-                <Icon name={now.world.sleeping ? "moon" : "spark"} className="h-3.5 w-3.5 shrink-0 text-hollow-lantern" />
-                <span className="truncate text-[11px] font-medium text-hollow-parchment/85">
-                  {alderStatusLabel({ sleeping: now.world.sleeping, action: now.doing.action, label: now.doing.label })}
-                </span>
-                <span className="shrink-0 font-mono text-[9px] uppercase tracking-[0.1em] text-white/40">
-                  {locationShortName(now.position.location)}
-                </span>
-              </div>
               <div className="flex items-center gap-2 rounded-full border border-white/10 bg-[#080d16]/60 px-3 py-1 font-mono text-[8px] uppercase tracking-[0.12em] text-white/40 backdrop-blur-md">
                 {DESKTOP_HINTS.map((hint, index) => (
                   <span key={hint} className="inline-flex items-center gap-2">
@@ -1195,55 +1002,9 @@ export default function HomeClient() {
             </div>
           ) : null}
 
-          {/* Mobile drawers */}
-          {mobileDrawer && !chromeHidden ? (
-            <div
-              data-testid={`mobile-sheet-${mobileDrawer}`}
-              className="pointer-events-auto absolute inset-x-0 bottom-0 z-[60] flex max-h-[80dvh] select-text flex-col rounded-t-2xl border-t border-white/12 bg-[#0b111c]/96 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5 shadow-[0_-20px_60px_rgba(0,0,0,0.55)] backdrop-blur-md lg:hidden"
-            >
-              <div className="mx-auto mb-2 h-1 w-10 shrink-0 rounded-full bg-white/15" aria-hidden="true" />
-              <div className="mb-2 flex items-center justify-between gap-2">
-                <p className="font-display text-lg text-hollow-parchment">
-                  {mobileDrawer === "needs" ? "Needs & feelings" : mobileDrawer === "help" ? "Help Alder" : "Log"}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setMobileDrawer(null)}
-                  aria-label="Close"
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-white/[0.03] text-white/65 transition hover:border-hollow-lantern/45 hover:text-hollow-lantern focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/50"
-                >
-                  <Icon name="close" className="h-3.5 w-3.5" />
-                </button>
-              </div>
-              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-                {mobileDrawer === "needs" ? (
-                  <>
-                    {activeEffects.length > 0 ? (
-                      <div className="mb-2 flex flex-wrap gap-1.5" aria-label="Active effects">
-                        {activeEffects.map((effect) => (
-                          <EffectBadge
-                            key={effect.id}
-                            label={effect.label}
-                            visualFx={effect.visual_fx}
-                            remaining={formatRemaining(effectRemainingMs(effect.expires_at, nowMs))}
-                          />
-                        ))}
-                      </div>
-                    ) : null}
-                    <NeedsCard now={now} className="border-0 bg-transparent shadow-none backdrop-blur-none" />
-                  </>
-                ) : mobileDrawer === "help" ? (
-                  <HelpPanel helpTick={helpTick} onRefreshNow={refreshNow} />
-                ) : (
-                  <VoiceLog now={now} feed={feed} liveSpeech={liveSpeech} nowMs={nowMs} />
-                )}
-              </div>
-            </div>
-          ) : null}
-
           {/* Mini-map */}
           {mapOpen && !chromeHidden ? (
-            <div className="pointer-events-auto absolute right-2 top-[6.4rem] z-50 w-[204px] lg:right-[404px] lg:top-4 lg:w-[240px]">
+            <div className="pointer-events-auto absolute right-2 top-[6.4rem] z-50 w-[min(320px,calc(100vw-1rem))] lg:right-[404px] lg:top-4 lg:w-[300px]">
               <MiniMap
                 alderX={now.position.x}
                 alderZ={now.position.z}
@@ -1253,7 +1014,6 @@ export default function HomeClient() {
                 nearbyLocationId={nearbyLocationId}
                 onPickLocation={(locationId) => {
                   requestFocusLocation(locationId);
-                  setMobileDrawer(null);
                 }}
                 onFocusAlder={requestFocusAlder}
                 onOverview={requestOverview}
@@ -1269,7 +1029,6 @@ export default function HomeClient() {
                 locationId={selectedLocationId}
                 nearby={nearbyLocationId === selectedLocationId}
                 onClose={closeObjectPanel}
-                onOpenShrine={openShrine}
                 onShowArtifacts={showArtifactsFromLocation}
                 onSubmitted={() => {
                   refreshNow();
@@ -1302,19 +1061,28 @@ export default function HomeClient() {
               onOpenShrine={openShrine}
               onOpenInventory={openInventory}
               onOpenGift={openGift}
+              onFollowAlder={() => {
+                setContextMenu(null);
+                requestFocusAlder();
+              }}
               onClose={() => setContextMenu(null)}
             />
           ) : null}
 
           {/* Game panels */}
           <WorldPanels
+            onOpenShrine={openShrine}
             view={panel}
             onSelect={setPanel}
             onClose={() => setPanel(null)}
             now={now}
             feed={feed}
+            liveSpeech={liveSpeech}
             eventTick={artifactReloadKey}
             nowMs={nowMs}
+            qualityPreference={qualityPreference}
+            quality={quality}
+            onQualityChange={handleQualityChange}
           />
 
           {chromeHidden ? (

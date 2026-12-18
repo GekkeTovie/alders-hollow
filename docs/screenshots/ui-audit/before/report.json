@@ -1,0 +1,181 @@
+{
+  "phase": "before",
+  "base": "http://127.0.0.1:3100",
+  "shots": [
+    {
+      "name": "desktop-home",
+      "overflowX": false,
+      "scrollW": 1440,
+      "innerW": 1440,
+      "title": "Alder's Hollow"
+    },
+    {
+      "name": "desktop-map",
+      "overflowX": false,
+      "scrollW": 1440,
+      "innerW": 1440,
+      "title": "Alder's Hollow"
+    },
+    {
+      "name": "desktop-panels-menu",
+      "overflowX": false,
+      "scrollW": 1440,
+      "innerW": 1440,
+      "title": "Alder's Hollow"
+    },
+    {
+      "name": "desktop-panel-stats",
+      "overflowX": false,
+      "scrollW": 1440,
+      "innerW": 1440,
+      "title": "Alder's Hollow"
+    },
+    {
+      "name": "desktop-satchel",
+      "overflowX": false,
+      "scrollW": 1440,
+      "innerW": 1440,
+      "title": "Alder's Hollow"
+    },
+    {
+      "name": "desktop-altar",
+      "overflowX": false,
+      "scrollW": 1440,
+      "innerW": 1440,
+      "title": "Alder's Hollow"
+    },
+    {
+      "name": "desktop-wants",
+      "overflowX": false,
+      "scrollW": 1440,
+      "innerW": 1440,
+      "title": "Alder's Hollow"
+    },
+    {
+      "name": "desktop-brain",
+      "overflowX": false,
+      "scrollW": 1440,
+      "innerW": 1440,
+      "title": "Alder's Hollow"
+    },
+    {
+      "name": "desktop-memories",
+      "overflowX": false,
+      "scrollW": 1440,
+      "innerW": 1440,
+      "title": "Alder's Hollow"
+    },
+    {
+      "name": "desktop-admin",
+      "overflowX": false,
+      "scrollW": 1440,
+      "innerW": 1440,
+      "title": "Alder's Hollow"
+    },
+    {
+      "name": "desktop-developers",
+      "overflowX": false,
+      "scrollW": 1440,
+      "innerW": 1440,
+      "title": "Alder's Hollow"
+    },
+    {
+      "name": "desktop-bounties",
+      "overflowX": false,
+      "scrollW": 1440,
+      "innerW": 1440,
+      "title": "Alder's Hollow"
+    },
+    {
+      "name": "mobile-home",
+      "overflowX": false,
+      "scrollW": 390,
+      "innerW": 390,
+      "title": "Alder's Hollow"
+    },
+    {
+      "name": "mobile-menu",
+      "overflowX": false,
+      "scrollW": 390,
+      "innerW": 390,
+      "title": "Alder's Hollow"
+    },
+    {
+      "name": "mobile-panel-stats",
+      "overflowX": false,
+      "scrollW": 390,
+      "innerW": 390,
+      "title": "Alder's Hollow"
+    },
+    {
+      "name": "mobile-stats-drawer",
+      "overflowX": false,
+      "scrollW": 390,
+      "innerW": 390,
+      "title": "Alder's Hollow"
+    },
+    {
+      "name": "mobile-log-drawer",
+      "overflowX": false,
+      "scrollW": 390,
+      "innerW": 390,
+      "title": "Alder's Hollow"
+    },
+    {
+      "name": "mobile-map",
+      "overflowX": false,
+      "scrollW": 390,
+      "innerW": 390,
+      "title": "Alder's Hollow"
+    },
+    {
+      "name": "mobile-satchel",
+      "overflowX": false,
+      "scrollW": 390,
+      "innerW": 390,
+      "title": "Alder's Hollow"
+    },
+    {
+      "name": "mobile-wants",
+      "overflowX": false,
+      "scrollW": 390,
+      "innerW": 390,
+      "title": "Alder's Hollow"
+    },
+    {
+      "name": "mobile-admin",
+      "overflowX": false,
+      "scrollW": 390,
+      "innerW": 390,
+      "title": "Alder's Hollow"
+    },
+    {
+      "name": "mobile-brain",
+      "overflowX": false,
+      "scrollW": 390,
+      "innerW": 390,
+      "title": "Alder's Hollow"
+    },
+    {
+      "name": "mobile-developers",
+      "overflowX": false,
+      "scrollW": 390,
+      "innerW": 390,
+      "title": "Alder's Hollow"
+    },
+    {
+      "name": "mobile-bounties",
+      "overflowX": false,
+      "scrollW": 390,
+      "innerW": 390,
+      "title": "Alder's Hollow"
+    },
+    {
+      "name": "mobile-memories",
+      "overflowX": false,
+      "scrollW": 390,
+      "innerW": 390,
+      "title": "Alder's Hollow"
+    }
+  ]
+}

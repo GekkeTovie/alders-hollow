@@ -61,6 +61,12 @@ export function ShrineModal({ open, onClose, onOffered }: ShrineModalProps) {
         if (cancelled) return;
         setOfferings(response.items);
         setListError(null);
+        const match = /^#offering-(\d+)$/.exec(window.location.hash);
+        if (match) {
+          window.setTimeout(() => {
+            document.getElementById(`offering-${match[1]}`)?.scrollIntoView({ block: "center" });
+          }, 120);
+        }
       })
       .catch((err) => {
         if (!cancelled) setListError(errorMessage(err));
@@ -135,7 +141,7 @@ export function ShrineModal({ open, onClose, onOffered }: ShrineModalProps) {
   };
 
   return (
-    <Modal open={open} onClose={onClose} title="A note for Alder" eyebrow="The Offering Altar · Shrine" maxWidth="max-w-5xl">
+    <Modal open={open} onClose={onClose} title="A note for Alder" eyebrow="The Offering Altar" maxWidth="max-w-5xl">
       <div className="grid gap-7 lg:grid-cols-[1.05fr_0.95fr] lg:gap-9">
         <div className="min-w-0">
           <p className="text-sm leading-relaxed text-white/60">
@@ -224,7 +230,7 @@ export function ShrineModal({ open, onClose, onOffered }: ShrineModalProps) {
               <button type="submit" className="btn-primary" disabled={submitting}>
                 {submitting ? "Placing note…" : "Place note on the altar"}
               </button>
-              <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-white/30">max. 5 per minute</span>
+              <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-white/30">Up to 5 notes per minute</span>
             </div>
           </form>
         </div>

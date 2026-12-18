@@ -1,0 +1,89 @@
+{
+  "generatedAt": "2026-12-18T10:40:53.493Z",
+  "base": "http://127.0.0.1:3100",
+  "screenshots": {},
+  "fps": {
+    "beforeDesktop": {
+      "fps": 56.4,
+      "frames": 170,
+      "durationMs": 3014,
+      "p95FrameMs": 16.8,
+      "quality": null
+    },
+    "beforeMobile": {
+      "fps": 60,
+      "frames": 180,
+      "durationMs": 3002,
+      "p95FrameMs": 16.8,
+      "quality": null
+    },
+    "desktopLow": {
+      "fps": 60.1,
+      "frames": 193,
+      "durationMs": 3213,
+      "p95FrameMs": 16.9,
+      "quality": "low"
+    },
+    "desktopMedium": {
+      "fps": 60,
+      "frames": 192,
+      "durationMs": 3200,
+      "p95FrameMs": 16.9,
+      "quality": "medium"
+    },
+    "desktopHigh": {
+      "fps": 60,
+      "frames": 193,
+      "durationMs": 3216,
+      "p95FrameMs": 16.9,
+      "quality": "high"
+    },
+    "mobileAuto": {
+      "fps": 59.9,
+      "frames": 192,
+      "durationMs": 3203,
+      "p95FrameMs": 16.9,
+      "quality": "low"
+    },
+    "mobileHigh": {
+      "fps": 60.2,
+      "frames": 193,
+      "durationMs": 3209,
+      "p95FrameMs": 16.9,
+      "quality": "high"
+    },
+    "desktopHighStorm": {
+      "fps": 60.1,
+      "frames": 193,
+      "durationMs": 3209,
+      "p95FrameMs": 16.8,
+      "quality": "high"
+    }
+  },
+  "checks": {
+    "desktopQuality": "high",
+    "desktopOverflow": false,
+    "desktopWeatherHud": "13:00\nDAY 5\nDAY\nPOLL\n☀\nPACE 1:1 · 24 H\n·\nWEATHER: CLEAR",
+    "desktopDaypartHud_morning": "08:20\nDAY 5\nDAWN\nPOLL\n◐\nPACE 1:1 · 24 H\n·\nWEATHER: CLEAR",
+    "desktopDaypartHud_midday": "13:00\nDAY 5\nDAY\nPOLL\n☀\nPACE 1:1 · 24 H\n·\nWEATHER: CLEAR",
+    "desktopDaypartHud_dusk": "18:05\nDAY 5\nDUSK\nPOLL\n◐\nPACE 1:1 · 24 H\n·\nWEATHER: CLEAR",
+    "desktopDaypartHud_night": "23:00\nDAY 5\nNIGHT\nPOLL\n☾\nPACE 1:1 · 24 H\n·\nWEATHER: CLEAR",
+    "desktopWeatherHud_clear": "13:00\nDAY 5\nDAY\nPOLL\n☀\nPACE 1:1 · 24 H\n·\nWEATHER: CLEAR",
+    "desktopWeatherHud_overcast": "13:00\nDAY 5\nDAY\nPOLL\n☀\nPACE 1:1 · 24 H\n·\nWEATHER: OVERCAST",
+    "desktopWeatherHud_rain": "13:00\nDAY 5\nDAY\nPOLL\n☀\nPACE 1:1 · 24 H\n·\nWEATHER: RAIN",
+    "desktopWeatherHud_mist": "13:00\nDAY 5\nDAY\nPOLL\n☀\nPACE 1:1 · 24 H\n·\nWEATHER: MIST",
+    "desktopWeatherHud_thunderstorm": "13:00\nDAY 5\nDAY\nPOLL\n☀\nPACE 1:1 · 24 H\n·\nWEATHER: THUNDERSTORM",
+    "mobileQuality": "low",
+    "mobileOverflow": false,
+    "mobileWeatherHud": "13:00Day 5Daypoll☀Pace 1:1 · 24 h·Weather: clear",
+    "mobileDaypartHud_morning": "08:20Day 5Dawnpoll◐Pace 1:1 · 24 h·Weather: clear",
+    "mobileDaypartHud_midday": "13:00Day 5Daypoll☀Pace 1:1 · 24 h·Weather: clear",
+    "mobileDaypartHud_dusk": "18:05Day 5Duskpoll◐Pace 1:1 · 24 h·Weather: clear",
+    "mobileDaypartHud_night": "23:00Day 5Nightpoll☾Pace 1:1 · 24 h·Weather: clear",
+    "mobileWeatherHud_clear": "13:00Day 5Daypoll☀Pace 1:1 · 24 h·Weather: clear",
+    "mobileWeatherHud_overcast": "13:00Day 5Daypoll☀Pace 1:1 · 24 h·Weather: overcast",
+    "mobileWeatherHud_rain": "13:00Day 5Daypoll☀Pace 1:1 · 24 h·Weather: rain",
+    "mobileWeatherHud_mist": "13:00Day 5Daypoll☀Pace 1:1 · 24 h·Weather: mist",
+    "mobileWeatherHud_thunderstorm": "13:00Day 5Daypoll☀Pace 1:1 · 24 h·Weather: thunderstorm"
+  }
+}

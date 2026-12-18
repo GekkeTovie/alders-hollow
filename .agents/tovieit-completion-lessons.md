@@ -146,3 +146,21 @@
 - **Trigger:** live Playwright-controle van bezoekersacties en Alder-poses op alder.tovie.it.com waarbij `/api/v1/now` gemockt wordt voor plek of tijd.
 - **Les:** de pagina krijgt de eerste `now` server-side en de client-poll overschrijft die elke seconde; pas de mock dus op elke poll toe (niet alleen de eerste). Gebruik per plek een vers browsercontext: hergebruik van dezelfde pagina hield de eerste viewerpositie vast (pill "Old Bridge" bij kitchen_garden). De viewer spawnt 5,5 m achter de gemockte Alder; houd kort `W` vast om binnen de nearby-radius (5,4 m) te komen.
 - **Bewijs/referentie:** live ronde 18 december 2026: lookout, kitchen_garden en dark_grove gaven form + done (POST 201, WS `help`-frames) en echte Alder-reacties; de Alder-shots (terminal-nacht, archive-dag, atelier-stir, marktkraam, zitten, lopen) toonden de juiste pose.
+
+## 2026-12-18 — Alder's Hollow: POI verplaatsen en de interieur-wachtrij
+
+- **Trigger:** een locatie in `town-layout.json` verplaatsen om POI-overlap op te lossen, of de interieur-TRELLIS-batch automatisch laten starten na de hoofdbatch.
+- **Les:** verplaats niet alleen `position`, maar verschuif ook lantaarns en decor en draai direct de bestaande controles (`shared` POI-test, `world-graph`, `trellisPlacements`, `interiors`, `v21FreeMovement`); de waypoint-edges en decor-afstand tot paden breken anders. De PowerShell-wachter in `wait_and_run_interiors.py` matchte zijn eigen commandline (`alder-assets.*batch.py`), waardoor de wachtrij nooit startte; filter op `Name -match 'python'` en sluit eigen/interieur-commandlines uit.
+- **Bewijs/referentie:** `night_market` van (-38.5,-13) naar (-52,-8) met aangepaste lanterns/decor; `packages/shared/test/v21Pois.test.ts` groen, web 107 en server 244 tests groen, live `/api/v1/world/layout` toont de nieuwe positie; commit `529c116`.
+
+## 2026-12-18 — Alder's Hollow: HUD-voor/na-screenshots zonder oude dev-server of dev-indicator
+
+- **Trigger:** je start na een eerdere sessie opnieuw een Next.js dev-server voor voor/na-screenshots en de pagina blijft in de laadstatus of toont een dev-indicator over de mobiele balk.
+- **Les:** controleer vóór `next dev` of poort 3100 al luistert (`netstat -ano | grep ':3100'`) en stop het oude proces; anders start de nieuwe server niet (EADDRINUSE) en serveert de oude een verouderde/onvolledige build. Laat een `waitFor`-helper een fout gooien als hij niet waar wordt in plaats van stil door te gaan, en maak de definitieve na-screenshots van een productiebuild (`pnpm --filter @alders-hollow/web build` + `next start`) zodat de Next dev-indicator niet in beeld zit.
+- **Bewijs/referentie:** de eerste HUD-run gaf `click failed: rail-calendar` en een laadscherm omdat een oude dev-server (PID 17336) poort 3100 bezette; na stoppen, `rm -rf apps/web/.next`, productiebuild en `next start` gaf `hud-after.mjs` 7 screenshots en `report.json` met `worldClock: 1`, `needsPillBar: 0` en alle `overflowX: false`.
+
+## 2026-12-18 — Alder's Hollow: sfeer-screenshots van de 3D-scene
+
+- **Trigger:** je maakt dagdeel- en weerscreenshots van de 3D-wereld voor graphicsbewijs en de eerste run toont een enorme close-up van Alder of een donker top-down wereldboard dat op nacht lijkt, terwijl het 13:00 helder is.
+- **Les:** gebruik voor sfeerbeelden de standaardcamera met Alder op De Roost (daar kijkt de camera naar het gebouw en de hemel) en verberg alleen de HUD met `h`; zet Alder niet bij de vijver (de eerste-persoonscamera staat dan achter zijn rug en vult het beeld) en gebruik niet de top-down volgcam voor daglichtbeelden. Positioneer additieve lichtkegels (LightShafts) op afstand van de camera; anders vult een kegel het hele scherm als warme vlakte.
+- **Bewijs/referentie:** `docs/screenshots/graphics-weather/` (roost-camera, HUD verborgen): ochtend warm, middag blauw, schemer paars met horizonwarmte, nacht met sterren; `weather/desktop-{clear,overcast,rain,mist,thunderstorm}.png` tonen regen, mistbanken en onweer; `report.json` bevat de HUD-weertekst en FPS per kwaliteitsniveau.
