@@ -49,6 +49,37 @@ describe("v2.1 canonical interior configs", () => {
   const config = loadConfig({ env: { LLM_ENABLED: "false" }, doNotLoadEnvFile: true });
   const interiors = new InteriorSystem(config);
 
+  it("resolves canonical aliases and legacy ids to the same configured interior, keeping museum_newsstand distinct", () => {
+    expect(interiors.resolveRoom("pendulum_chamber")?.building_id).toBe("watchtower");
+    expect(interiors.resolveRoom("watchtower")?.building_id).toBe("watchtower");
+    expect(interiors.resolveRoom("terminal_cafe")?.building_id).toBe("terminal");
+    expect(interiors.resolveRoom("ruins_archive")?.building_id).toBe("archive");
+    expect(interiors.resolveRoom("museum_newsstand")?.building_id).toBe("museum_newsstand");
+    expect(interiors.resolveRoom("museum_newsstand")?.building_id).not.toBe(interiors.resolveRoom("pendulum_chamber")?.building_id);
+  });
+
+  it("loads every interior file from the batch with reachable entry, exit and prop points", () => {
+    const dir = path.join(config.rootDir, "apps", "server", "config", "interiors");
+    const files = fs.readdirSync(dir).filter((name) => name.endsWith(".json"));
+    expect(files.length).toBeGreaterThanOrEqual(7);
+    for (const file of files) {
+      const raw = JSON.parse(fs.readFileSync(path.join(dir, file), "utf8")) as Record<string, unknown>;
+      if (raw.has_interior === false) continue;
+      const room = parseInteriorRoom(raw);
+      expect(interiors.getRoom(room.building_id), `${file} loaded`).not.toBeNull();
+      expect(interiors.resolveRoom(room.building_id)?.building_id).toBe(room.building_id);
+      expect(interiors.isReachable(room.building_id, room.entry_point.x, room.entry_point.z), `${room.building_id} entry`).toBe(true);
+      expect(interiors.isReachable(room.building_id, room.exit_trigger.x, room.exit_trigger.z), `${room.building_id} exit`).toBe(true);
+      for (const prop of room.props) {
+        expect(prop.interactions.length, `${room.building_id}:${prop.id} interactions`).toBeGreaterThanOrEqual(1);
+        expect(
+          interiors.isReachable(room.building_id, prop.interact_point[0], prop.interact_point[2]),
+          `${room.building_id}:${prop.id} interact_point`,
+        ).toBe(true);
+      }
+    }
+  });
+
   for (const id of ["sound_corner", "museum_newsstand"]) {
     it(`${id} parses, has canonical ids and reachable props`, () => {
       const file = path.join(config.rootDir, "apps", "server", "config", "interiors", `${id}.json`);

@@ -144,7 +144,7 @@ describe("wereldklok = echte lokale tijd (Europe/Amsterdam)", () => {
     expect(engine.getNow().world.clock).toBe("16:00");
     expect(engine.getNow().world.day).toBe(1);
     expect(sleepEvents).toContain(false);
-    expect(engine.getNow().thought).toContain("laatste lichturen");
+    expect(engine.getNow().thought.toLowerCase()).toContain("last light");
 
     // Na middernacht (lokale tijd) wordt de werelddag met één opgehoogd.
     nowSpy.mockReturnValue(Date.UTC(2026, 11, 17, 23, 1, 0)); // 00:01 CET op 18-12

@@ -697,9 +697,30 @@ export class SleepConsolidator {
     const causalUpdated = this.updateCausalLearnings(dayLogs, logs7d, nowIso);
 
     const topicCounts: Record<string, number> = {};
+    const structuralActions = new Set([
+      "walk_to",
+      "walk_to_room",
+      "walk_to_prop",
+      "enter_building",
+      "exit_building",
+      "sleep_roost",
+      "rest_at_roost",
+      "zone_unlocked",
+    ]);
     for (const log of dayLogs) {
-      if (log.action_type === "walk_to" || log.action_type === "walk_to_room") continue;
-      const topic = topicForAction(log.action_type);
+      if (structuralActions.has(log.action_type)) continue;
+      let topic = topicForAction(log.action_type);
+      if (log.action_type === "interact_with_prop" || log.action_type === "interact_prop") {
+        topic = "interior work";
+      } else if (log.action_type === "use_item") {
+        try {
+          const payload = JSON.parse(log.payload_json ?? "{}") as { used_item_slug?: unknown };
+          if (payload.used_item_slug === "parchment_paper") topic = "glyphs and signs";
+          else topic = "study";
+        } catch {
+          topic = "study";
+        }
+      }
       topicCounts[topic] = (topicCounts[topic] ?? 0) + 1;
     }
     const interestsUpdated = this.interestManager.consolidateDay(day, topicCounts).length;

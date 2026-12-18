@@ -768,7 +768,7 @@ describe("WorldEngine", () => {
           target: "shrine",
           params: { offering_id: offering.id },
           why: "Dit briefje vraagt om antwoord.",
-          speech: "Ik zal de maan in koper vangen.",
+          speech: "I will catch the moon in copper.",
         },
       ]),
       { ...MODEL_META, trigger: "offering" },
@@ -779,7 +779,7 @@ describe("WorldEngine", () => {
 
     const updated = store.getOffering(offering.id)!;
     expect(updated.status).toBe("kept");
-    expect(updated.agent_reply).toBe("Ik zal de maan in koper vangen.");
+    expect(updated.agent_reply).toBe("I will catch the moon in copper.");
     expect(updated.reviewed_at).not.toBeNull();
     expect(store.tasks).toHaveLength(1);
     expect(store.tasks[0]).toMatchObject({

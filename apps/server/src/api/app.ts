@@ -756,7 +756,11 @@ export async function buildServer(deps: BuildServerDeps): Promise<FastifyInstanc
 
   /* ---------------------------- v2.1 endpoints ----------------------------- */
 
-  const v21Inventory = new InventoryEngine(store, { publicWebDir: config.publicWebDir, now: nowIso });
+  const v21Inventory = new InventoryEngine(store, {
+    publicWebDir: config.publicWebDir,
+    now: nowIso,
+    limits: config.craftingLimits,
+  });
   const v21Repository = new V21Repository(store);
   v21Inventory.ensureSeedCatalog(engine.getWorldDay(), nowIso());
   registerV21Routes(app, {

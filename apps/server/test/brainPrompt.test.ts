@@ -28,7 +28,7 @@ interface PromptPayload {
   looked_up_details?: { ref: string; kind: string; detail: string }[];
 }
 
-const DUTCH = /\b(ik|het|een|niet|van|voor|maar|zijn|wordt|naar|ook|nog|wel|geen|mijn|jouw|zou|wil|kan|ben|bent|waren|heeft|hebben|dit|deze|die|wat|wie|hoe|waar|waarom|wanneer|weer|mij|hem|haar|ons|onze|jullie|hun|door|over|tot|kon|moet|mag|aan|uit)\b/i;
+const DUTCH = /\b(ik|het|een|niet|van|voor|maar|zijn|wordt|naar|ook|nog|wel|geen|mijn|jouw|zou|wil|kan|ben|bent|waren|heeft|hebben|dit|deze|die|wat|wie|hoe|waar|waarom|wanneer|weer|mij|hem|haar|ons|onze|jullie|hun|door|tot|kon|moet|mag|aan|uit)\b/i;
 
 function fullContext(config: ReturnType<typeof makeConfig>): DecisionContext {
   const base = makeContext(config);

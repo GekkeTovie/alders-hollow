@@ -322,6 +322,36 @@ export function InventoryDrawer({
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">
+          {inventory?.crafting_limits ? (() => {
+            const limits = inventory.crafting_limits!;
+            return (
+              <div
+                data-testid="crafting-limits-panel"
+                aria-label="Alder's daily and stock crafting limits"
+                className={cn(
+                  "mb-3 rounded-xl border px-2.5 py-2 text-[10px] leading-relaxed",
+                  limits.limit_code
+                    ? "border-amber-300/35 bg-amber-300/[0.08] text-amber-100/90"
+                    : "border-white/10 bg-white/[0.025] text-white/65",
+                )}
+              >
+                <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono uppercase tracking-[0.1em] text-white/45">
+                  <span>Daily limits</span>
+                  <span data-testid="limit-brew">Brew {limits.brewed_today}/{limits.max_brewed_per_day}</span>
+                  <span data-testid="limit-craft">Craft {limits.crafted_today}/{limits.max_crafted_per_day}</span>
+                  <span data-testid="limit-new">New {limits.new_items_today}/{limits.max_new_items_per_day}</span>
+                  <span data-testid="limit-stock" className="ml-auto">Stock {limits.total_items}/{limits.max_total_items}</span>
+                </p>
+                {limits.message ? (
+                  <p data-testid="limit-message" className="mt-1 text-amber-100/90">{limits.message}</p>
+                ) : (
+                  <p className="mt-1 text-white/45">
+                    New today: {limits.room_new_today} left · Stock room: {limits.room_stock} left
+                  </p>
+                )}
+              </div>
+            );
+          })() : null}
           {error ? (
             <p role="alert" className="mb-2 rounded-xl border border-violet-300/25 bg-violet-300/[0.06] px-3 py-2 text-[11px] text-violet-100/90">
               The satchel could not be read. {error}

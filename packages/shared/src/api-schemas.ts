@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { MakerRequestDraftSchema } from "./maker.js";
+import type { CraftingLimitsStatus } from "./v21/rest.js";
 import type {
   ApiEnvelope,
   ArtifactRecord,
@@ -151,6 +152,7 @@ export interface NowResponse extends ApiEnvelope {
     /** 0 = mostly the previous weather type, 1 = fully the current type. */
     weather_blend?: number;
     temperature_c?: number;
+    mood_modifier?: number;
     sleeping: boolean;
     time_scale: number;
   };
@@ -159,6 +161,8 @@ export interface NowResponse extends ApiEnvelope {
   active_offering_count: number;
   /** Interieurstatus van Alder (null als hij buiten is). */
   interior?: { building_id: string; name_nl: string; prop_id: string | null } | null;
+  /** Daily and stock crafting limits for Alder's own creations. */
+  crafting_limits?: CraftingLimitsStatus;
 }
 
 export interface FeedItem {

@@ -346,6 +346,23 @@ export interface VendingGiftResponse extends ApiEnvelope {
 
 /* ------------------------------- Inventory ------------------------------- */
 
+export interface CraftingLimitsStatus {
+  brewed_today: number;
+  crafted_today: number;
+  new_items_today: number;
+  total_items: number;
+  max_new_items_per_day: number;
+  max_brewed_per_day: number;
+  max_crafted_per_day: number;
+  max_total_items: number;
+  room_new_today: number;
+  room_stock: number;
+  can_brew: boolean;
+  can_craft: boolean;
+  limit_code: "stock_full" | "daily_new" | "daily_brew" | "daily_craft" | null;
+  message: string | null;
+}
+
 export interface InventoryResponse extends ApiEnvelope {
   satchel: InventoryItem[];
   roost_shelf: InventoryItem[];
@@ -355,6 +372,7 @@ export interface InventoryResponse extends ApiEnvelope {
   recipes: AlchemyRecipe[];
   known_recipes_count: number;
   catalog: ItemCatalogEntry[];
+  crafting_limits?: CraftingLimitsStatus;
 }
 
 export {

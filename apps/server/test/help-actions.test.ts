@@ -576,7 +576,13 @@ describe("WorldEngine hulpacties", () => {
       100,
     );
     const log = h.store.listActionLogs({ limit: 20 }).find((l) => l.action_type === "use_item")!;
-    expect(log.speech).toBe("Alder studies the runes and glyphs on the Parchment Paper.");
+    expect(log.speech).not.toBe("Alder studies the runes and glyphs on the Parchment Paper.");
+    expect(log.speech?.toLowerCase()).toMatch(/parchment|rune|glyph|ink/);
+    const payload = JSON.parse(log.payload_json ?? "{}") as { artifact_id?: number; glyph_motif?: string; used_item_slug?: string };
+    expect(payload.used_item_slug).toBe("parchment_paper");
+    expect(payload.glyph_motif).toBeTruthy();
+    const artifact = h.store.listArtifacts({ limit: 5 }).find((item) => item.id === payload.artifact_id);
+    expect(artifact?.title).toMatch(/^Rune sheet: /);
     const afterNeeds = h.engine.getNow().needs;
     expect(afterNeeds.curiosity).toBeGreaterThan(beforeNeeds.curiosity);
     expect(afterNeeds.expression).toBeGreaterThan(beforeNeeds.expression);

@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import type { CharacterCoreWithExtensions } from "@alders-hollow/shared";
 import { loadConfig, type AppConfig } from "../src/config";
@@ -17,7 +18,7 @@ import {
   waitFor,
 } from "./helpers/brainTestUtils";
 
-const ROOT_DIR = "C:/Users/TovieIT/Projects/alders-hollow";
+const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const tmpDirs: string[] = [];
 
 function tempDir(): string {

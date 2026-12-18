@@ -78,10 +78,10 @@ describe("Autopilot weather influence", () => {
     expect(["rest_at_roost", "read_compass", "draw_in_atelier", "write_mini_code", "patch_synth"]).toContain(
       rain.moves[0]!.action,
     );
-    expect(rain.thought.toLowerCase()).toMatch(/regen/);
-    expect(rain.moves[0]!.why.toLowerCase()).toMatch(/regent|binnen/);
+    expect(rain.thought.toLowerCase()).toMatch(/rain/);
+    expect(rain.moves[0]!.why.toLowerCase()).toMatch(/rain|inside/);
     expect(rain.thought.split(/\s+/).length).toBeLessThanOrEqual(25);
-    expect(clear.thought.toLowerCase()).not.toMatch(/regen|koud|mist|onweer/);
+    expect(clear.thought.toLowerCase()).not.toMatch(/rain|cold|mist|thunder/);
     expect(autopilot.chooseDecision(rainCtx)).toEqual(rain);
   });
 
@@ -97,8 +97,8 @@ describe("Autopilot weather influence", () => {
     expect(["rest_at_roost", "read_compass", "draw_in_atelier", "write_mini_code", "patch_synth"]).toContain(
       cold.moves[0]!.action,
     );
-    expect(cold.thought.toLowerCase()).toMatch(/koud/);
-    expect(cold.moves[0]!.why.toLowerCase()).toMatch(/koud|binnen/);
+    expect(cold.thought.toLowerCase()).toMatch(/cold/);
+    expect(cold.moves[0]!.why.toLowerCase()).toMatch(/cold|inside/);
     expect(autopilot.chooseDecision(coldCtx)).toEqual(cold);
   });
 

@@ -111,8 +111,8 @@ const LEGACY_LOCATION_TO_CANONICAL: Record<string, string> = {
   night_market: "vending_contraption",
   kitchen_garden: "scrap_yard",
   archive: "ruins_archive",
-  watchtower: "museum_newsstand",
-  dark_grove: "pendulum_chamber",
+  watchtower: "pendulum_chamber",
+  dark_grove: "dark_grove",
 };
 
 const DUTCH_TEXT_MARKER = /\b(ik|het|een|niet|van|voor|maar|zijn|wordt|naar|ook|nog|wel|geen|mijn|jouw|denkt|voelt|zou|wil|kan|ben|bent|waren|heeft|hebben|dit|deze|die|wat|wie|hoe|waar|waarom|wanneer|weer|mij|hem|haar|ons|onze|jullie|hun|door|over|tot|kon|moet|mag|aan|uit|schets|klankpatch|dagboek|kompas|bezoeker|tekening|gedachte|herinnering|overtuiging|stilte|maan|vijver|hemel|lantaarn|briefje|altaar|toren)\b|[à-ÿ]/i;
@@ -245,13 +245,13 @@ export class PromptBuilder {
       ACTION_GUIDE,
       "",
       "## Interests",
-      "interest_library lists compact candidates (id + summary). Follow one via interest_choice (id or a new English interest); avoid repeating one medium or interest. lookup i:<id> gives detail.",
+      "interest_library lists compact candidates (id + summary). Follow one via interest_choice (id or a new English interest); avoid repeating one medium or interest. lookup i:<id> or a summary ref gives detail.",
       "",
       "## Craft, repetition & Maker",
       `Inspect recent_creations and reflectie. ${antiRepetitionRule} If saturated: ${boredomResponse}`,
       `Address ${makerConfig?.address_as ?? "the Maker"} dryly. Submit only if maker.can_submit: maker_request fields request_type (tool|building|api_ingredient|trellis_prop), title, channel (offering_altar|phone_booth), reason_boredom, first_experiment, world_fit. React to maker.recent_answers; escalate dryly.`,
       "Latent sparks: see reflectie.latent_sparks when saturated.",
-      "Crafting limits: when crafting_limits is 0, make nothing more and say so dryly.",
+      "Crafting limits: when brew_left, craft_left or new_left_today is 0, make nothing more and say so dryly.",
       "",
       "## Output",
       "Respond ONLY with one compact JSON object, all fields in English (never Dutch), no markdown: ",
@@ -565,23 +565,32 @@ export class PromptBuilder {
     const weatherRaw = String(weatherCtx.weather_kind ?? context.weather ?? "")
       .trim()
       .toLowerCase();
-    const weatherWet = /rain|drizzle|storm|thunder|onweer|regen|motregen/.test(weatherRaw);
+    const weatherWet = /rain|drizzle|storm|thunder/.test(weatherRaw);
+    const weatherMist = /mist|fog/.test(weatherRaw);
     const weatherTemp =
       typeof weatherCtx.temperature_c === "number" && Number.isFinite(weatherCtx.temperature_c)
         ? weatherCtx.temperature_c
         : null;
     const weatherCold =
-      weatherTemp !== null ? weatherTemp < 8 : /mist|fog|overcast|mistig/.test(weatherRaw) && (context.world_minute < 8 * 60 || context.world_minute >= 19 * 60);
+      weatherTemp !== null ? weatherTemp < 8 : /mist|fog|overcast/.test(weatherRaw) && (context.world_minute < 8 * 60 || context.world_minute >= 19 * 60);
     const weatherGuidance =
-      weatherWet || weatherCold
-        ? "Rain or cold: prefer indoors or The Roost when it fits, and mention the weather in your thought or speech."
+      weatherWet || weatherMist || weatherCold
+        ? "Rain, mist or cold: prefer indoors or The Roost when it fits, and name the weather in your thought."
         : null;
+    const topFacts = (context.retrieved_facts ?? []).slice(0, 5).map((fact) => ({
+      ref: fact.ref,
+      kind: fact.kind,
+      summary: englishPromptValue(fact.summary, 100, "") ?? "",
+    }));
+    const recentThoughts = (context.recent_thoughts ?? []).slice(0, 3).map((line) => englishPromptValue(line, 120, "") ?? "").filter(Boolean);
+    const recentSpeech = (context.recent_speech ?? []).slice(0, 3).map((line) => englishPromptValue(line, 120, "") ?? "").filter(Boolean);
 
     const payload: Record<string, unknown> = {
       world_day: context.world_day,
       world_time: `${context.clock} (${rhythm.label}; ${rhythm.minutes_until_sleep}m to sleep)`,
-      weather_feel: englishWeather(context.weather),
+      weather_feel: englishWeather(weatherCtx.weather_kind ?? context.weather),
       ...(weatherGuidance ? { weather_guidance: weatherGuidance } : {}),
+      ...(weatherTemp !== null ? { temperature_c: weatherTemp } : {}),
       current_location: currentLocation,
       indoor_room_or_outdoor: roomOrOutdoor,
       nearby_props: nearby,
@@ -616,8 +625,11 @@ export class PromptBuilder {
       mood: round2(context.mood),
       energy: round2(context.energy),
       recent_moves: recentMoves,
+      ...(recentThoughts.length > 0 ? { recent_thoughts: recentThoughts } : {}),
+      ...(recentSpeech.length > 0 ? { recent_speech: recentSpeech } : {}),
       recent_creations: recentCreations,
       top_memories: memories,
+      ...(topFacts.length > 0 ? { top_facts: topFacts } : {}),
       causal_hints: causal,
       open_threads: threads,
       active_obsessions: obsessions,
@@ -657,6 +669,15 @@ export class PromptBuilder {
         }
       },
       () => {
+        if (payload.reflectie && typeof payload.reflectie === "object") {
+          const r = payload.reflectie as Record<string, unknown>;
+          if (Array.isArray(r.last_three)) r.last_three = (r.last_three as unknown[]).slice(0, 1);
+        }
+        if (Array.isArray(payload.recent_thoughts)) payload.recent_thoughts = (payload.recent_thoughts as unknown[]).slice(0, 1);
+        if (Array.isArray(payload.recent_speech)) payload.recent_speech = (payload.recent_speech as unknown[]).slice(0, 1);
+        if (Array.isArray(payload.recent_moves)) payload.recent_moves = (payload.recent_moves as unknown[]).slice(0, 1);
+      },
+      () => {
         const map = payload.map as Record<string, unknown> | undefined;
         if (map && Array.isArray(map.locations)) {
           map.locations = (map.locations as string[]).map((line) => {
@@ -677,6 +698,11 @@ export class PromptBuilder {
       },
       () => {
         if (Array.isArray(payload.top_memories)) payload.top_memories = (payload.top_memories as unknown[]).slice(0, 3);
+        if (Array.isArray(payload.top_facts)) payload.top_facts = (payload.top_facts as unknown[]).slice(0, 3);
+      },
+      () => {
+        if (Array.isArray(payload.recent_thoughts)) payload.recent_thoughts = (payload.recent_thoughts as unknown[]).slice(0, 1);
+        if (Array.isArray(payload.recent_speech)) payload.recent_speech = (payload.recent_speech as unknown[]).slice(0, 2);
       },
       () => {
         if (Array.isArray(payload.causal_hints)) payload.causal_hints = (payload.causal_hints as unknown[]).slice(0, 2);
@@ -729,8 +755,6 @@ export class PromptBuilder {
         if (Array.isArray(payload.active_requests)) payload.active_requests = (payload.active_requests as unknown[]).slice(0, 1);
         if (Array.isArray(payload.active_obsessions)) payload.active_obsessions = (payload.active_obsessions as unknown[]).slice(0, 1);
         if (Array.isArray(payload.open_threads)) payload.open_threads = [];
-        if (Array.isArray(payload.recent_creations)) payload.recent_creations = (payload.recent_creations as unknown[]).slice(0, 1);
-        if (Array.isArray(payload.interest_library)) payload.interest_library = (payload.interest_library as unknown[]).slice(0, 2);
       },
       () => {
         if (Array.isArray(payload.top_memories)) payload.top_memories = (payload.top_memories as unknown[]).slice(0, 2);
@@ -772,6 +796,7 @@ export class PromptBuilder {
           });
         }
         if (Array.isArray(payload.top_memories)) payload.top_memories = (payload.top_memories as unknown[]).slice(0, 1);
+        if (Array.isArray(payload.top_facts)) payload.top_facts = (payload.top_facts as unknown[]).slice(0, 1);
         if (Array.isArray(payload.recent_moves)) payload.recent_moves = (payload.recent_moves as unknown[]).slice(0, 2);
         if (payload.reflectie && typeof payload.reflectie === "object") {
           const r = payload.reflectie as Record<string, unknown>;
@@ -793,26 +818,18 @@ export class PromptBuilder {
           "brew_potion",
           "sleep_roost",
         ];
-        delete payload.compass;
         delete payload.consumables;
         delete payload.spark_nudge;
         delete payload.hobby_last_critique;
-        if (payload.maker && typeof payload.maker === "object") {
-          const maker = payload.maker as Record<string, unknown>;
-          maker.pending_requests = [];
-          maker.recent_answers = [];
-        }
       },
       () => {
-        if (payload.reflectie && typeof payload.reflectie === "object") {
-          const r = payload.reflectie as Record<string, unknown>;
-          delete r.latent_sparks;
-          delete r.last_three;
-        }
-        if (Array.isArray(payload.recent_creations)) payload.recent_creations = [];
+        delete payload.recent_moves;
+        delete payload.causal_hints;
         if (Array.isArray(payload.open_threads)) payload.open_threads = [];
         if (Array.isArray(payload.active_obsessions)) payload.active_obsessions = [];
-        if (Array.isArray(payload.causal_hints)) payload.causal_hints = (payload.causal_hints as unknown[]).slice(0, 1);
+        if (Array.isArray(payload.inventory_summary)) payload.inventory_summary = [];
+        if (Array.isArray(payload.nearby_props)) payload.nearby_props = [];
+        if (Array.isArray(payload.active_effects)) payload.active_effects = [];
       },
       () => {
         if (Array.isArray(payload.recent_moves)) payload.recent_moves = (payload.recent_moves as unknown[]).slice(0, 1);
@@ -845,7 +862,6 @@ export class PromptBuilder {
         }
       },
       () => {
-        delete payload.compass;
         if (payload.reframe && typeof payload.reframe === "object") {
           delete (payload.reframe as Record<string, unknown>).urgent_need;
         }
@@ -871,6 +887,7 @@ export class PromptBuilder {
         }
         delete payload.reflectie;
         delete payload.reframe;
+        delete payload.compass;
       },
       () => {
         const map = payload.map as Record<string, unknown> | undefined;
@@ -899,7 +916,7 @@ export class PromptBuilder {
         ];
         if (Array.isArray(payload.interest_library)) payload.interest_library = (payload.interest_library as unknown[]).slice(0, 2);
         if (Array.isArray(payload.open_threads)) payload.open_threads = [];
-        if (Array.isArray(payload.recent_creations)) payload.recent_creations = [];
+        if (Array.isArray(payload.recent_creations)) payload.recent_creations = (payload.recent_creations as unknown[]).slice(0, 1);
         if (Array.isArray(payload.causal_hints)) payload.causal_hints = (payload.causal_hints as unknown[]).slice(0, 1);
         if (Array.isArray(payload.active_requests)) payload.active_requests = (payload.active_requests as unknown[]).slice(0, 1);
       },

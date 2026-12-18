@@ -1,3 +1,5 @@
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { loadConfig, type AppConfig } from "../../src/config";
 import type {
   ApplyDecisionResult,
@@ -13,7 +15,7 @@ import type {
 import { isNodeOpen, type Decision } from "@alders-hollow/shared";
 import { FakeBrainStore } from "./brainFakeStore";
 
-export const ROOT_DIR = "C:/Users/TovieIT/Projects/alders-hollow";
+export const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
 
 export function makeConfig(overrides: Record<string, string> = {}): AppConfig {
   return loadConfig({

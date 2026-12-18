@@ -23,13 +23,13 @@ const NEED_PREFERENCES: Record<NeedKey, string[]> = {
 };
 
 const WHY_BY_NEED: Record<NeedKey, string> = {
-  rest: "Mijn ogen worden zwaar; ik heb rust nodig.",
-  curiosity: "Er blijft iets aan de rand te onderzoeken.",
-  social: "De stilte duurt nu lang genoeg; ik mis bezoek.",
-  expression: "Gedachten blijven hangen tot ik ze vorm geef.",
-  quiet: "Te veel prikkels; ik zoek stilte op.",
-  food: "Mijn maag knort; ik moet iets eten.",
-  stimulation: "De nacht is te leeg; ik verveel me.",
+  rest: "My eyes grow heavy; I need rest.",
+  curiosity: "Something at the edge still wants a look.",
+  social: "The quiet has lasted long enough; I miss visitors.",
+  expression: "Thoughts linger until I give them shape.",
+  quiet: "Too much noise; I look for stillness.",
+  food: "My stomach complains; I should eat something.",
+  stimulation: "The night feels empty; I am restless.",
 };
 
 const ARTIFACT_KIND: Record<string, "drawing" | "code" | "music_patch"> = {
@@ -108,33 +108,50 @@ function weatherConditions(context: DecisionContext): WeatherConditions {
     else if (/partly/.test(rawLabel)) kind = "partly_cloudy";
     else kind = "clear";
   }
-  const wet = kind === "drizzle" || kind === "rain" || kind === "thunderstorm" || /rain|drizzle|storm|thunder|onweer|regen|motregen/.test(rawLabel);
+  const wet = kind === "drizzle" || kind === "rain" || kind === "thunderstorm";
+  const foggy = kind === "mist";
   const temp = typeof ctx.temperature_c === "number" && Number.isFinite(ctx.temperature_c) ? ctx.temperature_c : null;
   const night = context.world_minute < 8 * 60 || context.world_minute >= 19 * 60;
   const cold =
     temp !== null
       ? temp < 8
-      : kind === "mist" || ((kind === "overcast" || kind === "rain" || kind === "drizzle" || kind === "thunderstorm") && night);
-  return { kind, wet, cold };
+      : foggy || ((kind === "overcast" || kind === "rain" || kind === "drizzle" || kind === "thunderstorm") && night);
+  return { kind: foggy ? "mist" : kind, wet, cold };
 }
 
 function weatherLineFor(conditions: WeatherConditions): WeatherLine | null {
-  if (!conditions.wet && !conditions.cold) return null;
+  if (!conditions.wet && !conditions.cold && conditions.kind !== "mist") return null;
   switch (conditions.kind) {
     case "thunderstorm":
-      return { thought: "Onweer rammelt boven de Hollow.", why: "Het onweert; ik blijf liever binnen." };
+      return { thought: "Thunder rattles over the Hollow; the lamps flicker.", why: "Thunder and rain outside; I stay in until it passes." };
     case "rain":
-      return { thought: "De regen tikt op het dak.", why: "Het regent; ik blijf liever binnen." };
+      return { thought: "Rain taps the roof; the path turns to dark gloss.", why: "It is raining; I prefer to stay inside." };
     case "drizzle":
-      return { thought: "Fijne motregen hangt in de lucht.", why: "Het miezert; ik blijf liever binnen." };
+      return { thought: "Fine drizzle hangs grey between the lanterns.", why: "It is drizzling; I prefer to stay inside." };
     case "mist":
-      return { thought: "De mist hangt dik tussen de lantaarns.", why: "Het is mistig; ik blijf liever binnen." };
+      return { thought: "Mist thickens between the lanterns and muffles the grass.", why: "It is misty and cold; I stay inside." };
     default:
       if (conditions.cold) {
-        return { thought: "Het is koud buiten.", why: "Het is koud; ik blijf liever binnen." };
+        return { thought: "The air has turned cold enough to bite my feathers.", why: "It is cold outside; I prefer to stay inside." };
       }
-      return { thought: "Het weer slaat om.", why: "Het weer slaat om; ik blijf liever binnen." };
+      return { thought: "The weather turns; the air feels unsettled.", why: "The weather is turning; I prefer to stay inside." };
   }
+}
+
+function isRepeat(text: string | null | undefined, recent: readonly string[]): boolean {
+  if (!text) return false;
+  const norm = text.trim().toLowerCase().replace(/\s+/g, " ");
+  return recent.some((item) => item.trim().toLowerCase().replace(/\s+/g, " ") === norm);
+}
+
+function pickFreshLine<T extends string>(lines: readonly T[], seedParts: Array<string | number>, recent: readonly string[]): T {
+  if (lines.length === 0) return "" as T;
+  const start = stableHash(seedParts) % lines.length;
+  for (let offset = 0; offset < lines.length; offset += 1) {
+    const candidate = lines[(start + offset) % lines.length]!;
+    if (!isRepeat(candidate, recent)) return candidate;
+  }
+  return lines[start]!;
 }
 
 function countWords(text: string): number {
@@ -161,10 +178,10 @@ function requestedCreativeFor(message: string): "draw_in_atelier" | "write_mini_
 function offeringReplySpeech(name: string, message: string): string {
   const cleanName = cleanText(name, 40) || "bezoeker";
   const lower = message.toLowerCase();
-  if (/(teken|schets|schilder|draw|illustr)/.test(lower)) return `Ik heb je briefje gelezen, ${cleanName}. Ik teken het voor je.`;
-  if (/(code|program|brouwsel|script|html)/.test(lower)) return `Ik heb je briefje gelezen, ${cleanName}. Ik knutsel er iets in de terminal bij.`;
-  if (/(muziek|klank|synth|melodie|lied|toon)/.test(lower)) return `Ik heb je briefje gelezen, ${cleanName}. Ik zoek er een klank bij.`;
-  return `Ik heb je briefje gelezen, ${cleanName}. Ik neem het mee de nacht in.`;
+  if (/(teken|schets|schilder|draw|illustr)/.test(lower)) return `I read your note, ${cleanName}. I will draw it for you.`;
+  if (/(code|program|brouwsel|script|html)/.test(lower)) return `I read your note, ${cleanName}. I will build something for it at the terminal.`;
+  if (/(muziek|klank|synth|melodie|lied|toon)/.test(lower)) return `I read your note, ${cleanName}. I will find a sound for it.`;
+  return `I read your note, ${cleanName}. I will carry it into the night.`;
 }
 
 function motifFromMessage(message: string): string {
@@ -249,9 +266,11 @@ export class Autopilot {
     }
 
     const weather = weatherConditions(context);
-    const weatherWetOrCold = weather.wet || weather.cold;
+    const weatherWetOrCold = weather.wet || weather.cold || weather.kind === "mist";
     const weatherLine = weatherLineFor(weather);
     const recent = context.recent_moves;
+    const recentThoughts = context.recent_thoughts ?? [];
+    const recentSpeech = context.recent_speech ?? [];
     const recentActions = recent.map((m) => m.action_type);
     const recentTargets = recent.map((m) => m.target_location ?? "");
     const scores = new Map<string, number>();
@@ -490,6 +509,7 @@ export class Autopilot {
       let why = WHY_BY_NEED[primary.key];
       let params: Record<string, unknown> = {};
       let speech: string | null = null;
+      const seedBase = [context.world_day, Math.floor(context.world_minute), context.clock, action.target ?? "", index];
 
       if (action.kind === "special") {
         if (action.action === "interact_with_prop") {
@@ -497,41 +517,48 @@ export class Autopilot {
             .filter(([, delta]) => typeof delta === "number" && delta > 0)
             .sort((a, b) => context.needs[a[0] as NeedKey] - context.needs[b[0] as NeedKey])[0];
           const needKey = needed ? (needed[0] as NeedKey) : primary.key;
-          why = WHY_BY_NEED[needKey] ?? "Er staat hier iets om even bij stil te staan.";
+          why = WHY_BY_NEED[needKey] ?? "Something here invites a closer look.";
           params = { ...(action.params ?? {}) };
-          speech = pickReaction(
-            ["Even stilstaan bij dit spul.", "Klein werk, rustig gedaan.", "Dit is het bekijken waard."],
-            [context.world_day, context.clock, action.target ?? "", index],
+          speech = pickFreshLine(
+            ["A moment beside this thing.", "Small work, done slowly.", "Worth a closer look.", "I note how it sits here."],
+            [...seedBase, "prop"],
+            [...recentSpeech, ...usedSpeeches],
           );
         } else if (action.action === "exit_building") {
-          why = "Buiten ligt de nacht weer open.";
-          speech = "Ik stap naar buiten.";
+          why = "The night outside is open again.";
+          speech = pickFreshLine(["I step back outside.", "Out into the night air.", "The door clicks shut behind me."], [...seedBase, "exit"], [...recentSpeech, ...usedSpeeches]);
         } else if (action.action === "enter_building") {
-          why = "Binnen valt iets te onderzoeken.";
-          speech = "Ik stap even naar binnen.";
+          why = "Something inside is worth investigating.";
+          speech = pickFreshLine(["I step inside for a while.", "A door, a room, something to check.", "Indoors the air is warmer."], [...seedBase, "enter"], [...recentSpeech, ...usedSpeeches]);
         } else {
           params = { ...(action.params ?? {}) };
-          why = "Een kleine klus met wat ik bij me heb.";
-          speech = pickReaction(
-            ["Eerst even kijken wat ik heb.", "Klein werk, rustig gedaan.", "Mijn handen weten wat te doen."],
-            [context.world_day, context.clock, action.action, index],
+          why = "A small task with what I carry.";
+          speech = pickFreshLine(
+            ["First, a look at what I have.", "Small work, done slowly.", "My hands know what to do."],
+            [...seedBase, "item"],
+            [...recentSpeech, ...usedSpeeches],
           );
         }
       } else if (action.action === "reply_to_offering") {
-        why = "Er ligt een briefje dat om een antwoord vraagt.";
+        why = "A note is waiting for an answer.";
         const request = firstRequest;
         if (request) {
           params = { offering_id: request.id, task: cleanText(request.message, 180) };
           speech = offeringReplySpeech(request.visitor_name, request.message);
         }
       } else if (action.action === "help_tik") {
-        why = "Tik ligt weer op zijn rug; dat laat ik zo niet.";
-        speech = "Tik ligt weer op zijn rug; dat laat ik zo niet.";
+        why = "Tik is on his back again; I will not leave him like that.";
+        speech = pickFreshLine(
+          ["Tik is on his back again; I will not leave him like that.", "Hold still, little beetle.", "One turn and you are upright again."],
+          [...seedBase, "tik"],
+          [...recentSpeech, ...usedSpeeches],
+        );
       } else if (action.action === "walk_to") {
-        why = "Er ligt meer van de Hollow te ontdekken.";
-        speech = pickReaction(
-          ["I will wander over there for a while.", "The path bends that way tonight.", "A short walk to clear my head."],
-          [context.world_day, context.clock, action.target ?? "", index],
+        why = "There is more of the Hollow to discover.";
+        speech = pickFreshLine(
+          ["I will wander over there for a while.", "The path bends that way tonight.", "A short walk to clear my head.", "Another corner of the Hollow to check."],
+          [...seedBase, "walk"],
+          [...recentSpeech, ...usedSpeeches],
         );
       } else {
         const deltas = def?.need_deltas ?? {};
@@ -539,26 +566,27 @@ export class Autopilot {
         if (addressed) why = WHY_BY_NEED[addressed.key];
         else if (index > 0) {
           const secondary = [...NEED_KEYS].sort((a, b) => context.needs[a] - context.needs[b])[Math.min(NEED_KEYS.length - 1, index)] ?? primary.key;
-          why = `Daarna vraag ik weer aandacht voor ${this.config.needs.needs[secondary]?.short_nl ?? secondary}.`;
+          why = `After that I turn back to ${secondary.replace(/_/g, " ")}.`;
         }
-        if (addressed && !usedSpeeches.has(addressed.speech)) {
+        if (addressed && !usedSpeeches.has(addressed.speech) && !recentSpeech.includes(addressed.speech)) {
           speech = addressed.speech;
         }
         if (!speech) {
-          const lines = (def?.reactions_nl ?? []).filter((line) => line && !usedSpeeches.has(line));
-          speech = pickReaction(lines.length > 0 ? lines : def?.reactions_nl, [
-            context.world_day,
-            context.clock,
-            action.action,
-            index,
-          ]);
+          const lines = (def?.reactions_nl ?? []).filter((line) => line && !usedSpeeches.has(line) && !recentSpeech.includes(line));
+          speech = pickFreshLine(lines.length > 0 ? lines : (def?.reactions_nl ?? []), [...seedBase, action.action], [...recentSpeech, ...usedSpeeches]);
         }
-        if (!speech) speech = "Ik kijk rustig rond en luister naar de nacht.";
+        if (!speech) {
+          speech = pickFreshLine(
+            ["I look around quietly and listen to the night.", "A slow look around; nothing urgent.", "I wait for the next small thing to notice."],
+            [...seedBase, "idle"],
+            [...recentSpeech, ...usedSpeeches],
+          );
+        }
         if (["draw_in_atelier", "write_mini_code", "patch_synth"].includes(action.action)) {
           const fresh = freshCreativeParams(action.action, context, firstRequest);
           if (Object.keys(fresh).length > 0) params = { ...params, ...fresh };
           if (firstRequest && requestedCreativeFor(firstRequest.message) === action.action) {
-            why = "Het briefje vroeg erom; ik maak er iets voor.";
+            why = "The note asked for it; I make something for it.";
           }
         }
       }
@@ -585,12 +613,20 @@ export class Autopilot {
       context.feeling_words && countWords(context.feeling_words) <= 12
         ? context.feeling_words
         : describeFeeling(context.mood, context.energy);
-    const needLabel = this.config.needs.needs[primary.key]?.short_nl ?? primary.key;
+    const needLabel = primary.key.replace(/_/g, " ");
     const thoughtBase =
       primary.value < 0.45
-        ? `Mijn ${needLabel} is laag. Ik kijk wat de nacht vraagt en begin klein.`
-        : `Mijn ${needLabel} houdt stand. Ik kijk rustig wat de nacht nodig heeft.`;
-    const thought = trimWords(weatherLine ? `${weatherLine.thought} ${thoughtBase}` : thoughtBase, 25);
+        ? `My ${needLabel} is low. I check what the night asks and start small.`
+        : `My ${needLabel} holds steady. I watch what the night needs.`;
+    const thoughtOptions = [
+      weatherLine ? `${weatherLine.thought} ${thoughtBase}` : thoughtBase,
+      weatherLine ? `${weatherLine.thought} One small step first.` : "One small step first, then the next.",
+      weatherLine ? `${weatherLine.thought} I keep to the dry side of town.` : "I keep an eye on the paths and choose slowly.",
+    ];
+    const thought = trimWords(
+      pickFreshLine(thoughtOptions, [context.world_day, Math.floor(context.world_minute), "thought"], recentThoughts),
+      25,
+    );
 
     const parsed = DecisionSchema.safeParse({
       feeling_words: trimWords(feeling, 12),

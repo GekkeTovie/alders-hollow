@@ -484,6 +484,8 @@ export class AppDatabase implements WorldStore, V21Store {
     if (isConfig) {
       const config = input as AppConfig;
       this.initLockedSheet(config.character.character_sheet_locked);
+      const sheetVersion = (config.character as { sheet_version?: number }).sheet_version;
+      if (Number.isFinite(sheetVersion)) this.setKv("character_sheet_version", String(Math.floor(sheetVersion as number)));
       if (Array.isArray(config.interestLibrary)) this.seedInterestLibrary(config.interestLibrary);
     }
     this.ensureKnowledgeIndex();

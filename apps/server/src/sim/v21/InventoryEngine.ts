@@ -315,7 +315,37 @@ export class InventoryEngine {
         createdAt,
       );
     }
+    this.syncPrebuiltItemAssets();
     this.seeded = true;
+  }
+
+  /**
+   * Items with an existing item-forge GLB + preview under public/ are real assets,
+   * not placeholders. Mark them ready so a visitor gift (e.g. parchment_paper)
+   * works immediately as a forged catalog item without queueing a duplicate job.
+   */
+  private syncPrebuiltItemAssets(): void {
+    if (!this.db) return;
+    const publicDir = this.options.publicWebDir;
+    if (!publicDir) return;
+    const update = this.db.prepare(
+      "UPDATE item_catalog SET asset_status = 'ready', model_glb_url = ?, photo_url = ? WHERE slug = ? AND asset_status != 'ready'",
+    );
+    for (const item of SEED_ITEMS) {
+      const slug = item.slug.replace(/[^a-z0-9_-]/gi, "_");
+      const glbPath = path.join(publicDir, "models", "items", `${slug}.glb`);
+      if (!fs.existsSync(glbPath)) continue;
+      const webp = path.join(publicDir, "images", "items", `${slug}.webp`);
+      const png = path.join(publicDir, "images", "items", `${slug}.png`);
+      const photoPath = fs.existsSync(webp) ? webp : fs.existsSync(png) ? png : null;
+      if (!photoPath) continue;
+      update.run(`/models/items/${slug}.glb`, `/images/items/${path.basename(photoPath)}`, item.slug);
+      this.db
+        .prepare(
+          "UPDATE trellis_asset_jobs SET status = 'completed', claimed_by = COALESCE(claimed_by, 'prebuilt'), glb_path = ?, photo_path = ?, error_msg = NULL, completed_at = COALESCE(completed_at, ?) WHERE target_type = 'item' AND target_slug = ? AND status NOT IN ('completed')",
+        )
+        .run(`/models/items/${slug}.glb`, `/images/items/${path.basename(photoPath)}`, this.nowIso(), item.slug);
+    }
   }
 
   private rowToCatalog(row: Row | null): ItemCatalogEntry | null {

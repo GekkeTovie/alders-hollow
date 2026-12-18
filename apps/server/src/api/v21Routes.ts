@@ -294,6 +294,7 @@ export function registerV21Routes(app: FastifyInstance, deps: V21RouteDeps): voi
   /* -------------------------------- Inventory ------------------------------ */
 
   app.get("/api/v1/inventory", async (_request, reply) => {
+    inventory.ensureSeedCatalog(engine.getWorldDay(), nowIso());
     const snapshot = inventory.listInventory(nowIso());
     const response: InventoryResponse = envelope({
       satchel: snapshot.satchel,
@@ -304,6 +305,7 @@ export function registerV21Routes(app: FastifyInstance, deps: V21RouteDeps): voi
       recipes: snapshot.recipes,
       known_recipes_count: snapshot.known_recipes_count,
       catalog: snapshot.catalog,
+      crafting_limits: inventory.getCraftingLimits(engine.getWorldDay()),
     });
     reply.header("Cache-Control", "no-store");
     return response;

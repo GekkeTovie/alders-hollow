@@ -18,6 +18,7 @@ import {
   type TownLayout,
 } from "@alders-hollow/shared";
 import type { AppConfig } from "../config";
+import { canonicalRoomId } from "./v21/db";
 
 export interface InteriorState {
   building_id: string;
@@ -125,6 +126,23 @@ export class InteriorSystem {
 
   getRoom(buildingId: string): InteriorRoomDef | null {
     return this.rooms.get(buildingId)?.room ?? null;
+  }
+
+  /** Resolve an actual building id, location id or canonical/legacy room alias to the configured room. */
+  resolveRoom(identifier: string | null | undefined): InteriorRoomDef | null {
+    const key = typeof identifier === "string" ? identifier.trim().toLowerCase() : "";
+    if (!key) return null;
+    const direct = this.rooms.get(key)?.room;
+    if (direct) return direct;
+    const canonical = canonicalRoomId(key);
+    for (const entry of this.rooms.values()) {
+      const room = entry.room;
+      if (room.location_id.toLowerCase() === key || room.building_id.toLowerCase() === key) return room;
+      if (canonical && (canonicalRoomId(room.building_id) === canonical || canonicalRoomId(room.location_id) === canonical)) {
+        return room;
+      }
+    }
+    return null;
   }
 
   getRuntime(buildingId: string): RoomRuntime | null {

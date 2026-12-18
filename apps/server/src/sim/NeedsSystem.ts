@@ -133,14 +133,21 @@ export function bonusForRelief(relief: number): number {
   return clamp(relief * 0.25, 0, 0.2);
 }
 
-/** Korte, droge Nederlandse gevoelswoorden als deterministische noodgreep. */
+/** Short, dry English feeling words as a deterministic fallback. */
 export function describeFeeling(mood: number, energy: number): string {
-  if (energy < -0.35 && mood < -0.2) return "Zwaar van vermoeidheid en stil ongenoegen";
-  if (energy < -0.15) return "Moe, maar nog helder genoeg";
-  if (mood < -0.25) return "Onrustig en naar binnen gekeerd";
-  if (mood > 0.35) return "Kalm en helder";
-  if (mood > 0.1) return "Wakker en bedachtzaam";
-  return "Stil en afwachtend";
+  if (energy < -0.35 && mood < -0.2) return "Heavy with tiredness and quiet displeasure";
+  if (energy < -0.15) return "Tired, but clear enough";
+  if (mood < -0.25) return "Restless and turned inward";
+  if (mood > 0.35) return "Calm and clear";
+  if (mood > 0.1) return "Awake and thoughtful";
+  return "Quiet and watchful";
+}
+
+const LEGACY_DUTCH_MARKER = /\b(ik|het|een|niet|van|voor|maar|zijn|wordt|naar|ook|nog|wel|geen|mijn|jouw|denkt|voelt|zou|wil|kan|ben|bent|waren|heeft|hebben|dit|deze|die|wat|wie|hoe|waar|waarom|wanneer|weer|mij|hem|haar|ons|onze|jullie|hun|door|over|tot|kon|moet|mag|aan|uit|schets|klankpatch|dagboek|kompas|bezoeker|tekening|gedachte|herinnering|overtuiging|stilte|maan|vijver|hemel|lantaarn|briefje|altaar|toren|ochtend|avond|regen|koud|binnen|onweer|mist|motregen)\b|[à-ÿ]/i;
+
+/** True when text still looks like a legacy Dutch thought/speech from before the English prompt. */
+export function isLegacyDutchText(text: string | null | undefined): boolean {
+  return typeof text === "string" && LEGACY_DUTCH_MARKER.test(text);
 }
 
 /** Alle zeven behoeftes als HUD-metadata (label, percentage, drempel, tekortvlag). */

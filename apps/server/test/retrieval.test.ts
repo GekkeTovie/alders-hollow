@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { loadConfig, type AppConfig } from "../src/config";
 import { ContextRetriever } from "../src/brain/ContextRetriever";
@@ -8,7 +9,7 @@ import { AppDatabase } from "../src/db/Database";
 import type { WorldStore } from "../src/contracts";
 import { makeContext } from "./helpers/brainTestUtils";
 
-const ROOT_DIR = "C:/Users/TovieIT/Projects/alders-hollow";
+const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 
 describe("kennis-index (FTS5) en ContextRetriever", () => {
   let tmpDir: string;

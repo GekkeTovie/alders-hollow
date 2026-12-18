@@ -20,6 +20,8 @@ interface VoiceEntry {
   why?: string | null;
   source?: string | null;
   where?: string | null;
+  limitHit?: string | null;
+  limitMessage?: string | null;
 }
 
 const KIND_LABELS: Record<VoiceKind, string> = {
@@ -101,17 +103,22 @@ export function VoiceLog({
     for (const item of feed) {
       const kind = feedKind(item);
       const title = item.text || actionLabel(item.action_type);
-      const speech = item.speech && item.speech !== title ? item.speech : null;
+      const payload = item.payload ?? {};
+      const limitHit = typeof payload.limit_hit === "string" ? payload.limit_hit : null;
+      const limitMessage = typeof payload.limit_message === "string" ? payload.limit_message : null;
+      const speech = item.speech && item.speech !== title && item.speech !== limitMessage ? item.speech : null;
       push({
         key: `feed-${item.id}`,
         day: item.world_day,
         clock: worldClockFromMinute(item.world_minute),
-        text: title,
+        text: limitHit ? `${title} · crafting limit reached` : title,
         kind,
-        speech,
+        speech: limitHit ? limitMessage ?? speech : speech,
         why: item.why,
         source: item.source,
         where: item.target_location ? locationName(item.target_location) : null,
+        limitHit,
+        limitMessage,
       });
     }
     return list.slice(0, 28);
@@ -156,6 +163,14 @@ export function VoiceLog({
                     {KIND_LABELS[entry.kind]}
                   </span>
                   {entry.where ? <span className="truncate text-[10px] text-white/35">{entry.where}</span> : null}
+                  {entry.limitHit ? (
+                    <span
+                      data-testid="voice-limit-badge"
+                      className="rounded-full border border-amber-300/40 bg-amber-300/10 px-1.5 py-0.5 font-mono text-[8px] uppercase tracking-[0.1em] text-amber-100"
+                    >
+                      Limit
+                    </span>
+                  ) : null}
                   {source ? (
                     <span className="ml-auto font-mono text-[8px] uppercase tracking-[0.1em] text-white/25">{source.label}</span>
                   ) : null}

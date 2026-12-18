@@ -58,6 +58,7 @@ import {
   computeMood,
   describeFeeling,
   initialNeeds,
+  isLegacyDutchText,
   missingNeeds,
   pickReaction,
   stableHash,
@@ -122,8 +123,10 @@ const CANONICAL_LOCATION_ALIASES: Record<string, string> = {
   atelier: "atelier",
   terminal_cafe: "terminal",
   sound_corner: "sound_corner",
-  pendulum_chamber: "dark_grove",
-  museum_newsstand: "watchtower",
+  pendulum_chamber: "watchtower",
+  museum_newsstand: "museum_newsstand",
+  watchtower: "watchtower",
+  dark_grove: "dark_grove",
   ruins_archive: "archive",
   offering_altar: "shrine",
   phone_booth: "payphone",
@@ -199,6 +202,7 @@ interface WalkingState {
   routeIndex?: number;
   targetPoint?: Point2D | null;
   stuckMs?: number;
+  stuckRetries?: number;
   lastX?: number;
   lastZ?: number;
 }
@@ -211,6 +215,7 @@ interface InteriorWalkState {
   route?: { x: number; z: number }[] | null;
   routeIndex?: number;
   stuckMs?: number;
+  stuckRetries?: number;
   lastX?: number;
   lastZ?: number;
   totalDistance: number;
@@ -231,6 +236,8 @@ interface EngineRuntimeState {
   lastDateKey?: string | null;
   interior?: (InteriorState & { x: number; z: number }) | null;
   interiorWalk?: InteriorWalkState | null;
+  recentThoughts?: string[];
+  recentSpeech?: string[];
 }
 
 type NormalizeResult =
@@ -332,6 +339,8 @@ export class WorldEngine implements WorldEnginePort {
   private energy = 0;
   private feelingWords = "";
   private thought = "";
+  private recentThoughts: string[] = [];
+  private recentSpeech: string[] = [];
   private speech: string | null = null;
   private speechExpiresAtMs: number | null = null;
   private weatherMod = 0;
@@ -915,7 +924,76 @@ export class WorldEngine implements WorldEnginePort {
       this.startItemEffect(item, modifiers, minutes, nowIso);
       extras.used_item_slug = slug;
       if (!isEat && slug === "parchment_paper") {
-        return "Alder studies the runes and glyphs on the Parchment Paper.";
+        const glyphMotifs = [
+          "a tide-run of three hooked glyphs",
+          "a spiral ward for quiet sleep",
+          "a hinged rune that opens like a door",
+          "a rain-count of seven small strokes",
+          "a lantern sigil with a moth at its centre",
+          "a knot of river-runes around an owl feather",
+          "a compass glyph pointing at no fixed north",
+        ];
+        const recentDrawings = this.store.listArtifacts({ kind: "drawing", limit: 12 });
+        const usedMotifs = recentDrawings.map((artifact) => artifact.title.replace(/^(Rune sheet|Sketch|Schets):\s*/i, "").toLowerCase());
+        for (const motif of glyphMotifs) {
+          const recentList = usedMotifs.filter((title) => title.includes(motif.toLowerCase()));
+          if (recentList.length === 0) {
+            usedMotifs.push(motif.toLowerCase());
+          }
+        }
+        const fresh = glyphMotifs.filter((motif) => !recentDrawings.some((artifact) => artifact.title.toLowerCase().includes(motif.toLowerCase())));
+        const pool = fresh.length > 0 ? fresh : glyphMotifs;
+        const motif = pool[stableHash([this.day, Math.round(this.minute), this.ticks, "parchment"]) % pool.length]!;
+        const avoidMotifs = recentDrawings
+          .map((artifact) => {
+            try {
+              const parsed = JSON.parse(artifact.content) as { motif?: unknown };
+              return typeof parsed.motif === "string" ? parsed.motif : artifact.title;
+            } catch {
+              return artifact.title;
+            }
+          })
+          .slice(0, 10);
+        const draft = createArtifactDraft("drawing", {
+          seed: seedForArtifact([this.day, Math.round(this.minute * 100), this.ticks, "parchment_paper"]),
+          palette: this.config.town.palette,
+          params: { motif },
+          thought: this.thought,
+          speech: null,
+          avoidMotifs,
+        });
+        const artifact = this.store.insertArtifact({
+          kind: draft.kind,
+          title: `Rune sheet: ${motif}`,
+          content: draft.content,
+          world_day: this.day,
+          created_at: nowIso,
+        });
+        extras.artifact_id = artifact.id;
+        extras.artifact_kind = artifact.kind;
+        extras.glyph_motif = motif;
+        this.emit("artifact", { artifact });
+        if (this.repo.available) {
+          const wall = this.repo.assignWallSlot(artifact.id);
+          extras.wall_slot = wall.wall_slot;
+          extras.archived_to_ruins = wall.archived_to_ruins;
+          this.emit("wall_art_updated", {
+            artifact_id: artifact.id,
+            wall_slot: wall.wall_slot,
+            title: artifact.title,
+            image_url: null,
+            archived_to_ruins: wall.archived_to_ruins,
+          });
+        }
+        const lines = [
+          `I ink ${motif} onto the parchment and study the lines.`,
+          `The parchment takes ${motif}; the runes sit still and wait.`,
+          `Ink on parchment: I copy ${motif} and check the spacing.`,
+          `I turn the parchment into a glyph study: ${motif}.`,
+        ];
+        const line = pickReaction(lines, [this.day, Math.round(this.minute), this.ticks, "parchment_use"]);
+        const unused = this.uniqueSpeech(line);
+        return unused ?? line;
       }
       return isEat ? `Alder takes ${item.name}.` : `Alder uses ${item.name}.`;
     }
@@ -1180,7 +1258,7 @@ export class WorldEngine implements WorldEnginePort {
       const spawnLoc = this.pathfinder.getLocation(this.location);
       this.position = { ...spawnLoc.position };
       this.needs = initialNeeds(this.config.needs);
-      this.thought = "De avond is stil. Ik luister naar wat er beweegt.";
+      this.thought = "";
       this.speech = null;
       this.speechExpiresAtMs = null;
       this.feelingWords = "";
@@ -1210,6 +1288,12 @@ export class WorldEngine implements WorldEnginePort {
           if (rt.sleepCycleDay === null || Number.isFinite(rt.sleepCycleDay)) this.sleepCycleDay = (rt.sleepCycleDay as number | null) ?? null;
           if (rt.sleepNotifiedCycleDay === null || Number.isFinite(rt.sleepNotifiedCycleDay)) {
             this.sleepNotifiedCycleDay = (rt.sleepNotifiedCycleDay as number | null) ?? null;
+          }
+          if (Array.isArray(rt.recentThoughts)) {
+            this.recentThoughts = rt.recentThoughts.filter((item): item is string => typeof item === "string").slice(0, 4);
+          }
+          if (Array.isArray(rt.recentSpeech)) {
+            this.recentSpeech = rt.recentSpeech.filter((item): item is string => typeof item === "string").slice(0, 6);
           }
           if (typeof rt.lastDateKey === "string" && rt.lastDateKey.length > 0) this.lastDateKey = rt.lastDateKey;
           if (
@@ -1294,7 +1378,7 @@ export class WorldEngine implements WorldEnginePort {
           action: this.currentAction,
           target: locId,
           params: {},
-          why: "Hersteld na herstart.",
+          why: "Recovered after restart.",
           speech: this.speech,
           source: "queued",
           meta: { source: "queued" },
@@ -1324,16 +1408,80 @@ export class WorldEngine implements WorldEnginePort {
     const weather = this.time.weatherFor(this.day, this.minute);
     this.weatherMod = weather.modifier;
     this.recomputeVitals();
-    if (!this.feelingWords) this.feelingWords = describeFeeling(this.mood, this.energy);
-    if (!this.thought) this.thought = "De avond is stil. Ik luister naar wat er beweegt.";
-    if (this.speech && this.speechExpiresAtMs !== null && this.simNowMs >= this.speechExpiresAtMs) {
+    // Clear legacy Dutch state from before the English prompt on startup / restore.
+    if (!this.feelingWords || isLegacyDutchText(this.feelingWords)) {
+      this.feelingWords = describeFeeling(this.mood, this.energy);
+    }
+    if (!this.thought || isLegacyDutchText(this.thought)) this.thought = this.defaultThought();
+    if (this.speech && (isLegacyDutchText(this.speech) || (this.speechExpiresAtMs !== null && this.simNowMs >= this.speechExpiresAtMs))) {
       this.speech = null;
       this.speechExpiresAtMs = null;
     }
+    if (this.recentThoughts.length === 0 && this.thought) this.recentThoughts = [this.thought];
     this.shortageKeys = new Set(missingNeeds(this.needs, this.config.needs).map((need) => need.key));
     this.awaitingDecision = false;
     this.lastDecisionRequestMs = this.simNowMs;
     this.idleSinceMs = this.simNowMs;
+  }
+
+  private normalizeLine(text: string | null | undefined): string {
+    return String(text ?? "").trim().toLowerCase().replace(/[\s.!?,;:]+/g, " ").trim();
+  }
+
+  private rememberThought(text: string): void {
+    const clean = text.trim();
+    if (!clean) return;
+    const norm = this.normalizeLine(clean);
+    this.recentThoughts = [clean, ...this.recentThoughts.filter((item) => this.normalizeLine(item) !== norm)].slice(0, 4);
+  }
+
+  private rememberSpeech(text: string): void {
+    const clean = text.trim();
+    if (!clean) return;
+    const norm = this.normalizeLine(clean);
+    this.recentSpeech = [clean, ...this.recentSpeech.filter((item) => this.normalizeLine(item) !== norm)].slice(0, 6);
+  }
+
+  /** Block the exact same thought twice in a row (or anywhere in the recent window). */
+  private uniqueThought(text: string): string {
+    const clean = typeof text === "string" ? text.replace(/\s+/g, " ").trim().slice(0, 300) : "";
+    const candidate = clean || this.defaultThought();
+    const recent = new Set(this.recentThoughts.map((item) => this.normalizeLine(item)));
+    if (!recent.has(this.normalizeLine(candidate))) return candidate;
+    const alternatives = [
+      "The night shifts, and I adjust with it.",
+      "A small change in the air; I follow it.",
+      "I take the next step and see where it leads.",
+      "The Hollow keeps moving; so do I.",
+      this.defaultThought(),
+    ];
+    const start = Math.floor(Math.abs(this.ticks + this.day * 7 + this.minute)) % alternatives.length;
+    for (let i = 0; i < alternatives.length; i += 1) {
+      const option = alternatives[(start + i) % alternatives.length]!;
+      if (!recent.has(this.normalizeLine(option))) return option;
+    }
+    return this.defaultThought();
+  }
+
+  /** Replace a repeated spoken line with a neutral, unused variant. */
+  private uniqueSpeech(text: string | null | undefined): string | null {
+    const clean = typeof text === "string" ? text.replace(/\s+/g, " ").trim().slice(0, 300) : "";
+    if (!clean) return null;
+    if (isLegacyDutchText(clean)) return null;
+    const recent = new Set(this.recentSpeech.map((item) => this.normalizeLine(item)));
+    if (!recent.has(this.normalizeLine(clean))) return clean;
+    const alternatives = [
+      "A small pause, then the next step.",
+      "I keep my voice low and move on.",
+      "One thing at a time.",
+      "The night is long enough for this.",
+    ];
+    const start = Math.floor(Math.abs(this.ticks + this.minute)) % alternatives.length;
+    for (let i = 0; i < alternatives.length; i += 1) {
+      const option = alternatives[(start + i) % alternatives.length]!;
+      if (!recent.has(this.normalizeLine(option))) return option;
+    }
+    return null;
   }
 
   /** Zet (of wist) de spraakbubbel met een geldigheidsduur; oude tekst blijft nooit hangen. */
@@ -1344,6 +1492,7 @@ export class WorldEngine implements WorldEnginePort {
       this.speechExpiresAtMs = null;
       return;
     }
+    this.recentSpeech = [clean, ...this.recentSpeech.filter((item) => this.normalizeLine(item) !== this.normalizeLine(clean))].slice(0, 6);
     this.speech = clean;
     this.speechExpiresAtMs = this.simNowMs + this.speechTtlMs;
     this.emit("speech", {
@@ -1402,6 +1551,18 @@ export class WorldEngine implements WorldEnginePort {
 
   private refreshWeather(): void {
     this.weatherMod = this.currentWeather().modifier;
+  }
+
+  /** English, weather-aware fallback thought (also used to replace legacy Dutch state). */
+  private defaultThought(): string {
+    if (this.sleeping) return "The nest is warm. I close my eyes until dusk.";
+    const weather = this.currentWeather();
+    const wet = weather.kind === "rain" || weather.kind === "drizzle" || weather.kind === "thunderstorm";
+    if (weather.kind === "thunderstorm") return "Thunder rolls over the Hollow. I keep to the lamps for now.";
+    if (wet) return "Rain ticks on the roof. I stay near the warm lamps.";
+    if (weather.kind === "mist") return "Mist hangs between the lanterns. I walk slowly and stay close to the doors.";
+    if (weather.temperatureC < 8) return "The air bites cold tonight. I seek a warm room and quiet work.";
+    return "The night is quiet. I listen to what moves.";
   }
 
   start(): void {
@@ -1603,7 +1764,8 @@ export class WorldEngine implements WorldEnginePort {
     this.actionEndsAtMs = null;
     this.awaitingDecision = false;
     this.sleepCycleDay = this.day;
-    this.thought = "Het is ochtend. Ik trek me terug in De Roost.";
+    this.thought = "Morning has come. I withdraw into The Roost.";
+    this.rememberThought(this.thought);
     this.speech = null;
     this.speechExpiresAtMs = null;
     this.shortageKeys.clear();
@@ -1627,7 +1789,8 @@ export class WorldEngine implements WorldEnginePort {
     this.lastLocation = this.roostId;
     const roost = this.pathfinder.getLocation(this.roostId);
     this.position = { ...roost.position };
-    this.thought = "De middag kantelt. De laatste lichturen beginnen.";
+    this.thought = "The afternoon tips over. The last light begins.";
+    this.rememberThought(this.thought);
     this.speech = null;
     this.speechExpiresAtMs = null;
     this.shortageKeys.clear();
@@ -1786,17 +1949,20 @@ export class WorldEngine implements WorldEnginePort {
 
     if (this.interiors.isInteriorAction(action)) {
       if (action === "enter_building") {
-        const buildingId = target ?? "";
-        const room = this.interiors.getRoom(buildingId);
-        if (!room) return { ok: false, reason: `Onbekend interieur: ${buildingId || "(leeg)"}` };
+        const rawBuildingId = target ?? "";
+        const room = this.interiors.resolveRoom(rawBuildingId);
+        if (!room) return { ok: false, reason: `Onbekend interieur: ${rawBuildingId || "(leeg)"}` };
+        const buildingId = room.building_id;
         if (projected.interiorBuilding === buildingId) return { ok: false, reason: "Alder is al binnen" };
         if (projected.interiorBuilding) return { ok: false, reason: "Alder moet eerst naar buiten" };
         projected.interiorBuilding = buildingId;
         return { ok: true, move: { action, target: buildingId, params, why, speech } };
       }
       if (action === "exit_building") {
-        const buildingId = target ?? projected.interiorBuilding ?? "";
-        if (!buildingId) return { ok: false, reason: "exit_building mist een gebouw" };
+        const rawBuildingId = target ?? projected.interiorBuilding ?? "";
+        if (!rawBuildingId) return { ok: false, reason: "exit_building mist een gebouw" };
+        const resolved = this.interiors.resolveRoom(rawBuildingId);
+        const buildingId = resolved?.building_id ?? rawBuildingId;
         if (projected.interiorBuilding !== buildingId) return { ok: false, reason: "Alder is niet binnen in dat gebouw" };
         if (!this.interiors.hasInterior(buildingId)) return { ok: false, reason: `Onbekend interieur: ${buildingId}` };
         projected.interiorBuilding = null;
@@ -1805,7 +1971,8 @@ export class WorldEngine implements WorldEnginePort {
       // walk_to_prop / interact_with_prop
       const propId = target ?? "";
       if (!propId) return { ok: false, reason: `${action} mist een prop` };
-      const buildingParam = typeof params.building_id === "string" && params.building_id.trim() ? params.building_id.trim() : null;
+      const rawBuildingParam = typeof params.building_id === "string" && params.building_id.trim() ? params.building_id.trim() : null;
+      const buildingParam = rawBuildingParam ? (this.interiors.resolveRoom(rawBuildingParam)?.building_id ?? rawBuildingParam) : null;
       const found = this.interiors.findProp(propId, buildingParam);
       if (!found) return { ok: false, reason: `Onbekende prop: ${propId}` };
       if (projected.interiorBuilding && projected.interiorBuilding !== found.buildingId) {
@@ -1925,8 +2092,15 @@ export class WorldEngine implements WorldEnginePort {
     }
 
     this.awaitingDecision = false;
-    this.thought = decision.thought;
-    this.feelingWords = decision.feeling_words;
+    const nextThought = this.uniqueThought(decision.thought);
+    this.thought = nextThought;
+    this.rememberThought(nextThought);
+    this.feelingWords = isLegacyDutchText(decision.feeling_words) || !decision.feeling_words.trim()
+      ? describeFeeling(this.mood, this.energy)
+      : decision.feeling_words;
+    for (const move of accepted) {
+      if (move.speech) move.speech = this.uniqueSpeech(move.speech);
+    }
 
     // An explicit brain decision supersedes stale fallback/autopilot plans that have not started yet.
     if (meta.source !== "fallback" && meta.source !== "autopilot") {
@@ -2283,14 +2457,31 @@ export class WorldEngine implements WorldEnginePort {
     }
     const stepMoved = Math.hypot(this.position.x - prevX, this.position.z - prevZ);
     if (stepMoved < speed * dt * 0.12) walk.stuckMs = (walk.stuckMs ?? 0) + dtMs;
-    else walk.stuckMs = 0;
+    else {
+      walk.stuckMs = 0;
+      walk.stuckRetries = 0;
+    }
     if ((walk.stuckMs ?? 0) >= 900) {
+      walk.stuckRetries = (walk.stuckRetries ?? 0) + 1;
       const replanned = this.movement.planRoute(null, { x: this.position.x, z: this.position.z }, targetPoint);
       if (replanned.length >= 2) {
         walk.route = replanned;
         walk.routeIndex = 1;
       }
       walk.stuckMs = 0;
+      if (walk.stuckRetries >= 2) {
+        // Still blocked after a second replan: recover to a free point and pick a new decision.
+        const free = this.movement.nearestFreePoint(null, this.position.x, this.position.z);
+        this.position = { x: round3(free.x), y: this.position.y, z: round3(free.z) };
+        const forAction = walk.forAction;
+        this.walking = null;
+        this.currentAction = null;
+        this.actionStartedAtMs = null;
+        this.actionEndsAtMs = null;
+        if (forAction) this.queue.unshift(forAction);
+        this.continueAfterWork();
+        return;
+      }
     }
 
     const reached =
@@ -2956,14 +3147,32 @@ export class WorldEngine implements WorldEnginePort {
     }
     const stepMoved = Math.hypot(this.interior.x - prevX, this.interior.z - prevZ);
     if (stepMoved < speed * dt * 0.12) walk.stuckMs = (walk.stuckMs ?? 0) + dtMs;
-    else walk.stuckMs = 0;
+    else {
+      walk.stuckMs = 0;
+      walk.stuckRetries = 0;
+    }
     if ((walk.stuckMs ?? 0) >= 900) {
+      walk.stuckRetries = (walk.stuckRetries ?? 0) + 1;
       const replanned = this.movement.planRoute(scope, { x: this.interior.x, z: this.interior.z }, targetPoint);
       if (replanned.length >= 2) {
         walk.route = replanned;
         walk.routeIndex = 1;
       }
       walk.stuckMs = 0;
+      if (walk.stuckRetries >= 2) {
+        // Still blocked after a second replan: free the spot and let Alder choose again.
+        const free = this.movement.nearestFreePoint(scope, this.interior.x, this.interior.z);
+        this.interior.x = round3(free.x);
+        this.interior.z = round3(free.z);
+        const pending = walk.forAction ?? (walk.move.action !== "walk_to_prop" ? walk.move : null);
+        this.interiorWalk = null;
+        this.currentAction = null;
+        this.actionStartedAtMs = null;
+        this.actionEndsAtMs = null;
+        if (pending) this.queue.unshift(pending);
+        this.continueAfterWork();
+        return;
+      }
     }
     const reached =
       Math.hypot(targetPoint.x - this.interior.x, targetPoint.z - this.interior.z) <= 0.12 ||
@@ -3150,7 +3359,7 @@ export class WorldEngine implements WorldEnginePort {
     if (!target) target = [...pending].sort((a, b) => a.id - b.id)[0];
 
     const reject = move.params?.reject === true;
-    const reply = (replyText && replyText.trim()) || this.thought.trim() || "Ik heb je briefje gelezen.";
+    const reply = (replyText && replyText.trim()) || this.thought.trim() || "I have read your note.";
     const updated = this.store.updateOffering(target.id, {
       status: reject ? "rejected" : "kept",
       agent_reply: reply,
@@ -3406,6 +3615,13 @@ export class WorldEngine implements WorldEnginePort {
       world_day: l.world_day,
       world_minute: l.world_minute,
     }));
+    const recentThoughts = [...this.recentThoughts];
+    const recentSpeech = [
+      ...new Set([
+        ...this.recentSpeech,
+        ...logs.map((log) => log.speech ?? "").filter((line) => line.trim().length > 0),
+      ]),
+    ].slice(0, 6);
 
     const day = this.day;
     const memories = [...this.store.getMemories()]
@@ -3459,6 +3675,8 @@ export class WorldEngine implements WorldEnginePort {
       feeling_words: this.feelingWords || describeFeeling(this.mood, this.energy),
       companion: this.companion.getState(),
       recent_moves: recentMoves,
+      recent_thoughts: recentThoughts,
+      recent_speech: recentSpeech,
       top_memories: memories,
       causal_hints: causalHints,
       active_requests: activeRequests,
@@ -3644,6 +3862,7 @@ export class WorldEngine implements WorldEnginePort {
         weather_prev: weather.prevKind,
         weather_blend: weather.blend,
         temperature_c: weather.temperatureC,
+        mood_modifier: this.weatherMod,
         sleeping: this.sleeping,
         time_scale: this.time.timeScaleFor(this.sleeping),
       },
@@ -3662,6 +3881,7 @@ export class WorldEngine implements WorldEnginePort {
             prop_id: this.interior.prop_id,
           }
         : null,
+      ...(this.inventory.available ? { crafting_limits: this.inventory.getCraftingLimits(this.day) } : {}),
     };
   }
 
@@ -3745,6 +3965,8 @@ export class WorldEngine implements WorldEnginePort {
       lastDateKey: this.lastDateKey,
       interior: this.interior,
       interiorWalk: this.interiorWalk,
+      recentThoughts: this.recentThoughts,
+      recentSpeech: this.recentSpeech,
     };
     this.store.setKv(RUNTIME_KV_KEY, JSON.stringify(runtime));
     this.store.saveCompanionState(this.companion.getState());
