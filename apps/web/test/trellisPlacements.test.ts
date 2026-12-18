@@ -3,6 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import townLayoutJson from "../../server/config/town-layout.json";
 import collisionWorldJson from "../../server/config/collision-world.json";
+import revampBuildingsJson from "../../server/config/trellis-buildings.json";
 import roostJson from "../../server/config/interiors/roost.json";
 import atelierJson from "../../server/config/interiors/atelier.json";
 import terminalJson from "../../server/config/interiors/terminal.json";
@@ -26,6 +27,9 @@ import { matchAssetLocation, parseTrellisManifest, trellisAssetUrl } from "../sr
 const town = townLayoutJson as unknown as TownLayout;
 const collisionWorld = collisionWorldJson as unknown as ExteriorCollisionConfig;
 const TRELLIS_DIR = path.resolve(__dirname, "..", "public", "assets", "trellis");
+const REVAMP_LOCATIONS = new Set(
+  (revampBuildingsJson as { buildings: Array<{ location_id: string }> }).buildings.map((b) => b.location_id),
+);
 const manifest = JSON.parse(fs.readFileSync(path.join(TRELLIS_DIR, "manifest.json"), "utf8")) as {
   assets: Array<{ id: string; file: string; location?: string; dimensions: { x: number; y: number; z: number } }>;
 };
@@ -94,7 +98,7 @@ function baseRoomColliders(room: InteriorRoomDef) {
 const DIMENSIONS = new Map(manifest.assets.map((asset) => [asset.id, asset.dimensions]));
 
 describe("TRELLIS-decorplacements in de wereld en kamers", () => {
-  it("plaatst elk van de 35 manifest-assets minstens op één plek en elk GLB bestaat", () => {
+  it("plaatst elk manifest-asset (35 vaste + D2 building_*/landmark_*-assets) minstens op één plek en elk GLB bestaat", () => {
     const placed = new Set<string>();
     // Bestaande P0-koppelingen via location/prop_style (6 stuks).
     for (const entry of parseTrellisManifest(manifest)) {
@@ -105,7 +109,11 @@ describe("TRELLIS-decorplacements in de wereld en kamers", () => {
     for (const room of rooms) for (const decor of room.decor ?? []) placed.add(decor.asset);
 
     const allIds = manifest.assets.map((asset) => asset.id);
-    expect(allIds).toHaveLength(35);
+    const revampIds = manifest.assets
+      .filter((asset) => /^(building_|landmark_)/.test(asset.id))
+      .map((asset) => asset.id);
+    // 35 vaste assets (6 locatie-assets + 29 extra props) plus de D2-gebouwen en landmarks.
+    expect(allIds).toHaveLength(35 + revampIds.length);
     for (const id of allIds) {
       expect(placed.has(id), `asset ${id} is geplaatst`).toBe(true);
       expect(fs.existsSync(path.join(TRELLIS_DIR, `${id}.glb`)), `${id}.glb bestaat`).toBe(true);
@@ -118,11 +126,21 @@ describe("TRELLIS-decorplacements in de wereld en kamers", () => {
     ];
     for (const asset of assetsInUse) expect(allIds, `onbekende asset ${asset}`).toContain(asset);
     // De 29 extra props (zonder location) zijn allemaal geplaatst.
-    const p0 = new Set(manifest.assets.filter((a) => Boolean(a.location)).map((a) => a.id));
+    const p0 = new Set(
+      manifest.assets
+        .filter((a) => Boolean(a.location) && !/^(building_|landmark_)/.test(a.id))
+        .map((a) => a.id),
+    );
     expect(p0.size).toBe(6);
-    const extras = allIds.filter((id) => !p0.has(id));
+    const extras = allIds.filter((id) => !p0.has(id) && !revampIds.includes(id));
     expect(extras).toHaveLength(29);
     for (const id of extras) expect(placed.has(id), `extra prop ${id}`).toBe(true);
+    // Elk D2-gebouw/landmark hoort bij een revamp-locatie waar de TownWorld-hook hem plaatst.
+    for (const id of revampIds) {
+      const asset = manifest.assets.find((a) => a.id === id);
+      expect(asset?.location && REVAMP_LOCATIONS.has(asset.location), `${id} hoort bij een revamp-locatie`).toBe(true);
+      expect(placed.has(id), `${id} is geplaatst`).toBe(true);
+    }
   });
 
   it("houdt kamers-decor binnen de kamer, op de grond, vrij van deuren en bestaande colliders", () => {

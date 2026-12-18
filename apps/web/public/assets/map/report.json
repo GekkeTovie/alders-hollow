@@ -1,7 +1,7 @@
 {
   "width": 3200,
   "height": 2320,
-  "bytes": 776688,
+  "bytes": 774158,
   "colors": 256,
   "bounds": {
     "minX": -100,
@@ -44,6 +44,16 @@
       "id": "building_roost",
       "file": "building_roost.glb",
       "location": "roost"
+    },
+    {
+      "id": "building_atelier",
+      "file": "building_atelier.glb",
+      "location": "atelier"
+    },
+    {
+      "id": "building_terminal",
+      "file": "building_terminal.glb",
+      "location": "terminal"
     }
   ]
 }
