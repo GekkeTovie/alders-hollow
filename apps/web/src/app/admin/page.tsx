@@ -8,7 +8,7 @@ const API_BASE = (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/+$/, "");
 
 const SOURCES = [
   { key: "now", label: "Now snapshot", path: "/api/v1/now" },
-  { key: "help", label: "Help actions", path: "/api/v1/help/actions" },
+  { key: "help", label: "Visitor actions", path: "/api/v1/help/actions" },
   { key: "maker", label: "Maker requests", path: "/api/v1/maker/requests" },
   { key: "mind", label: "Brain", path: "/api/v1/mind" },
   { key: "memories", label: "Memories", path: "/api/v1/memories" },
@@ -169,7 +169,7 @@ export default function AdminPage() {
           <p className="eyebrow">Admin · backend view</p>
           <h1 className="mt-2 font-display text-3xl leading-tight text-hollow-parchment sm:text-4xl">Raw data</h1>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-white/50">
-            Full, unedited responses from the public API: now snapshot, help actions, brain, memories, creations, facts, feed,
+            Full, unedited responses from the public API: now snapshot, visitor actions, brain, memories, creations, facts, feed,
             brain MRI, inventory, wants and bounties. No separate login — this is the same public data, just without the game UI around it.
           </p>
         </div>
@@ -202,10 +202,10 @@ export default function AdminPage() {
           <RawBlock title="NowResponse — full" endpoint="/api/v1/now" result={results.now} />
         </section>
 
-        <section aria-label="Help actions" className="space-y-3">
+        <section aria-label="Visitor actions" className="space-y-3">
           <SectionHeading
             index="02"
-            title="Help actions"
+            title="Visitor actions"
             note={
               helpRaw?.queue
                 ? `${helpRaw.queue.active} active · ${helpRaw.queue.queued} queued (max ${helpRaw.queue.limit})${helpRaw.sleeping ? " · Alder is asleep" : ""}`
@@ -216,11 +216,11 @@ export default function AdminPage() {
           <div className="min-w-0 overflow-hidden rounded-xl border border-white/10">
             <div className="border-b border-white/10 bg-white/[0.025] px-3 py-2">
               <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-white/40">
-                Recent help actions · {recentHelp.length}
+                Recent visitor actions · {recentHelp.length}
               </p>
             </div>
             {recentHelp.length === 0 ? (
-              <p className="px-3 py-4 text-xs text-white/40">No help actions yet.</p>
+              <p className="px-3 py-4 text-xs text-white/40">No visitor actions yet.</p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[980px] border-collapse text-left text-[11px]">
@@ -299,8 +299,8 @@ export default function AdminPage() {
           ) : null}
         </section>
 
-        <section aria-label="Facts and LLM" className="space-y-3">
-          <SectionHeading index="06" title="Facts & LLM" note="/api/v1/facts · /api/v1/who" />
+        <section aria-label="Facts and character" className="space-y-3">
+          <SectionHeading index="06" title="Facts & character" note="/api/v1/facts · /api/v1/who" />
           <RawBlock title="FactsResponse — full" endpoint="/api/v1/facts" result={results.facts} />
           <RawBlock title="WhoResponse — full" endpoint="/api/v1/who" result={results.who} />
         </section>
@@ -315,8 +315,8 @@ export default function AdminPage() {
           <RawBlock title="MakerRequestsResponse — full" endpoint="/api/v1/maker/requests" result={results.maker} />
         </section>
 
-        <section aria-label="v2.1 live systems" className="space-y-3">
-          <SectionHeading index="09" title="v2.1 live systems" note="/api/v1/brain/mri · /inventory · /wants · /bounties" />
+        <section aria-label="Live systems" className="space-y-3">
+          <SectionHeading index="09" title="Live systems" note="/api/v1/brain/mri · /inventory · /wants · /bounties" />
           <RawBlock title="BrainMriResponse — full" endpoint="/api/v1/brain/mri" result={results.mri} />
           <RawBlock title="InventoryResponse — full" endpoint="/api/v1/inventory" result={results.inventory} />
           <RawBlock title="WantsResponse — full" endpoint="/api/v1/wants" result={results.wants} />

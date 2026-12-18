@@ -62,7 +62,7 @@ describe("v2.1 colorblind-safe UI palette", () => {
     const statuses = Object.values(ASSET_STATUS_UI);
     expect(statuses).toHaveLength(5);
     expect(new Set(statuses.map((row) => row.symbol)).size).toBeGreaterThan(2);
-    expect(assetStatusUi("ready").label).toBe("Trellis model ready");
+    expect(assetStatusUi("ready").label).toBe("3D model ready");
     expect(assetStatusUi("placeholder").label).toBe("Alchemy icon");
     expect(partitionUi("maker_interaction").label).toBe("Maker interaction");
     expect(partitionUi("episodic").label).toBe("Episodic");

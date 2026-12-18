@@ -63,9 +63,13 @@ export function VisitorPlaceAction({
     mountedRef.current = true;
     void loadHelp();
     const timer = window.setInterval(() => setClock(Date.now()), 1000);
+    const helpTimer = window.setInterval(() => {
+      if (typeof document === "undefined" || !document.hidden) void loadHelp();
+    }, 20000);
     return () => {
       mountedRef.current = false;
       window.clearInterval(timer);
+      window.clearInterval(helpTimer);
     };
   }, [loadHelp]);
 
@@ -129,7 +133,7 @@ export function VisitorPlaceAction({
   if (done) {
     const statusLine = help?.sleeping
       ? "Alder is asleep now. He picks this up when dusk falls."
-      : "Queued for Alder. He picks this up on his next free step.";
+      : "Queued for Alder. He picks this up on his next free moment.";
     return (
       <div
         ref={doneRef}
@@ -159,7 +163,7 @@ export function VisitorPlaceAction({
             setDone(null);
             setError(null);
           }}
-          className="btn-ghost mt-3 min-h-[36px] !px-3 !py-1.5 !text-[11px]"
+          className="btn-ghost mt-3 min-h-[44px] !px-3 !py-1.5 !text-[11px] sm:min-h-[36px]"
         >
           Do something else here
         </button>
@@ -252,8 +256,8 @@ export function VisitorPlaceAction({
       {blocked ? (
         <p className="mt-2 rounded-lg border border-cyan-300/20 bg-cyan-300/[0.05] px-2.5 py-2 text-[11px] leading-relaxed text-cyan-100/80">
           {remaining > 0
-            ? `Alder is still enjoying the last favour of this kind. Ready in ${remaining} s.`
-            : "Alder's help queue is full. Wait until he finishes one."}
+            ? `Alder is still enjoying the last favour here. Ready in ${remaining} s.`
+            : "Alder's favour queue is full. Wait until he finishes one."}
         </p>
       ) : null}
 
@@ -267,7 +271,7 @@ export function VisitorPlaceAction({
         type="submit"
         data-testid={`visitor-submit-${placeId}`}
         disabled={!canSubmit}
-        className="btn-primary mt-3 min-h-[40px] w-full !px-3 !py-2 !text-xs"
+        className="btn-primary mt-3 min-h-[44px] w-full !px-3 !py-2 !text-xs"
       >
         {submitting ? "Sending to Alder…" : def.submitLabel}
       </button>

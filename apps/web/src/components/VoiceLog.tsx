@@ -25,7 +25,7 @@ interface VoiceEntry {
 const KIND_LABELS: Record<VoiceKind, string> = {
   speech: "Speech",
   thought: "Thought",
-  help: "Help",
+  help: "Favour",
   action: "Action",
 };
 
@@ -48,12 +48,14 @@ export function VoiceLog({
   liveSpeech,
   nowMs,
   className,
+  showCurrent = true,
 }: {
   now: NowResponse | null;
   feed: FeedItem[];
   liveSpeech: LiveSpeech | null;
   nowMs?: number;
   className?: string;
+  showCurrent?: boolean;
 }) {
   const stamp = nowMs ?? Date.now();
   const entries = useMemo<VoiceEntry[]>(() => {
@@ -74,7 +76,7 @@ export function VoiceLog({
         text: liveSpeech.text,
         kind: "speech",
       });
-    } else if (now && speechVisible(now.speech, now.speech_expires_at, stamp)) {
+    } else if (showCurrent && now && speechVisible(now.speech, now.speech_expires_at, stamp)) {
       push({
         key: "now-speech",
         day: now.world.day,
@@ -84,7 +86,7 @@ export function VoiceLog({
       });
     }
 
-    if (now?.thought) {
+    if (showCurrent && now?.thought) {
       push({
         key: "now-thought",
         day: now.world.day,
@@ -111,13 +113,13 @@ export function VoiceLog({
       });
     }
     return list.slice(0, 28);
-  }, [feed, liveSpeech, now, stamp]);
+  }, [feed, liveSpeech, now, showCurrent, stamp]);
 
   return (
     <div className={cn("flex min-h-0 flex-col", className)} data-testid="voice-log">
       <div className="flex items-center justify-between gap-2 px-1 pb-2">
-        <p className="eyebrow">Log · thoughts &amp; speech</p>
-        <span className="font-mono text-[9px] uppercase tracking-[0.12em] text-white/30">time in Amsterdam</span>
+        <p className="eyebrow">Log · thoughts &amp; steps</p>
+        <span className="font-mono text-[9px] uppercase tracking-[0.12em] text-white/30">local time</span>
       </div>
       {entries.length === 0 ? (
         <p className="rounded-xl border border-dashed border-white/10 px-3 py-4 text-xs leading-relaxed text-white/45">

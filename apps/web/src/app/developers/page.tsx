@@ -27,9 +27,9 @@ const ENDPOINTS: EndpointDoc[] = [
   { method: "GET", path: "/api/v1/shrine/offerings?limit=20", summary: "Notes", detail: "Recent offerings at the Offering Altar, optionally filtered by status (pending, kept, rejected)." },
   { method: "POST", path: "/api/v1/shrine/offerings", summary: "Leave a note", detail: "Validates with Zod, rejects unknown fields and creates a pending offering. Gives priority to a new brain decision. Rate limit: 5 per minute and 20 per day per IP." },
   { method: "POST", path: "/api/v1/shrine/offerings/:id/like", summary: "Like a note", detail: "Leaves a heart on an offering and returns the new like_count." },
-  { method: "GET", path: "/api/v1/help/actions", summary: "Help actions", detail: "Six help options (food, gift, message, task, company, project) with effects, cooldown, availability, tasks, project progress, recent actions, queue and what Alder is missing right now." },
-  { method: "POST", path: "/api/v1/help/actions", summary: "Send a help action", detail: "Body: kind, payload and idempotency_key. Validates per kind; creates a help action (201) or repeats an existing idempotent call (200). 409 on cooldown or full queue, 429 on too many calls. Rate limit: 30 per minute and 300 per day per IP." },
-  { method: "GET", path: "/api/v1/help/actions/:id", summary: "Help action status", detail: "One help action with status (queued, active, completed, expired, cancelled), applied effects and the linked visitor task or project progress." },
+  { method: "GET", path: "/api/v1/help/actions", summary: "Visitor actions", detail: "Six help options (food, gift, message, task, company, project) with effects, cooldown, availability, tasks, project progress, recent actions, queue and what Alder is missing right now." },
+  { method: "POST", path: "/api/v1/help/actions", summary: "Send a visitor action", detail: "Body: kind, payload and idempotency_key. Validates per kind; creates a help action (201) or repeats an existing idempotent call (200). 409 on cooldown or full queue, 429 on too many calls. Rate limit: 30 per minute and 300 per day per IP." },
+  { method: "GET", path: "/api/v1/help/actions/:id", summary: "Visitor action status", detail: "One help action with status (queued, active, completed, expired, cancelled), applied effects and the linked visitor task or project progress." },
   { method: "GET", path: "/api/v1/brain/mri", summary: "Live brain MRI", detail: "Live MRI snapshot: ten ring stages, twelve nodes, encoded synapses, vitals (including how full his mind is), memory partitions with 30-day recall strips, eviction log, threads and promises." },
   { method: "GET", path: "/api/v1/inventory", summary: "Inventory & grimoire", detail: "Satchel, roost shelf, atelier bench and world-placed items, alchemy recipes, active effects and studio photos, each with source and asset status." },
   { method: "GET", path: "/api/v1/wants", summary: "Maker wants", detail: "Maker requests from Alder with status, note and open slots. PATCH /api/v1/admin/wants/:id grants or declines a request." },
@@ -100,7 +100,7 @@ export default function DevelopersPage() {
       <PageHeader
         eyebrow="Developers · API v1"
         title="Build along the edge"
-        lead="Everything the Hollow knows is readable through a small, predictable JSON API. Writing is possible in a few places: a note at the Shrine, a help action for Alder, a bounty entry or a vending gift."
+        lead="Everything the Hollow knows is readable through a small, predictable JSON API. Writing is possible in a few places: a note at the Offering Altar, a visitor action for Alder, a bounty entry or a vending gift."
         meta="REFERENCE · API v1"
       />
       <div className={cn(CONTAINER, "space-y-12 pt-8 sm:pt-10")}>
@@ -111,18 +111,20 @@ export default function DevelopersPage() {
                 <p className="eyebrow">Base URL</p>
                 <p className="mt-2 break-all font-mono text-sm text-hollow-parchment/85">{baseUrl}</p>
               </div>
-              <button type="button" onClick={refresh} className="btn-ghost !px-3 !py-1.5 !text-xs">Test connection</button>
+              <button type="button" onClick={refresh} disabled={healthLoading} className="btn-ghost !px-3 !py-1.5 !text-xs">
+                {healthLoading ? "Checking…" : "Test connection"}
+              </button>
             </div>
             <div className="mt-4 flex flex-wrap items-center gap-2.5">
               {healthLoading && !health ? <Badge tone="muted">checking…</Badge> : null}
               {health && !healthError ? <Badge tone={healthOk ? "teal" : "rose"}>{healthOk ? "API reachable" : "API not ready"}</Badge> : null}
               {healthError ? <Badge tone="rose">not reachable</Badge> : null}
               <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-white/30">
-                {health?.ready === false ? "brain starting up" : health ? `status ${health.v}` : "live check"}
+                {health?.ready === false ? "brain starting up" : health ? `API v${health.v}` : "live check"}
               </span>
             </div>
             <p className="mt-4 text-sm leading-relaxed text-white/55">
-              All responses carry an envelope with version and timestamp. The browser talks only to this server; the server talks to SQLite and the local LLM on the Pi. Keys and endpoints live only in the server environment.
+              All responses carry an envelope with version and timestamp. The browser talks only to this server; the server talks to SQLite and the local LLM on the Maker's PC. Keys and endpoints live only in the server environment.
             </p>
             <p className="mt-2 text-sm leading-relaxed text-white/55">
               You can read everything raw at{" "}
@@ -152,7 +154,7 @@ export default function DevelopersPage() {
         </section>
 
         <section aria-label="Endpoints">
-          <SectionHeading index="01" title="Endpoints" note="reading is always open; writing via Shrine, help, bounties and vending" />
+          <SectionHeading index="01" title="Endpoints" note="reading is always open; writing via Offering Altar, visitor actions, bounties and vending" />
           <Panel className="overflow-hidden">
             <div className="hidden grid-cols-[78px_1.05fr_1.8fr] gap-4 border-b border-white/10 bg-white/[0.025] px-5 py-3 font-mono text-[10px] uppercase tracking-[0.16em] text-white/35 md:grid">
               <span>Method</span>
@@ -190,13 +192,13 @@ export default function DevelopersPage() {
             <CodeBlock title="Leave a note">{`curl -s -X POST ${origin ?? "https://alders-hollow.example"}/api/v1/shrine/offerings \\
   -H "Content-Type: application/json" \\
   -d '{"visitor_name":"Merlijn","message":"Can you make a drawing of the moon?"}'`}</CodeBlock>
-            <CodeBlock title="Send a help action">{`curl -s -X POST ${origin ?? "https://alders-hollow.example"}/api/v1/help/actions \\
+            <CodeBlock title="Send a visitor action">{`curl -s -X POST ${origin ?? "https://alders-hollow.example"}/api/v1/help/actions \\
   -H "Content-Type: application/json" \\
   -d '{"kind":"food","payload":{"note":"A warm bun for you."},"idempotency_key":"merlijn-20261217-01"}'`}</CodeBlock>
             <CodeBlock title="Read the live brain MRI">{`curl -s ${origin ?? "https://alders-hollow.example"}/api/v1/brain/mri \\
   -H "Accept: application/json"`}</CodeBlock>
             <p className="text-xs leading-relaxed text-white/40">
-              A note is at most 500 characters. An optional <code className="font-mono text-white/60">attachment_url</code> must be an http(s) link. Unknown fields are rejected. A help action uses an <code className="font-mono text-white/60">idempotency_key</code> (8–80 characters): sending the same key again returns the existing action with <code className="font-mono text-white/60">created: false</code>.
+              A note is at most 500 characters. An optional <code className="font-mono text-white/60">attachment_url</code> must be an http(s) link. Unknown fields are rejected. A visitor action uses an <code className="font-mono text-white/60">idempotency_key</code> (8–80 characters): sending the same key again returns the existing action with <code className="font-mono text-white/60">created: false</code>.
             </p>
           </div>
 
@@ -228,7 +230,7 @@ export default function DevelopersPage() {
             <p className="eyebrow">Validation</p>
             <h2 className="mt-2 font-display text-2xl text-hollow-parchment">Strict but friendly</h2>
             <p className="mt-2.5 text-sm leading-relaxed text-white/55">
-              The server validates input with Zod, per help kind. The LLM gets a strict JSON contract and at most one repair attempt; after that the deterministic autopilot takes over. Help actions are carried out deterministically by the engine; the LLM only writes the reply.
+              The server validates input with Zod, per visitor action kind. The LLM gets a strict JSON contract and at most one repair attempt; after that the deterministic autopilot takes over. Visitor actions are carried out deterministically by the engine; the LLM only writes the reply.
             </p>
           </Panel>
           <Panel className="p-5 sm:p-6">
@@ -237,9 +239,9 @@ export default function DevelopersPage() {
             <ul className="mt-3 space-y-1.5 text-sm leading-relaxed text-white/55">
               <li><span className="font-mono text-xs text-hollow-parchment/80">200 / 201</span> · request succeeded</li>
               <li><span className="font-mono text-xs text-hollow-parchment/80">400</span> · validation error with fields</li>
-              <li><span className="font-mono text-xs text-hollow-parchment/80">404</span> · unknown artifact or help action</li>
-              <li><span className="font-mono text-xs text-hollow-parchment/80">409</span> · help action on cooldown or queue full</li>
-              <li><span className="font-mono text-xs text-hollow-parchment/80">429</span> · too many notes or help actions</li>
+              <li><span className="font-mono text-xs text-hollow-parchment/80">404</span> · unknown artifact or visitor action</li>
+              <li><span className="font-mono text-xs text-hollow-parchment/80">409</span> · visitor action on cooldown or queue full</li>
+              <li><span className="font-mono text-xs text-hollow-parchment/80">429</span> · too many notes or visitor actions</li>
               <li><span className="font-mono text-xs text-hollow-parchment/80">503</span> · brain starting up or restarting</li>
             </ul>
           </Panel>
@@ -247,7 +249,7 @@ export default function DevelopersPage() {
             <p className="eyebrow">Architecture</p>
             <h2 className="mt-2 font-display text-2xl text-hollow-parchment">Two worlds, one border</h2>
             <ol className="mt-3 space-y-2 text-sm leading-relaxed text-white/55">
-              <li><span className="font-mono text-[10px] text-hollow-lantern/75">01</span> 1 Hz world engine — local time, seven needs, waypoints &amp; bridge, Tik and help actions.</li>
+              <li><span className="font-mono text-[10px] text-hollow-lantern/75">01</span> 1 Hz world engine — local time, seven needs, waypoints &amp; bridge, Tik and visitor actions.</li>
               <li><span className="font-mono text-[10px] text-hollow-lantern/75">02</span> Event-driven brain — one LLM call at a time, timeout with fallback; speech and help replies use the same small model.</li>
               <li><span className="font-mono text-[10px] text-hollow-lantern/75">03</span> Fastify + SQLite WAL — API, help queue, WebSocket/SSE, telemetry, brain MRI, inventory and effects.</li>
               <li><span className="font-mono text-[10px] text-hollow-lantern/75">04</span> Next.js + Three.js — first-person world, game UI, live MRI and admin page.</li>
@@ -260,7 +262,7 @@ export default function DevelopersPage() {
             <div className="min-w-0">
               <p className="eyebrow">No secrets in the browser</p>
               <p className="mt-2 max-w-2xl text-sm leading-relaxed text-white/55">
-                API keys, model names and the Pi address live only in the server environment. This page never shows a key or a full internal URL.
+                API keys, model names and the model address live only in the server environment. This page never shows a key or a full internal URL.
               </p>
             </div>
             {health ? (

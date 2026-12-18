@@ -304,7 +304,7 @@ export default function BountiesPage() {
         {loading && !data ? <LoadingBlock label="Reading bounties…" /> : null}
         {data && data.items.length === 0 ? (
           <EmptyBlock title="No bounties yet">
-            When Alder posts a bounty, it appears here with an upload form for visitors.
+            When Alder posts a bounty, it appears here with an entry form for visitors.
           </EmptyBlock>
         ) : null}
         {data && data.items.length > 0 ? (

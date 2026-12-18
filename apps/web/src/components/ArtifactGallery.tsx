@@ -181,7 +181,7 @@ export function ArtifactGallery({
 
   if (error && items.length === 0) {
     return (
-      <EmptyBlock title="The atelier is quiet for now">
+      <EmptyBlock title="Creations could not be loaded">
         The creations could not be fetched. {error}
       </EmptyBlock>
     );
@@ -193,7 +193,7 @@ export function ArtifactGallery({
       <EmptyBlock title={kinds && kinds.length > 0 ? "Nothing in this selection yet" : "Nothing made yet"}>
         {kinds && kinds.length > 0
           ? 'Alder has not made anything here yet. Choose "Show all" to see every creation.'
-          : "Drawings, code brews and sound patches appear here as soon as Alder finishes something."}
+          : "Drawings, code experiments and sound patches appear here as soon as Alder finishes something."}
       </EmptyBlock>
     );
   }

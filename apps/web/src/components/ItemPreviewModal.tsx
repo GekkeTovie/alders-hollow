@@ -164,9 +164,11 @@ function ItemTurntable({ model }: { model: ItemPreviewModel }) {
 
 export function ItemPreviewModal({
   model,
+  eyebrow = "Item · 3D turntable",
   onClose,
 }: {
   model: ItemPreviewModel | null;
+  eyebrow?: string;
   onClose: () => void;
 }) {
   const modifierLines = model ? effectModifierLines(model.effects) : [];
@@ -175,7 +177,7 @@ export function ItemPreviewModal({
       open={model !== null}
       onClose={onClose}
       title={model?.name ?? "Item"}
-      eyebrow="Satchel item · 3D turntable"
+      eyebrow={eyebrow}
       maxWidth="max-w-3xl"
     >
       {model ? (
@@ -188,8 +190,8 @@ export function ItemPreviewModal({
             </div>
             <p className="font-mono text-[10px] text-white/35">
               {model.assetStatus === "ready"
-                ? "Real TRELLIS model and studio photo are ready."
-                : "Stylized placeholder in use. The home GPU forges the real model and photo on demand."}
+                ? "3D model and studio photo are ready."
+                : "Simple placeholder until the real 3D model and photo are ready."}
             </p>
           </div>
 

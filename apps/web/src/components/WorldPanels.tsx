@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import Link from "next/link";
 import type {
   FactsResponse,
   FeedItem,
@@ -179,7 +180,7 @@ function BehaviorPanel({ now, feed, nowMs }: { now: NowResponse | null; feed: Fe
 
       {activeHelp.length > 0 ? (
         <PanelBlock>
-          <SectionTitle>Help on the way</SectionTitle>
+          <SectionTitle>Favours on the way</SectionTitle>
           <ul className="space-y-1.5">
             {activeHelp.map((action) => (
               <li key={action.id} className="flex flex-wrap items-center justify-between gap-2 text-xs text-white/70">
@@ -337,7 +338,7 @@ function CreationsPanel({ eventTick }: { eventTick: number }) {
   return (
     <div className="space-y-3">
       <p className="text-[11px] leading-relaxed text-white/45">
-        Drawings, code brews, sound patches, diary and compass from the atelier. Tap a piece to view it.
+        Drawings, code experiments, sound patches, diary and compass from the atelier. Select a piece to view it.
       </p>
       <ArtifactGallery inline reloadKey={eventTick} limit={18} gridClassName="grid gap-3 sm:grid-cols-2" />
     </div>
@@ -366,7 +367,7 @@ function MemoriesPanel({ active }: { active: boolean }) {
               <li key={memory.id} className="rounded-xl border border-white/10 bg-white/[0.025] p-3">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <Badge tone={MEMORY_KIND_TONES[memory.kind]}>{MEMORY_KIND_LABELS[memory.kind]}</Badge>
-                  {isHelp ? <Badge tone="teal">help{meta?.actor ? ` · ${meta.actor}` : ""}</Badge> : null}
+                  {isHelp ? <Badge tone="teal">favour{meta?.actor ? ` · ${meta.actor}` : ""}</Badge> : null}
                   <span className="ml-auto font-mono text-[9px] uppercase tracking-[0.1em] text-white/30">day {memory.created_day}</span>
                 </div>
                 <p className="mt-1.5 break-words text-xs leading-relaxed text-white/75">{memory.text}</p>
@@ -525,7 +526,7 @@ function FactsPanel({ active }: { active: boolean }) {
         </SectionTitle>
         <p className="text-xs leading-relaxed text-white/60">
           {character.world_name} runs deterministically every second; the brain only chooses steps when something changes.
-          The world clock runs 1:1 in your local time (Europe/Amsterdam).
+          The world clock runs 1:1 in Amsterdam time (Europe/Amsterdam).
         </p>
       </PanelBlock>
       <PanelBlock>
@@ -592,6 +593,7 @@ export function WorldPanels({
   view,
   onSelect,
   onClose,
+  onOpenShrine,
   now,
   feed,
   eventTick = 0,
@@ -600,6 +602,7 @@ export function WorldPanels({
   view: PanelView | null;
   onSelect: (view: PanelView) => void;
   onClose: () => void;
+  onOpenShrine?: () => void;
   now: NowResponse | null;
   feed: FeedItem[];
   eventTick?: number;
@@ -613,6 +616,7 @@ export function WorldPanels({
       data-testid="world-panels"
       data-panel={view}
       role="dialog"
+      aria-modal="true"
       aria-label={title}
       className="pointer-events-auto absolute inset-x-2 bottom-2 top-16 z-[70] flex flex-col overflow-hidden rounded-2xl border border-white/12 bg-[#0b111c]/95 shadow-[0_26px_70px_rgba(0,0,0,0.6)] backdrop-blur-md sm:inset-x-auto sm:bottom-4 sm:right-4 sm:top-20 sm:w-[min(560px,calc(100vw-32px))]"
     >
@@ -623,7 +627,7 @@ export function WorldPanels({
               type="button"
               onClick={() => onSelect("menu")}
               aria-label="Back to panels"
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.03] text-white/65 transition hover:border-hollow-lantern/45 hover:text-hollow-lantern focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/50"
+              className="inline-flex h-11 w-11 shrink-0 sm:h-9 sm:w-9 items-center justify-center rounded-full border border-white/10 bg-white/[0.03] text-white/65 transition hover:border-hollow-lantern/45 hover:text-hollow-lantern focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/50"
             >
               <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
                 <path d="M9.5 3.5L5 8l4.5 4.5" strokeLinecap="round" strokeLinejoin="round" />
@@ -640,7 +644,7 @@ export function WorldPanels({
           data-testid="world-panels-close"
           onClick={onClose}
           aria-label="Close panel"
-          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.03] text-white/65 transition hover:border-hollow-lantern/45 hover:text-hollow-lantern focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/50"
+          className="inline-flex h-11 w-11 shrink-0 sm:h-9 sm:w-9 items-center justify-center rounded-full border border-white/10 bg-white/[0.03] text-white/65 transition hover:border-hollow-lantern/45 hover:text-hollow-lantern focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/50"
         >
           <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
             <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" strokeLinecap="round" />
@@ -650,6 +654,7 @@ export function WorldPanels({
 
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 sm:p-4">
         {isMenu ? (
+          <>
           <div className="grid grid-cols-2 gap-2">
             {PANEL_ITEMS.map((item) => (
               <button
@@ -664,6 +669,38 @@ export function WorldPanels({
               </button>
             ))}
           </div>
+          <div className="mt-4 border-t border-white/10 pt-3">
+            <p className="eyebrow">More pages</p>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              {onOpenShrine ? (
+                <button
+                  type="button"
+                  data-testid="panel-more-altar"
+                  onClick={() => {
+                    onClose();
+                    onOpenShrine();
+                  }}
+                  className="flex min-h-[44px] items-center rounded-xl border border-white/10 bg-white/[0.025] px-3 text-left text-xs text-hollow-lantern/90 transition hover:border-hollow-lantern/40 hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/50"
+                >
+                  Offering altar
+                </button>
+              ) : null}
+              {[
+                { href: "/wants", label: "Wants" },
+                { href: "/brain", label: "Brain MRI" },
+                { href: "/memories", label: "Memories" },
+              ].map((link) => (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  className="flex min-h-[44px] items-center rounded-xl border border-white/10 bg-white/[0.025] px-3 text-xs text-white/70 transition hover:border-hollow-lantern/40 hover:text-hollow-parchment focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/50"
+                >
+                  {link.label}
+                </Link>
+              ))}
+            </div>
+          </div>
+          </>
         ) : view === "behavior" ? (
           <BehaviorPanel now={now} feed={feed} nowMs={nowMs} />
         ) : view === "stats" ? (

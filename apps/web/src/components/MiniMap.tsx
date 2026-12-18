@@ -2,8 +2,7 @@
 
 import { useMemo } from "react";
 import type { KeyboardEvent } from "react";
-import { isZoneOpen } from "@alders-hollow/shared";
-import { locations, locationShortName, town, waypoints, zones } from "@/lib/config";
+import { locations, locationShortName, town, waypoints } from "@/lib/config";
 import { cameraModeLabel, minimapPoint, type CameraMode, type ViewerState } from "@/lib/worldControls";
 import { cn } from "./Ui";
 
@@ -22,30 +21,6 @@ interface MiniMapProps {
   onOverview: () => void;
   onClose?: () => void;
 }
-
-function nodeZone(id: string): string | null {
-  return locations.find((loc) => loc.id === id)?.zone ?? waypoints.find((wp) => wp.id === id)?.zone ?? null;
-}
-
-function edgePairs(): Array<[string, string]> {
-  const graph = town.waypoint_graph as Record<string, string[]>;
-  const seen = new Set<string>();
-  const pairs: Array<[string, string]> = [];
-  for (const [from, neighbours] of Object.entries(graph)) {
-    if (!isZoneOpen(town, nodeZone(from))) continue;
-    for (const to of neighbours) {
-      if (!isZoneOpen(town, nodeZone(to))) continue;
-      const key = from < to ? `${from}|${to}` : `${to}|${from}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      pairs.push([from, to]);
-    }
-  }
-  return pairs;
-}
-
-const EDGES = edgePairs();
-const LOCKED_ZONES = zones.filter((zone) => !zone.unlocked);
 
 export function MiniMap({
   alderX,
@@ -84,10 +59,6 @@ export function MiniMap({
     ? point(viewer.viewerX - Math.sin(viewer.viewerYaw) * 2.2, viewer.viewerZ - Math.cos(viewer.viewerYaw) * 2.2)
     : null;
 
-  const water = town.water?.[0];
-  const waterCenter = water ? point(water.x, water.z) : null;
-  const waterEdge = water ? point(water.x + water.rx, water.z + water.rz) : null;
-
   const handleKey = (event: KeyboardEvent<SVGGElement>, locationId: string) => {
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
@@ -125,7 +96,7 @@ export function MiniMap({
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
         className="mt-2 h-auto w-full select-none"
         role="group"
-        aria-label="Click a place to go there"
+        aria-label="Click a place to focus the camera on it"
       >
         <rect x="1" y="1" width={WIDTH - 2} height={HEIGHT - 2} rx="14" fill="#080d16" stroke="rgba(255,255,255,0.1)" />
         <image
@@ -162,7 +133,7 @@ export function MiniMap({
               data-testid={`minimap-location-${loc.id}`}
               role="button"
               tabIndex={0}
-              aria-label={`Go to ${loc.name_nl}`}
+              aria-label={`Focus camera on ${loc.name_nl}`}
               onClick={() => onPickLocation(loc.id)}
               onKeyDown={(event) => handleKey(event, loc.id)}
               style={{ cursor: "pointer", outline: "none" }}
@@ -225,7 +196,7 @@ export function MiniMap({
         <span className="inline-flex items-center gap-1">
           <span className="h-1.5 w-1.5 rounded-full bg-teal-300" aria-hidden="true" /> You
         </span>
-        <span className="truncate">{cameraMode === "first" ? "walking in first person" : "tap to look"}</span>
+        <span className="truncate">{cameraMode === "first" ? "walking in first person" : "click a place to focus"}</span>
       </div>
 
       <div className="mt-2.5 grid grid-cols-2 gap-1.5">

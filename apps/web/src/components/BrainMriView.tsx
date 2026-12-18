@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, type ReactNode } from "react";
+import Link from "next/link";
 import {
   MRI_RING_STAGES,
   type BrainMriResponse,
@@ -896,7 +897,7 @@ export function BrainMriBoard({ state }: { state: BrainMriState }) {
         <span aria-hidden="true">·</span>
         <span>{liveMode ? `Signal: ${synapseUi(liveMode).label}` : "Waiting for live signal"}</span>
         <span aria-hidden="true">·</span>
-        <span>REST /api/v1/brain/mri + WS brain_mri_tick</span>
+        <span>Live from the world stream</span>
       </div>
 
       {error ? (
@@ -937,7 +938,15 @@ export function BrainMriBoard({ state }: { state: BrainMriState }) {
           <CharacterSheetPanels data={data} />
 
           <section aria-label="Memory partitions" className="min-w-0 space-y-3">
-            <SectionHeading title="Memory partitions" note="30-day recall strips · oldest → today" />
+            <SectionHeading
+              title="Memory partitions"
+              note="30-day recall strips · oldest → today"
+              action={
+                <Link href="/memories" className="text-xs text-hollow-lantern underline decoration-hollow-lantern/40 underline-offset-2 transition hover:text-[#ffc76f]">
+                  All memories
+                </Link>
+              }
+            />
             <p className="text-[11px] leading-relaxed text-white/45">
               Each bar is one day. Taller bars mean that memory was recalled more; a dot marks two or more recalls.
             </p>

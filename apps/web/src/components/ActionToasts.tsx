@@ -39,7 +39,7 @@ export function ActionToasts({
       aria-live="polite"
       aria-label="Live action toasts"
       className={cn(
-        "pointer-events-none absolute bottom-[9.5rem] right-2 z-[58] flex w-[min(240px,calc(100vw-1rem))] flex-col gap-1.5 lg:bottom-4 lg:right-[412px] lg:w-[248px]",
+        "pointer-events-none absolute bottom-[19rem] left-2 z-[58] flex w-[min(240px,calc(100vw-1rem))] flex-col gap-1.5 lg:bottom-4 lg:left-auto lg:right-[412px] lg:w-[248px]",
         className,
       )}
     >

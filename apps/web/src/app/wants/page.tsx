@@ -15,7 +15,7 @@ import { Icon } from "@/components/Icon";
 import { CONTAINER, EmptyBlock, ErrorBlock, LoadingBlock, PageHeader, Panel, cn } from "@/components/Ui";
 
 const STATUS_META: Record<WantStatus, { label: string; color: string; icon: string }> = {
-  pending: { label: "Pending maker", color: "#FFB84C", icon: "ring" },
+  pending: { label: "Waiting for Maker", color: "#FFB84C", icon: "ring" },
   granted: { label: "Granted", color: "#38BDF8", icon: "check" },
   declined: { label: "Declined", color: "#A78BFA", icon: "stop" },
 };
@@ -24,7 +24,7 @@ const TYPE_LABELS: Record<WantRequestType, string> = {
   tool: "Tool",
   building: "Building",
   api_ingredient: "API ingredient",
-  trellis_prop: "Trellis prop",
+  trellis_prop: "TRELLIS prop",
 };
 
 const CHANNEL_LABELS: Record<WantChannel, string> = {
@@ -93,9 +93,9 @@ function WantCard({
       <dl className="mt-3 grid gap-2.5 sm:grid-cols-3">
         {(
           [
-            ["Why (boredom)", request.reason_boredom],
+            ["Why he wants it", request.reason_boredom],
             ["First experiment", request.first_experiment],
-            ["Fit in the town", request.world_fit],
+            ["Fit in the Hollow", request.world_fit],
           ] as const
         ).map(([label, value]) => (
           <div key={label} className="min-w-0 rounded-xl border border-white/10 bg-white/[0.02] p-2.5">
@@ -143,7 +143,7 @@ function WantCard({
             disabled={busy !== null}
           />
           <div className="mt-1 flex items-center justify-between font-mono text-[9px] text-white/30">
-            <span>Letters, digits and simple punctuation</span>
+            <span>Optional note shown to Alder</span>
             <span>{note.length}/600</span>
           </div>
           {error ? (
@@ -192,7 +192,7 @@ export default function WantsPage() {
       <PageHeader
         eyebrow="Wants · Maker protocol"
         title="What Alder wants built"
-        lead="When Alder is bored he can ask the Maker for a tool, a building, an API ingredient or a Trellis prop. The Maker grants or declines each request with a note."
+        lead="When Alder is bored he can ask the Maker for a tool, a building, an API ingredient or a TRELLIS prop. The Maker grants or declines each request with a note."
         meta="LIVE · REFRESHES EVERY 15 S"
       />
       <div className={cn(CONTAINER, "max-w-6xl space-y-5 pt-8")}>
