@@ -179,6 +179,7 @@ export async function loadTrellisAssets(
     try {
       const gltf = await loader.loadAsync(entry.url);
       const model = gltf.scene;
+      model.userData = { ...(model.userData ?? {}), trellisId: entry.id };
       if (entry.scale !== undefined) {
         if (typeof entry.scale === "number") model.scale.setScalar(entry.scale);
         else model.scale.set(entry.scale.x, entry.scale.y, entry.scale.z);
