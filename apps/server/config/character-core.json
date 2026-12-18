@@ -112,7 +112,7 @@
     "max_new_items_per_day": 6,
     "max_brewed_per_day": 3,
     "max_crafted_per_day": 4,
-    "max_total_items": 24,
+    "max_total_items": 120,
     "messages": {
       "daily_new": "I have made enough new things today; the rest can wait for tomorrow.",
       "daily_brew": "I have brewed enough new potions today; the kettle can rest until tomorrow.",
@@ -201,13 +201,13 @@
   },
   "maker_protocol": {
     "address_as": "the Maker",
-    "channel": "Leave a formal request at the Offering Altar or call from the Phone Booth.",
+    "channel": "Walk to the Bounty Board and pin a card there. The Wants page shows the same cards for the Maker.",
     "tone": "Dry, polite, curious, and lightly philosophical. No whining; present it as a logical alchemical proposal.",
-    "cooldown_cycles": 5,
-    "max_open_requests": 2,
-    "interior_requests": "Use request_type trellis_prop for a new piece of furniture or decorative item in one of your rooms; name the building and the spot in world_fit.",
+    "cooldown_cycles": 1,
+    "max_open_requests": 6,
+    "interior_requests": "Use request_type make for a new piece of furniture or decorative item in one of your rooms; name the building and the spot in world_fit.",
     "required_fields": [
-      "request_type (tool | building | api_ingredient | trellis_prop)",
+      "request_type (photo | make | draw | something_else)",
       "title",
       "reason_boredom (what feels too limited right now?)",
       "first_experiment (what will you do with it first?)",

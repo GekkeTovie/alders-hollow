@@ -33,6 +33,7 @@ import {
   type TempoPlan,
   type TempoRuntimeState,
 } from "@alders-hollow/shared";
+import { MakerProtocolManager } from "../brain/MakerProtocolManager";
 import type { AppConfig } from "../config";
 import type {
   ActionLogInput,
@@ -71,10 +72,12 @@ import { InteriorSystem, type InteriorState } from "./InteriorSystem";
 import { SeededRng } from "./rng";
 import { TempoController } from "./TempoController";
 import { AmbientPulse, type AmbientSnapshot } from "./v21/AmbientPulse";
+import { buildBountyBoardPayload } from "./v21/BountyBoard";
 import { brainMriTickFromPayload, buildBrainMri } from "./v21/BrainMri";
 import { InventoryEngine, visualFxForItem } from "./v21/InventoryEngine";
 import { MovementSystem, type Point2D } from "./v21/Movement";
 import { V21Repository } from "./v21/V21Repository";
+import { WorldSpaceManager } from "./v21/WorldSpaceManager";
 import { canonicalLocationId, canonicalRoomId } from "./v21/db";
 import { FOOD_DRINK_SLUGS, SCAVENGE_SLUGS, TRINKET_SLUGS } from "./v21/seedCatalog";
 import { daysBetweenDateKeys, formatClock, normalizeMinute, worldMinuteAbsolute, TimeSystem } from "./TimeSystem";
@@ -115,6 +118,8 @@ const ACTION_TOAST_ICONS: Record<string, string> = {
   brew_potion: "flask",
   craft_at_station: "hammer",
   place_item_display: "shelf",
+  post_bounty: "scroll",
+  submit_maker_request: "scroll",
   give_item_tik: "heart",
   scavenge_yard: "leaf",
   use_vending: "vending",
@@ -155,7 +160,6 @@ const CANONICAL_ACTION_ALIASES: Record<string, { action: string; target?: string
   read_newsstand: { action: "read_archive", target: "archive" },
   visit_museum: { action: "observe_sky", target: "watchtower" },
   paint_wall_glyph: { action: "draw_blueprint", target: "atelier" },
-  post_bounty: { action: "leave_voice_note", target: "payphone" },
   interact_tik: { action: "help_tik" },
   reply_spark: { action: "check_signal", target: "terminal" },
   visit_wish_npc: { action: "stare_at_pond", target: "pond" },
@@ -416,6 +420,8 @@ export class WorldEngine implements WorldEnginePort {
   private readonly companion: CompanionNpc;
   private readonly inventory: InventoryEngine;
   private readonly repo: V21Repository;
+  private readonly worldSpace: WorldSpaceManager;
+  private readonly makerProtocol: MakerProtocolManager;
   private readonly companionGiftSim = new SeededRng(0x71c6a17f);
   private readonly movement: MovementSystem;
   private ambientPulse: AmbientPulse | null = null;
@@ -442,12 +448,21 @@ export class WorldEngine implements WorldEnginePort {
     this.speechTtlMs = Math.max(1000, (config.character.speech_ttl_sec ?? 25) * 1000);
     this.simNowMs = options.nowMs ?? Date.now();
     this.rng = new SeededRng(options.seed ?? 0x51f15e);
+    this.worldSpace = new WorldSpaceManager(config.worldSpace, store, config.town.bounds);
     this.inventory = new InventoryEngine(store, {
       publicWebDir: config.publicWebDir,
       now: () => this.isoNow(),
       limits: config.craftingLimits,
+      space: this.worldSpace,
     });
     this.repo = new V21Repository(store);
+    const makerCfg = (config.character as unknown as {
+      maker_protocol?: { cooldown_cycles?: number; max_open_requests?: number };
+    }).maker_protocol;
+    this.makerProtocol = new MakerProtocolManager(store, {
+      cooldownCycles: makerCfg?.cooldown_cycles ?? 1,
+      maxOpenRequests: makerCfg?.max_open_requests ?? 6,
+    });
 
     for (const loc of config.town.locations) this.locations.set(loc.id, loc);
     this.roostId = this.locations.has("roost") ? "roost" : config.town.spawn_location;
@@ -625,6 +640,7 @@ export class WorldEngine implements WorldEnginePort {
       if (typeof slot !== "string" || !["roost_shelf", "atelier_bench", "world_placed"].includes(slot)) {
         return "place_item_display requires params.storage_slot (roost_shelf | atelier_bench | world_placed)";
       }
+      if (!this.worldSpace.canPlace(slot)) return `Geen displayruimte meer op ${slot}`;
       return null;
     }
     if (action === "brew_potion") {
@@ -1114,6 +1130,7 @@ export class WorldEngine implements WorldEnginePort {
         return null;
       }
       const targetSlot = slot as "roost_shelf" | "atelier_bench" | "world_placed";
+      const expansionsBefore = this.worldSpace.expansions;
       const placed = this.inventory.placeItem(
         slug,
         targetSlot,
@@ -1125,6 +1142,14 @@ export class WorldEngine implements WorldEnginePort {
       this.emitInventoryUpdated("placed", slug, 1, targetSlot, placed.source ?? null);
       extras.placed_item_slug = slug;
       extras.placed_slot = targetSlot;
+      extras.placed_pos = placed.placed_pos ?? null;
+      extras.station_space = this.worldSpace.stationInfo(targetSlot);
+      if (this.worldSpace.expansions > expansionsBefore) {
+        const spaceState = this.worldSpace.getState();
+        extras.world_expanded = true;
+        extras.world_space = spaceState;
+        this.emit("world_space_updated", spaceState);
+      }
       return `Placed ${placed.item.name} on the ${targetSlot.replace(/_/g, " ")}.`;
     }
     if (action === "give_item_tik") {
@@ -1978,9 +2003,20 @@ export class WorldEngine implements WorldEnginePort {
         target = propId;
       }
     } else if (action === "submit_maker_request") {
-      const byPhone = params.channel === "phone_booth";
-      action = byPhone ? "use_payphone" : "inspect_shrine";
-      target = byPhone ? "payphone" : "shrine";
+      const channel = typeof params.channel === "string" ? params.channel : "bounty_board";
+      if (channel === "phone_booth") {
+        action = "use_payphone";
+        target = "payphone";
+      } else if (channel === "offering_altar") {
+        action = "inspect_shrine";
+        target = "shrine";
+      } else {
+        const draft = isRecord(params.request) ? params.request : { ...params };
+        params.request = draft;
+        params.channel = "bounty_board";
+        action = "post_bounty";
+        target = "bounty_board";
+      }
     } else if (CANONICAL_ACTION_ALIASES[action]) {
       const mapped = CANONICAL_ACTION_ALIASES[action]!;
       action = mapped.action;
@@ -2894,6 +2930,25 @@ export class WorldEngine implements WorldEnginePort {
         effectiveSpeech = v21Speech;
         move.speech = v21Speech;
         this.setSpeech(v21Speech, move.action);
+      }
+    }
+    if (move.action === "post_bounty") {
+      const params = isRecord(move.params) ? move.params : {};
+      const rawDraft = isRecord(params.request) ? params.request : params;
+      const draft = { ...rawDraft, channel: "bounty_board" };
+      const submitted = this.makerProtocol.submit(draft, this.day);
+      if (submitted.ok && submitted.request) {
+        extras.bounty_board_request_id = submitted.request.id;
+        extras.bounty_board_request_type = submitted.request.request_type;
+        extras.bounty_board_title = submitted.request.title;
+        const board = buildBountyBoardPayload(this.config, this.repo.listMakerRequests());
+        extras.bounty_board_cards = board.board.occupied;
+        this.emit("bounty_board_updated", board);
+        effectiveSpeech = `Pinned "${submitted.request.title}" on the Bounty Board.`;
+        move.speech = effectiveSpeech;
+        this.setSpeech(effectiveSpeech, move.action);
+      } else {
+        extras.bounty_board_error = submitted.reason ?? "maker_request_rejected";
       }
     }
     if (this.repo.available && canonicalLocationId(actionLocation) === "the_edge") {
@@ -4200,6 +4255,10 @@ export class WorldEngine implements WorldEnginePort {
   }
 
   /* --------------------------------- snapshot -------------------------------- */
+
+  getWorldSpaceState() {
+    return this.worldSpace.getState();
+  }
 
   getNow(nowIso?: string): NowResponse {
     const at = nowIso ?? this.isoNow();

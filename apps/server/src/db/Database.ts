@@ -273,9 +273,9 @@ CREATE TABLE IF NOT EXISTS visitor_promises (
 CREATE INDEX IF NOT EXISTS idx_visitor_promises_status ON visitor_promises(status, offering_id);
 CREATE TABLE IF NOT EXISTS maker_requests (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
-  request_type TEXT NOT NULL CHECK (request_type IN ('tool','building','api_ingredient','trellis_prop')),
+  request_type TEXT NOT NULL CHECK (request_type IN ('photo','make','draw','something_else','tool','building','api_ingredient','trellis_prop')),
   title TEXT NOT NULL,
-  channel TEXT NOT NULL DEFAULT 'offering_altar' CHECK (channel IN ('offering_altar','phone_booth')),
+  channel TEXT NOT NULL DEFAULT 'bounty_board' CHECK (channel IN ('bounty_board','offering_altar','phone_booth')),
   reason_boredom TEXT NOT NULL,
   first_experiment TEXT NOT NULL,
   world_fit TEXT NOT NULL,
@@ -562,6 +562,9 @@ export class AppDatabase implements WorldStore, V21Store {
     if (fs.existsSync(interestMigrationPath)) interestSql = fs.readFileSync(interestMigrationPath, "utf8");
     this.raw.exec(interestSql);
 
+    // Widen maker_requests CHECK constraints for board kinds/channel (SQLite needs a table rebuild once).
+    this.migrateMakerRequestsContract();
+
     // Vul alleen de nieuwe partition-kolom voor bestaande herinneringen; raak oude kolommen niet aan.
     this.raw.exec(`
       UPDATE memories SET partition = kind
@@ -571,6 +574,52 @@ export class AppDatabase implements WorldStore, V21Store {
       CREATE UNIQUE INDEX IF NOT EXISTS idx_artifacts_wall_slot_unique ON artifacts(wall_slot) WHERE wall_slot IS NOT NULL;
       CREATE INDEX IF NOT EXISTS idx_offerings_sorter ON shrine_offerings(sorter_status, status);
     `);
+  }
+
+  private migrateMakerRequestsContract(): void {
+    try {
+      const row = this.raw
+        .prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'maker_requests'")
+        .get() as Row | undefined;
+      const sql = String(row?.sql ?? "");
+      if (!sql) return;
+      if (sql.includes("'photo'") && sql.includes("'bounty_board'")) return;
+      this.raw.exec("BEGIN IMMEDIATE");
+      try {
+        this.raw.exec(`
+          ALTER TABLE maker_requests RENAME TO maker_requests_legacy;
+          CREATE TABLE maker_requests (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            request_type TEXT NOT NULL CHECK (request_type IN ('photo','make','draw','something_else','tool','building','api_ingredient','trellis_prop')),
+            title TEXT NOT NULL,
+            channel TEXT NOT NULL DEFAULT 'bounty_board' CHECK (channel IN ('bounty_board','offering_altar','phone_booth')),
+            reason_boredom TEXT NOT NULL,
+            first_experiment TEXT NOT NULL,
+            world_fit TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','granted','declined')),
+            maker_note TEXT NOT NULL DEFAULT '',
+            escalation_level INTEGER NOT NULL DEFAULT 0,
+            created_day INTEGER NOT NULL,
+            created_at TEXT NOT NULL,
+            resolved_at TEXT
+          );
+          INSERT INTO maker_requests (id, request_type, title, channel, reason_boredom, first_experiment, world_fit, status, maker_note, escalation_level, created_day, created_at, resolved_at)
+          SELECT id, request_type, title, channel, reason_boredom, first_experiment, world_fit, status, maker_note, escalation_level, created_day, created_at, resolved_at FROM maker_requests_legacy;
+          DROP TABLE maker_requests_legacy;
+          CREATE INDEX IF NOT EXISTS idx_maker_requests_status ON maker_requests(status, created_at);
+        `);
+        this.raw.exec("COMMIT");
+      } catch (error) {
+        try {
+          this.raw.exec("ROLLBACK");
+        } catch {
+          // rollback best effort
+        }
+        throw error;
+      }
+    } catch {
+      // A failed rebuild must not block startup; fresh schema already has the widened checks.
+    }
   }
 
   /* ----------------------------- Kennis-index (FTS5) ----------------------------- */
@@ -2324,7 +2373,7 @@ export class AppDatabase implements WorldStore, V21Store {
       .run(
         draft.request_type,
         draft.title.trim(),
-        draft.channel ?? "offering_altar",
+        draft.channel ?? "bounty_board",
         draft.reason_boredom.trim(),
         draft.first_experiment.trim(),
         draft.world_fit.trim(),

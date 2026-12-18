@@ -132,8 +132,8 @@ describe("dag/nacht-hemel", () => {
 describe("locaties, waypoints en wereldopbouw", () => {
   it("verschuift alle props naar achteren zodat Alder vóór de prop staat", () => {
     const styles = town.locations.map((loc) => loc.prop_style);
-    expect(styles).toHaveLength(15);
-    expect(new Set(styles).size).toBe(15);
+    expect(styles).toHaveLength(16);
+    expect(new Set(styles).size).toBe(16);
     for (const style of styles) {
       expect(PROP_OFFSET_Z[style], `offset voor ${style}`).toBeTypeOf("number");
       expect(PROP_OFFSET_Z[style]!).toBeLessThanOrEqual(0.5);
@@ -144,9 +144,9 @@ describe("locaties, waypoints en wereldopbouw", () => {
   it("houdt alle locaties en waypoints uniek, verbonden en binnen de grenzen", () => {
     const ids = new Set(town.locations.map((loc) => loc.id));
     for (const wp of town.waypoints) ids.add(wp.id);
-    expect(town.locations).toHaveLength(15);
+    expect(town.locations).toHaveLength(16);
     expect(town.waypoints).toHaveLength(19);
-    expect(ids.size).toBe(34);
+    expect(ids.size).toBe(35);
 
     const graph = town.waypoint_graph as Record<string, string[]>;
     const bounds = town.bounds;
@@ -182,9 +182,9 @@ describe("locaties, waypoints en wereldopbouw", () => {
     expect(isNodeOpen(unlocked, "orchard_gate")).toBe(true);
   });
 
-  it("bouwt alle vijftien locaties als prop-groepen in de 3D-wereld", () => {
+  it("bouwt alle zestien locaties als prop-groepen in de 3D-wereld", () => {
     const world = createTownWorld(town);
-    expect(world.propGroups.size).toBe(15);
+    expect(world.propGroups.size).toBe(16);
     for (const loc of town.locations) {
       const group = world.propGroups.get(loc.id);
       expect(group, `prop-groep voor ${loc.id}`).toBeDefined();

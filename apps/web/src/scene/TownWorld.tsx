@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import type { TownLayout, TownLocation, TownWaypoint, Vec3 } from "@alders-hollow/shared";
+import type { BountyBoardCard, TownLayout, TownLocation, TownWaypoint, Vec3 } from "@alders-hollow/shared";
 import { FIXED_LANTERN_SPOTS, distanceToSegment, isZoneOpen, pointInWater } from "@alders-hollow/shared";
 import { createLocationLights } from "./LocationLights";
 import { INTERIORS_BY_BUILDING } from "../lib/interiorsConfig";
@@ -26,11 +26,14 @@ import { EXTRA_BUILDERS } from "./NewProps";
 import type { LocationBuilder } from "./WorldProps";
 import { loadTrellisModel } from "./TrellisAssets";
 
+export type BountyBoardCardInput = Pick<BountyBoardCard, "title" | "color" | "kind_label" | "status">;
+
 export interface TownWorldRig {
   group: THREE.Group;
   hitTargets: THREE.Object3D[];
   propGroups: Map<string, THREE.Group>;
   attachModel(locationId: string, model: THREE.Object3D): boolean;
+  setBountyBoardCards(cards: BountyBoardCardInput[]): boolean;
   update(dt: number, elapsed: number, minute: number, cameraPosition?: Vec3, wind?: number): void;
   setHover(locationId: string | null): void;
   dispose(): void;
@@ -688,6 +691,85 @@ export function createTownWorld(town: TownLayout, levels = town.palette.dither_c
     }
   };
 
+  const setBountyBoardCards = (cards: BountyBoardCardInput[]): boolean => {
+    const holder = propGroups.get("bounty_board");
+    if (!holder) return false;
+    const cardGroup = holder.getObjectByName("bounty-board-cards") as THREE.Group | null;
+    if (!cardGroup) return false;
+    for (const child of [...cardGroup.children]) {
+      cardGroup.remove(child);
+      const mesh = child as THREE.Mesh;
+      if (mesh.geometry) mesh.geometry.dispose();
+      const mat = mesh.material as THREE.MeshBasicMaterial | undefined;
+      if (mat?.map) mat.map.dispose();
+      mat?.dispose();
+    }
+    const cols = 4;
+    cards.slice(0, 12).forEach((card, index) => {
+      const col = index % cols;
+      const row = Math.floor(index / cols);
+      const color = card.color || "#C1762F";
+      let material: THREE.Material;
+      if (typeof document !== "undefined") {
+        const canvas = document.createElement("canvas");
+        canvas.width = 160;
+        canvas.height = 120;
+        const c = canvas.getContext("2d");
+        if (c) {
+          c.fillStyle = "#F3E5C8";
+          c.fillRect(0, 0, 160, 120);
+          c.strokeStyle = color;
+          c.lineWidth = 10;
+          c.strokeRect(5, 5, 150, 110);
+          c.fillStyle = color;
+          c.fillRect(5, 5, 150, 26);
+          c.fillStyle = "#FFF7E6";
+          c.font = "bold 14px sans-serif";
+          c.fillText(String(card.kind_label || "Wish").toUpperCase().slice(0, 16), 13, 23);
+          c.fillStyle = "#2B2118";
+          c.font = "bold 15px sans-serif";
+          const words = String(card.title || "").split(/\s+/);
+          const lines: string[] = [];
+          let line = "";
+          for (const word of words) {
+            const next = line ? `${line} ${word}` : word;
+            if (next.length > 16 && line) {
+              lines.push(line);
+              line = word;
+            } else {
+              line = next;
+            }
+          }
+          if (line) lines.push(line);
+          lines.slice(0, 3).forEach((text, i) => c.fillText(text, 12, 55 + i * 20));
+          if (card.status !== "pending") {
+            c.fillStyle = "rgba(20,20,20,0.18)";
+            c.fillRect(0, 0, 160, 120);
+          }
+          const texture = new THREE.CanvasTexture(canvas);
+          texture.colorSpace = THREE.SRGBColorSpace;
+          material = new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide });
+        } else {
+          material = new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide });
+        }
+      } else {
+        material = new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide });
+      }
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.35), material);
+      mesh.position.set(-0.93 + col * 0.62, 0.48 - row * 0.42, 0.01);
+      mesh.rotation.z = ((index % 5) - 2) * 0.025;
+      mesh.userData = { bountyCard: true, title: card.title, kindLabel: card.kind_label, status: card.status };
+      cardGroup.add(mesh);
+      const pin = new THREE.Mesh(
+        new THREE.SphereGeometry(0.035, 6, 4),
+        new THREE.MeshBasicMaterial({ color: "#FFD37A" }),
+      );
+      pin.position.set(mesh.position.x, mesh.position.y + 0.16, 0.04);
+      cardGroup.add(pin);
+    });
+    return true;
+  };
+
   const dispose = (): void => {
     locationLights.dispose();
     for (const light of nearbyLights) light.dispose();
@@ -704,5 +786,5 @@ export function createTownWorld(town: TownLayout, levels = town.palette.dither_c
     glowTex?.dispose();
   };
 
-  return { group, hitTargets, propGroups, attachModel, update, setHover, dispose };
+  return { group, hitTargets, propGroups, attachModel, setBountyBoardCards, update, setHover, dispose };
 }

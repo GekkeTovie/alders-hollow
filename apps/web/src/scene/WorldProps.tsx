@@ -957,7 +957,29 @@ const buildLookout: LocationBuilder = (ctx) => {
   return g;
 };
 
+const buildBountyBoard: LocationBuilder = (ctx) => {
+  const g = new THREE.Group();
+  const wood = ctx.lam("#6B4A2F");
+  const woodDark = ctx.lam("#3E2A1C");
+  const cork = ctx.lam("#B58A58");
+  // Twee staanders en een groot kurken bord met een klein dak.
+  addBox(g, 0.2, 2.35, 0.2, woodDark, -1.42, 1.18, 0);
+  addBox(g, 0.2, 2.35, 0.2, woodDark, 1.42, 1.18, 0);
+  addBox(g, 3.05, 1.82, 0.2, woodDark, 0, 1.6, 0);
+  addBox(g, 2.72, 1.5, 0.08, cork, 0, 1.6, 0.13);
+  addBox(g, 3.35, 0.16, 0.62, wood, 0, 2.62, 0.03, { rx: 0.08 });
+  addBox(g, 0.3, 0.1, 0.46, woodDark, -1.42, 2.5, 0.03);
+  addBox(g, 0.3, 0.1, 0.46, woodDark, 1.42, 2.5, 0.03);
+  // De kaarten komen dynamisch uit de API/WS in deze groep.
+  const cards = new THREE.Group();
+  cards.name = "bounty-board-cards";
+  cards.position.set(0, 1.6, 0.19);
+  g.add(cards);
+  return g;
+};
+
 export const BUILDERS: Record<string, LocationBuilder> = {
+  bounty_board_with_pinned_cards: buildBountyBoard,
   small_stone_tower_with_warm_window: buildRoost,
   timber_workshop_with_easel: buildAtelier,
   retro_crt_booth_with_green_glow: buildTerminal,
@@ -996,6 +1018,7 @@ function distToSegment(px: number, pz: number, ax: number, az: number, bx: numbe
  * of het altaar staat en niet in de prop verdwijnt.
  */
 export const PROP_OFFSET_Z: Record<string, number> = {
+  bounty_board_with_pinned_cards: -1.0,
   small_stone_tower_with_warm_window: -5.85,
   timber_workshop_with_easel: -5.85,
   retro_crt_booth_with_green_glow: -5.85,

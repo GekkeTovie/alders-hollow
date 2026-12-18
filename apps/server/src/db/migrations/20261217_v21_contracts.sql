@@ -64,9 +64,9 @@ CREATE INDEX IF NOT EXISTS idx_visitor_promises_status ON visitor_promises(statu
 -- 14. maker_requests
 CREATE TABLE IF NOT EXISTS maker_requests (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
-  request_type TEXT NOT NULL CHECK (request_type IN ('tool','building','api_ingredient','trellis_prop')),
+  request_type TEXT NOT NULL CHECK (request_type IN ('photo','make','draw','something_else','tool','building','api_ingredient','trellis_prop')),
   title TEXT NOT NULL,
-  channel TEXT NOT NULL DEFAULT 'offering_altar' CHECK (channel IN ('offering_altar','phone_booth')),
+  channel TEXT NOT NULL DEFAULT 'bounty_board' CHECK (channel IN ('bounty_board','offering_altar','phone_booth')),
   reason_boredom TEXT NOT NULL,
   first_experiment TEXT NOT NULL,
   world_fit TEXT NOT NULL,

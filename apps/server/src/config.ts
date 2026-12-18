@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import dotenv from "dotenv";
-import type { CharacterCore, HelpActionsConfig, NeedsConfig, PacingConfig, TownLayout } from "@alders-hollow/shared";
+import type { CharacterCore, HelpActionsConfig, NeedsConfig, PacingConfig, TownLayout, WorldSpaceConfig } from "@alders-hollow/shared";
 import type { CraftingLimits, InterestLibraryEntry, LlmTier } from "./contracts";
 import type { WeatherConfig } from "./sim/WeatherSystem";
 
@@ -46,6 +46,8 @@ export interface AppConfig {
   /** Compact discoverable interest library; summaries are prompt-cheap, details load on lookup. */
   interestLibrary: InterestLibraryEntry[];
   town: TownLayout;
+  /** Display-station capacities and world grid expansion (world-space.json). */
+  worldSpace: WorldSpaceConfig;
   needs: NeedsConfig;
   help: HelpActionsConfig;
   /** Local deterministic weather cycle (data-driven in weather.json). */
@@ -179,7 +181,7 @@ export function loadConfig(options: { env?: NodeJS.ProcessEnv; rootDir?: string;
     max_new_items_per_day: positiveInt(rawLimits.max_new_items_per_day, 6),
     max_brewed_per_day: positiveInt(rawLimits.max_brewed_per_day, 3),
     max_crafted_per_day: positiveInt(rawLimits.max_crafted_per_day, 4),
-    max_total_items: positiveInt(rawLimits.max_total_items, 24),
+    max_total_items: positiveInt(rawLimits.max_total_items, 120),
     messages: {
       daily_new: "I have made enough new things today; the rest can wait for tomorrow.",
       daily_brew: "I have brewed enough new potions today; the kettle can rest until tomorrow.",
@@ -191,6 +193,7 @@ export function loadConfig(options: { env?: NodeJS.ProcessEnv; rootDir?: string;
   };
   const interestLibrary = loadInterestLibrary(rootDir);
   const town = readJson<TownLayout>(path.join(configDir, "town-layout.json"));
+  const worldSpace = readJson<WorldSpaceConfig>(path.join(configDir, "world-space.json"));
   const needs = readJson<NeedsConfig>(path.join(configDir, "needs.json"));
   const help = readJson<HelpActionsConfig>(path.join(configDir, "help-actions.json"));
   const weather = readJson<WeatherConfig>(path.join(configDir, "weather.json"));
@@ -287,6 +290,7 @@ export function loadConfig(options: { env?: NodeJS.ProcessEnv; rootDir?: string;
     craftingLimits,
     interestLibrary,
     town,
+    worldSpace,
     needs,
     help,
     weather,

@@ -599,9 +599,9 @@
           "id": "stone_side_table",
           "asset": "stone_side_table",
           "position": [
-            -2.9,
+            -2.8,
             0,
-            0.9
+            -5
           ],
           "rotation_y": 0.3,
           "collider": {
@@ -645,6 +645,63 @@
             "radius": 0.16,
             "height": 3
           }
+        }
+      ]
+    },
+    {
+      "id": "bounty_board",
+      "name_nl": "Bounty Board",
+      "description_nl": "A tall cork-and-oak board with brass pins and a little roof. Fresh cards flutter here when Alder has a wish for the Maker.",
+      "position": {
+        "x": -14,
+        "y": 0,
+        "z": 8
+      },
+      "prop_style": "bounty_board_with_pinned_cards",
+      "zone": "hearth_ring",
+      "waypoints": [
+        "bounty_board"
+      ],
+      "lanterns": [
+        {
+          "x": -12.6,
+          "z": 9.6,
+          "height": 2.5
+        },
+        {
+          "x": -15.4,
+          "z": 9.6,
+          "height": 2.5
+        }
+      ],
+      "actions": [
+        {
+          "id": "post_bounty",
+          "label": "Pin a wish card on the Bounty Board",
+          "duration_sec": 10,
+          "need_deltas": {
+            "curiosity": 0.2,
+            "social": 0.25
+          },
+          "reactions_nl": [
+            "I press the card flat. The brass pin catches the morning.",
+            "Another wish, hung where the wind can read it.",
+            "The board takes my request and holds it steady."
+          ]
+        },
+        {
+          "id": "read_bounty_board",
+          "label": "Read the pinned wishes",
+          "duration_sec": 12,
+          "need_deltas": {
+            "curiosity": 0.12,
+            "stimulation": 0.06
+          },
+          "reactions_nl": [
+            "Photographs, drawings, small projects. A map of what I still want.",
+            "The cards rustle like a small conversation with the Maker.",
+            "Every pin is a question I have not stopped asking yet."
+          ]
         }
       ]
     },
@@ -2487,6 +2544,11 @@
       "terminal",
       "payphone",
       "pond",
+      "night_market",
+      "bounty_board"
+    ],
+    "bounty_board": [
+      "shrine",
       "night_market"
     ],
     "payphone": [
@@ -2517,7 +2579,8 @@
       "payphone",
       "archive_steps",
       "west_meadow",
-      "museum_newsstand"
+      "museum_newsstand",
+      "bounty_board"
     ],
     "museum_newsstand": [
       "night_market",

@@ -43,8 +43,8 @@ export class MakerProtocolManager {
   constructor(store: WorldStore, limits: Partial<MakerProtocolLimits> = {}, options: { nowMs?: () => number } = {}) {
     this.store = store;
     this.limits = {
-      cooldownCycles: limits.cooldownCycles ?? 5,
-      maxOpenRequests: limits.maxOpenRequests ?? 2,
+      cooldownCycles: limits.cooldownCycles ?? 1,
+      maxOpenRequests: limits.maxOpenRequests ?? 6,
     };
     this.nowMs = options.nowMs ?? (() => Date.now());
   }

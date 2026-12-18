@@ -255,6 +255,22 @@ export const VISITOR_PLACES: Record<string, VisitorPlaceDef> = {
     doneTitle: "The grove feels less lonely.",
     doneBody: (choice) => `You ${choice.value}. Alder takes the quiet company with him into the night.`,
   },
+  bounty_board: {
+    placeId: "bounty_board",
+    kind: "message",
+    verb: "Pin a note on the Bounty Board",
+    prompt: "Alder pins his wishes here. What note should you leave beside them?",
+    choicesLabel: "Pick a note",
+    choices: [
+      { id: "photo", label: "A photo idea for the owl fountain", blurb: "Dawn light, still water.", value: "Bounty Board note: photograph the owl fountain at dawn." },
+      { id: "draw", label: "A drawing idea for the bridge", blurb: "Lanterns on the old stones.", value: "Bounty Board note: draw the lantern bridge after dusk." },
+      { id: "thanks", label: "Just a thank-you pin", blurb: "For the wishes already granted.", value: "Bounty Board note: thank you for every pinned wish." },
+    ],
+    note: { label: "Add a short note (optional)", placeholder: "e.g. no rush, whenever you pass by", maxLength: 100 },
+    submitLabel: "Pin the note",
+    doneTitle: "Your note is pinned on the Bounty Board.",
+    doneBody: (choice) => `Alder will read it on his next walk past the board: ${choice.label.toLowerCase()}.`,
+  },
 };
 
 /** Places that already have a dedicated visitor UI of their own. */

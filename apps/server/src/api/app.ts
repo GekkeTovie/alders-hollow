@@ -201,8 +201,8 @@ export async function buildServer(deps: BuildServerDeps): Promise<FastifyInstanc
     new MakerRequestStore({
       filePath: config.makerRequestsPath,
       limits: {
-        cooldownCycles: characterExt.maker_protocol?.cooldown_cycles ?? 5,
-        maxOpenRequests: characterExt.maker_protocol?.max_open_requests ?? 2,
+        cooldownCycles: characterExt.maker_protocol?.cooldown_cycles ?? 1,
+        maxOpenRequests: characterExt.maker_protocol?.max_open_requests ?? 6,
       },
     });
   const maxSseClients = deps.maxSseClients ?? DEFAULT_MAX_SSE_CLIENTS;

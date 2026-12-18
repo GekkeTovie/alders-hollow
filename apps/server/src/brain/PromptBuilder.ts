@@ -173,8 +173,8 @@ export class PromptBuilder {
     this.store = store;
     const extended = config.character as CharacterCoreWithExtensions;
     this.maker = new MakerProtocolManager(store, {
-      cooldownCycles: extended.maker_protocol?.cooldown_cycles ?? 5,
-      maxOpenRequests: extended.maker_protocol?.max_open_requests ?? 2,
+      cooldownCycles: extended.maker_protocol?.cooldown_cycles ?? 1,
+      maxOpenRequests: extended.maker_protocol?.max_open_requests ?? 6,
     });
     this.hobby = new HobbySkillManager(store);
     this.interests = new InterestManager(store, { library: config.interestLibrary ?? [] });
@@ -255,7 +255,7 @@ export class PromptBuilder {
       "",
       "## Craft, repetition & Maker",
       `Inspect recent_creations and reflectie. ${antiRepetitionRule} If saturated: ${boredomResponse}`,
-      `Address ${makerConfig?.address_as ?? "the Maker"} dryly. Submit only if maker.can_submit: maker_request fields request_type (tool|building|api_ingredient|trellis_prop), title, channel (offering_altar|phone_booth), reason_boredom, first_experiment, world_fit. React to maker.recent_answers.`,
+      `Address ${makerConfig?.address_as ?? "the Maker"} dryly. Submit only if maker.can_submit: maker_request fields request_type (photo|make|draw|something_else), title, channel bounty_board, reason_boredom, first_experiment, world_fit; pin via post_bounty. React to maker.recent_answers.`,
       "Latent sparks: reflectie.latent_sparks.",
       "At 0 brew_left/craft_left/new_left_today: stop making and say so dryly.",
       "",

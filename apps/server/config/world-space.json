@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "stations": {
+    "roost_shelf": {
+      "label": "Roost shelf",
+      "capacity": 24,
+      "cols": 8,
+      "rows": 3
+    },
+    "atelier_bench": {
+      "label": "Atelier workbench",
+      "capacity": 30,
+      "cols": 10,
+      "rows": 3
+    },
+    "world_placed": {
+      "label": "World display ground",
+      "capacity": 24,
+      "cols": 8,
+      "rows": 3
+    }
+  },
+  "world_grid": {
+    "origin": {
+      "x": -68,
+      "z": -42
+    },
+    "cell_size": 2.2,
+    "base_cols": 8,
+    "base_rows": 3,
+    "expand_cols": 0,
+    "expand_rows": 2,
+    "expand_bounds": 6,
+    "max_expansions": 12
+  },
+  "bounty_board": {
+    "location_id": "bounty_board",
+    "capacity": 12
+  }
+}

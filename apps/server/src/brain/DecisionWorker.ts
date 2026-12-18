@@ -265,8 +265,8 @@ export class DecisionWorker implements DecisionWorkerPort {
     this.makerProtocol = new MakerProtocolManager(
       this.store,
       {
-        cooldownCycles: extendedCharacter.maker_protocol?.cooldown_cycles ?? 5,
-        maxOpenRequests: extendedCharacter.maker_protocol?.max_open_requests ?? 2,
+        cooldownCycles: extendedCharacter.maker_protocol?.cooldown_cycles ?? 1,
+        maxOpenRequests: extendedCharacter.maker_protocol?.max_open_requests ?? 6,
       },
       { nowMs: this.nowMs },
     );
@@ -608,6 +608,13 @@ export class DecisionWorker implements DecisionWorkerPort {
     const submitted: MakerRequestRecordV21[] = [];
     const seenTitles = new Set<string>();
     for (const draft of drafts) {
+      const channel =
+        draft && typeof draft === "object" && typeof (draft as { channel?: unknown }).channel === "string"
+          ? (draft as { channel: string }).channel
+          : "bounty_board";
+      // Board wishes are deposited by WorldEngine only after Alder walks to the board
+      // and completes post_bounty; legacy altar/phone wishes still submit immediately.
+      if (channel !== "offering_altar" && channel !== "phone_booth") continue;
       const title =
         draft && typeof draft === "object" && typeof (draft as { title?: unknown }).title === "string"
           ? (draft as { title: string }).title.toLowerCase()
@@ -704,8 +711,19 @@ export class DecisionWorker implements DecisionWorkerPort {
     };
 
     if (action === "submit_maker_request") {
-      action = params.channel === "phone_booth" ? "use_payphone" : "inspect_shrine";
-      target = params.channel === "phone_booth" ? "payphone" : "shrine";
+      const channel = typeof params.channel === "string" ? params.channel : "bounty_board";
+      if (channel === "phone_booth") {
+        action = "use_payphone";
+        target = "payphone";
+      } else if (channel === "offering_altar") {
+        action = "inspect_shrine";
+        target = "shrine";
+      } else {
+        action = "post_bounty";
+        target = "bounty_board";
+        params.channel = "bounty_board";
+        if (params.request === undefined) params.request = { ...params };
+      }
       speech = null;
     } else if (action === "walk_to_room" || action === "walk_to" || action === "roam") {
       const room = typeof params.room_id === "string" && params.room_id.trim() ? params.room_id : null;
@@ -742,7 +760,6 @@ export class DecisionWorker implements DecisionWorkerPort {
         read_newsstand: { action: "read_archive", target: "archive" },
         visit_museum: { action: "observe_sky", target: "watchtower" },
         paint_wall_glyph: { action: "draw_blueprint", target: "atelier" },
-        post_bounty: { action: "leave_voice_note", target: "payphone" },
         interact_tik: { action: "help_tik", target: context.companion.location },
         reply_spark: { action: "check_signal", target: "terminal" },
         visit_wish_npc: { action: "stare_at_pond", target: "pond" },
@@ -794,6 +811,27 @@ export class DecisionWorker implements DecisionWorkerPort {
       minutesUntilSleep(context.world_minute, rhythm) <= 20 ||
       decision.moves.some((move) => move.action === "sleep_roost");
     const moves: DecisionMove[] = [];
+    const boardDraft =
+      decision.maker_request && typeof decision.maker_request === "object"
+        ? (decision.maker_request as Record<string, unknown>)
+        : null;
+    const boardChannel =
+      boardDraft && typeof boardDraft.channel === "string" ? boardDraft.channel : "bounty_board";
+    const hasBoardMove = decision.moves.some(
+      (move) =>
+        move.action === "post_bounty" ||
+        (move.action === "submit_maker_request" &&
+          (typeof move.params?.channel !== "string" || move.params.channel === "bounty_board")),
+    );
+    if (boardDraft && boardChannel === "bounty_board" && !hasBoardMove) {
+      moves.push({
+        action: "post_bounty",
+        target: "bounty_board",
+        params: { request: boardDraft, channel: "bounty_board" },
+        why: decision.thought?.trim() || "I have a wish for the Maker.",
+        speech: null,
+      });
+    }
     for (const raw of decision.moves) {
       if ((raw.action as string) === "speak_aloud" && sleepSoon) continue;
       const mapped = this.mapMove(raw, context, sleepSoon);

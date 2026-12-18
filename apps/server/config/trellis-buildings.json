@@ -12,6 +12,19 @@
   },
   "buildings": [
     {
+      "id": "bounty_board",
+      "location_id": "bounty_board",
+      "category": "scenery",
+      "priority": "P2",
+      "interior": false,
+      "width_m": 3,
+      "depth_m": 0.56,
+      "height_m": 2.8,
+      "target_slug": "scenery_bounty_board",
+      "prompt": "Low-poly stylized tall cork-and-oak town bulletin board with a little roof, two wooden posts, brass pins and pinned paper wish cards, matte hand-painted dusk palette.",
+      "notes": "In-world Bounty Board prop; cards are dynamic and come from the API/WS."
+    },
+    {
       "id": "roost",
       "location_id": "roost",
       "category": "interior_building",

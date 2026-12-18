@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import {
   AdminWantUpdateInputSchema,
+  BountyBoardResponse,
   BountySubmissionInputSchema,
   TrellisJobCompleteInputSchema,
   TrellisJobNextQuerySchema,
@@ -18,12 +19,15 @@ import {
   type WantRecord,
   type WantsResponse,
   type WorldLayoutResponse,
+  type WorldSpaceResponse,
 } from "@alders-hollow/shared";
 import type { AppConfig } from "../config";
 import type { WorldEnginePort, WorldStore } from "../contracts";
+import { buildBountyBoardPayload } from "../sim/v21/BountyBoard";
 import { buildBrainMri } from "../sim/v21/BrainMri";
 import { InventoryEngine } from "../sim/v21/InventoryEngine";
 import { V21Repository } from "../sim/v21/V21Repository";
+import { readWorldSpaceState } from "../sim/v21/WorldSpaceManager";
 import { buildWorldLayout } from "../sim/v21/WorldLayout";
 import { canonicalLocationId } from "../sim/v21/db";
 import type { RealtimeHub } from "./wsHub";
@@ -86,6 +90,8 @@ const ACTION_TOAST_ICONS: Record<string, string> = {
   brew_potion: "flask",
   craft_at_station: "hammer",
   place_item_display: "shelf",
+  post_bounty: "scroll",
+  submit_maker_request: "scroll",
   give_item_tik: "heart",
   scavenge_yard: "leaf",
   use_vending: "vending",
@@ -124,8 +130,8 @@ export function registerV21Routes(app: FastifyInstance, deps: V21RouteDeps): voi
     const requestExt = config.character as unknown as {
       maker_protocol?: { cooldown_cycles?: number; max_open_requests?: number };
     };
-    const cooldown = Math.max(0, Math.floor(requestExt.maker_protocol?.cooldown_cycles ?? 5));
-    const maxOpen = Math.max(1, Math.floor(requestExt.maker_protocol?.max_open_requests ?? 2));
+    const cooldown = Math.max(0, Math.floor(requestExt.maker_protocol?.cooldown_cycles ?? 1));
+    const maxOpen = Math.max(1, Math.floor(requestExt.maker_protocol?.max_open_requests ?? 6));
     const requests = repository.listMakerRequests();
     const pending = requests.filter((r) => r.status === "pending").length;
     const lastCycle = repository.lastWantDay();
@@ -161,6 +167,23 @@ export function registerV21Routes(app: FastifyInstance, deps: V21RouteDeps): voi
     if (!updated) return fail(reply, 404, "NOT_FOUND", "Maker-verzoek niet gevonden.");
     reply.header("Cache-Control", "no-store");
     return envelope({ request: updated });
+  });
+
+  /* ------------------------------ Bounty Board ----------------------------- */
+
+  app.get("/api/v1/bounty-board", async (_request, reply) => {
+    const board = buildBountyBoardPayload(config, repository.listMakerRequests());
+    const response: BountyBoardResponse = envelope({ board: board.board });
+    reply.header("Cache-Control", "no-store");
+    return response;
+  });
+
+  app.get("/api/v1/world/space", async (_request, reply) => {
+    const response: WorldSpaceResponse = envelope({
+      space: readWorldSpaceState(config.worldSpace, store, config.town.bounds),
+    });
+    reply.header("Cache-Control", "no-store");
+    return response;
   });
 
   /* -------------------------------- Bounties ------------------------------- */

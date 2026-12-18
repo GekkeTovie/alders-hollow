@@ -21,11 +21,25 @@ const wordLimited = (maxWords: number, maxChars: number) =>
 
 const ParamsSchema = z.record(z.unknown());
 
-export const WANT_REQUEST_TYPES = ["tool", "building", "api_ingredient", "trellis_prop"] as const;
+export const WANT_REQUEST_KINDS = ["photo", "make", "draw", "something_else"] as const;
+export type WantRequestKind = (typeof WANT_REQUEST_KINDS)[number];
+export const WantRequestKindSchema = z.enum(WANT_REQUEST_KINDS);
+
+/** New bounty-board kinds plus legacy v2.1 kinds so old rows and tests still parse. */
+export const WANT_REQUEST_TYPES = [
+  "photo",
+  "make",
+  "draw",
+  "something_else",
+  "tool",
+  "building",
+  "api_ingredient",
+  "trellis_prop",
+] as const;
 export type WantRequestType = (typeof WANT_REQUEST_TYPES)[number];
 export const WantRequestTypeSchema = z.enum(WANT_REQUEST_TYPES);
 
-export const WANT_CHANNELS = ["offering_altar", "phone_booth"] as const;
+export const WANT_CHANNELS = ["bounty_board", "offering_altar", "phone_booth"] as const;
 export type WantChannel = (typeof WANT_CHANNELS)[number];
 export const WantChannelSchema = z.enum(WANT_CHANNELS);
 
@@ -38,7 +52,7 @@ export const MakerRequestV21DraftSchema = z
   .object({
     request_type: WantRequestTypeSchema,
     title: z.string().trim().min(2).max(80),
-    channel: WantChannelSchema.optional().default("offering_altar"),
+    channel: WantChannelSchema.optional().default("bounty_board"),
     reason_boredom: z.string().trim().min(5).max(400),
     first_experiment: z.string().trim().min(5).max(400),
     world_fit: z.string().trim().min(5).max(400),

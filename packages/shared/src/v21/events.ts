@@ -9,6 +9,7 @@ import type {
   TrellisTargetType,
 } from "./items.js";
 import type { SynapseMode } from "./core.js";
+import type { BountyBoardPayload, WorldSpaceState } from "./coCreation.js";
 
 /**
  * Alder's Hollow v2.1 — WebSocket `/ws/world` events.
@@ -26,6 +27,8 @@ export const V21_WORLD_EVENT_TYPES = [
   "inventory_updated",
   "effect_started",
   "item_asset_ready",
+  "bounty_board_updated",
+  "world_space_updated",
 ] as const;
 export type V21WorldEventType = (typeof V21_WORLD_EVENT_TYPES)[number];
 
@@ -134,6 +137,9 @@ export interface ItemAssetReadyData {
   asset_status: ItemAssetStatus;
 }
 
+export type BountyBoardUpdatedData = BountyBoardPayload;
+export type WorldSpaceUpdatedData = WorldSpaceState;
+
 export type V21WorldEventMap = {
   world_tick: WorldTickData;
   brain_mri_tick: BrainMriTickData;
@@ -145,6 +151,8 @@ export type V21WorldEventMap = {
   inventory_updated: InventoryUpdatedData;
   effect_started: EffectStartedData;
   item_asset_ready: ItemAssetReadyData;
+  bounty_board_updated: BountyBoardUpdatedData;
+  world_space_updated: WorldSpaceUpdatedData;
 };
 
 export type V21WorldEvent = {

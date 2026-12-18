@@ -448,6 +448,6 @@ describe("v2.1 scene-collision, portalen en camera", () => {
       museumNewsstandJson,
     ].map(parseInteriorRoom);
     expect(rooms.every((room) => room.has_interior)).toBe(true);
-    expect(townLayoutJson.locations.length).toBe(15);
+    expect(townLayoutJson.locations.length).toBe(16);
   });
 });

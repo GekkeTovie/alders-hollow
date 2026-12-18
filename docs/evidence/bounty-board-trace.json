@@ -1,0 +1,117 @@
+{
+  "generated_at": "2026-12-18T22:44:07.433Z",
+  "board_location": "bounty_board",
+  "loop": {
+    "walk_log": {
+      "action_type": "walk_to",
+      "target_location": "bounty_board",
+      "created_at": "2026-12-16T17:00:20.000Z"
+    },
+    "post_log": {
+      "action_type": "post_bounty",
+      "target_location": "bounty_board",
+      "created_at": "2026-12-16T17:00:39.000Z",
+      "payload": {
+        "outcome": {
+          "mood_before": 0.4284460132993992,
+          "energy_before": 0.692667999999997,
+          "mood_after": 0.6759460132993995,
+          "energy_after": 0.692667999999997
+        },
+        "needs_before": {
+          "rest": 0.8463339999999985,
+          "curiosity": 0.5466395061099985,
+          "social": 0.6975560061100009,
+          "expression": 0.6472505000000011,
+          "quiet": 0.7981669999999993,
+          "food": 0.6978614938899993,
+          "stimulation": 0.547556006110001
+        },
+        "needs_after": {
+          "rest": 0.8463339999999985,
+          "curiosity": 0.7466395061099984,
+          "social": 0.9475560061100009,
+          "expression": 0.6472505000000011,
+          "quiet": 0.7981669999999993,
+          "food": 0.6978614938899993,
+          "stimulation": 0.547556006110001
+        },
+        "bounty_board_request_id": 1,
+        "bounty_board_request_type": "photo",
+        "bounty_board_title": "Photograph the owl fountain at dawn",
+        "bounty_board_cards": 1
+      }
+    }
+  },
+  "events": [
+    "bounty_board_updated",
+    "action_toast"
+  ],
+  "api_board": {
+    "http_status": 200,
+    "endpoint": "/api/v1/bounty-board",
+    "occupied": 1,
+    "capacity": 12,
+    "card": {
+      "id": 1,
+      "request_type": "photo",
+      "title": "Photograph the owl fountain at dawn",
+      "channel": "bounty_board",
+      "reason_boredom": "My drawing table feels narrow; I want to see the town from a new angle.",
+      "first_experiment": "Take a photograph of the owl fountain when the lanterns still burn.",
+      "world_fit": "The Bounty Board by the shrine path, then the maker can pin the photo back.",
+      "status": "pending",
+      "maker_note": "",
+      "escalation_level": 0,
+      "created_day": 1,
+      "created_at": "2026-12-18T22:44:07.077Z",
+      "resolved_at": null,
+      "kind": "photo",
+      "kind_label": "Photograph",
+      "form_label": "Photograph request",
+      "icon": "camera",
+      "color": "#38BDF8",
+      "position_on_board": 0
+    }
+  },
+  "station_capacity": {
+    "atelier_bench": {
+      "id": "atelier_bench",
+      "label": "Atelier workbench",
+      "capacity": 30,
+      "used": 12,
+      "free": 18,
+      "cols": 10,
+      "rows": 3
+    },
+    "roost_shelf": {
+      "id": "roost_shelf",
+      "label": "Roost shelf",
+      "capacity": 24,
+      "used": 0,
+      "free": 24,
+      "cols": 8,
+      "rows": 3
+    }
+  },
+  "world_expansion": {
+    "http_status": 200,
+    "endpoint": "/api/v1/world/space",
+    "expanded": true,
+    "expansions": 1,
+    "rows": 5,
+    "capacity": 40,
+    "used": 25,
+    "bounds": {
+      "minX": -100,
+      "maxX": 106,
+      "minZ": -70,
+      "maxZ": 81,
+      "width": 206,
+      "depth": 151,
+      "previous_width": 200,
+      "previous_depth": 145
+    }
+  },
+  "applied_moves": 1
+}
