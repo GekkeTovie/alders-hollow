@@ -11,7 +11,7 @@
     "active_end_hour": 9,
     "active_time_scale": 4.7,
     "sleep_time_scale": 30.0,
-    "day_length_sec": 86400,
+    "day_length_sec": 28800,
     "timezone": "Europe/Amsterdam",
     "activity_curve": [
       {

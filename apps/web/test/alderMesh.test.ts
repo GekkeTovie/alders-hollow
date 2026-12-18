@@ -44,7 +44,7 @@ function makeNow(state: StateName, over: Record<string, unknown> = {}) {
   };
   return {
     position: { x: 0, y: 0, z: 0, location: "roost" },
-    world: { sleeping: state === "sleep", minute: 1080, day: 4, clock: "18:00", phase: state === "sleep" ? "sleep" : "active", weather: "clear", time_scale: 4.7 },
+    world: { sleeping: state === "sleep", minute: 1080, day: 4, clock: "18:00", phase: state === "sleep" ? "sleep" : "active", weather: "clear", time_scale: 3 },
     doing: { action: actionByState[state], label: "", location: "atelier", started_at: null, ends_at: null, progress: 0.5, progress_percent: 50 },
     needs: {
       rest: state === "slouch" || state === "sleep" ? 0.98 : 0.15,

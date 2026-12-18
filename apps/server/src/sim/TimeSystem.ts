@@ -249,6 +249,22 @@ export function daysBetweenDateKeys(a: string, b: string): number {
   return Math.round((pb - pa) / 86_400_000);
 }
 
+/**
+ * Wereldseconden per echte seconde: bij day_length_sec = 28800 loopt de klok 3×
+ * (1 wereldminuut = 20 echte seconden, 1 werelddag = 8 echte uren).
+ */
+export function worldClockSpeed(dayLengthSec: number): number {
+  const length = Number(dayLengthSec);
+  return Number.isFinite(length) && length > 0 ? 86400 / length : 1;
+}
+
+/** Zet een cooldown in oude werelddag-cycli om naar hetzelfde aantal echte dagen. */
+export function cooldownCyclesForRealTime(baseCycles: number, dayLengthSec: number): number {
+  const base = Math.max(0, Math.floor(Number.isFinite(baseCycles) ? baseCycles : 0));
+  if (base === 0) return 0;
+  return Math.max(1, Math.round(base * worldClockSpeed(dayLengthSec)));
+}
+
 /** Deterministische wereldklok met nachtritme uit character-core.json. */
 export class TimeSystem {
   readonly rhythm: CharacterCore["rhythm"];
@@ -256,7 +272,23 @@ export class TimeSystem {
 
   constructor(rhythm: CharacterCore["rhythm"], weather?: WeatherConfig) {
     this.rhythm = rhythm;
-    this.weather = new WeatherSystem(weather);
+    this.weather = new WeatherSystem(weather, worldClockSpeed(rhythm.day_length_sec));
+  }
+
+  /** Wereldseconde per echte seconde (3 bij day_length_sec = 28800). */
+  get clockSpeed(): number {
+    return worldClockSpeed(this.rhythm.day_length_sec);
+  }
+
+  /** Daglengte in echte seconden uit de config (standaard 8 uur). */
+  get dayLengthSec(): number {
+    const length = Number(this.rhythm.day_length_sec);
+    return Number.isFinite(length) && length > 0 ? length : 86400;
+  }
+
+  /** Echte seconden per wereldminuut (20 bij day_length_sec = 28800). */
+  get secondsPerWorldMinute(): number {
+    return this.dayLengthSec / 1440;
   }
 
   get timeZone(): string {
@@ -286,20 +318,28 @@ export class TimeSystem {
     return rhythmStateForMinute(this.rhythm, minute);
   }
 
-  timeScaleFor(sleeping: boolean): number {
-    return sleeping ? this.rhythm.sleep_time_scale : this.rhythm.active_time_scale;
+  /** Ware kloksnelheid voor de HUD en API (gelijk aan day_length_sec, wakker of slapend). */
+  timeScaleFor(_sleeping = false): number {
+    return this.clockSpeed;
   }
 
   /**
-   * Schuift de klok vooruit met `tickMs` echte milliseconden.
-   * Actief: 1 echte seconde = active_time_scale wereldseconden.
-   * Slapen: 1 echte seconde = sleep_time_scale wereldseconden.
-   * Met de standaardwaarden 1.0/1.0 duurt een volledige werelddag 24 echte uren
-   * (1 wereldminuut = 1 echte minuut), met 14 uur nachtwake en 10 uur slaap.
+   * Bestaande v2.1-schaal voor behoeftedaling, effecten en Tik-giften per echte seconde.
+   * Die blijft gelijk (4.7 wakker / 30 slapend), zodat de balans per echt uur niet verandert
+   * terwijl de wereldklok 3× sneller loopt.
    */
-  advance(day: number, minute: number, tickMs: number, sleeping: boolean): ClockState {
-    const scale = this.timeScaleFor(sleeping);
-    const deltaMinutes = (scale * tickMs) / 60000;
+  needDecayScaleFor(sleeping: boolean): number {
+    const scale = sleeping ? this.rhythm.sleep_time_scale : this.rhythm.active_time_scale;
+    return Number.isFinite(scale) && scale > 0 ? scale : 1;
+  }
+
+  /**
+   * Schuift de klok vooruit met `tickMs` echte milliseconden, op het tempo uit
+   * day_length_sec (gelijkmatig wakker en slapend; 28800 = 3× = 20 echte seconden
+   * per wereldminuut en 8 echte uren per werelddag).
+   */
+  advance(day: number, minute: number, tickMs: number, _sleeping = false): ClockState {
+    const deltaMinutes = (this.clockSpeed * tickMs) / 60000;
     const total = day * 1440 + normalizeMinute(minute) + deltaMinutes;
     const nextDay = Math.floor(total / 1440);
     const nextMinute = total - nextDay * 1440;

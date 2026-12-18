@@ -2,7 +2,7 @@
 
 import type { NowResponse } from "@alders-hollow/shared";
 import { cn } from "./Ui";
-import { dayPhase, dayProgress } from "@/lib/worldControls";
+import { dayPhase, dayProgress, worldPaceLabel } from "@/lib/worldControls";
 import { formatClock, worldClockFromMinute } from "@/lib/format";
 import { weatherHudText } from "@/lib/weatherDisplay";
 
@@ -34,7 +34,8 @@ export function DayNightBar({ minute, className }: { minute: number; className?:
 }
 
 /**
- * World clock in the HUD. The world clock is real local time (Europe/Amsterdam, 1:1);
+ * World clock in the HUD. The world clock runs at the configured pace
+ * (`world.time_scale`, currently 3× = 8 real hours per world day);
  * `now.world.clock` is leading and falls back to the minute number.
  */
 export function DayNightClock({
@@ -52,7 +53,7 @@ export function DayNightClock({
   const phase = dayPhase(minute);
   const clock = formatClock(now.world.clock || worldClockFromMinute(minute));
   const phaseText = now.world.sleeping ? "Asleep" : phase.label;
-  const pace = Math.abs(now.world.time_scale - 1) < 0.011 ? "1:1" : `×${now.world.time_scale}`;
+  const paceLabel = worldPaceLabel(now.world.time_scale);
   const weatherText = weatherHudText(now.world);
   return (
     <div
@@ -84,7 +85,7 @@ export function DayNightClock({
         <span data-testid="hud-weather" className="truncate" title={weatherText}>
           {weatherText}
         </span>
-        <span className="hidden shrink-0 text-white/35 lg:inline">Pace {pace} · 24 h</span>
+        <span className="hidden shrink-0 text-white/35 lg:inline">{paceLabel}</span>
       </div>
     </div>
   );

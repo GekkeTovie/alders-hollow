@@ -208,7 +208,8 @@ describe("PromptBuilder and DecisionWorker: anti-repetition and Maker Protocol",
       expect(payload.reflectie.last_three.length).toBeGreaterThan(0);
       expect(payload.maker.open).toBe(1);
       expect(payload.maker.can_submit).toBe(false);
-      expect(payload.maker.cooldown_remaining_cycles).toBe(4);
+      // Cooldown is 5 echte dagen = 15 werelddagcycli bij een 8-urige werelddag; 1 cyclus verbruikt.
+      expect(payload.maker.cooldown_remaining_cycles).toBe(14);
       expect(payload.maker.pending_requests[0]).toMatchObject({ title: "The Glasshouse" });
     } finally {
       cleanup();

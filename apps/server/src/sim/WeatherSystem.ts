@@ -149,9 +149,12 @@ export class WeatherSystem {
   readonly config: WeatherConfig;
   private readonly baseOrder: WeatherTypeConfig[];
   private readonly timelineCache = new Map<number, WeatherTimeline>();
+  /** Wereldminuten per echte minuut; 3 bij een 8-urige werelddag. */
+  private readonly minuteScale: number;
 
-  constructor(config?: WeatherConfig | null) {
+  constructor(config?: WeatherConfig | null, minuteScale = 1) {
     this.config = normaliseConfig(config);
+    this.minuteScale = Number.isFinite(minuteScale) && minuteScale > 0 ? minuteScale : 1;
     this.baseOrder = this.shuffleTypes(this.config.types, this.config.seed);
   }
 
@@ -177,7 +180,7 @@ export class WeatherSystem {
     const slotIndex = this.slotIndexAt(timeline, m);
     const slot = timeline.slots[slotIndex] ?? timeline.slots[timeline.slots.length - 1]!;
     const previous = slotIndex > 0 ? timeline.slots[slotIndex - 1]! : this.lastSlotOfDay(safeDay - 1);
-    const transition = Math.max(0, this.config.transition_minutes);
+    const transition = Math.max(0, this.config.transition_minutes * this.minuteScale);
     const elapsed = m - slot.startMinute;
     let blend = 1;
     if (transition > 0 && elapsed < transition) {
@@ -251,14 +254,28 @@ export class WeatherSystem {
         typeIndex += 1;
       }
       const remaining = DAY_MINUTES - cursor;
-      const minMinutes = Math.max(15, Math.round(type.min_hours * 60));
-      const maxMinutes = Math.max(minMinutes, Math.round(type.max_hours * 60));
+      // Weersduur staat in echte uren en wordt omgerekend naar wereldminuten,
+      // zodat een onweer bij een snellere wereldklok even lang blijft duren.
+      const minMinutes = Math.max(15, Math.round(type.min_hours * 60 * this.minuteScale));
+      const maxMinutes = Math.max(minMinutes, Math.round(type.max_hours * 60 * this.minuteScale));
 
       if (remaining < minMinutes) {
         const last = slots[slots.length - 1];
         if (last) {
           last.endMinute = DAY_MINUTES;
           last.durationMinutes = last.endMinute - last.startMinute;
+        } else {
+          // Extreem snelle (test)klok: één weertype kan niet binnen één werelddag passen.
+          // Vul de hele dag met dit type zodat de tijdlijn altijd minimaal één slot heeft.
+          slots.push({
+            kind: type.kind,
+            label: type.label,
+            startMinute: 0,
+            endMinute: DAY_MINUTES,
+            durationMinutes: DAY_MINUTES,
+            modifier: clamp(type.mood_modifier, -MODIFIER_LIMIT, MODIFIER_LIMIT),
+            temperatureC: type.temperature_c,
+          });
         }
         break;
       }

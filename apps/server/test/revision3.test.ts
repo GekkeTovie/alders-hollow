@@ -126,7 +126,7 @@ describe("revision 3: weather, limits and live state", () => {
     expect(sunny).toBeGreaterThan(storm);
     expect(sunny - storm).toBeCloseTo(0.19, 5);
 
-    const weather = new WeatherSystem(config.weather);
+    const weather = new WeatherSystem(config.weather, 3);
     const { engine, config: engineConfig } = makeEngineDir();
     const now = engine.getNow();
     const expected = weather.weatherFor(now.world.day, now.world.minute);

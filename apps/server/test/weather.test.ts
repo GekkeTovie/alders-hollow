@@ -93,14 +93,36 @@ describe("WeatherSystem", () => {
 
   it("delegeert via TimeSystem en levert Engels label + mood in bereik", () => {
     const time = new TimeSystem(config.character.rhythm, config.weather);
+    const scaledWeather = new WeatherSystem(config.weather, time.timeScaleFor());
     for (let day = 1; day <= 7; day += 1) {
       for (let minute = 0; minute < 1440; minute += 37) {
         const state = time.weatherFor(day, minute);
-        expect(state).toEqual(weather.weatherFor(day, minute));
+        expect(state).toEqual(scaledWeather.weatherFor(day, minute));
         expect(ALL_LABELS).toContain(state.label);
         expect(state.modifier).toBeGreaterThanOrEqual(-0.15);
         expect(state.modifier).toBeLessThanOrEqual(0.15);
         expect(ALL_KINDS).toContain(state.prevKind);
+      }
+    }
+  });
+
+  it("houdt weersduur en overgangen in echte tijd bij een 3× snellere wereldklok", () => {
+    const fast = new WeatherSystem(config.weather, 3);
+    const byKind = new Map(config.weather.types.map((type) => [type.kind, type]));
+    for (let day = 1; day <= 14; day += 1) {
+      const timeline = fast.timelineForDay(day);
+      for (let i = 0; i < timeline.slots.length; i += 1) {
+        const slot = timeline.slots[i]!;
+        const rule = byKind.get(slot.kind)!;
+        const realMinutes = slot.durationMinutes / 3;
+        if (i < timeline.slots.length - 1) {
+          expect(realMinutes).toBeGreaterThanOrEqual(rule.min_hours * 60 - 0.5);
+          expect(realMinutes).toBeLessThanOrEqual(rule.max_hours * 60 + 0.5);
+        }
+        const afterTransition = slot.startMinute + Math.round(config.weather.transition_minutes * 3);
+        if (afterTransition < slot.endMinute) {
+          expect(fast.weatherFor(day, afterTransition).blend).toBe(1);
+        }
       }
     }
   });

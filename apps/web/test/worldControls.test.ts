@@ -11,6 +11,7 @@ import {
   nextFocusRequest,
   normalizeJoystick,
   resolveWorldShortcut,
+  worldPaceLabel,
 } from "../src/lib/worldControls";
 
 describe("joystick-helpers", () => {
@@ -78,6 +79,13 @@ describe("day/night", () => {
     expect(dayPhase(700).label).toBe("Day");
     expect(dayPhase(1000).label).toBe("Dusk");
     expect(dayPhase(1300)).toMatchObject({ label: "Night", isNight: true, icon: "moon" });
+  });
+
+  it("labels the world clock pace and real day length", () => {
+    expect(worldPaceLabel(3)).toBe("Pace ×3 · 8 h/day");
+    expect(worldPaceLabel(1)).toBe("Pace 1:1 · 24 h/day");
+    expect(worldPaceLabel(12)).toBe("Pace ×12 · 2 h/day");
+    expect(worldPaceLabel(Number.NaN)).toBe("Pace 1:1 · 24 h/day");
   });
 });
 

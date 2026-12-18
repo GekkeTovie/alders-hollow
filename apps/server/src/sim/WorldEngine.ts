@@ -73,7 +73,7 @@ import { MovementSystem, type Point2D } from "./v21/Movement";
 import { V21Repository } from "./v21/V21Repository";
 import { canonicalLocationId, canonicalRoomId } from "./v21/db";
 import { FOOD_DRINK_SLUGS, SCAVENGE_SLUGS, TRINKET_SLUGS } from "./v21/seedCatalog";
-import { daysBetweenDateKeys, formatClock, normalizeMinute, worldMinuteAbsolute, TimeSystem } from "./TimeSystem";
+import { formatClock, normalizeMinute, worldMinuteAbsolute, TimeSystem } from "./TimeSystem";
 
 const WALK_SPEED_UNITS_PER_SEC = 2.6;
 const IDLE_DECISION_MAX_DELAY_MS = 2100;
@@ -319,6 +319,7 @@ export class WorldEngine implements WorldEnginePort {
   private timer: ReturnType<typeof setInterval> | null = null;
 
   private simNowMs: number;
+  private lastClockAtMs: number;
   private day = 1;
   private minute = 1080;
   private sleeping = false;
@@ -391,6 +392,7 @@ export class WorldEngine implements WorldEnginePort {
     this.wallClock = options.nowMs === undefined;
     this.speechTtlMs = Math.max(1000, (config.character.speech_ttl_sec ?? 25) * 1000);
     this.simNowMs = options.nowMs ?? Date.now();
+    this.lastClockAtMs = this.simNowMs;
     this.rng = new SeededRng(options.seed ?? 0x51f15e);
     this.inventory = new InventoryEngine(store, {
       publicWebDir: config.publicWebDir,
@@ -648,7 +650,7 @@ export class WorldEngine implements WorldEnginePort {
     minutes: number,
     nowIso: string,
   ): ActiveEffect | null {
-    const scale = Math.max(0.1, this.time.timeScaleFor(this.sleeping));
+    const scale = Math.max(0.1, this.time.needDecayScaleFor(this.sleeping));
     const durationMs = Math.max(5000, (minutes * 60_000) / scale);
     const startedAt = nowIso;
     const expiresAt = isoFromMs(this.simNowMs + durationMs);
@@ -861,7 +863,7 @@ export class WorldEngine implements WorldEnginePort {
 
   private maybeCompanionGift(): void {
     if (this.sleeping || !this.inventory.available) return;
-    const scale = this.time.timeScaleFor(false);
+    const scale = this.time.needDecayScaleFor(false);
     const worldMinutesPerTick = (scale * this.tickMs) / 60_000;
     const probability = Math.min(1, (0.35 * worldMinutesPerTick) / 60);
     if (this.companionGiftSim.next() < probability) this.giveCompanionGift();
@@ -1315,36 +1317,14 @@ export class WorldEngine implements WorldEnginePort {
       }
     }
 
-    // In productie (zonder vaste nowMs) loopt de wereldklok gelijk met de echte
-    // lokale tijd van Merlijn (Europe/Amsterdam). Bij een herstart halen we klok
-    // en slaapfase opnieuw op en laten we oude lopende acties vallen.
+    // In productie (zonder vaste nowMs) hervat de wereldklok op de bewaarde dag en
+    // minuut en loopt daarna door op day_length_sec. Niet gelijkzetten met de lokale
+    // klok: anders springt de wereldtijd bij de omschakeling of een herstart.
     if (saved && this.wallClock) {
       this.simNowMs = Date.now();
-      const sync = this.time.syncToLocal(this.simNowMs);
-      if (this.lastDateKey) {
-        const dayDelta = daysBetweenDateKeys(this.lastDateKey, sync.dateKey);
-        if (dayDelta > 0) this.day += dayDelta;
-      }
-      this.minute = sync.minute;
-      this.lastDateKey = sync.dateKey;
+      this.lastClockAtMs = this.simNowMs;
       this.sleeping = this.time.isSleepMinute(this.minute);
-      this.queue = [];
-      this.active = null;
-      this.walking = null;
-      this.interior = null;
-      this.interiorWalk = null;
-      this.location = this.roostId;
-      const roost = this.pathfinder.getLocation(this.roostId);
-      this.position = { ...roost.position };
-      this.actionStartedAtMs = null;
-      this.actionEndsAtMs = null;
-      savedEndsAtMs = null;
-      if (this.sleeping) {
-        this.currentAction = "rest_at_roost";
-        if (this.sleepCycleDay === null) this.sleepCycleDay = this.day;
-      } else {
-        this.currentAction = null;
-      }
+      this.lastDateKey = null;
     }
 
     // Herstel tijden/acties consistent met slaapstatus en agent_state.
@@ -1633,18 +1613,17 @@ export class WorldEngine implements WorldEnginePort {
   private runTick(persist: boolean): void {
     this.ticks += 1;
 
-    // 1. Wereldklok. In productie loopt de klok exact gelijk met de lokale tijd
-    // van Merlijn (Europe/Amsterdam); in tests/versnelde simulaties met een vaste
-    // nowMs schuift de klok met de ingestelde tijdsschaal op.
+    // 1. Wereldklok. In productie loopt de klok door op het tempo uit day_length_sec
+    // (echte verstreken tijd tussen ticks); in tests met een vaste nowMs schuift de
+    // simulatieklok met tickMs op.
     if (this.wallClock) {
-      this.simNowMs = Date.now();
-      const sync = this.time.syncToLocal(this.simNowMs);
-      if (this.lastDateKey && sync.dateKey !== this.lastDateKey) {
-        const dayDelta = daysBetweenDateKeys(this.lastDateKey, sync.dateKey);
-        if (dayDelta > 0) this.day += dayDelta;
-      }
-      this.lastDateKey = sync.dateKey;
-      this.minute = sync.minute;
+      const now = Date.now();
+      const elapsedMs = Math.max(0, now - this.lastClockAtMs);
+      this.lastClockAtMs = now;
+      this.simNowMs = now;
+      const advanced = this.time.advance(this.day, this.minute, elapsedMs, this.sleeping);
+      this.day = advanced.day;
+      this.minute = normalizeMinute(advanced.minute);
     } else {
       this.simNowMs += this.tickMs;
       const advanced = this.time.advance(this.day, this.minute, this.tickMs, this.sleeping);
@@ -1657,8 +1636,10 @@ export class WorldEngine implements WorldEnginePort {
     else if (!shouldSleep && this.sleeping) this.enterWake();
 
     // 2. Needs, weer, recent_event_bonus en gevoelens (vervulling: 0=tekort, 1=vol).
-    const scale = this.time.timeScaleFor(this.sleeping);
-    const deltaSeconds = (scale * this.tickMs) / 1000;
+    // Behoeftes dalen per echte seconde met de bestaande v2.1-schaal; de wereldklok
+    // loopt 3× sneller, dus per wereldminuut dalen ze 3× langzamer (balans per uur gelijk).
+    const needScale = this.time.needDecayScaleFor(this.sleeping);
+    const deltaSeconds = (needScale * this.tickMs) / 1000;
     this.needs = applyNeedDecay(this.needs, deltaSeconds, this.sleeping, this.config.needs);
     this.refreshWeather();
     this.recentEventBonus *= Math.pow(0.9985, this.tickMs / 1000);
