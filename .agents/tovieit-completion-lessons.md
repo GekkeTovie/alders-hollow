@@ -170,3 +170,9 @@
 - **Trigger:** een HUD-gegeven zoals het weer wordt toegevoegd aan een klok die voor desktop en mobiel als twee aparte React-blokken met `hidden`/`lg:hidden` bestaat, en toolbar-knoppen openen panelen via een eigen lijst.
 - **Les:** render één klok/weer-element met responsieve klassen in plaats van twee verborgen kopieën, en test per viewport zowel het DOM-aantal en de zichtbaarheid als `scrollWidth <= clientWidth` van de langste waarde (bijv. "Partly cloudy · 12°C") op 390 px. Zet elke toolbar-knop op dezelfde paneel-id als het Panels-menu (voeg ontbrekende items zoals `log` aan `PANEL_ITEMS` toe) en laat de headless check dezelfde `data-panel` en titel via beide routes vergelijken.
 - **Bewijs/referentie:** commit `1b310cc`; `apps/web/src/components/HomeClient.tsx` (één `DayNightClock`), `DayNightClock.tsx` (`hud-weather`), `WorldPanels.tsx` (`weather-sound-toggle`), `docs/screenshots/ui-weather-hud/` met `report.json` (desktop en mobiel: `clockCount: 1`, `weatherCount: 1`, weertekst niet afgekapt, kwaliteit Auto/Low/Medium/High, Stats/Log via knop en menu gelijk, `overflowX: false`).
+
+## 2026-12-18 — Alder's Hollow: tests in een worktree laadden config uit de main-checkout
+
+- **Trigger:** tests in een eigen git-worktree falen op promptinhoud of config terwijl de worktree-code en `character-core.json` wel kloppen.
+- **Les:** testhelpers die `ROOT_DIR` hardcoden naar `C:/Users/TovieIT/Projects/alders-hollow` lezen de main-checkout in plaats van de worktree. Leid de projectroot af van `import.meta.url` (diepte afhankelijk van `test/` of `test/helpers/`), en controleer na een merge met main opnieuw de gedeelde shared-config en testverwachtingen.
+- **Bewijs/referentie:** `apps/server/test/helpers/brainTestUtils.ts`, `makerProtocol.test.ts`, `retrieval.test.ts`; na dynamische root gaven de volledige server- en websuite groen (288 + 125 tests) en werd de promptbudget-test weer positief.
