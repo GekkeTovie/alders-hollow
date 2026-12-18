@@ -379,6 +379,57 @@
           ]
         }
       ]
+    },
+    {
+      "id": "atelier_rune_table",
+      "name": "Rune table",
+      "name_nl": "Rune table",
+      "model": "assets/models/interiors/atelier/atelier_rune_table.glb",
+      "position": [
+        4.0,
+        0,
+        3.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "collider": {
+        "type": "box",
+        "width": 1.8,
+        "depth": 0.8,
+        "height": 0.95,
+        "padding": 0.05
+      },
+      "interact_point": [
+        4.0,
+        0,
+        2.6
+      ],
+      "placeholder": "rune_table",
+      "interactions": [
+        {
+          "action": "study_runes",
+          "label": "Study the runes on the table",
+          "duration_sec": 20,
+          "mood_effect": "focused",
+          "need_deltas": {
+            "curiosity": 0.1,
+            "quiet": 0.05
+          },
+          "reactions_nl": [
+            "The lines are a language if I look long enough.",
+            "Each rune wants to be set, not kept.",
+            "A little dust, a steady hand, a clean groove."
+          ]
+        }
+      ]
     }
   ],
   "decor": [

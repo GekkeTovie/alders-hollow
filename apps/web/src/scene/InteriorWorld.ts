@@ -88,7 +88,8 @@ export function createPropPlaceholder(prop: InteriorPropDef): THREE.Group {
     case "table":
     case "star_table":
     case "workbench":
-    case "computer_desk": {
+    case "computer_desk":
+    case "rune_table": {
       addBox(group, w, 0.09, d, palette.woodLight, 0, h - 0.045, 0);
       const leg = 0.08;
       for (const sx of [-1, 1]) {
@@ -103,6 +104,10 @@ export function createPropPlaceholder(prop: InteriorPropDef): THREE.Group {
       }
       if (kind === "star_table") addBox(group, w * 0.55, 0.02, d * 0.55, palette.paper, 0, h + 0.02, 0);
       if (kind === "computer_desk") addBox(group, w * 0.9, 0.12, d * 0.8, palette.metal, 0, h - 0.14, 0);
+      if (kind === "rune_table") {
+        addBox(group, w * 0.78, 0.02, d * 0.55, palette.clothBlue, 0, h + 0.015, 0);
+        for (let i = 0; i < 4; i += 1) addCylinder(group, 0.06, 0.07, 0.05, i % 2 === 0 ? palette.glass : palette.paper, -w * 0.27 + i * w * 0.18, h + 0.055, 0, 6);
+      }
       break;
     }
     case "chair":

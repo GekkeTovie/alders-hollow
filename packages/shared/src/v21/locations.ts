@@ -144,6 +144,10 @@ export const V21_ACTION_IDS = [
   "craft_at_station",
   "place_item_display",
   "give_item_tik",
+  "craft_rune",
+  "enchant_item",
+  "disenchant_item",
+  "transfer_rune",
 ] as const;
 
 /**

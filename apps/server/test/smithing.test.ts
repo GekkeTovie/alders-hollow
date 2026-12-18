@@ -121,7 +121,7 @@ describe("Fase 3: smelten en smeden met recepten", () => {
   it("loads crafting.json into craft_recipes and makes charcoal as a guaranteed material recipe", () => {
     const { config, store, inv } = setup();
     expect(config.crafting.recipes.length).toBeGreaterThanOrEqual(12);
-    const rows = store.raw.prepare("SELECT slug FROM craft_recipes ORDER BY slug").all() as Array<{ slug: string }>;
+    const rows = store.raw.prepare("SELECT slug FROM craft_recipes WHERE kind != 'rune' ORDER BY slug").all() as Array<{ slug: string }>;
     expect(rows.length).toBe(config.crafting.recipes.length);
     expect(rows.map((r) => r.slug)).toContain("copper_sickle");
     give(inv, { wood: 4 });

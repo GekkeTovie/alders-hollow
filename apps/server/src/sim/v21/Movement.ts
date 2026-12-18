@@ -107,6 +107,15 @@ export class MovementSystem {
     }
   }
 
+  /** Fase 4 rune_pebble: extra staphoogte voor Alder buiten (max +0.04). */
+  setExtraStepUp(amount: number): void {
+    const extra = Math.max(0, Math.min(0.04, amount));
+    const maxStepUp = ALDER_TERRAIN_PROFILE.maxStepUp + extra;
+    for (const world of this.worlds.values()) world.maxStepUp = maxStepUp;
+    this.world.maxStepUp = maxStepUp;
+    this.exteriorNavs.clear();
+  }
+
   /** Beweegwereld voor een profiel: dezelfde hoogtefunctie, eigen stapregels. */
   worldFor(profile: ActorTerrainProfile = ALDER_TERRAIN_PROFILE): MovementWorld {
     const cached = this.worlds.get(profile.id);
