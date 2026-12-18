@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import type {
+  CraftingResponse,
+  EconomyResponse,
   FactsResponse,
   FeedItem,
   MemoriesResponse,
@@ -11,7 +13,7 @@ import type {
   NowResponse,
   WhoResponse,
 } from "@alders-hollow/shared";
-import { fetchFacts, fetchMemories, fetchMind, fetchWho } from "@/lib/api";
+import { fetchCrafting, fetchEconomy, fetchFacts, fetchMemories, fetchMind, fetchWho } from "@/lib/api";
 import { actionLabel, character, locationName } from "@/lib/config";
 import {
   QUALITY_LABELS,
@@ -549,6 +551,164 @@ function FactsPanel({ active }: { active: boolean }) {
 
 /* ---------------------------------- Main ---------------------------------- */
 
+/* ----------------------------- Crafting & Trade --------------------------- */
+
+type CraftingTab = "alchemy" | "smithing" | "runecrafting" | "trade";
+
+const CRAFTING_TABS: { id: CraftingTab; label: string }[] = [
+  { id: "alchemy", label: "Alchemy" },
+  { id: "smithing", label: "Smithing" },
+  { id: "runecrafting", label: "Runecrafting" },
+  { id: "trade", label: "Trade" },
+];
+
+const LEDGER_LABELS: Record<string, string> = {
+  sale: "Sale",
+  purchase: "Purchase",
+  fee: "Stand fee",
+  repair: "Repair",
+  blueprint: "Blueprint",
+  adjust: "Adjustment",
+};
+
+function CraftingPanel({ active }: { active: boolean }) {
+  const economy = usePanelData<EconomyResponse>(active, () => fetchEconomy());
+  const crafting = usePanelData<CraftingResponse>(active, () => fetchCrafting());
+  const [tab, setTab] = useState<CraftingTab>("alchemy");
+  if (!economy.data && !crafting.data) {
+    return (
+      <DataState
+        loading={economy.loading || crafting.loading}
+        error={economy.error ?? crafting.error}
+        onRetry={() => {
+          economy.refresh();
+          crafting.refresh();
+        }}
+      />
+    );
+  }
+  const eco = economy.data;
+  const craft = crafting.data;
+  const recipes = tab === "trade" || !craft ? [] : craft.recipes[tab];
+  return (
+    <div className="space-y-4" data-testid="crafting-panel">
+      <div className="grid grid-cols-4 gap-1.5" role="tablist" aria-label="Crafting and trade tabs">
+        {CRAFTING_TABS.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === item.id}
+            data-testid={`crafting-tab-${item.id}`}
+            onClick={() => setTab(item.id)}
+            className={cn(
+              "min-h-[44px] rounded-xl border px-2 text-[11px] font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/50",
+              tab === item.id
+                ? "border-hollow-lantern/60 bg-hollow-lantern/20 text-hollow-lantern"
+                : "border-white/10 bg-white/[0.025] text-white/65 hover:border-hollow-lantern/40 hover:text-hollow-parchment",
+            )}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+
+      {tab !== "trade" ? (
+        recipes.length === 0 ? (
+          <p className="text-xs text-white/45">No recipes known for this craft yet.</p>
+        ) : (
+          <div className="space-y-2">
+            {recipes.map((recipe) => (
+              <PanelBlock key={recipe.slug}>
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-hollow-parchment">{recipe.name}</p>
+                    <p className="mt-0.5 text-[10px] uppercase tracking-[0.12em] text-white/40">
+                      {recipe.output_item_kind} · {recipe.duration_sec}s
+                    </p>
+                  </div>
+                  <span className="shrink-0 rounded-full border border-white/10 px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.12em] text-white/45">
+                    {recipe.profession === "runecrafting" ? "Runes" : recipe.profession}
+                  </span>
+                </div>
+                <p className="mt-2 text-xs text-white/60">
+                  {recipe.inputs.map((input) => `${input.quantity}× ${input.name}`).join(" · ")}
+                </p>
+                {recipe.description ? <p className="mt-1 text-[11px] text-white/45">{recipe.description}</p> : null}
+              </PanelBlock>
+            ))}
+          </div>
+        )
+      ) : (
+        <>
+          <div className="grid grid-cols-2 gap-2">
+            <PanelBlock>
+              <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-white/35">Ember balance</p>
+              <p className="mt-1 font-display text-2xl text-hollow-parchment" data-testid="economy-balance">
+                {formatNumber(eco?.balance ?? 0)} <span className="text-sm text-white/50">Embers</span>
+              </p>
+            </PanelBlock>
+            <PanelBlock>
+              <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-white/35">Echo today</p>
+              <p className="mt-1 text-xs leading-relaxed text-white/70">
+                {eco ? `${eco.echo.remaining_sales} of ${eco.echo.max_sales_today} sales left` : "—"}
+                <br />
+                {eco ? `${eco.echo.remaining_budget} / ${eco.echo.daily_budget} Embers in the purse` : ""}
+              </p>
+            </PanelBlock>
+          </div>
+
+          <PanelBlock>
+            <SectionTitle>Professions</SectionTitle>
+            <ul className="space-y-2">
+              {(craft?.professions ?? []).map((prof) => {
+                const pct = prof.xp_for_next && prof.xp_for_next > 0 ? Math.min(100, Math.round((prof.xp_into_level / prof.xp_for_next) * 100)) : 100;
+                return (
+                  <li key={prof.profession} data-testid={`profession-${prof.profession}`}>
+                    <div className="flex items-center justify-between gap-2 text-xs text-white/70">
+                      <span>{prof.label}</span>
+                      <span className="font-mono text-[10px] text-white/45">
+                        Lv {prof.level} · {prof.max_level ? "MAX" : `${prof.xp_into_level}/${prof.xp_for_next} xp`}
+                      </span>
+                    </div>
+                    <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/10">
+                      <div className="h-full rounded-full bg-hollow-lantern/70" style={{ width: `${pct}%` }} />
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </PanelBlock>
+
+          <PanelBlock>
+            <SectionTitle>Ledger</SectionTitle>
+            {!eco || eco.ledger.length === 0 ? (
+              <p className="text-xs text-white/45">No Ember trades yet. Echo buys crafted goods at the night market.</p>
+            ) : (
+              <ul className="divide-y divide-white/5">
+                {eco.ledger.slice(0, 12).map((entry) => (
+                  <li key={entry.id} className="flex items-start justify-between gap-2 py-1.5 text-xs">
+                    <div className="min-w-0">
+                      <p className="text-white/70">{entry.note ?? LEDGER_LABELS[entry.kind] ?? entry.kind}</p>
+                      <p className="text-[10px] text-white/35">
+                        Day {entry.day} · {LEDGER_LABELS[entry.kind] ?? entry.kind}
+                      </p>
+                    </div>
+                    <span className={cn("shrink-0 font-mono text-[11px]", entry.amount >= 0 ? "text-emerald-300/85" : "text-rose-300/85")}>
+                      {entry.amount >= 0 ? "+" : ""}
+                      {entry.amount} Embers
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </PanelBlock>
+        </>
+      )}
+    </div>
+  );
+}
+
 export function WorldPanels({
   view,
   onSelect,
@@ -745,6 +905,8 @@ export function WorldPanels({
           <BeliefsPanel active />
         ) : view === "sheet" ? (
           <SheetPanel active />
+        ) : view === "crafting" ? (
+          <CraftingPanel active />
         ) : (
           <FactsPanel active />
         )}

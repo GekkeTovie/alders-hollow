@@ -14,6 +14,7 @@ export type PanelId =
   | "memories"
   | "beliefs"
   | "sheet"
+  | "crafting"
   | "facts";
 
 export type PanelView = PanelId | "menu";
@@ -27,6 +28,7 @@ export const PANEL_ITEMS: { id: PanelId; label: string; hint: string }[] = [
   { id: "memories", label: "Memories", hint: "What Alder remembers" },
   { id: "beliefs", label: "Beliefs", hint: "What Alder believes and learned" },
   { id: "sheet", label: "Character sheet", hint: "Core, drives and quirks" },
+  { id: "crafting", label: "Crafting & Trade", hint: "Recipes, Echo and Embers" },
   { id: "facts", label: "About & facts", hint: "Public numbers about the Hollow" },
 ];
 
@@ -40,6 +42,7 @@ export const PANEL_TITLES: Record<PanelView, string> = {
   memories: "Memories",
   beliefs: "Beliefs",
   sheet: "Character sheet",
+  crafting: "Crafting & Trade",
   facts: "About & facts",
 };
 

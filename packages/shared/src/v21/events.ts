@@ -26,6 +26,7 @@ export const V21_WORLD_EVENT_TYPES = [
   "inventory_updated",
   "effect_started",
   "item_asset_ready",
+  "economy_updated",
 ] as const;
 export type V21WorldEventType = (typeof V21_WORLD_EVENT_TYPES)[number];
 
@@ -134,6 +135,13 @@ export interface ItemAssetReadyData {
   asset_status: ItemAssetStatus;
 }
 
+export interface EconomyUpdatedData {
+  balance: number;
+  delta: number;
+  kind: string;
+  item_slug: string | null;
+}
+
 export type V21WorldEventMap = {
   world_tick: WorldTickData;
   brain_mri_tick: BrainMriTickData;
@@ -145,6 +153,7 @@ export type V21WorldEventMap = {
   inventory_updated: InventoryUpdatedData;
   effect_started: EffectStartedData;
   item_asset_ready: ItemAssetReadyData;
+  economy_updated: EconomyUpdatedData;
 };
 
 export type V21WorldEvent = {

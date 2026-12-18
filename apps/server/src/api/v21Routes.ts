@@ -3,13 +3,19 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import {
   AdminWantUpdateInputSchema,
   BountySubmissionInputSchema,
+  EconomyBuyInputSchema,
+  EconomySellInputSchema,
   TrellisJobCompleteInputSchema,
   TrellisJobNextQuerySchema,
   VendingGiftInputSchema,
   type BountiesResponse,
   type Bounty,
   type BrainMriResponse,
+  type CraftingRecipeView,
+  type CraftingResponse,
   type CreateBountySubmissionResponse,
+  type EconomyResponse,
+  type EconomyTradeResponse,
   type InventoryResponse,
   type TrellisJobCompleteResponse,
   type TrellisJobNextResponse,
@@ -22,6 +28,8 @@ import {
 import type { AppConfig } from "../config";
 import type { WorldEnginePort, WorldStore } from "../contracts";
 import { buildBrainMri } from "../sim/v21/BrainMri";
+import { EconomyEngine } from "../sim/EconomyEngine";
+import { ProfessionManager } from "../sim/ProfessionManager";
 import { InventoryEngine } from "../sim/v21/InventoryEngine";
 import { V21Repository } from "../sim/v21/V21Repository";
 import { buildWorldLayout } from "../sim/v21/WorldLayout";
@@ -99,6 +107,17 @@ const ACTION_TOAST_ICONS: Record<string, string> = {
  */
 export function registerV21Routes(app: FastifyInstance, deps: V21RouteDeps): void {
   const { config, store, engine, hub, inventory, repository, envelope, fail, nowIso } = deps;
+  const professions = new ProfessionManager(store, config.professions);
+  const economy = new EconomyEngine(store, inventory, {
+    recipes: config.crafting?.recipes ?? [],
+    runes: config.runes?.recipes ?? [],
+  });
+  const echoOpen = (): boolean => {
+    const minute = engine.getNow(nowIso()).world.minute;
+    const start = config.weather?.night_start_minute ?? 1200;
+    const end = config.weather?.night_end_minute ?? 360;
+    return minute >= start || minute < end;
+  };
 
   const requireWorker = (request: FastifyRequest, reply: FastifyReply): boolean => {
     if (hasWorkerAuth(request, config)) return true;
@@ -310,6 +329,163 @@ export function registerV21Routes(app: FastifyInstance, deps: V21RouteDeps): voi
       known_recipes_count: snapshot.known_recipes_count,
       catalog: snapshot.catalog,
       crafting_limits: inventory.getCraftingLimits(engine.getWorldDay()),
+      equipped: inventory.equippedItems(),
+      professions: professions.list(),
+    });
+    reply.header("Cache-Control", "no-store");
+    return response;
+  });
+
+  /* -------------------- Crafting & Ember economy (Fase 5) ------------------ */
+
+  app.get("/api/v1/crafting", async (_request, reply) => {
+    const at = nowIso();
+    const snap = inventory.listInventory(at);
+    const catalog = new Map(snap.catalog.map((entry) => [entry.slug, entry]));
+    const alchemy: CraftingRecipeView[] = snap.recipes.map((recipe) => ({
+      slug: `alchemy:${recipe.result_item_slug}`,
+      name: recipe.result_item.name,
+      profession: "alchemy",
+      output_slug: recipe.result_item_slug,
+      output_name: recipe.result_item.name,
+      output_item_kind: recipe.result_item.item_kind ?? "potion",
+      inputs: recipe.ingredients.map((slug) => ({
+        slug,
+        name: catalog.get(slug)?.name ?? slug,
+        quantity: 1,
+      })),
+      duration_sec: 60,
+      description: recipe.discovery_note ?? null,
+    }));
+    const smithing: CraftingRecipeView[] = (config.crafting?.recipes ?? [])
+      .filter((recipe) => recipe.enabled !== false)
+      .map((recipe) => {
+        const output = catalog.get(recipe.output_slug);
+        const inputs = (recipe.inputs ?? []).map((entry) => ({
+          slug: entry.slug,
+          name: catalog.get(entry.slug)?.name ?? entry.slug,
+          quantity: Math.max(1, Math.floor(entry.qty)),
+        }));
+        return {
+          slug: recipe.slug,
+          name: output?.name ?? (inputs.map((i) => i.name).join(" + ") || recipe.output_slug),
+          profession: "smithing" as const,
+          output_slug: recipe.output_slug,
+          output_name: output?.name ?? recipe.output_slug,
+          output_item_kind: output?.item_kind ?? "tool",
+          inputs,
+          duration_sec: recipe.duration_sec,
+          description: null as string | null,
+        };
+      });
+    const runecrafting: CraftingRecipeView[] = (config.runes?.recipes ?? [])
+      .filter((recipe) => recipe.enabled !== false)
+      .map((recipe) => {
+        const output = catalog.get(recipe.output_slug);
+        const inputs = (recipe.inputs ?? []).map((entry) => ({
+          slug: entry.slug,
+          name: catalog.get(entry.slug)?.name ?? entry.slug,
+          quantity: Math.max(1, Math.floor(entry.qty)),
+        }));
+        return {
+          slug: recipe.slug,
+          name: output?.name ?? recipe.slug,
+          profession: "runecrafting" as const,
+          output_slug: recipe.output_slug,
+          output_name: output?.name ?? recipe.output_slug,
+          output_item_kind: output?.item_kind ?? "rune",
+          inputs,
+          duration_sec: recipe.duration_sec,
+          description: null as string | null,
+        };
+      });
+    const response: CraftingResponse = envelope({
+      recipes: { alchemy, smithing, runecrafting },
+      professions: professions.list(),
+      daily_yields_status: inventory.getCraftingLimits(engine.getWorldDay()),
+    });
+    reply.header("Cache-Control", "no-store");
+    return response;
+  });
+
+  app.get("/api/v1/economy", async (_request, reply) => {
+    const day = engine.getWorldDay();
+    const snapshot = economy.snapshot(day, professions.level("trading"));
+    const response: EconomyResponse = envelope({ ...snapshot });
+    reply.header("Cache-Control", "no-store");
+    return response;
+  });
+
+  const tradeError = (
+    reply: FastifyReply,
+    error: string,
+    message: string,
+  ): FastifyReply => {
+    const status = error === "unknown_item" ? 404 : error === "not_sellable" || error === "not_material" ? 400 : 409;
+    return fail(reply, status, error.toUpperCase(), message);
+  };
+
+  app.post("/api/v1/economy/sell", async (request, reply) => {
+    if (!requireWorker(request, reply)) return reply;
+    const parsed = EconomySellInputSchema.safeParse(request.body ?? {});
+    if (!parsed.success) {
+      return fail(reply, 400, "VALIDATION_ERROR", "The sale is not valid.", { issues: validationIssues(parsed.error) });
+    }
+    if (!echoOpen()) {
+      return fail(reply, 409, "ECHO_CLOSED", "Echo only trades at the night market after dark.");
+    }
+    const result = economy.sellItem({
+      item_slug: parsed.data.item_slug,
+      quantity: parsed.data.quantity,
+      day: engine.getWorldDay(),
+      nowIso: nowIso(),
+      tradeLevel: professions.level("trading"),
+    });
+    if (!result.ok) return tradeError(reply, result.error, result.message);
+    const response: EconomyTradeResponse = envelope({
+      ok: true as const,
+      kind: "sale" as const,
+      item_slug: result.item_slug,
+      quantity: result.quantity,
+      unit_prices: result.unit_prices,
+      total: result.payout,
+      fee: result.fee,
+      balance: result.balance,
+      entries: result.entries,
+      echo: result.echo,
+    });
+    reply.header("Cache-Control", "no-store");
+    return response;
+  });
+
+  app.post("/api/v1/economy/buy", async (request, reply) => {
+    if (!requireWorker(request, reply)) return reply;
+    const parsed = EconomyBuyInputSchema.safeParse(request.body ?? {});
+    if (!parsed.success) {
+      return fail(reply, 400, "VALIDATION_ERROR", "The purchase is not valid.", { issues: validationIssues(parsed.error) });
+    }
+    if (!echoOpen()) {
+      return fail(reply, 409, "ECHO_CLOSED", "Echo only trades at the night market after dark.");
+    }
+    const result = economy.buyItem({
+      item_slug: parsed.data.item_slug,
+      quantity: parsed.data.quantity,
+      day: engine.getWorldDay(),
+      nowIso: nowIso(),
+      tradeLevel: professions.level("trading"),
+    });
+    if (!result.ok) return tradeError(reply, result.error, result.message);
+    const response: EconomyTradeResponse = envelope({
+      ok: true as const,
+      kind: "purchase" as const,
+      item_slug: result.item_slug,
+      quantity: result.quantity,
+      unit_prices: [result.unit_price],
+      total: result.total,
+      fee: 0,
+      balance: result.balance,
+      entries: result.entries,
+      echo: result.echo,
     });
     reply.header("Cache-Control", "no-store");
     return response;

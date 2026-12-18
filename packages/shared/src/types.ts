@@ -671,6 +671,7 @@ export type RealtimeEventType =
   | "inventory_updated"
   | "effect_started"
   | "item_asset_ready"
+  | "economy_updated"
   | "actor_positions";
 
 export interface RealtimeEvent<T = unknown> {

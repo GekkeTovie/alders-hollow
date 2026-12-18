@@ -14,3 +14,4 @@ export * from "./crafting/alchemyRules.js";
 export * from "./crafting/professions.js";
 export * from "./crafting/smithingRules.js";
 export * from "./crafting/runeRules.js";
+export * from "./crafting/economyRules.js";

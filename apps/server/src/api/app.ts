@@ -33,6 +33,8 @@ import { endpointHost, type AppConfig } from "../config";
 import type { DecisionWorkerPort, LlmRuntimeStatus, WorldEnginePort, WorldStore } from "../contracts";
 import { HelpService } from "../help/HelpService";
 import { MakerRequestStore } from "../maker/MakerRequestStore";
+import { EconomyEngine } from "../sim/EconomyEngine";
+import { ProfessionManager } from "../sim/ProfessionManager";
 import { InventoryEngine } from "../sim/v21/InventoryEngine";
 import { V21Repository } from "../sim/v21/V21Repository";
 import { cooldownCyclesForRealTime } from "../sim/TimeSystem";
@@ -446,6 +448,11 @@ export async function buildServer(deps: BuildServerDeps): Promise<FastifyInstanc
     const selfAdded = lines.filter((l) => l.section === "self_added" && l.locked === 0);
     const response: WhoResponse = envelope({
       name: config.character.name,
+      professions: new ProfessionManager(store, config.professions).list(),
+      balance: new EconomyEngine(store, undefined, {
+        recipes: config.crafting?.recipes ?? [],
+        runes: config.runes?.recipes ?? [],
+      }).balance(),
       species: config.character.species,
       core: locked.filter((l) => l.section === "core").map((l) => l.text),
       sheet_locked: locked.map((l) => ({ id: l.id, section: l.section, text: l.text })),
@@ -485,6 +492,25 @@ export async function buildServer(deps: BuildServerDeps): Promise<FastifyInstanc
 
     const todayLogs = store.listActionLogs({ day: worldDay });
     const fallbacksToday = todayLogs.filter((l) => l.decision_source === "fallback").length;
+    const factsEconomy = new EconomyEngine(store, undefined, {
+      recipes: config.crafting?.recipes ?? [],
+      runes: config.runes?.recipes ?? [],
+    });
+    const factsProfessions = new ProfessionManager(store, config.professions).list();
+    const allLedger = factsEconomy.ledger(1_000_000);
+    const lastSaleRow = allLedger.find((entry) => entry.kind === "sale" && entry.item_slug) ?? null;
+    const factsInventory = new InventoryEngine(store, {
+      publicWebDir: config.publicWebDir,
+      now: nowIso,
+      limits: config.craftingLimits,
+      recipes: config.crafting?.recipes ?? [],
+      runes: config.runes?.recipes ?? [],
+    });
+    const factsSnap = factsInventory.listInventory(now);
+    const masterworks = [...factsSnap.satchel, ...factsSnap.roost_shelf, ...factsSnap.atelier_bench, ...factsSnap.world_placed].filter(
+      (item) => item.quality === "masterwork",
+    ).length;
+    const favoriteProfession = factsProfessions[0]?.label ?? null;
 
     const response: FactsResponse = envelope({
       model_calls_today: calls.calls,
@@ -507,6 +533,25 @@ export async function buildServer(deps: BuildServerDeps): Promise<FastifyInstanc
         memories_active: store.countActiveMemories(),
         artifacts_total: store.countArtifacts(),
         offerings_total: store.countOfferings(),
+      },
+      crafting: {
+        recipes_total:
+          (config.crafting?.recipes ?? []).filter((r) => r.enabled !== false).length +
+          (config.runes?.recipes ?? []).filter((r) => r.enabled !== false).length,
+        masterworks_total: masterworks,
+        favorite_profession: favoriteProfession,
+      },
+      economy: {
+        balance: factsEconomy.balance(),
+        currency: "ember" as const,
+        last_sale: lastSaleRow
+          ? {
+              item_slug: lastSaleRow.item_slug ?? "",
+              amount: lastSaleRow.amount,
+              day: lastSaleRow.day,
+            }
+          : null,
+        ledger_rows: allLedger.length,
       },
     });
     reply.header("Cache-Control", "no-store");
@@ -764,6 +809,8 @@ export async function buildServer(deps: BuildServerDeps): Promise<FastifyInstanc
     publicWebDir: config.publicWebDir,
     now: nowIso,
     limits: config.craftingLimits,
+    recipes: config.crafting?.recipes ?? [],
+    runes: config.runes?.recipes ?? [],
   });
   const v21Repository = new V21Repository(store);
   v21Inventory.ensureSeedCatalog(engine.getWorldDay(), nowIso());

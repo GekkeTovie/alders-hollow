@@ -836,6 +836,13 @@ export default function HomeClient() {
                 badge={satchelCount}
                 onClick={() => (drawerOpen ? setDrawerOpen(false) : openInventory())}
               />
+              <RailButton
+                testId="rail-crafting"
+                label="Crafting & Trade"
+                icon="hammer"
+                active={panel === "crafting"}
+                onClick={() => openPanel(panel === "crafting" ? null : "crafting")}
+              />
             </nav>
           ) : null}
 

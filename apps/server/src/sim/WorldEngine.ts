@@ -73,6 +73,7 @@ import { brainMriTickFromPayload, buildBrainMri } from "./v21/BrainMri";
 import { InventoryEngine, visualFxForItem } from "./v21/InventoryEngine";
 import { MovementSystem, type Point2D } from "./v21/Movement";
 import { V21Repository } from "./v21/V21Repository";
+import { EconomyEngine } from "./EconomyEngine";
 import { canonicalLocationId, canonicalRoomId } from "./v21/db";
 import { FOOD_DRINK_SLUGS, SCAVENGE_SLUGS, TRINKET_SLUGS } from "./v21/seedCatalog";
 import { formatClock, normalizeMinute, worldMinuteAbsolute, TimeSystem } from "./TimeSystem";
@@ -106,6 +107,8 @@ const INVENTORY_ACTIONS = new Set<string>([
   "scavenge_yard",
   "use_vending",
   "shake_vending",
+  "sell_item",
+  "buy_item",
 ]);
 const INVENTORY_ACTIONS_ALLOWED_INSIDE = new Set<string>([
   "inspect_inventory",
@@ -140,6 +143,8 @@ const ACTION_TOAST_ICONS: Record<string, string> = {
   scavenge_yard: "leaf",
   use_vending: "vending",
   shake_vending: "vending",
+  sell_item: "coin",
+  buy_item: "coin",
 };
 
 /** Canonieke v2.1-locaties naar de waypoint-graaf van de engine. */
@@ -394,6 +399,7 @@ export class WorldEngine implements WorldEnginePort {
   private readonly companion: CompanionNpc;
   private readonly inventory: InventoryEngine;
   private readonly professions: ProfessionManager;
+  private readonly economy: EconomyEngine;
   private readonly repo: V21Repository;
   private readonly companionGiftSim = new SeededRng(0x71c6a17f);
   private readonly movement: MovementSystem;
@@ -428,6 +434,10 @@ export class WorldEngine implements WorldEnginePort {
       runes: config.runes?.recipes ?? [],
     });
     this.professions = new ProfessionManager(store, config.professions);
+    this.economy = new EconomyEngine(store, this.inventory, {
+      recipes: config.crafting?.recipes ?? [],
+      runes: config.runes?.recipes ?? [],
+    });
     this.repo = new V21Repository(store);
 
     for (const loc of config.town.locations) this.locations.set(loc.id, loc);
@@ -498,6 +508,9 @@ export class WorldEngine implements WorldEnginePort {
     if (action === "scavenge_yard") return firstExisting(["scrap_yard", "kitchen_garden"]);
     if (action === "use_vending" || action === "shake_vending") {
       return firstExisting(["vending_contraption", "night_market"]);
+    }
+    if (action === "sell_item" || action === "buy_item") {
+      return firstExisting(["night_market", "vending_contraption"]);
     }
     if (action === "give_item_tik") {
       const companionLocation = this.companion.getState().location;
@@ -641,6 +654,20 @@ export class WorldEngine implements WorldEnginePort {
         duration_sec: 6,
         need_deltas: { stimulation: 0.04 },
         reactions_nl: ["A firm nudge. The machine protests.", "Shaking it never fails to rattle something."],
+      },
+      sell_item: {
+        id: "sell_item",
+        label: "Sell an item to Echo at the night market",
+        duration_sec: 10,
+        need_deltas: { social: 0.03, expression: 0.03 },
+        reactions_nl: ["Echo turns the piece over and names a price.", "Coins change hands at the night stall.", "A fair deal under the lanterns."],
+      },
+      buy_item: {
+        id: "buy_item",
+        label: "Buy a material from Echo at the night market",
+        duration_sec: 10,
+        need_deltas: { curiosity: 0.03, quiet: 0.02 },
+        reactions_nl: ["Echo weighs the material and names a price.", "A small purchase for the workbench.", "Materials tucked safely in the satchel."],
       },
     };
     return defs[action] ?? null;
@@ -791,6 +818,21 @@ export class WorldEngine implements WorldEnginePort {
         slugs.push(parsed);
       }
       if (!this.inventory.hasIngredients(slugs)) return "Niet genoeg ingrediënten in de tas";
+      return null;
+    }
+    if (action === "sell_item" || action === "buy_item") {
+      if (!this.echoIsOpen()) return "Echo only trades at the night market after dark.";
+      if (!slug) return `${action} requires params.item_slug`;
+      const item = this.inventory.getCatalogItem(slug);
+      if (!item) return `Unknown item: ${slug}`;
+      if (action === "sell_item") {
+        if (!["potion", "weapon", "armor", "tool", "rune"].includes(item.item_kind ?? "")) {
+          return "Echo only buys crafted goods";
+        }
+        if (this.inventory.getQuantity(slug, "satchel") <= 0) return `Not in the satchel: ${slug}`;
+      } else if (item.item_kind !== "material" || item.category !== "ingredient") {
+        return "Echo only sells raw materials";
+      }
       return null;
     }
     return null;
@@ -1082,6 +1124,76 @@ export class WorldEngine implements WorldEnginePort {
     if (!this.inventory.available) return null;
     const action = move.action;
     const params = move.params ?? {};
+    if (action === "sell_item" || action === "buy_item") {
+      if (!this.echoIsOpen()) {
+        this.thought = "Echo only trades at the night market after dark.";
+        extras.profession_skip = true;
+        return this.thought;
+      }
+      const slug = this.parseSlug(params.item_slug);
+      if (!slug) {
+        extras.profession_skip = true;
+        return null;
+      }
+      const qtyRaw = typeof params.quantity === "number" ? params.quantity : 1;
+      const quantity = Math.max(1, Math.floor(qtyRaw));
+      const tradeLevel = this.professions.level("trading");
+      const name = this.inventory.getCatalogItem(slug)?.name ?? slug;
+      if (action === "sell_item") {
+        const result = this.economy.sellItem({ item_slug: slug, quantity, day: this.day, nowIso, tradeLevel });
+        if (!result.ok) {
+          this.thought = result.message;
+          extras.profession_skip = true;
+          extras.economy_error = result.error;
+          return result.message;
+        }
+        for (const entry of result.entries) {
+          this.emit("economy_updated", {
+            balance: entry.balance_after,
+            delta: entry.amount,
+            kind: entry.kind,
+            item_slug: entry.item_slug,
+          });
+        }
+        this.emitInventoryUpdated("consumed", slug, result.quantity, "satchel", null);
+        extras.economy_kind = "sale";
+        extras.item_slug = slug;
+        extras.quantity = result.quantity;
+        extras.unit_prices = result.unit_prices;
+        extras.payout = result.payout;
+        extras.fee = result.fee;
+        extras.balance = result.balance;
+        extras.in_demand = result.demand;
+        extras.echo = result.echo;
+        extras.profession_xp_override = result.demand ? 6 : 3;
+        return `Sold ${result.quantity} x ${name} to Echo for ${result.payout} Embers.`;
+      }
+      const result = this.economy.buyItem({ item_slug: slug, quantity, day: this.day, nowIso, tradeLevel });
+      if (!result.ok) {
+        this.thought = result.message;
+        extras.profession_skip = true;
+        extras.economy_error = result.error;
+        return result.message;
+      }
+      for (const entry of result.entries) {
+        this.emit("economy_updated", {
+          balance: entry.balance_after,
+          delta: entry.amount,
+          kind: entry.kind,
+          item_slug: entry.item_slug,
+        });
+      }
+      this.emitInventoryUpdated("acquired", slug, result.quantity, "satchel", "scavenged");
+      extras.economy_kind = "purchase";
+      extras.item_slug = slug;
+      extras.quantity = result.quantity;
+      extras.unit_prices = [result.unit_price];
+      extras.total = result.total;
+      extras.balance = result.balance;
+      extras.echo = result.echo;
+      extras.profession_xp_override = 3;
+      return `Bought ${result.quantity} x ${name} from Echo for ${result.total} Embers.`;
+    }
     if (action === "inspect_inventory") {
       const snap = this.inventory.listInventory(nowIso);
       const count = snap.satchel.reduce((sum, row) => sum + row.quantity, 0);
@@ -1941,6 +2053,12 @@ export class WorldEngine implements WorldEnginePort {
   setCallbacks(callbacks: Partial<EngineCallbacks>): void {
     this.callbacks = { ...this.callbacks, ...callbacks };
     if (this.sleeping) this.notifySleepIfNeeded();
+  }
+
+  private echoIsOpen(): boolean {
+    const start = this.config.weather?.night_start_minute ?? 1200;
+    const end = this.config.weather?.night_end_minute ?? 360;
+    return this.minute >= start || this.minute < end;
   }
 
   private isoNow(): string {
@@ -3176,6 +3294,7 @@ export class WorldEngine implements WorldEnginePort {
 
   private awardProfessionXp(move: PlannedMove, def: ActionDef | null, extras: Record<string, unknown>): void {
     if (move.action === "help_tik") return;
+    if (extras.profession_skip === true) return;
     const actionId = this.interiors.isInteriorAction(move.action)
       ? (() => {
           const desc = this.interiors.describeInteriorMove(move);
@@ -4513,7 +4632,13 @@ export class WorldEngine implements WorldEnginePort {
             prop_id: this.interior.prop_id,
           }
         : null,
-      ...(this.inventory.available ? { crafting_limits: this.inventory.getCraftingLimits(this.day) } : {}),
+      ...(this.inventory.available
+        ? {
+            crafting_limits: this.inventory.getCraftingLimits(this.day),
+            economy: { balance: this.economy.balance(), currency: "ember" as const },
+            professions: this.professions.list(),
+          }
+        : {}),
     };
   }
 

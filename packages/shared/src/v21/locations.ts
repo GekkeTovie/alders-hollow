@@ -148,6 +148,8 @@ export const V21_ACTION_IDS = [
   "enchant_item",
   "disenchant_item",
   "transfer_rune",
+  "sell_item",
+  "buy_item",
 ] as const;
 
 /**

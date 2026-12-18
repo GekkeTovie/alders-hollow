@@ -6,9 +6,11 @@ import type {
   BountiesResponse,
   BountySubmissionInput,
   BrainMriResponse,
+  CraftingResponse,
   CreateBountySubmissionResponse,
   CreateHelpActionResponse,
   CreateOfferingResponse,
+  EconomyResponse,
   FactsResponse,
   FeedResponse,
   HelpActionStatusResponse,
@@ -223,6 +225,14 @@ export async function fetchBrainMri(): Promise<BrainMriResponse> {
 
 export async function fetchInventory(): Promise<InventoryResponse> {
   return request<InventoryResponse>("/api/v1/inventory");
+}
+
+export async function fetchCrafting(): Promise<CraftingResponse> {
+  return request<CraftingResponse>("/api/v1/crafting");
+}
+
+export async function fetchEconomy(): Promise<EconomyResponse> {
+  return request<EconomyResponse>("/api/v1/economy");
 }
 
 export async function fetchWants(): Promise<WantsResponse> {

@@ -3,6 +3,8 @@ import type { ApiEnvelope, TownLayout } from "../types.js";
 import type { InteriorRoomDef } from "../interiors.js";
 import type { Collider2D, DoorTrigger, ExteriorCollisionConfig } from "../collision.js";
 import type { CanonicalRoomId } from "./locations.js";
+import type { ProfessionRecord } from "../crafting/professions.js";
+import type { EchoDayStatus, EconomyLedgerEntry } from "../crafting/economyRules.js";
 import { MEMORY_PARTITIONS, type MemoryPartition, type SynapseMode } from "./core.js";
 import {
   ActiveEffectSchema,
@@ -373,6 +375,70 @@ export interface InventoryResponse extends ApiEnvelope {
   known_recipes_count: number;
   catalog: ItemCatalogEntry[];
   crafting_limits?: CraftingLimitsStatus;
+  /** Fase 5: equipped gear and profession progress. */
+  equipped?: InventoryItem[];
+  professions?: ProfessionRecord[];
+}
+
+/* -------------------------- Fase 5: crafting/economy ---------------------- */
+
+export interface CraftingRecipeView {
+  slug: string;
+  name: string;
+  profession: "alchemy" | "smithing" | "runecrafting";
+  output_slug: string;
+  output_name: string;
+  output_item_kind: string;
+  inputs: Array<{ slug: string; name: string; quantity: number }>;
+  duration_sec: number;
+  description: string | null;
+}
+
+export interface CraftingResponse extends ApiEnvelope {
+  recipes: {
+    alchemy: CraftingRecipeView[];
+    smithing: CraftingRecipeView[];
+    runecrafting: CraftingRecipeView[];
+  };
+  professions: ProfessionRecord[];
+  daily_yields_status: CraftingLimitsStatus;
+}
+
+export interface EconomyResponse extends ApiEnvelope {
+  balance: number;
+  currency: "ember";
+  ledger: EconomyLedgerEntry[];
+  day_totals: { income: number; expenses: number; net: number; sales_count: number };
+  echo: EchoDayStatus;
+}
+
+export const EconomySellInputSchema = z
+  .object({
+    item_slug: ItemSlugSchema,
+    quantity: z.number().int().min(1).max(3).optional(),
+  })
+  .strict();
+export type EconomySellInput = z.output<typeof EconomySellInputSchema>;
+
+export const EconomyBuyInputSchema = z
+  .object({
+    item_slug: ItemSlugSchema,
+    quantity: z.number().int().min(1).max(2).optional(),
+  })
+  .strict();
+export type EconomyBuyInput = z.output<typeof EconomyBuyInputSchema>;
+
+export interface EconomyTradeResponse extends ApiEnvelope {
+  ok: true;
+  kind: "sale" | "purchase";
+  item_slug: string;
+  quantity: number;
+  unit_prices: number[];
+  total: number;
+  fee: number;
+  balance: number;
+  entries: EconomyLedgerEntry[];
+  echo: EchoDayStatus;
 }
 
 export {
