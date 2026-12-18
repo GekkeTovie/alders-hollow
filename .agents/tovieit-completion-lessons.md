@@ -176,3 +176,9 @@
 - **Trigger:** tests in een eigen git-worktree falen op promptinhoud of config terwijl de worktree-code en `character-core.json` wel kloppen.
 - **Les:** testhelpers die `ROOT_DIR` hardcoden naar `C:/Users/TovieIT/Projects/alders-hollow` lezen de main-checkout in plaats van de worktree. Leid de projectroot af van `import.meta.url` (diepte afhankelijk van `test/` of `test/helpers/`), en controleer na een merge met main opnieuw de gedeelde shared-config en testverwachtingen.
 - **Bewijs/referentie:** `apps/server/test/helpers/brainTestUtils.ts`, `makerProtocol.test.ts`, `retrieval.test.ts`; na dynamische root gaven de volledige server- en websuite groen (288 + 125 tests) en werd de promptbudget-test weer positief.
+
+## 2026-12-18 — Alder's Hollow: CDP-scenario's voor graphics/weer
+
+- **Trigger:** dezelfde productiebuild met CDP gemockte `/api/v1/now` geeft voor onweer, regen en schemer identieke screenshots of een leeg canvasscherm ("did not answer in time" / client-side exception).
+- **Les:** de Next-rewrite naar poort 8787 kan door een bestaande lokale server worden afgevangen; mock daarom `/api/v1/now` en `/api/v1/state` direct in de browser met `Fetch.enable` + `Fetch.fulfillRequest`, en laat alle andere `/api/v1/*`-verzoeken (vooral `/api/v1/inventory` en `/api/v1/feed`) gewoon doorlopen. Een vereenvoudigde inventory-mock laat de React-client crashen en een niet-gemockte now geeft steeds hetzelfde scenario; controleer per scenario dat de screenshot echt verschilt voordat je meet.
+- **Bewijs/referentie:** `docs/screenshots/graphics-fog/before/` en `after/` (onweer, regen, schemer, schemer+regen, mist en mobiel) uit de productiebuild met CDP-Fetch-mock; `report.json` bevat de bijbehorende FPS-metingen.
