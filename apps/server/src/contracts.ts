@@ -595,6 +595,14 @@ export interface DecisionContext {
   interior?: { building_id: string; name_nl: string; prop_id: string | null } | null;
   /** Remaining room for new brews/crafts today and total stock. */
   crafting_limits?: CraftingLimitsStatus;
+  /** Compact economy, Echo and profession status for crafting/trade decisions. */
+  crafting_trade?: {
+    balance: number;
+    echo_open: boolean;
+    echo_budget_left: number;
+    echo_sales_left: number;
+    professions: { profession: string; level: number; xp: number }[];
+  };
   /** Compacte beschrijving van alle interieurs voor de kaart in de prompt. */
   interiors?: {
     building_id: string;

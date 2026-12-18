@@ -142,6 +142,56 @@ function validateInventoryParams(
       }
       break;
     }
+    case "smith_item": {
+      if (typeof params.recipe_slug !== "string" || !params.recipe_slug.trim()) {
+        addParamIssue(ctx, [...base, "recipe_slug"], "smith_item requires params.recipe_slug");
+      }
+      break;
+    }
+    case "repair_item":
+    case "equip_item":
+    case "unequip_item": {
+      if (!isSlug(params.item_slug)) addParamIssue(ctx, [...base, "item_slug"], `${action} requires params.item_slug`);
+      break;
+    }
+    case "spar":
+      break;
+    case "craft_rune": {
+      const recipe = typeof params.recipe === "string" ? params.recipe.trim() : typeof params.recipe_slug === "string" ? params.recipe_slug.trim() : "";
+      if (!recipe) addParamIssue(ctx, [...base, "recipe"], "craft_rune requires params.recipe");
+      break;
+    }
+    case "enchant_item": {
+      if (!isSlug(params.item_slug)) addParamIssue(ctx, [...base, "item_slug"], "enchant_item requires params.item_slug");
+      if (!isSlug(params.rune_slug)) addParamIssue(ctx, [...base, "rune_slug"], "enchant_item requires params.rune_slug");
+      if (params.slot !== undefined && (typeof params.slot !== "number" || !Number.isInteger(params.slot) || params.slot < 0 || params.slot > 1)) {
+        addParamIssue(ctx, [...base, "slot"], "enchant_item params.slot must be 0 or 1");
+      }
+      break;
+    }
+    case "disenchant_item": {
+      if (!isSlug(params.item_slug)) addParamIssue(ctx, [...base, "item_slug"], "disenchant_item requires params.item_slug");
+      if (typeof params.slot !== "number" || !Number.isInteger(params.slot) || params.slot < 0 || params.slot > 1) {
+        addParamIssue(ctx, [...base, "slot"], "disenchant_item requires params.slot (0 or 1)");
+      }
+      break;
+    }
+    case "transfer_rune": {
+      if (!isSlug(params.from_slug)) addParamIssue(ctx, [...base, "from_slug"], "transfer_rune requires params.from_slug");
+      if (!isSlug(params.to_slug)) addParamIssue(ctx, [...base, "to_slug"], "transfer_rune requires params.to_slug");
+      if (typeof params.slot !== "number" || !Number.isInteger(params.slot) || params.slot < 0 || params.slot > 1) {
+        addParamIssue(ctx, [...base, "slot"], "transfer_rune requires params.slot (0 or 1)");
+      }
+      break;
+    }
+    case "sell_item":
+    case "buy_item": {
+      if (!isSlug(params.item_slug)) addParamIssue(ctx, [...base, "item_slug"], `${action} requires params.item_slug`);
+      if (params.quantity !== undefined && (typeof params.quantity !== "number" || !Number.isInteger(params.quantity) || params.quantity < 1 || params.quantity > 3)) {
+        addParamIssue(ctx, [...base, "quantity"], `${action} params.quantity must be 1-3`);
+      }
+      break;
+    }
     default:
       break;
   }

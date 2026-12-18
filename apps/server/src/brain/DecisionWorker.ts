@@ -2,6 +2,7 @@ import {
   V21_LLM_DISCIPLINE,
   allActionDefs,
   locationOfAction,
+  resolveCharacterVoice,
   type CharacterCoreWithExtensions,
   type Decision,
   type DecisionMove,
@@ -156,6 +157,17 @@ const ENGINE_INVENTORY_ACTIONS = new Set([
   "eat_drink_item",
   "brew_potion",
   "craft_at_station",
+  "smith_item",
+  "repair_item",
+  "equip_item",
+  "unequip_item",
+  "spar",
+  "craft_rune",
+  "enchant_item",
+  "disenchant_item",
+  "transfer_rune",
+  "sell_item",
+  "buy_item",
   "place_item_display",
   "give_item_tik",
   "scavenge_yard",
@@ -455,15 +467,17 @@ export class DecisionWorker implements DecisionWorkerPort {
     const worldDay = (this.engine as unknown as { getWorldDay?: () => number }).getWorldDay?.() ?? 1;
     const extended = this.config.character as CharacterCoreWithExtensions;
     const makerConfig = extended.maker_protocol;
+    const voice = resolveCharacterVoice(extended.character_voice);
     const messages = [
       {
         role: "system" as const,
         content: [
           `You are ${this.config.character.name}, a ${this.config.character.species.toLowerCase()} in ${this.config.town.town_name}.`,
-          "You speak briefly, dryly, and thoughtfully, exclusively in natural English.",
+          `You speak briefly, thoughtfully, exclusively in natural English, in your ${voice.label.toLowerCase()} voice.`,
+          voice.guidance,
           "Write exactly one sentence (max 16 words) reacting to what the visitor just did for you.",
           "Reply with only the sentence: no JSON, no quotation marks, no explanation. Never Dutch.",
-          makerConfig?.tone ? `Voice: ${makerConfig.tone}` : "",
+          makerConfig?.tone ? `Tone toward visitors: ${makerConfig.tone}` : "",
         ]
           .filter(Boolean)
           .join(" "),

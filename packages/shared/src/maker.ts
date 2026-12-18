@@ -135,10 +135,50 @@ export interface MakerProtocolConfig {
   required_fields: string[];
 }
 
+/* ------------------------------ Character voice ------------------------------ */
+
+export const CHARACTER_VOICE_MODES = ["calm", "spicy", "unhinged"] as const;
+export type CharacterVoiceMode = (typeof CHARACTER_VOICE_MODES)[number];
+
+export const CHARACTER_VOICE_LABELS: Record<CharacterVoiceMode, string> = {
+  calm: "Calm",
+  spicy: "Spicy",
+  unhinged: "Unhinged",
+};
+
+export interface CharacterVoiceLevel {
+  label: string;
+  guidance: string;
+}
+
+export interface CharacterVoiceConfig {
+  /** Active stance. Default is "spicy"; switch to calm or unhinged in character-core.json. */
+  mode: CharacterVoiceMode;
+  modes: Record<CharacterVoiceMode, CharacterVoiceLevel>;
+}
+
+export const DEFAULT_CHARACTER_VOICE_MODE: CharacterVoiceMode = "spicy";
+
+export function resolveCharacterVoice(raw?: CharacterVoiceConfig | null): {
+  mode: CharacterVoiceMode;
+  label: string;
+  guidance: string;
+} {
+  const mode: CharacterVoiceMode =
+    raw && (CHARACTER_VOICE_MODES as readonly string[]).includes(raw.mode) ? raw.mode : DEFAULT_CHARACTER_VOICE_MODE;
+  const level = raw?.modes?.[mode];
+  return {
+    mode,
+    label: level?.label ?? CHARACTER_VOICE_LABELS[mode],
+    guidance: level?.guidance ?? "",
+  };
+}
+
 /** Karakterbladbestand met de optionele uitbreidingsblokken. */
 export interface CharacterCoreExtensions {
   curiosity_engine?: CuriosityEngineConfig;
   maker_protocol?: MakerProtocolConfig;
+  character_voice?: CharacterVoiceConfig;
 }
 
 /** CharacterCore inclusief de optionele curiosity_engine- en maker_protocol-blokken. */

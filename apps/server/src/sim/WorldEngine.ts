@@ -562,7 +562,7 @@ export class WorldEngine implements WorldEnginePort {
         label: "Forge an item at the smithy",
         duration_sec: 90,
         need_deltas: { expression: 0.1, quiet: 0.05 },
-        reactions_nl: ["Heat, hammer, quench, temper. The metal obeys.", "A steady rhythm on the anvil.", "Sparks fly and the shape appears."],
+        reactions_nl: ["Heat, hammer, quench, temper. The metal obeys, for now.", "A steady rhythm on the anvil; the dark leans in to watch.", "Sparks fly and the shape appears, slightly smug about it."],
       },
       repair_item: {
         id: "repair_item",
@@ -597,7 +597,7 @@ export class WorldEngine implements WorldEnginePort {
         label: "Carve a rune at the rune table",
         duration_sec: 30,
         need_deltas: { expression: 0.08, curiosity: 0.08, rest: -0.02 },
-        reactions_nl: ["Steady lines into pale stone.", "The rune takes its groove.", "Dust and a clean cut."],
+        reactions_nl: ["Steady lines into pale stone; the glyph is listening.", "The rune takes its groove and mutters in mineral.", "Dust, a clean cut, and one fewer silence to explain."],
       },
       enchant_item: {
         id: "enchant_item",
@@ -660,14 +660,14 @@ export class WorldEngine implements WorldEnginePort {
         label: "Sell an item to Echo at the night market",
         duration_sec: 10,
         need_deltas: { social: 0.03, expression: 0.03 },
-        reactions_nl: ["Echo turns the piece over and names a price.", "Coins change hands at the night stall.", "A fair deal under the lanterns."],
+        reactions_nl: ["Echo turns the piece over and names a price from the dark.", "Embers change hands at the night stall; the lanterns pretend not to count.", "A fair deal under the lanterns, which is a strange place for fair."],
       },
       buy_item: {
         id: "buy_item",
         label: "Buy a material from Echo at the night market",
         duration_sec: 10,
         need_deltas: { curiosity: 0.03, quiet: 0.02 },
-        reactions_nl: ["Echo weighs the material and names a price.", "A small purchase for the workbench.", "Materials tucked safely in the satchel."],
+        reactions_nl: ["Echo weighs the material and names a price in Embers.", "A small purchase for the workbench and its midnight debts.", "Materials tucked safely in the satchel, next to darker plans."],
       },
     };
     return defs[action] ?? null;
@@ -4153,6 +4153,11 @@ export class WorldEngine implements WorldEnginePort {
       for (const def of loc.actions) {
         if (def.requires_pending_offering && pending <= 0) continue;
         if (def.requires_companion_flipped && !flipped) continue;
+        // Only offer a harvest action while its daily limit allows another yield.
+        if (def.yields) {
+          const limit = Math.max(1, Math.floor(def.yields.daily_limit ?? 1));
+          if (this.inventory.dailyYieldUsed(this.day, def.id) >= limit) continue;
+        }
         const requires = def.requires_pending_offering
           ? "pending_offering"
           : def.requires_companion_flipped
@@ -4323,6 +4328,177 @@ export class WorldEngine implements WorldEnginePort {
           kind: "special",
         });
       }
+
+      // Fase 6: only offer smithing, rune and trade actions when the engine
+      // would accept them right now (materials, level, limits, Echo open).
+      const limits = this.inventory.getCraftingLimits(this.day);
+      const flatten = (inputs: { slug: string; qty: number }[] | undefined): string[] => {
+        const out: string[] = [];
+        for (const entry of inputs ?? []) {
+          for (let i = 0; i < Math.max(1, Math.floor(entry.qty)); i += 1) out.push(entry.slug);
+        }
+        return out;
+      };
+      const satchelRows = snap.satchel;
+      const smithLevel = this.professions.level("smithing");
+      if (limits.can_craft) {
+        for (const recipe of this.inventory.getSmithRecipes()) {
+          if (recipe.min_level > smithLevel) continue;
+          if (!this.inventory.hasIngredients(flatten(recipe.inputs))) continue;
+          const name = this.inventory.getCatalogItem(recipe.output_slug)?.name ?? recipe.slug;
+          actions.push({
+            action: "smith_item",
+            label: `Forge ${name}`,
+            target: null,
+            duration_sec: Math.min(90, recipe.duration_sec ?? 60),
+            kind: "special",
+            params: { recipe_slug: recipe.slug },
+          });
+        }
+      }
+      const smithRecipes = this.inventory.getSmithRecipes();
+      const seenEquip = new Set<string>();
+      for (const row of satchelRows) {
+        if (seenEquip.has(row.item_slug)) continue;
+        seenEquip.add(row.item_slug);
+        const kind = row.item.item_kind ?? "";
+        if (!["weapon", "armor", "tool"].includes(kind)) continue;
+        if (row.equipped_slot) {
+          actions.push({
+            action: "unequip_item",
+            label: `Put ${row.item.name} back in the satchel`,
+            target: null,
+            duration_sec: 5,
+            kind: "special",
+            params: { item_slug: row.item_slug },
+          });
+        } else {
+          actions.push({
+            action: "equip_item",
+            label: `Equip ${row.item.name}`,
+            target: null,
+            duration_sec: 5,
+            kind: "special",
+            params: { item_slug: row.item_slug },
+          });
+        }
+        const recipe = smithRecipes.find((r) => r.output_slug === row.item_slug);
+        const maxDurability = recipe?.max_durability ?? 0;
+        if (recipe && typeof row.durability === "number" && maxDurability > 0 && row.durability < maxDurability) {
+          actions.push({
+            action: "repair_item",
+            label: `Repair ${row.item.name}`,
+            target: null,
+            duration_sec: 20,
+            kind: "special",
+            params: { item_slug: row.item_slug },
+          });
+        }
+      }
+      if (satchelRows.some((row) => row.equipped_slot === "weapon" || row.item.item_kind === "weapon")) {
+        actions.push({
+          action: "spar",
+          label: "Spar with a practice dummy",
+          target: null,
+          duration_sec: 25,
+          kind: "special",
+        });
+      }
+      const runeLevel = this.professions.level("runecrafting");
+      if (limits.can_craft) {
+        for (const recipe of this.inventory.getRuneRecipes()) {
+          const minLevel = recipe.tier === 1 ? 1 : recipe.tier === 2 ? 2 : 4;
+          if (runeLevel < minLevel) continue;
+          if (!this.inventory.hasIngredients(flatten(recipe.inputs))) continue;
+          const name = this.inventory.getCatalogItem(recipe.output_slug)?.name ?? recipe.slug;
+          actions.push({
+            action: "craft_rune",
+            label: `Carve ${name}`,
+            target: null,
+            duration_sec: Math.min(45, recipe.duration_sec ?? 30),
+            kind: "special",
+            params: { recipe: recipe.slug },
+          });
+        }
+      }
+      const runeRows = satchelRows.filter((row) => row.item.item_kind === "rune");
+      const gearRows = satchelRows.filter((row) => ["weapon", "armor", "tool"].includes(row.item.item_kind ?? ""));
+      if (runeRows.length > 0 && gearRows.length > 0) {
+        for (const gearRow of gearRows.slice(0, 2)) {
+          for (const runeRow of runeRows.slice(0, 2)) {
+            actions.push({
+              action: "enchant_item",
+              label: `Set ${runeRow.item.name} into ${gearRow.item.name}`,
+              target: null,
+              duration_sec: 20,
+              kind: "special",
+              params: { item_slug: gearRow.item_slug, rune_slug: runeRow.item_slug },
+            });
+          }
+        }
+      }
+      for (const row of satchelRows) {
+        const enchantments = Array.isArray(row.enchantments) ? row.enchantments : [];
+        if (enchantments.length === 0) continue;
+        actions.push({
+          action: "disenchant_item",
+          label: `Remove a rune from ${row.item.name}`,
+          target: null,
+          duration_sec: 15,
+          kind: "special",
+          params: { item_slug: row.item_slug, slot: 0 },
+        });
+        const target = gearRows.find((gear) => gear.item_slug !== row.item_slug && !gear.equipped_slot);
+        if (target) {
+          actions.push({
+            action: "transfer_rune",
+            label: `Move a rune from ${row.item.name} to ${target.item.name}`,
+            target: null,
+            duration_sec: 25,
+            kind: "special",
+            params: { from_slug: row.item_slug, to_slug: target.item_slug, slot: 0 },
+          });
+        }
+      }
+      const echoOpen = this.echoIsOpen();
+      if (echoOpen) {
+        const tradeLevel = this.professions.level("trading");
+        const echo = this.economy.echoStatus(this.day, tradeLevel);
+        const sellable = new Set(["potion", "weapon", "armor", "tool", "rune"]);
+        const kindCount = (kind: string): number =>
+          new Set(satchelRows.filter((row) => row.item.item_kind === kind).map((row) => row.item_slug)).size;
+        const weaponCount = kindCount("weapon");
+        const toolCount = kindCount("tool");
+        for (const row of satchelRows) {
+          if (!sellable.has(row.item.item_kind ?? "")) continue;
+          if (row.equipped_slot) continue;
+          // Keep at least one weapon and one tool when Alder has them.
+          if (row.item.item_kind === "weapon" && weaponCount <= 1) continue;
+          if (row.item.item_kind === "tool" && toolCount <= 1) continue;
+          if (echo.remaining_sales <= 0 || echo.remaining_budget <= 0) break;
+          actions.push({
+            action: "sell_item",
+            label: `Sell ${row.item.name} to Echo`,
+            target: null,
+            duration_sec: 10,
+            kind: "special",
+            params: { item_slug: row.item_slug },
+          });
+        }
+        const balance = this.economy.balance();
+        for (const entry of snap.catalog ?? []) {
+          if (entry.item_kind !== "material" || entry.category !== "ingredient") continue;
+          if ((entry.base_value ?? 1) > balance) continue;
+          actions.push({
+            action: "buy_item",
+            label: `Buy ${entry.name} from Echo`,
+            target: null,
+            duration_sec: 10,
+            kind: "special",
+            params: { item_slug: entry.slug },
+          });
+        }
+      }
     }
 
     for (const nodeId of this.pathfinder.openNodeIds()) {
@@ -4436,6 +4612,25 @@ export class WorldEngine implements WorldEnginePort {
       current_beliefs: beliefs,
       missing_needs: missingNeeds(this.needs, this.config.needs),
       crafting_limits: this.inventory.available ? this.inventory.getCraftingLimits(this.day) : undefined,
+      ...(this.inventory.available
+        ? {
+            crafting_trade: (() => {
+              const tradeLevel = this.professions.level("trading");
+              const echo = this.economy.echoStatus(this.day, tradeLevel);
+              return {
+                balance: this.economy.balance(),
+                echo_open: this.echoIsOpen(),
+                echo_budget_left: echo.remaining_budget,
+                echo_sales_left: echo.remaining_sales,
+                professions: this.professions.list().map((record) => ({
+                  profession: record.profession,
+                  level: record.level,
+                  xp: record.xp,
+                })),
+              };
+            })(),
+          }
+        : {}),
       recent_creations: this.store
         .listArtifacts({ limit: 12 })
         .filter((artifact) => ["drawing", "code", "music_patch"].includes(artifact.kind))
