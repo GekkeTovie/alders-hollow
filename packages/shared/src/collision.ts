@@ -101,6 +101,12 @@ export interface MovementWorld {
   bridges?: BridgeZone[];
   /** Als true (buitenwereld) gelden de wereldgrenzen en het water/de brug. */
   useTerrain?: boolean;
+  /** Hoogte van het loopvlak (grond, brugdek, trappen) voor hoogtecollisie. */
+  heightAt?: (x: number, z: number) => number;
+  /** Maximale stap omhoog per beweging (standaard 0,34 m). */
+  maxStepUp?: number;
+  /** Maximale stap omlaag per beweging (standaard 0,72 m). */
+  maxStepDown?: number;
 }
 
 export interface ResolveResult {
@@ -297,6 +303,15 @@ export function moveCircle(
     cz = resolved.z;
     if (useTerrain && world && !isTerrainWalkable(world, cx, cz)) {
       return { x: px, z: pz, ok: false };
+    }
+    if (useTerrain && world?.heightAt) {
+      const h0 = world.heightAt(px, pz);
+      const h1 = world.heightAt(cx, cz);
+      const maxUp = world.maxStepUp ?? 0.34;
+      const maxDown = world.maxStepDown ?? 0.72;
+      if (h1 - h0 > maxUp + 1e-6 || h0 - h1 > maxDown + 1e-6) {
+        return { x: px, z: pz, ok: false };
+      }
     }
     return { x: cx, z: cz, ok: true };
   };

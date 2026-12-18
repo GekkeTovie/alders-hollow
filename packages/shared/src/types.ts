@@ -199,6 +199,47 @@ export interface TownLocation {
   decor?: DecorPlacementDef[];
 }
 
+export interface TerrainHill {
+  id: string;
+  x: number;
+  z: number;
+  radius: number;
+  height: number;
+}
+
+export interface TerrainFlat {
+  id: string;
+  x: number;
+  z: number;
+  inner: number;
+  outer: number;
+  height: number;
+}
+
+export interface TerrainStepRing {
+  radius: number;
+  height: number;
+}
+
+export interface TerrainStepStack {
+  id: string;
+  x: number;
+  z: number;
+  rings: TerrainStepRing[];
+}
+
+/** Deterministische terreinreliëfdata: heuvels, vlakke bouwplekken, vijverbed en altaartrappen. */
+export interface TownTerrain {
+  base: number;
+  edgeMargin: number;
+  waterLevel: number;
+  bridgeDeckY: number;
+  water?: Array<{ x: number; z: number; rx: number; rz: number }>;
+  hills: TerrainHill[];
+  flats: TerrainFlat[];
+  steps: TerrainStepStack[];
+}
+
 export interface TownPalette {
   night_sky: string;
   dusk_sky: string;
@@ -220,6 +261,7 @@ export interface TownLayout {
   locations: TownLocation[];
   waypoints: TownWaypoint[];
   zones?: TownZone[];
+  terrain?: TownTerrain;
   global_actions: ActionDef[];
   waypoint_graph: Record<string, string[]>;
 }

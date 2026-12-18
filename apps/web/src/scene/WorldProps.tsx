@@ -364,26 +364,27 @@ export function addLantern(
   x: number,
   z: number,
   height = 2.7,
-  options: { light?: boolean; lightColor?: string; lightIntensity?: number } = {},
+  options: { light?: boolean; lightColor?: string; lightIntensity?: number; baseY?: number } = {},
 ): void {
   const metal = ctx.lam("#25272E");
-  addCyl(parent, 0.16, 0.24, 0.18, 6, metal, x, 0.09, z);
-  addCyl(parent, 0.065, 0.095, height, 6, metal, x, height / 2, z);
-  addCyl(parent, 0.11, 0.075, 0.1, 6, metal, x, height + 0.02, z);
-  addBox(parent, 0.36, 0.06, 0.36, metal, x, height + 0.1, z);
-  addBox(parent, 0.26, 0.3, 0.26, ctx.basic("#FFD489"), x, height + 0.29, z);
+  const baseY = options.baseY ?? 0;
+  addCyl(parent, 0.16, 0.24, 0.18, 6, metal, x, baseY + 0.09, z);
+  addCyl(parent, 0.065, 0.095, height, 6, metal, x, baseY + height / 2, z);
+  addCyl(parent, 0.11, 0.075, 0.1, 6, metal, x, baseY + height + 0.02, z);
+  addBox(parent, 0.36, 0.06, 0.36, metal, x, baseY + height + 0.1, z);
+  addBox(parent, 0.26, 0.3, 0.26, ctx.basic("#FFD489"), x, baseY + height + 0.29, z);
   // Smalle metalen spijlen om het glas.
   for (const dx of [-0.145, 0.145]) {
     for (const dz of [-0.145, 0.145]) {
-      addBox(parent, 0.028, 0.32, 0.028, metal, x + dx, height + 0.29, z + dz);
+      addBox(parent, 0.028, 0.32, 0.028, metal, x + dx, baseY + height + 0.29, z + dz);
     }
   }
-  addCone(parent, 0.27, 0.2, 4, metal, x, height + 0.54, z, { ry: Math.PI / 4 });
-  addIco(parent, 0.055, 0, ctx.lam("#C8934A"), x, height + 0.66, z);
-  ctx.addGlow(parent, ctx.palette.lantern_glow, 3.0, x, height + 0.29, z, 0.52, 1);
+  addCone(parent, 0.27, 0.2, 4, metal, x, baseY + height + 0.54, z, { ry: Math.PI / 4 });
+  addIco(parent, 0.055, 0, ctx.lam("#C8934A"), x, baseY + height + 0.66, z);
+  ctx.addGlow(parent, ctx.palette.lantern_glow, 3.0, x, baseY + height + 0.29, z, 0.52, 1);
   if (options.light) {
     const light = new THREE.PointLight(options.lightColor ?? ctx.palette.lantern_glow, options.lightIntensity ?? 16, 9, 2);
-    light.position.set(x, height + 0.28, z);
+    light.position.set(x, baseY + height + 0.28, z);
     parent.add(light);
   }
 }

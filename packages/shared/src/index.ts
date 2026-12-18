@@ -4,6 +4,7 @@ export * from "./api-schemas.js";
 export * from "./needs.js";
 export * from "./help.js";
 export * from "./world.js";
+export * from "./terrain.js";
 export * from "./maker.js";
 export * from "./collision.js";
 export * from "./collision/v21.js";

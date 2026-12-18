@@ -46,7 +46,7 @@ const BRIDGE_EDGES = new Set(
   ],
 );
 
-describe("wereldconfig: 2,5x afstand, 15 locaties, 19 waypoints, zones en veilige brugpaden", () => {
+describe("wereldconfig: 2,5x afstand, 15 locaties, 23 waypoints, zones en veilige brugpaden", () => {
   it("heeft de nieuwe bounds (6,25x de vorige oppervlakte), water en een brug", () => {
     expect(town.bounds).toMatchObject({ minX: -100, maxX: 100, minZ: -70, maxZ: 75, width: 200, depth: 145 });
     expect(town.bounds.previous_width).toBe(80);
@@ -101,9 +101,9 @@ describe("wereldconfig: 2,5x afstand, 15 locaties, 19 waypoints, zones en veilig
     expect(town.locations.find((l) => l.id === "shrine")!.position).toMatchObject({ x: 0, z: 5 });
   });
 
-  it("heeft 19 waypoints binnen de grenzen en unieke namen", () => {
-    expect(town.waypoints).toHaveLength(19);
-    expect(new Set(town.waypoints.map((w) => w.id)).size).toBe(19);
+  it("heeft 23 waypoints binnen de grenzen en unieke namen", () => {
+    expect(town.waypoints).toHaveLength(23);
+    expect(new Set(town.waypoints.map((w) => w.id)).size).toBe(23);
     const locIds = new Set(town.locations.map((l) => l.id));
     const b = town.bounds;
     for (const wp of town.waypoints) {
@@ -166,8 +166,8 @@ describe("wereldconfig: 2,5x afstand, 15 locaties, 19 waypoints, zones en veilig
         degreeSum += 1;
       }
     }
-    expect(degreeSum).toBe(92);
-    expect(edges.size).toBe(46);
+    expect(degreeSum).toBe(102);
+    expect(edges.size).toBe(51);
 
     for (const edge of edges) {
       const [a, b] = edge.split("|") as [string, string];
@@ -203,7 +203,7 @@ describe("wereldconfig: 2,5x afstand, 15 locaties, 19 waypoints, zones en veilig
 
     // De open wereld (zonder afgesloten zones) is volledig bereikbaar via open knooppunten.
     const expectedOpen = nodeIds().filter((id) => isNodeOpen(town, id)).sort();
-    expect(expectedOpen).toHaveLength(30);
+    expect(expectedOpen).toHaveLength(34);
     expect(pathfinder.openNodeIds()).toEqual(expectedOpen);
     expect(pathfinder.openLocationIds()).toEqual(town.locations.map((l) => l.id).sort());
     expect(pathfinder.openNodeIds().some((id) => id === "orchard_gate" || id === "clock_yard" || id === "marsh_edge" || id === "ridge_path")).toBe(false);

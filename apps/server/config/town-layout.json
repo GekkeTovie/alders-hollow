@@ -157,7 +157,11 @@
         {
           "id": "wooden_signpost",
           "asset": "wooden_signpost",
-          "position": [-6.1, 0, 0.7],
+          "position": [
+            -6.1,
+            0,
+            0.7
+          ],
           "rotation_y": 0.5,
           "collider": {
             "type": "cylinder",
@@ -168,7 +172,11 @@
         {
           "id": "clothesline",
           "asset": "clothesline",
-          "position": [7.2, 0, -1.5],
+          "position": [
+            7.2,
+            0,
+            -1.5
+          ],
           "rotation_y": 0.25,
           "collider": {
             "type": "box",
@@ -517,7 +525,11 @@
         {
           "id": "stone_side_table",
           "asset": "stone_side_table",
-          "position": [-2.9, 0, 0.9],
+          "position": [
+            -2.9,
+            0,
+            0.9
+          ],
           "rotation_y": 0.3,
           "collider": {
             "type": "box",
@@ -529,19 +541,31 @@
         {
           "id": "extra_candles",
           "asset": "extra_candles",
-          "position": [-2.1, 0, 1.5],
+          "position": [
+            -2.1,
+            0,
+            1.5
+          ],
           "rotation_y": 0.2
         },
         {
           "id": "offering_bowl",
           "asset": "offering_bowl",
-          "position": [3.1, 0, -0.3],
+          "position": [
+            3.1,
+            0,
+            -0.3
+          ],
           "rotation_y": -0.2
         },
         {
           "id": "lamp_post",
           "asset": "lamp_post",
-          "position": [-10.2, 0, -4.4],
+          "position": [
+            -10.2,
+            0,
+            -4.4
+          ],
           "rotation_y": 0.2,
           "collider": {
             "type": "cylinder",
@@ -867,7 +891,11 @@
         {
           "id": "reed_clump",
           "asset": "reed_clump",
-          "position": [-10.3, 0, 10.1],
+          "position": [
+            -10.3,
+            0,
+            10.1
+          ],
           "rotation_y": 0.6
         }
       ]
@@ -974,7 +1002,11 @@
         {
           "id": "stone_bench",
           "asset": "stone_bench",
-          "position": [-4.5, 0, -4],
+          "position": [
+            -4.5,
+            0,
+            -4
+          ],
           "rotation_y": 3.1416,
           "collider": {
             "type": "box",
@@ -1103,7 +1135,11 @@
         {
           "id": "barrel",
           "asset": "barrel",
-          "position": [-3, 0, 3.2],
+          "position": [
+            -3,
+            0,
+            3.2
+          ],
           "rotation_y": 0.4,
           "collider": {
             "type": "cylinder",
@@ -1114,7 +1150,11 @@
         {
           "id": "lamp_post_market",
           "asset": "lamp_post",
-          "position": [-7, 0, -3],
+          "position": [
+            -7,
+            0,
+            -3
+          ],
           "rotation_y": -0.3,
           "collider": {
             "type": "cylinder",
@@ -1442,25 +1482,41 @@
         {
           "id": "herb_pots",
           "asset": "herb_pots",
-          "position": [-3, 0, -1.7],
+          "position": [
+            -3,
+            0,
+            -1.7
+          ],
           "rotation_y": 0.3
         },
         {
           "id": "bread_basket",
           "asset": "bread_basket",
-          "position": [3.5, 0, -1],
+          "position": [
+            3.5,
+            0,
+            -1
+          ],
           "rotation_y": -0.4
         },
         {
           "id": "water_bucket",
           "asset": "water_bucket",
-          "position": [3.2, 0, -2.2],
+          "position": [
+            3.2,
+            0,
+            -2.2
+          ],
           "rotation_y": 0.1
         },
         {
           "id": "apple_crate",
           "asset": "apple_crate",
-          "position": [3.45, 0, -3.2],
+          "position": [
+            3.45,
+            0,
+            -3.2
+          ],
           "rotation_y": 0.35,
           "collider": {
             "type": "box",
@@ -1472,7 +1528,11 @@
         {
           "id": "crate",
           "asset": "crate",
-          "position": [3.6, 0, -4.3],
+          "position": [
+            3.6,
+            0,
+            -4.3
+          ],
           "rotation_y": 0.2,
           "collider": {
             "type": "box",
@@ -1484,7 +1544,11 @@
         {
           "id": "milk_can",
           "asset": "milk_can",
-          "position": [4, 0, -1.8],
+          "position": [
+            4,
+            0,
+            -1.8
+          ],
           "rotation_y": 0.4
         }
       ]
@@ -1606,7 +1670,11 @@
         {
           "id": "ivy",
           "asset": "ivy",
-          "position": [-3.3, 0, -1.9],
+          "position": [
+            -3.3,
+            0,
+            -1.9
+          ],
           "rotation_y": 0.1
         }
       ]
@@ -1732,7 +1800,11 @@
         {
           "id": "toolbox",
           "asset": "toolbox",
-          "position": [-5, 0, -1],
+          "position": [
+            -5,
+            0,
+            -1
+          ],
           "rotation_y": 0.3
         }
       ]
@@ -1853,13 +1925,21 @@
         {
           "id": "mushroom_cluster",
           "asset": "mushroom_cluster",
-          "position": [-5, 0, 5.7],
+          "position": [
+            -5,
+            0,
+            5.7
+          ],
           "rotation_y": 0.4
         },
         {
           "id": "bush",
           "asset": "bush",
-          "position": [3.6, 0, -0.5],
+          "position": [
+            3.6,
+            0,
+            -0.5
+          ],
           "rotation_y": 0.2,
           "collider": {
             "type": "cylinder",
@@ -1870,7 +1950,11 @@
         {
           "id": "small_tree",
           "asset": "small_tree",
-          "position": [-6, 0, 6.2],
+          "position": [
+            -6,
+            0,
+            6.2
+          ],
           "rotation_y": 1.1,
           "collider": {
             "type": "cylinder",
@@ -2109,6 +2193,54 @@
       "kind": "zone_gate",
       "lantern": false,
       "zone": "observatory_ridge"
+    },
+    {
+      "id": "mossy_steps",
+      "name_nl": "Mossy Steps",
+      "position": {
+        "x": 4,
+        "y": 0,
+        "z": 21
+      },
+      "kind": "junction",
+      "lantern": true,
+      "zone": "hearth_ring"
+    },
+    {
+      "id": "shrine_walk",
+      "name_nl": "Altar Walk",
+      "position": {
+        "x": 11,
+        "y": 0,
+        "z": -2
+      },
+      "kind": "junction",
+      "lantern": true,
+      "zone": "hearth_ring"
+    },
+    {
+      "id": "garden_lane",
+      "name_nl": "Garden Lane",
+      "position": {
+        "x": 43,
+        "y": 0,
+        "z": -2
+      },
+      "kind": "junction",
+      "lantern": true,
+      "zone": "hearth_ring"
+    },
+    {
+      "id": "ridge_bend",
+      "name_nl": "Ridge Bend",
+      "position": {
+        "x": 44,
+        "y": 0,
+        "z": 56
+      },
+      "kind": "junction",
+      "lantern": true,
+      "zone": "hearth_ring"
     }
   ],
   "global_actions": [
@@ -2207,15 +2339,15 @@
       "west_meadow"
     ],
     "terminal": [
-      "shrine",
-      "east_fields"
+      "east_fields",
+      "shrine_walk"
     ],
     "shrine": [
       "atelier",
-      "terminal",
       "payphone",
-      "pond",
-      "night_market"
+      "night_market",
+      "mossy_steps",
+      "shrine_walk"
     ],
     "payphone": [
       "shrine",
@@ -2227,12 +2359,12 @@
       "bridge_south"
     ],
     "pond": [
-      "shrine",
       "sound_corner",
       "lookout",
       "bridge_south",
       "archive",
-      "roost"
+      "roost",
+      "mossy_steps"
     ],
     "lookout": [
       "payphone",
@@ -2257,7 +2389,7 @@
     "kitchen_garden": [
       "bridge_north",
       "dark_grove",
-      "east_fields"
+      "garden_lane"
     ],
     "archive": [
       "southwest_turn",
@@ -2326,19 +2458,20 @@
     ],
     "north_east_turn": [
       "north_fields",
-      "clock_yard"
+      "clock_yard",
+      "garden_lane"
     ],
     "east_fields": [
       "terminal",
       "south_shore",
       "clock_yard",
-      "kitchen_garden"
+      "garden_lane"
     ],
     "south_shore": [
       "lookout",
       "grove_inner",
       "east_fields",
-      "ridge_path"
+      "ridge_bend"
     ],
     "southwest_turn": [
       "archive",
@@ -2356,7 +2489,24 @@
       "southwest_turn"
     ],
     "ridge_path": [
-      "south_shore"
+      "ridge_bend"
+    ],
+    "mossy_steps": [
+      "shrine",
+      "pond"
+    ],
+    "shrine_walk": [
+      "shrine",
+      "terminal"
+    ],
+    "garden_lane": [
+      "kitchen_garden",
+      "north_east_turn",
+      "east_fields"
+    ],
+    "ridge_bend": [
+      "south_shore",
+      "ridge_path"
     ]
   },
   "zones": [
@@ -2425,5 +2575,298 @@
       },
       "radius": 22.5
     }
-  ]
+  ],
+  "terrain": {
+    "base": 0.55,
+    "edgeMargin": 6,
+    "waterLevel": 0.28,
+    "bridgeDeckY": 1.3,
+    "hills": [
+      {
+        "id": "north_ridge",
+        "x": 0,
+        "z": -53,
+        "radius": 42,
+        "height": 5.2
+      },
+      {
+        "id": "shrine_mound",
+        "x": 0,
+        "z": 1.5,
+        "radius": 20,
+        "height": 2.2
+      },
+      {
+        "id": "west_meadow_rise",
+        "x": -64,
+        "z": 0,
+        "radius": 28,
+        "height": 3.4
+      },
+      {
+        "id": "east_fields_ridge",
+        "x": 66,
+        "z": 6,
+        "radius": 30,
+        "height": 4
+      },
+      {
+        "id": "lookout_knoll",
+        "x": 15,
+        "z": 35,
+        "radius": 20,
+        "height": 3.2
+      },
+      {
+        "id": "grove_hollow",
+        "x": 0,
+        "z": 43,
+        "radius": 15,
+        "height": 1.2
+      },
+      {
+        "id": "south_dunes",
+        "x": 24,
+        "z": 60,
+        "radius": 24,
+        "height": 2.4
+      },
+      {
+        "id": "garden_slope",
+        "x": 38,
+        "z": -15,
+        "radius": 15,
+        "height": 1.6
+      },
+      {
+        "id": "bridge_rise",
+        "x": -9.5,
+        "z": 39.5,
+        "radius": 16,
+        "height": 1.4
+      },
+      {
+        "id": "archive_terrace",
+        "x": -34,
+        "z": 24,
+        "radius": 16,
+        "height": 1.5
+      },
+      {
+        "id": "southwest_rise",
+        "x": -55,
+        "z": 45,
+        "radius": 22,
+        "height": 2
+      }
+    ],
+    "flats": [
+      {
+        "id": "loc:roost",
+        "x": 0,
+        "z": -35.85,
+        "inner": 4.9,
+        "outer": 8,
+        "height": 3.857
+      },
+      {
+        "id": "loc:roost:front",
+        "x": 0,
+        "z": -30,
+        "inner": 2.6,
+        "outer": 4.8,
+        "height": 2.78
+      },
+      {
+        "id": "loc:atelier",
+        "x": -25,
+        "z": -15.85,
+        "inner": 4.9,
+        "outer": 8,
+        "height": 0.55
+      },
+      {
+        "id": "loc:atelier:front",
+        "x": -25,
+        "z": -10,
+        "inner": 2.6,
+        "outer": 4.8,
+        "height": 0.55
+      },
+      {
+        "id": "loc:terminal",
+        "x": 25,
+        "z": -15.85,
+        "inner": 4.9,
+        "outer": 8,
+        "height": 0.626
+      },
+      {
+        "id": "loc:terminal:front",
+        "x": 25,
+        "z": -10,
+        "inner": 2.6,
+        "outer": 4.8,
+        "height": 0.573
+      },
+      {
+        "id": "loc:shrine",
+        "x": 0,
+        "z": 1.5,
+        "inner": 3.4,
+        "outer": 7.2,
+        "height": 2.75
+      },
+      {
+        "id": "loc:payphone",
+        "x": 27.5,
+        "z": 15.5,
+        "inner": 2.4,
+        "outer": 5.4,
+        "height": 0.55
+      },
+      {
+        "id": "loc:sound_corner",
+        "x": -27.5,
+        "z": 12.6,
+        "inner": 4.9,
+        "outer": 8,
+        "height": 0.678
+      },
+      {
+        "id": "loc:sound_corner:front",
+        "x": -27.5,
+        "z": 15,
+        "inner": 2.6,
+        "outer": 4.8,
+        "height": 0.886
+      },
+      {
+        "id": "loc:lookout",
+        "x": 15,
+        "z": 33.5,
+        "inner": 2.4,
+        "outer": 5.4,
+        "height": 3.699
+      },
+      {
+        "id": "loc:night_market",
+        "x": -52,
+        "z": -10.6,
+        "inner": 2.4,
+        "outer": 5.4,
+        "height": 1.886
+      },
+      {
+        "id": "loc:museum_newsstand",
+        "x": -38.5,
+        "z": -16.4,
+        "inner": 4.9,
+        "outer": 8,
+        "height": 0.55
+      },
+      {
+        "id": "loc:museum_newsstand:front",
+        "x": -38.5,
+        "z": -13.6,
+        "inner": 2.6,
+        "outer": 4.8,
+        "height": 0.55
+      },
+      {
+        "id": "loc:kitchen_garden",
+        "x": 37.4,
+        "z": -17.1,
+        "inner": 2.4,
+        "outer": 5.4,
+        "height": 2.058
+      },
+      {
+        "id": "loc:archive",
+        "x": -34.1,
+        "z": 18.85,
+        "inner": 4.9,
+        "outer": 8,
+        "height": 1.684
+      },
+      {
+        "id": "loc:archive:front",
+        "x": -34.1,
+        "z": 24.7,
+        "inner": 2.6,
+        "outer": 4.8,
+        "height": 2.041
+      },
+      {
+        "id": "loc:watchtower",
+        "x": 37.4,
+        "z": 20.65,
+        "inner": 4.9,
+        "outer": 8,
+        "height": 0.55
+      },
+      {
+        "id": "loc:watchtower:front",
+        "x": 37.4,
+        "z": 26,
+        "inner": 2.6,
+        "outer": 4.8,
+        "height": 0.55
+      },
+      {
+        "id": "loc:dark_grove",
+        "x": 0,
+        "z": 38.099999999999994,
+        "inner": 2.4,
+        "outer": 5.4,
+        "height": 2.386
+      },
+      {
+        "id": "bank:bridge_south",
+        "x": -12.5,
+        "z": 33.75,
+        "inner": 1.8,
+        "outer": 4.2,
+        "height": 1.3
+      },
+      {
+        "id": "bank:bridge_north",
+        "x": -6,
+        "z": 44.5,
+        "inner": 1.8,
+        "outer": 4.2,
+        "height": 1.3
+      }
+    ],
+    "steps": [
+      {
+        "id": "shrine_steps",
+        "x": 0,
+        "z": 1.5,
+        "rings": [
+          {
+            "radius": 3.1,
+            "height": 3.03
+          },
+          {
+            "radius": 2.58,
+            "height": 3.31
+          },
+          {
+            "radius": 2.12,
+            "height": 3.47
+          }
+        ]
+      }
+    ],
+    "water": [
+      {
+        "id": "pond",
+        "x": -13.5,
+        "z": 39.25,
+        "rx": 9,
+        "rz": 4.75
+      }
+    ]
+  }
 }

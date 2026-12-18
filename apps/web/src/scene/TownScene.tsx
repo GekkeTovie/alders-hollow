@@ -24,6 +24,7 @@ import { createInteriorRoom, type InteriorRig } from "./InteriorWorld";
 import { createColliderDebug, disposeColliderDebug } from "./ColliderDebug";
 import { ActorPositionBuffer } from "./ActorInterpolation";
 import {
+  COLLISION_WORLD,
   EXTERIOR_COLLIDERS,
   EXTERIOR_ENTRY_TRIGGERS,
   INTERIORS_BY_BUILDING,
@@ -31,7 +32,8 @@ import {
   interiorExitTrigger,
 } from "../lib/interiorsConfig";
 import { loadTrellisAssets, matchAssetLocation } from "./TrellisAssets";
-import { computeSky, makeGlowTexture } from "./WorldProps";
+import { computeSky } from "./WorldProps";
+import { createGroundFog } from "./weather/GroundFog";
 import type { QualityLevel } from "@/lib/quality";
 import { createSkyDome } from "./weather/SkyDome";
 import { createLightShafts } from "./weather/LightShafts";
@@ -418,33 +420,11 @@ export default function TownScene({
     const reflections = createReflections(TOWN.water);
     scene.add(reflections.group);
 
-    // Low height mist: a few soft horizontal planes that fade in with foggy weather.
-    const mistTex = makeGlowTexture();
-    const mistGroup = new THREE.Group();
-    mistGroup.name = "weather-ground-mist";
-    const mistMat = new THREE.MeshBasicMaterial({
-      map: mistTex ?? undefined,
-      color: "#93A2B2",
-      transparent: true,
-      opacity: 0,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-      fog: true,
-    });
-    const mistPlaneGeo = new THREE.PlaneGeometry(60, 44);
-    const mistBaseX = [-45, -5, 35, -45, -5, 35];
-    const mistPlanes: THREE.Mesh[] = [];
-    for (let i = 0; i < 6; i += 1) {
-      const plane = new THREE.Mesh(mistPlaneGeo, mistMat);
-      plane.rotation.x = -Math.PI / 2;
-      plane.position.set(mistBaseX[i]!, 0.75 + (i % 2) * 0.65, -28 + Math.floor(i / 3) * 42);
-      plane.renderOrder = 1;
-      plane.frustumCulled = false;
-      mistGroup.add(plane);
-      mistPlanes.push(plane);
-    }
-    mistGroup.visible = false;
-    scene.add(mistGroup);
+    // Terreinvolgende volumemist: gelaagde shader boven een 2D-windveld dat
+    // om gebouwen heen stroomt en in laagtes/vijver blijft hangen.
+    const groundFog = createGroundFog(TOWN, COLLISION_WORLD, qualityRef.current);
+    groundFog.group.visible = false;
+    scene.add(groundFog.group);
 
     const alder = createAlderMesh(CHARACTER, PALETTE.dither_color_levels || 6);
     alder.group.traverse((obj) => {
@@ -727,6 +707,7 @@ export default function TownScene({
       bounds: TOWN.bounds,
       water: TOWN.water,
       bridges: TOWN.bridges,
+      terrain: TOWN.terrain,
       colliders: EXTERIOR_COLLIDERS,
       doors: EXTERIOR_ENTRY_TRIGGERS,
       rooms: roomInfos,
@@ -988,6 +969,7 @@ export default function TownScene({
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, ratioCap));
       postfx.setQuality(next);
       reflections.setQuality(next);
+      groundFog.setQuality(next);
       if (previous !== null) {
         scene.traverse((obj) => {
           const mesh = obj as THREE.Mesh;
@@ -1072,7 +1054,7 @@ export default function TownScene({
 
         skyColor.copy(sky.skyColor).lerp(weatherTint, weather.skyTintStrength * 0.45);
         fog.color.copy(sky.fogColor).lerp(weatherTint, weather.skyTintStrength * 0.55);
-        fog.density = sky.fogDensity * (0.55 + weather.fog * 2.15);
+        fog.density = sky.fogDensity * (0.5 + weather.fog * 1.55);
         hemisphere.color.copy(nightHemi).lerp(dayHemi, sky.dayFactor).lerp(weatherTint, weather.skyTintStrength * 0.35);
         const flash =
           weather.lightning > 0.55
@@ -1114,14 +1096,10 @@ export default function TownScene({
           quality: qualityRef.current,
           nightFactor: sky.nightFactor,
         });
-        mistGroup.visible = weather.fog > 0.05;
-        if (mistGroup.visible) {
-          mistMat.opacity = Math.min(0.26, weather.fog * 0.28) * (qualityRef.current === "low" ? 0.6 : 1);
-          for (let i = 0; i < mistPlanes.length; i += 1) {
-            mistPlanes[i]!.position.x = mistBaseX[i]! + Math.sin(elapsed * 0.05 + i * 1.7) * 5;
-          }
-        }
+        groundFog.group.visible = weather.fog > 0.05;
+        if (groundFog.group.visible) groundFog.update(dt, elapsed, weather);
       } else {
+        groundFog.group.visible = false;
         // Binnen: zoek het dichtstbijzijnde spul en werk de interieur-HUD bij.
         const room = INTERIORS_BY_BUILDING[activeRoomId];
         const pos = controller.getFirstPosition();
@@ -1313,15 +1291,13 @@ export default function TownScene({
       controller.dispose();
       if (controllerRef.current === controller) controllerRef.current = null;
 
-      scene.remove(skyDome.group, lightShafts.group, weatherEffects.group, reflections.group, mistGroup);
+      scene.remove(skyDome.group, lightShafts.group, weatherEffects.group, reflections.group, groundFog.group);
       postfx.dispose();
       skyDome.dispose();
       lightShafts.dispose();
       weatherEffects.dispose();
       reflections.dispose();
-      mistPlaneGeo.dispose();
-      mistMat.dispose();
-      mistTex?.dispose();
+      groundFog.dispose();
       world.dispose();
       alder.dispose();
       tik.dispose();

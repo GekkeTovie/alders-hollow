@@ -1,13 +1,30 @@
 {
   "width": 3200,
   "height": 2320,
-  "bytes": 822587,
-  "colors": 256,
+  "bytes": 2262500,
+  "colors": 32,
   "bounds": {
     "minX": -100,
     "maxX": 100,
     "minZ": -70,
     "maxZ": 75
+  },
+  "terrain": {
+    "min": -0.47,
+    "max": 5.75,
+    "hills": 11,
+    "flat_pads": 22,
+    "stairs": 1,
+    "new_waypoints": [
+      "garden_lane",
+      "mossy_steps",
+      "ridge_bend",
+      "shrine_walk"
+    ],
+    "paths": {
+      "waypoints": 23,
+      "edges": 51
+    }
   },
   "models": [
     {
