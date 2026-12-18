@@ -26,7 +26,6 @@ import {
 } from "@/lib/worldControls";
 import { ActionToasts } from "./ActionToasts";
 import { DayNightClock } from "./DayNightClock";
-import { HelpPanel } from "./HelpPanel";
 import { Icon } from "./Icon";
 import { InventoryDrawer } from "./InventoryDrawer";
 import { MiniMap } from "./MiniMap";
@@ -368,7 +367,6 @@ export default function HomeClient() {
     transport,
     error,
     eventTick,
-    helpTick,
     liveSpeech,
     inventoryTick,
     toasts,
@@ -394,8 +392,7 @@ export default function HomeClient() {
   const [focusMode, setFocusMode] = useState(false);
   const [panel, setPanel] = useState<PanelView | null>(null);
   const [contextMenu, setContextMenu] = useState<WorldContextMenuInfo | null>(null);
-  const [mobileDrawer, setMobileDrawer] = useState<"needs" | "help" | "log" | null>(null);
-  const [rightTab, setRightTab] = useState<"help" | "log">("help");
+  const [mobileDrawer, setMobileDrawer] = useState<"needs" | "log" | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [giftOpen, setGiftOpen] = useState(false);
   const [interiorInteract, setInteriorInteract] = useState<InteriorInteractInfo | null>(null);
@@ -604,7 +601,7 @@ export default function HomeClient() {
     setPanel(view);
   }, []);
 
-  const toggleMobileDrawer = useCallback((drawer: "needs" | "help" | "log") => {
+  const toggleMobileDrawer = useCallback((drawer: "needs" | "log") => {
     setPanel(null);
     setContextMenu(null);
     setObjectPanelOpen(false);
@@ -890,41 +887,7 @@ export default function HomeClient() {
             />
 
             <div className="pointer-events-auto flex min-h-0 flex-1 flex-col rounded-2xl border border-white/10 bg-[#0c131f]/85 p-2.5 shadow-[0_18px_50px_rgba(0,0,0,0.28)] backdrop-blur-md">
-              <div className="mb-2 flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.025] p-0.5" role="tablist" aria-label="Help or log">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={rightTab === "help"}
-                  data-testid="hud-tab-help"
-                  onClick={() => setRightTab("help")}
-                  className={cn(
-                    "inline-flex min-h-[34px] flex-1 items-center justify-center gap-1.5 rounded-full px-2 text-[11px] font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/50",
-                    rightTab === "help" ? "bg-hollow-lantern text-hollow-ink" : "text-white/55 hover:text-hollow-parchment",
-                  )}
-                >
-                  <Icon name="help" className="h-3.5 w-3.5" />
-                  Help Alder
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={rightTab === "log"}
-                  data-testid="hud-tab-log"
-                  onClick={() => setRightTab("log")}
-                  className={cn(
-                    "inline-flex min-h-[34px] flex-1 items-center justify-center gap-1.5 rounded-full px-2 text-[11px] font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/50",
-                    rightTab === "log" ? "bg-hollow-lantern text-hollow-ink" : "text-white/55 hover:text-hollow-parchment",
-                  )}
-                >
-                  <Icon name="log" className="h-3.5 w-3.5" />
-                  Log
-                </button>
-              </div>
-              {rightTab === "help" ? (
-                <HelpPanel className="min-h-0 flex-1" helpTick={helpTick} onRefreshNow={refreshNow} />
-              ) : (
-                <VoiceLog className="min-h-0 flex-1" now={now} feed={feed} liveSpeech={liveSpeech} nowMs={nowMs} />
-              )}
+              <VoiceLog className="min-h-0 flex-1" now={now} feed={feed} liveSpeech={liveSpeech} nowMs={nowMs} />
             </div>
           </div>
 
@@ -1056,7 +1019,6 @@ export default function HomeClient() {
                   {(
                     [
                       { id: "needs" as const, label: "Stats", icon: "stats" as ToolIconName },
-                      { id: "help" as const, label: "Help", icon: "help" as ToolIconName },
                       { id: "log" as const, label: "Log", icon: "log" as ToolIconName },
                     ]
                   ).map((item) => (
@@ -1204,7 +1166,7 @@ export default function HomeClient() {
               <div className="mx-auto mb-2 h-1 w-10 shrink-0 rounded-full bg-white/15" aria-hidden="true" />
               <div className="mb-2 flex items-center justify-between gap-2">
                 <p className="font-display text-lg text-hollow-parchment">
-                  {mobileDrawer === "needs" ? "Needs & feelings" : mobileDrawer === "help" ? "Help Alder" : "Log"}
+                  {mobileDrawer === "needs" ? "Needs & feelings" : "Log"}
                 </p>
                 <button
                   type="button"
@@ -1232,8 +1194,6 @@ export default function HomeClient() {
                     ) : null}
                     <NeedsCard now={now} className="border-0 bg-transparent shadow-none backdrop-blur-none" />
                   </>
-                ) : mobileDrawer === "help" ? (
-                  <HelpPanel helpTick={helpTick} onRefreshNow={refreshNow} />
                 ) : (
                   <VoiceLog now={now} feed={feed} liveSpeech={liveSpeech} nowMs={nowMs} />
                 )}

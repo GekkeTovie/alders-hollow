@@ -541,7 +541,7 @@
         {
           "id": "lamp_post",
           "asset": "lamp_post",
-          "position": [-9.8, 0, -2.6],
+          "position": [-10.2, 0, -4.4],
           "rotation_y": 0.2,
           "collider": {
             "type": "cylinder",
@@ -990,9 +990,9 @@
       "name_nl": "Night Market",
       "description_nl": "A small market with linen sails, stalls full of spices and softly burning lanterns everywhere.",
       "position": {
-        "x": -38.5,
+        "x": -52,
         "y": 0,
-        "z": -13
+        "z": -8
       },
       "prop_style": "night_market_stall_with_canopy",
       "waypoints": [
@@ -1000,13 +1000,13 @@
       ],
       "lanterns": [
         {
-          "x": -43.5,
-          "z": -16.5,
+          "x": -57,
+          "z": -11.5,
           "height": 2.9
         },
         {
-          "x": -33.5,
-          "z": -9.5,
+          "x": -47,
+          "z": -4.5,
           "height": 2.9
         }
       ],
@@ -1114,7 +1114,7 @@
         {
           "id": "lamp_post_market",
           "asset": "lamp_post",
-          "position": [-8, 0, 6.5],
+          "position": [-7, 0, -3],
           "rotation_y": -0.3,
           "collider": {
             "type": "cylinder",

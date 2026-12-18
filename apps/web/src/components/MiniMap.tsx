@@ -128,81 +128,28 @@ export function MiniMap({
         aria-label="Click a place to go there"
       >
         <rect x="1" y="1" width={WIDTH - 2} height={HEIGHT - 2} rx="14" fill="#080d16" stroke="rgba(255,255,255,0.1)" />
+        <image
+          href="/assets/map/hollow-map.png"
+          x={point(bounds.minX, bounds.minZ).x}
+          y={point(bounds.minX, bounds.minZ).y}
+          width={Math.max(4, point(bounds.maxX, bounds.maxZ).x - point(bounds.minX, bounds.minZ).x)}
+          height={Math.max(4, point(bounds.maxX, bounds.maxZ).y - point(bounds.minX, bounds.minZ).y)}
+          preserveAspectRatio="none"
+          pointerEvents="none"
+        />
         <rect
           x={point(bounds.minX, bounds.minZ).x}
           y={point(bounds.minX, bounds.minZ).y}
           width={Math.max(4, point(bounds.maxX, bounds.maxZ).x - point(bounds.minX, bounds.minZ).x)}
           height={Math.max(4, point(bounds.maxX, bounds.maxZ).y - point(bounds.minX, bounds.minZ).y)}
           rx="4"
-          fill="rgba(255,255,255,0.02)"
-          stroke="rgba(232,217,184,0.08)"
-          strokeDasharray="3 4"
+          fill="none"
+          stroke="rgba(232,217,184,0.18)"
           pointerEvents="none"
         />
 
-        {waterCenter && waterEdge && water ? (
-          <ellipse
-            cx={waterCenter.x}
-            cy={waterCenter.y}
-            rx={Math.max(2, Math.abs(waterEdge.x - waterCenter.x))}
-            ry={Math.max(1.5, Math.abs(waterEdge.y - waterCenter.y))}
-            fill="rgba(94,180,220,0.22)"
-            stroke="rgba(125,211,252,0.4)"
-            strokeWidth="0.8"
-            pointerEvents="none"
-          />
-        ) : null}
 
-        {LOCKED_ZONES.map((zone) => {
-          const center = point(zone.center.x, zone.center.z);
-          const edge = point(zone.center.x + zone.radius, zone.center.z + zone.radius);
-          const rx = Math.max(4, Math.abs(edge.x - center.x));
-          const ry = Math.max(3, Math.abs(edge.y - center.y));
-          return (
-            <g key={zone.id} pointerEvents="none" aria-hidden="true">
-              <ellipse
-                cx={center.x}
-                cy={center.y}
-                rx={rx}
-                ry={ry}
-                fill="rgba(255,184,76,0.035)"
-                stroke="rgba(232,217,184,0.22)"
-                strokeWidth="0.7"
-                strokeDasharray="3 3"
-              />
-              <text
-                x={center.x}
-                y={center.y + 2}
-                textAnchor="middle"
-                fontSize="5.4"
-                fill="rgba(232,217,184,0.45)"
-                style={{ fontFamily: "ui-sans-serif, system-ui, sans-serif" }}
-              >
-                {zone.name_nl.length > 18 ? `${zone.name_nl.slice(0, 17)}…` : zone.name_nl}
-              </text>
-            </g>
-          );
-        })}
 
-        {EDGES.map(([from, to]) => {
-          const a = nodePositions.get(from);
-          const b = nodePositions.get(to);
-          if (!a || !b) return null;
-          const p1 = point(a.x, a.z);
-          const p2 = point(b.x, b.z);
-          return (
-            <line
-              key={`${from}|${to}`}
-              x1={p1.x}
-              y1={p1.y}
-              x2={p2.x}
-              y2={p2.y}
-              stroke="rgba(232,217,184,0.14)"
-              strokeWidth="1"
-              strokeDasharray="2 3"
-            />
-          );
-        })}
 
         {locations.map((loc) => {
           const p = point(loc.position.x, loc.position.z);

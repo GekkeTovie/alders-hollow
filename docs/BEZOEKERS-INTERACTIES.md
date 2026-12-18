@@ -40,8 +40,8 @@ The shared UI pattern lives in `apps/web/src/components/VisitorPlaceAction.tsx` 
 - Cooldowns are per help kind (food 90s, gift 90s, message 30s, task 90s, company 120s, project 120s) and the queue holds 5. Visiting several places that share a kind in a row can hit the cooldown/queue limit; the panel shows this in English via `visitorHelpErrorText`.
 - Interior prop definitions use Dutch names/reactions (`name_nl`, `reactions_nl`); the modal now shows the room name and prop interaction copy from the shared visitor place definition instead.
 - Help config keys are named `*_nl` but contain English text.
-- The existing right-side generic `HelpPanel` (kind picker) still exists next to the new place actions and overlaps conceptually with them; it was left intact to avoid removing an existing feature.
-- `museum_newsstand` and `night_market` are very close together, so the nearby detection depends on the visitor's exact standing spot.
+- The old right-side generic `HelpPanel` (kind picker) is removed; visitor actions live per place in the place panel and inside interior modals.
+- `night_market` moved west to (-52, -8); `museum_newsstand` keeps its building at (-38.5, -13.6). POI footprints and doors no longer overlap (checked by `packages/shared/test/v21Pois.test.ts`).
 
 ## Evidence screenshots
 
