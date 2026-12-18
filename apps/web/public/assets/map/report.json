@@ -1,0 +1,44 @@
+{
+  "width": 3200,
+  "height": 2320,
+  "bytes": 769006,
+  "colors": 256,
+  "bounds": {
+    "minX": -100,
+    "maxX": 100,
+    "minZ": -70,
+    "maxZ": 75
+  },
+  "models": [
+    {
+      "id": "night_market_stall",
+      "file": "night_market_stall.glb",
+      "location": "night_market"
+    },
+    {
+      "id": "old_stone_bridge",
+      "file": "old_stone_bridge.glb",
+      "location": "old_bridge"
+    },
+    {
+      "id": "vegetable_garden_bed",
+      "file": "vegetable_garden_bed.glb",
+      "location": "kitchen_garden"
+    },
+    {
+      "id": "archive_bookshelf",
+      "file": "archive_bookshelf.glb",
+      "location": "archive"
+    },
+    {
+      "id": "wooden_watchtower",
+      "file": "wooden_watchtower.glb",
+      "location": "watchtower"
+    },
+    {
+      "id": "dark_grove_gate",
+      "file": "dark_grove_gate.glb",
+      "location": "dark_grove"
+    }
+  ]
+}

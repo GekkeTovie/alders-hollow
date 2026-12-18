@@ -3,6 +3,12 @@ import type { TownLayout, TownLocation, TownWaypoint, Vec3 } from "@alders-hollo
 import { FIXED_LANTERN_SPOTS, distanceToSegment, isZoneOpen, pointInWater } from "@alders-hollow/shared";
 import { createLocationLights } from "./LocationLights";
 import { INTERIORS_BY_BUILDING } from "../lib/interiorsConfig";
+import revampBuildings from "../../../server/config/trellis-buildings.json";
+import collisionWorld from "../../../server/config/collision-world.json";
+
+const REVAMP_LOCATIONS = new Set(
+  (revampBuildings as { buildings: Array<{ location_id: string }> }).buildings.map((b) => b.location_id),
+);
 import {
   BUILDERS,
   PROP_OFFSET_Z,
@@ -532,7 +538,23 @@ export function createTownWorld(town: TownLayout, levels = town.palette.dither_c
     const fallback = holder.children[0];
     if (fallback) fallback.visible = false;
 
-    if (locationId === "old_bridge" && town.bridges[0]) {
+    // D2: nieuwe gebouw-GLB's (building_*) staan al op hun doelmaat (breedte x diepte x hoogte)
+    // en gecentreerd op de grond; plaats ze exact op de footprint zonder ze te verschalen.
+    const trellisId = typeof model.userData?.trellisId === "string" ? (model.userData.trellisId as string) : "";
+    if (REVAMP_LOCATIONS.has(locationId) && /^(building_|landmark_)/.test(trellisId)) {
+      if (locationId === "old_bridge" && town.bridges[0]) {
+        const bridge = town.bridges[0];
+        const dx = bridge.x2 - bridge.x1;
+        const dz = bridge.z2 - bridge.z1;
+        model.rotation.y = Math.atan2(dx, dz);
+        model.position.set((bridge.x1 + bridge.x2) / 2, 0.12, (bridge.z1 + bridge.z2) / 2);
+      } else {
+        const fp = (collisionWorld as { buildings?: Record<string, { footprint?: { minX: number; maxX: number; minZ: number; maxZ: number } }> })
+          .buildings?.[locationId]?.footprint;
+        if (fp) model.position.set((fp.minX + fp.maxX) / 2, 0.12, (fp.minZ + fp.maxZ) / 2);
+        else model.position.set(loc.position.x, 0.12, loc.position.z);
+      }
+    } else if (locationId === "old_bridge" && town.bridges[0]) {
       const bridge = town.bridges[0];
       const dx = bridge.x2 - bridge.x1;
       const dz = bridge.z2 - bridge.z1;
