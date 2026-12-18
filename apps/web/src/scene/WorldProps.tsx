@@ -170,11 +170,11 @@ export function createCtx(palette: TownPalette, levels: number, glowTex: THREE.C
       const key = stableKey(color, extra);
       const cached = lamMap.get(key);
       if (cached) return cached;
-      const material = createDitherMaterial({ color, flatShading: true, ...extra }, { levels, strength: 0.9 });
+      const material = createDitherMaterial({ color, flatShading: true, ...extra }, { levels, strength: 0.6 });
       lamMap.set(key, material);
       return material;
     },
-    std(color, extra = {}, strength = 0.62) {
+    std(color, extra = {}, strength = 0.5) {
       const key = `${stableKey(color, extra)}|${strength}`;
       const cached = stdMap.get(key);
       if (cached) return cached;
@@ -191,20 +191,23 @@ export function createCtx(palette: TownPalette, levels: number, glowTex: THREE.C
       return material;
     },
     addGlow(parent, color, scale, x, y, z, baseOpacity = 0.6, nightWeight = 1) {
+      // Smaller, softer halos: big additive discs washed out walls and windows.
+      const softenedScale = scale * 0.82;
+      const softenedOpacity = baseOpacity * 0.65;
       const material = new THREE.SpriteMaterial({
         map: glowTex ?? undefined,
         color,
         transparent: true,
-        opacity: baseOpacity,
+        opacity: softenedOpacity,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
         fog: false,
       });
       const sprite = new THREE.Sprite(material);
-      sprite.scale.set(scale, scale, 1);
+      sprite.scale.set(softenedScale, softenedScale, 1);
       sprite.position.set(x, y, z);
       parent.add(sprite);
-      glowEntries.push({ material, baseOpacity, nightWeight });
+      glowEntries.push({ material, baseOpacity: softenedOpacity, nightWeight });
       return sprite;
     },
   };

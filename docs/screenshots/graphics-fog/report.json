@@ -1,0 +1,487 @@
+{
+  "generatedAt": "2026-12-18T12:25:37.360Z",
+  "setup": "Lokale productiebuild (next start -p 3100), headless Chrome 1440x900 / 390x844, gemockte /api/v1/now via CDP Fetch; 3 s rAF-meting; standaardcamera bij De Roost met HUD verborgen.",
+  "notes": "Capped runs zijn vsync-begrensd op 60 FPS; uncapped runs gebruiken --disable-frame-rate-limit --disable-gpu-vsync om echte headroom te meten. Mobiel hoog capped is twee keer opnieuw gemeten (remeasure) na een eenmalige 58,54-meting.",
+  "fpsCappedBefore": {
+    "desktop-thunderstorm": {
+      "quality": "high",
+      "canvas": [
+        1440,
+        900,
+        1440,
+        900
+      ],
+      "fps": {
+        "fps": 59.88,
+        "frames": 181,
+        "durationMs": 3006,
+        "p95FrameMs": 16.9,
+        "quality": "high",
+        "uiHidden": true
+      }
+    },
+    "desktop-low": {
+      "quality": "low",
+      "canvas": [
+        1440,
+        900,
+        1440,
+        900
+      ],
+      "fps": {
+        "fps": 59.88,
+        "frames": 181,
+        "durationMs": 3006,
+        "p95FrameMs": 16.9,
+        "quality": "low",
+        "uiHidden": true
+      }
+    },
+    "desktop-medium": {
+      "quality": "medium",
+      "canvas": [
+        1440,
+        900,
+        1440,
+        900
+      ],
+      "fps": {
+        "fps": 59.87,
+        "frames": 181,
+        "durationMs": 3006,
+        "p95FrameMs": 16.9,
+        "quality": "medium",
+        "uiHidden": true
+      }
+    },
+    "mobile-thunderstorm-auto": {
+      "quality": "low",
+      "canvas": [
+        390,
+        844,
+        390,
+        844
+      ],
+      "fps": {
+        "fps": 59.88,
+        "frames": 180,
+        "durationMs": 2989,
+        "p95FrameMs": 16.9,
+        "quality": "low",
+        "uiHidden": true
+      }
+    },
+    "mobile-thunderstorm-medium": {
+      "quality": "medium",
+      "canvas": [
+        390,
+        844,
+        390,
+        844
+      ],
+      "fps": {
+        "fps": 59.88,
+        "frames": 181,
+        "durationMs": 3006,
+        "p95FrameMs": 16.9,
+        "quality": "medium",
+        "uiHidden": true
+      }
+    },
+    "mobile-thunderstorm-high": {
+      "quality": "high",
+      "canvas": [
+        390,
+        844,
+        390,
+        844
+      ],
+      "fps": {
+        "fps": 59.88,
+        "frames": 181,
+        "durationMs": 3006,
+        "p95FrameMs": 16.9,
+        "quality": "high",
+        "uiHidden": true
+      }
+    }
+  },
+  "fpsCappedAfter": {
+    "desktop-thunderstorm": {
+      "quality": "high",
+      "canvas": [
+        1440,
+        900,
+        1440,
+        900
+      ],
+      "fps": {
+        "fps": 59.88,
+        "frames": 180,
+        "durationMs": 2990,
+        "p95FrameMs": 16.9,
+        "quality": "high",
+        "uiHidden": true
+      }
+    },
+    "desktop-low": {
+      "quality": "low",
+      "canvas": [
+        1440,
+        900,
+        1440,
+        900
+      ],
+      "fps": {
+        "fps": 59.88,
+        "frames": 181,
+        "durationMs": 3006,
+        "p95FrameMs": 16.9,
+        "quality": "low",
+        "uiHidden": true
+      }
+    },
+    "desktop-medium": {
+      "quality": "medium",
+      "canvas": [
+        1440,
+        900,
+        1440,
+        900
+      ],
+      "fps": {
+        "fps": 59.88,
+        "frames": 181,
+        "durationMs": 3006,
+        "p95FrameMs": 16.9,
+        "quality": "medium",
+        "uiHidden": true
+      }
+    },
+    "mobile-thunderstorm-auto": {
+      "quality": "low",
+      "canvas": [
+        390,
+        844,
+        390,
+        844
+      ],
+      "fps": {
+        "fps": 59.88,
+        "frames": 181,
+        "durationMs": 3006,
+        "p95FrameMs": 16.9,
+        "quality": "low",
+        "uiHidden": true
+      }
+    },
+    "mobile-thunderstorm-medium": {
+      "quality": "medium",
+      "canvas": [
+        390,
+        844,
+        390,
+        844
+      ],
+      "fps": {
+        "fps": 59.88,
+        "frames": 181,
+        "durationMs": 3006,
+        "p95FrameMs": 16.9,
+        "quality": "medium",
+        "uiHidden": true
+      }
+    },
+    "mobile-thunderstorm-high": {
+      "quality": "high",
+      "canvas": [
+        390,
+        844,
+        390,
+        844
+      ],
+      "fps": {
+        "fps": 58.54,
+        "frames": 176,
+        "durationMs": 2989,
+        "p95FrameMs": 17,
+        "quality": "high",
+        "uiHidden": true
+      }
+    }
+  },
+  "fpsCappedAfterRemeasure": {
+    "mobile-high-2": {
+      "quality": "high",
+      "canvas": [
+        390,
+        844,
+        390,
+        844
+      ],
+      "fps": {
+        "fps": 59.88,
+        "frames": 181,
+        "durationMs": 3006,
+        "p95FrameMs": 16.9,
+        "quality": "high",
+        "uiHidden": true
+      }
+    },
+    "mobile-high-3": {
+      "quality": "high",
+      "canvas": [
+        390,
+        844,
+        390,
+        844
+      ],
+      "fps": {
+        "fps": 59.87,
+        "frames": 180,
+        "durationMs": 2990,
+        "p95FrameMs": 16.9,
+        "quality": "high",
+        "uiHidden": true
+      }
+    },
+    "desktop-high-2": {
+      "quality": "high",
+      "canvas": [
+        1440,
+        900,
+        1440,
+        900
+      ],
+      "fps": {
+        "fps": 59.88,
+        "frames": 181,
+        "durationMs": 3006,
+        "p95FrameMs": 16.9,
+        "quality": "high",
+        "uiHidden": true
+      }
+    }
+  },
+  "fpsUncappedBefore": {
+    "desktop-low": {
+      "quality": "low",
+      "canvas": [
+        1440,
+        900,
+        1440,
+        900
+      ],
+      "fps": {
+        "fps": 377.31,
+        "frames": 1135,
+        "durationMs": 3005,
+        "p95FrameMs": 3.6,
+        "quality": "low",
+        "uiHidden": true
+      }
+    },
+    "desktop-medium": {
+      "quality": "medium",
+      "canvas": [
+        1440,
+        900,
+        1440,
+        900
+      ],
+      "fps": {
+        "fps": 272.1,
+        "frames": 819,
+        "durationMs": 3006,
+        "p95FrameMs": 5.1,
+        "quality": "medium",
+        "uiHidden": true
+      }
+    },
+    "desktop-high": {
+      "quality": "high",
+      "canvas": [
+        1440,
+        900,
+        1440,
+        900
+      ],
+      "fps": {
+        "fps": 240.24,
+        "frames": 723,
+        "durationMs": 3005,
+        "p95FrameMs": 5.4,
+        "quality": "high",
+        "uiHidden": true
+      }
+    },
+    "mobile-low": {
+      "quality": "low",
+      "canvas": [
+        390,
+        844,
+        390,
+        844
+      ],
+      "fps": {
+        "fps": 389.01,
+        "frames": 1170,
+        "durationMs": 3005,
+        "p95FrameMs": 3.6,
+        "quality": "low",
+        "uiHidden": true
+      }
+    },
+    "mobile-medium": {
+      "quality": "medium",
+      "canvas": [
+        390,
+        844,
+        390,
+        844
+      ],
+      "fps": {
+        "fps": 283.92,
+        "frames": 854,
+        "durationMs": 3004,
+        "p95FrameMs": 4.7,
+        "quality": "medium",
+        "uiHidden": true
+      }
+    },
+    "mobile-high": {
+      "quality": "high",
+      "canvas": [
+        390,
+        844,
+        390,
+        844
+      ],
+      "fps": {
+        "fps": 300.92,
+        "frames": 905,
+        "durationMs": 3004,
+        "p95FrameMs": 4.6,
+        "quality": "high",
+        "uiHidden": true
+      }
+    }
+  },
+  "fpsUncappedAfter": {
+    "desktop-low": {
+      "quality": "low",
+      "canvas": [
+        1440,
+        900,
+        1440,
+        900
+      ],
+      "fps": {
+        "fps": 379.53,
+        "frames": 1141,
+        "durationMs": 3004,
+        "p95FrameMs": 3.6,
+        "quality": "low",
+        "uiHidden": true
+      }
+    },
+    "desktop-medium": {
+      "quality": "medium",
+      "canvas": [
+        1440,
+        900,
+        1440,
+        900
+      ],
+      "fps": {
+        "fps": 242.11,
+        "frames": 729,
+        "durationMs": 3007,
+        "p95FrameMs": 5.9,
+        "quality": "medium",
+        "uiHidden": true
+      }
+    },
+    "desktop-high": {
+      "quality": "high",
+      "canvas": [
+        1440,
+        900,
+        1440,
+        900
+      ],
+      "fps": {
+        "fps": 250.07,
+        "frames": 754,
+        "durationMs": 3011,
+        "p95FrameMs": 5.6,
+        "quality": "high",
+        "uiHidden": true
+      }
+    },
+    "mobile-low": {
+      "quality": "low",
+      "canvas": [
+        390,
+        844,
+        390,
+        844
+      ],
+      "fps": {
+        "fps": 362.65,
+        "frames": 1090,
+        "durationMs": 3003,
+        "p95FrameMs": 4.5,
+        "quality": "low",
+        "uiHidden": true
+      }
+    },
+    "mobile-medium": {
+      "quality": "medium",
+      "canvas": [
+        390,
+        844,
+        390,
+        844
+      ],
+      "fps": {
+        "fps": 246.44,
+        "frames": 742,
+        "durationMs": 3007,
+        "p95FrameMs": 6.6,
+        "quality": "medium",
+        "uiHidden": true
+      }
+    },
+    "mobile-high": {
+      "quality": "high",
+      "canvas": [
+        390,
+        844,
+        390,
+        844
+      ],
+      "fps": {
+        "fps": 221.21,
+        "frames": 668,
+        "durationMs": 3015,
+        "p95FrameMs": 7.6,
+        "quality": "high",
+        "uiHidden": true
+      }
+    }
+  },
+  "screenshots": {
+    "before": "before/",
+    "after": "after/",
+    "scenarios": [
+      "desktop-thunderstorm",
+      "desktop-rain",
+      "desktop-dusk",
+      "desktop-dusk-rain",
+      "desktop-mist",
+      "mobile-thunderstorm-auto",
+      "mobile-dusk"
+    ]
+  }
+}

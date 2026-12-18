@@ -8,8 +8,10 @@ import {
   bayer4At,
   createDitherMaterial,
   createDitherStandardMaterial,
+  setDitherQuality,
   updateDither,
 } from "../src/scene/DitherMaterial";
+import { VolumetricFogPass } from "../src/scene/weather/VolumetricFog";
 import { computeSky, PROP_OFFSET_Z } from "../src/scene/WorldProps";
 import { createTownWorld } from "../src/scene/TownWorld";
 
@@ -99,6 +101,53 @@ describe("Bayer 4x4 materiaal-dithering", () => {
     expect(shader.fragmentShader.indexOf("gl_FragColor.rgb = alderApplyDither")).toBeLessThan(
       shader.fragmentShader.lastIndexOf("}"),
     );
+  });
+});
+
+  it("zet dithering uit op lage kwaliteit en herstelt de basissterkte daarna", () => {
+    const root = new THREE.Group();
+    const lambert = createDitherMaterial({ color: "#4B4D53" }, { levels: 6, strength: 0.6 });
+    const standard = createDitherStandardMaterial({ color: "#C88A3B" }, { levels: 6, strength: 0.8 });
+    const plain = new THREE.MeshBasicMaterial({ color: "#FFC66B" });
+    root.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), lambert));
+    root.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), standard));
+    root.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), plain));
+
+    setDitherQuality(root, "low");
+    expect((lambert.userData as { ditherUniforms: Record<string, { value: unknown }> }).ditherUniforms.uDitherStrength?.value).toBe(0);
+    expect((standard.userData as { ditherUniforms: Record<string, { value: unknown }> }).ditherUniforms.uDitherStrength?.value).toBe(0);
+
+    setDitherQuality(root, "high");
+    expect((lambert.userData as { ditherUniforms: Record<string, { value: unknown }> }).ditherUniforms.uDitherStrength?.value).toBe(0.6);
+    expect((standard.userData as { ditherUniforms: Record<string, { value: unknown }> }).ditherUniforms.uDitherStrength?.value).toBe(0.8);
+    expect(plain.userData.ditherUniforms).toBeUndefined();
+  });
+
+  it("quantiseert perceptueel (gamma 2.2) in de dither-shader", () => {
+    const material = createDitherMaterial({ color: "#4B4D53" }, { levels: 6 });
+    const shader = fakeShader();
+    material.onBeforeCompile(shader as never, {} as never);
+    expect(shader.fragmentShader).toContain("pow(linearColor, vec3(1.0 / 2.2))");
+    expect(shader.fragmentShader).toContain("pow(clamp(quantized, 0.0, 1.0), vec3(2.2))");
+    expect(shader.fragmentShader).toContain("if (strength <= 0.001) return color;");
+  });
+
+describe("volumetrische hoogtemist", () => {
+  it("marcheert door de dieptetextuur met hoogteverval en zet de uniformen", () => {
+    const camera = new THREE.PerspectiveCamera(50, 16 / 9, 0.1, 520);
+    const pass = new VolumetricFogPass(camera);
+    const color = new THREE.Color("#9BA8B8");
+    pass.setAtmosphere({ density: 0.05, falloff: 3.2, baseHeight: 0.2, color, time: 4, steps: 40, maxDistance: 150, strength: 1 });
+    const u = pass.uniforms;
+    expect(u.uDensity?.value).toBe(0.05);
+    expect(u.uFalloff?.value).toBe(3.2);
+    expect(u.uSteps?.value).toBe(24);
+    expect((u.uFogColor?.value as THREE.Color).getHexString()).toBe(color.getHexString());
+    expect(u.tDepth).toBeDefined();
+    expect(pass.material.fragmentShader).toContain("texture2D(tDepth, vUv)");
+    expect(pass.material.fragmentShader).toContain("exp(-h * invFalloff)");
+    expect(pass.material.fragmentShader).toContain("uMaxDistance");
+    pass.dispose();
   });
 });
 

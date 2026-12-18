@@ -589,11 +589,11 @@ export function createTownWorld(town: TownLayout, levels = town.palette.dither_c
     nearbyLights.forEach((light, index) => {
       const anchor = nearest[index];
       light.visible = Boolean(anchor) && lightStrength > 0.02;
-      light.intensity = anchor ? anchor.intensity * lightStrength : 0;
+      light.intensity = anchor ? anchor.intensity * lightStrength * 0.55 : 0;
       if (anchor) {
         light.position.set(anchor.x, anchor.y, anchor.z);
         light.color.set(anchor.color);
-        light.distance = anchor.distance;
+        light.distance = Math.min(anchor.distance, 18);
       }
     });
 
