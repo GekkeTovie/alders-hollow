@@ -198,3 +198,7 @@
 ## 2026-12-18 hoogtecollisie (Alder/Tik)
 - NavGrid-A*-randen moeten dezelfde collider- en hoogtecontrole hebben als `segmentIsFree`, anders levert een A*-pad een segment dat `pathIsClear` afkeurt (brugrand bij lantaarn). Alleen midpoint-collidercheck bij cellen naast een geblokkeerde cel en fijnere hoogtecheck bij water/brug houdt de A* snel.
 - Live VPS wijkt af van de branch (eigen pacing- en UI-wijzigingen, geen git): vergelijk md5 van live bestanden met de merge-basis en pas alleen eigen hunks toe op de live versie; nooit blind overheen tarmen. Live heeft geen pnpm in non-interactive PATH: bouw met `./node_modules/.bin/tsup` en `./node_modules/.bin/next build`.
+
+## 2026-12-18 Fase 2 ambachten (oogst en alchemie)
+- Nieuwe `InventorySource`-waarden zoals `gathered` botsen met de bestaande SQLite CHECK-constraint op `inventory_items.source`; additieve migraties herbouwen die constraint niet. Gebruik voor nieuwe bronnen een bestaande toegestane waarde plus `source_note` (hier `scavenged` + `Gathered: ...`), of herschrijf de tabel pas als de CHECK echt mee moet groeien.
+- In WorldEngine-tests: `AppDatabase` heeft geen `actionLogs`-array; gebruik `store.listActionLogs()` (nieuwste eerst) en maak per engine-scenario een eigen config/DB, anders erft de tweede engine de bewaarde wereldtijd van de eerste.
