@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import dotenv from "dotenv";
-import type { CharacterCore, HelpActionsConfig, NeedsConfig, TownLayout } from "@alders-hollow/shared";
+import type { CharacterCore, HelpActionsConfig, NeedsConfig, PacingConfig, TownLayout } from "@alders-hollow/shared";
 import type { CraftingLimits, InterestLibraryEntry, LlmTier } from "./contracts";
 import type { WeatherConfig } from "./sim/WeatherSystem";
 
@@ -50,6 +50,8 @@ export interface AppConfig {
   help: HelpActionsConfig;
   /** Local deterministic weather cycle (data-driven in weather.json). */
   weather: WeatherConfig;
+  /** Tempo- en aandachtssysteem (data-driven in pacing.json). */
+  pacing: PacingConfig;
   /** Pad naar maker-requests.json (standaard apps/server/config/maker-requests.json). */
   makerRequestsPath: string;
   /** Bearer-token voor de TRELLIS pull-worker endpoints (v2.1). Leeg = uitgeschakeld. */
@@ -192,6 +194,7 @@ export function loadConfig(options: { env?: NodeJS.ProcessEnv; rootDir?: string;
   const needs = readJson<NeedsConfig>(path.join(configDir, "needs.json"));
   const help = readJson<HelpActionsConfig>(path.join(configDir, "help-actions.json"));
   const weather = readJson<WeatherConfig>(path.join(configDir, "weather.json"));
+  const pacing = readJson<PacingConfig>(path.join(configDir, "pacing.json"));
   const makerRequestsPath = resolveFrom(rootDir, env.MAKER_REQUESTS_PATH || path.join(configDir, "maker-requests.json"));
   const publicWebDir = resolveFrom(rootDir, env.PUBLIC_WEB_DIR || path.join("apps", "web", "public"));
   const trellisWorkerToken = (env.TRELLIS_WORKER_TOKEN || "").trim();
@@ -287,6 +290,7 @@ export function loadConfig(options: { env?: NodeJS.ProcessEnv; rootDir?: string;
     needs,
     help,
     weather,
+    pacing,
     makerRequestsPath,
     trellisWorkerToken,
     publicWebDir,

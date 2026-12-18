@@ -145,8 +145,9 @@ describe("10 in-world dagen (versnelde integratietest)", () => {
         // Autonomie en nul-LLM-aandeel.
         const logs = store.listActionLogs();
         expect(logs.length).toBeGreaterThan(500);
-        const queued = logs.filter((l) => l.decision_source === "queued").length;
-        expect(queued / logs.length).toBeGreaterThan(0.55);
+        const workLogs = logs.filter((l) => l.action_type !== "idle_micro");
+        const queued = workLogs.filter((l) => l.decision_source === "queued").length;
+        expect(queued / workLogs.length).toBeGreaterThan(0.55);
         expect(logs.some((l) => l.decision_source === "fallback")).toBe(true);
         expect(store.countLlmCallsToday(engine.getWorldDay()).calls).toBe(0);
         expect(logs.some((l) => l.action_type === "reply_to_offering")).toBe(false);

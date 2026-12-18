@@ -764,6 +764,55 @@
         "ritual"
       ],
       "spark": "Combine quiet practice with sound mapping to find the Hollow's quietest spot."
+    },
+    {
+      "id": "small_drawings",
+      "topic": "small drawings",
+      "summary": "Making small drawings like Pino: place, material and one gesture.",
+      "detail": "Alder chooses one small detail, looks at it longer than seems necessary and draws it with pencil, charcoal or ink. He names the paper and the tool, and signs only what he wants to keep.",
+      "locations": [
+        "atelier"
+      ],
+      "actions": [
+        "draw_small_sketch",
+        "ink_sketch",
+        "mix_pigment",
+        "study_small_detail",
+        "sign_drawing"
+      ],
+      "tags": [
+        "drawing",
+        "small",
+        "material",
+        "attention"
+      ],
+      "spark": "Draw one detail of the place you just left, not the whole scene."
+    },
+    {
+      "id": "small_instruments",
+      "topic": "small instruments",
+      "summary": "Kalimba, glockenspiel, handpan, ocarina and frame drum.",
+      "detail": "Alder learns one instrument at a time: first single notes and silence, then a short melody of four to eight bars. He chooses an instrument that fits the mood of the evening and records one take.",
+      "locations": [
+        "sound_corner"
+      ],
+      "actions": [
+        "play_kalimba",
+        "play_glockenspiel",
+        "play_handpan",
+        "play_ocarina",
+        "play_frame_drum",
+        "compose_small_song",
+        "record_melody",
+        "tune_instrument"
+      ],
+      "tags": [
+        "music",
+        "instrument",
+        "small song",
+        "listening"
+      ],
+      "spark": "Combine the kalimba with a single low frame drum beat and listen to the space between them."
     }
   ]
 }

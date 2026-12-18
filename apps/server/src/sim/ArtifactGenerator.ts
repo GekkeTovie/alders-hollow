@@ -63,6 +63,17 @@ export const CODE_IDEA_POOL: readonly string[] = [
   "vijver-rimpel",
 ];
 
+export const SMALL_MOTIF_POOL: readonly string[] = [
+  "de hoek van de tekentafel",
+  "een gevallen veer",
+  "de rand van een inktpot",
+  "een koperen schroefje",
+  "het licht op de deurpost",
+  "een kleinood op de vensterbank",
+  "de schaduw van een lamp",
+  "een blad naast de vijver",
+];
+
 export const MUSIC_NAME_POOL: readonly string[] = [
   "Koperen schemer",
   "Vijverwals",
@@ -120,6 +131,11 @@ export function pickMotif(seed: number, args: ArtifactGenerationArgs): string {
   const avoid = (args.avoidMotifs ?? []).map(normalizeKey).filter(Boolean);
   const fromParams = safeText(args.params?.motif, 44);
   if (fromParams && !isAvoided(fromParams, avoid)) return fromParams;
+  if (String(args.params?.size ?? "").toLowerCase() === "small") {
+    const smallFresh = SMALL_MOTIF_POOL.filter((m) => !isAvoided(m, avoid));
+    const smallPool = smallFresh.length > 0 ? smallFresh : SMALL_MOTIF_POOL;
+    return new SeededRng(seed ^ 0x5a11).pick(smallPool);
+  }
 
   const clue = `${args.thought ?? ""} ${args.speech ?? ""}`.toLowerCase();
   const clueChoices: [RegExp, string][] = [
@@ -838,14 +854,25 @@ export function generateMusicPatchContent(args: ArtifactGenerationArgs): MusicPa
   const rng = new SeededRng(seed ^ 0xa11ce);
   const avoid = (args.avoidMotifs ?? []).map(normalizeKey).filter(Boolean);
   const idea = safeText(args.params?.idea ?? args.params?.name, 36);
+  const instrument = safeText(args.params?.instrument, 24).toLowerCase();
   const freshNames = MUSIC_NAME_POOL.filter((name) => !isAvoided(name, avoid));
   const nameFromSeed = rng.pick(freshNames.length > 0 ? freshNames : MUSIC_NAME_POOL);
   const name = idea && !isAvoided(idea, avoid) ? idea : nameFromSeed;
   const universe = rng.pick(MUSIC_ROOTS);
-  const bpm = rng.int(68, 92);
-  const wave = rng.pick(["triangle", "sine", "sine", "square"] as const);
-  const filterHz = Math.round(rng.range(720, 1900));
-  const noteCount = rng.int(10, 15);
+  const instrumentTone: Record<string, { wave: "sine" | "triangle" | "square" | "sawtooth"; bpm: [number, number]; notes: [number, number]; filter: [number, number] }> = {
+    kalimba: { wave: "triangle", bpm: [72, 88], notes: [8, 12], filter: [900, 1800] },
+    glockenspiel: { wave: "sine", bpm: [76, 96], notes: [8, 12], filter: [1400, 2600] },
+    handpan: { wave: "sine", bpm: [58, 74], notes: [6, 10], filter: [600, 1200] },
+    ocarina: { wave: "sine", bpm: [64, 80], notes: [7, 11], filter: [700, 1400] },
+    frame_drum: { wave: "triangle", bpm: [56, 72], notes: [6, 9], filter: [300, 800] },
+    piano: { wave: "triangle", bpm: [64, 84], notes: [10, 15], filter: [720, 1900] },
+    synth: { wave: "square", bpm: [68, 92], notes: [10, 15], filter: [720, 1900] },
+  };
+  const tone = instrumentTone[instrument] ?? { wave: rng.pick(["triangle", "sine", "sine", "square"] as const), bpm: [68, 92] as [number, number], notes: [10, 15] as [number, number], filter: [720, 1900] as [number, number] };
+  const bpm = rng.int(tone.bpm[0], tone.bpm[1]);
+  const wave = tone.wave;
+  const filterHz = Math.round(rng.range(tone.filter[0], tone.filter[1]));
+  const noteCount = rng.int(tone.notes[0], tone.notes[1]);
   const notes: MusicPatchNote[] = [];
   let step = 0;
   let degree = rng.int(0, universe.intervals.length - 1);
@@ -869,7 +896,7 @@ export function generateMusicPatchContent(args: ArtifactGenerationArgs): MusicPa
     v: 1,
     type: "music_patch",
     name,
-    description: `Een korte ${wave}-patch in ${universe.root} ${universe.scaleName}, ${bpm} bpm, gefilterd op ${filterHz} Hz.`,
+    description: `Een kort nummer${instrument ? ` op ${instrument.replace(/_/g, " ")}` : ""} in ${universe.root} ${universe.scaleName}, ${bpm} bpm, ${wave}, gefilterd op ${filterHz} Hz.`,
     bpm,
     root: universe.root,
     scale: universe.scaleName,
@@ -882,7 +909,11 @@ export function generateMusicPatchContent(args: ArtifactGenerationArgs): MusicPa
 export function createArtifactDraft(kind: CreativeArtifactKind, args: ArtifactGenerationArgs): ArtifactDraft {
   if (kind === "drawing") {
     const content = generateDrawingContent(args);
-    return { kind, title: `Schets: ${content.motif}`, content: JSON.stringify(content) };
+    const tool = safeText(args.params?.tool, 20);
+    const paper = safeText(args.params?.paper, 20);
+    const small = String(args.params?.size ?? "").toLowerCase() === "small";
+    const detail = [small ? "klein" : "", tool, paper].filter(Boolean).join(", ");
+    return { kind, title: `Schets: ${content.motif}${detail ? ` (${detail})` : ""}`, content: JSON.stringify(content) };
   }
   if (kind === "code") {
     const content = generateCodeContent(args);

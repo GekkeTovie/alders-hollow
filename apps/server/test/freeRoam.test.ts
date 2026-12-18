@@ -52,7 +52,7 @@ describe("vrij lopen en zones in WorldEngine", () => {
     const expectedLocationActions = config.town.locations.flatMap((loc) =>
       loc.actions.filter((a) => !a.requires_pending_offering && !a.requires_companion_flipped).map((a) => a.id),
     );
-    expect(expectedLocationActions).toHaveLength(83);
+    expect(expectedLocationActions).toHaveLength(96);
     expect(locationActionIds.sort()).toEqual([...expectedLocationActions].sort());
     for (const globalId of ["speak_aloud", "stretch_wings", "hum_low", "tidy_pouch", "watch_sky_briefly"]) {
       expect(actions.some((a) => a.action === globalId)).toBe(true);

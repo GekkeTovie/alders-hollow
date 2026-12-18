@@ -1,0 +1,51 @@
+{
+  "generated_at": "2026-12-18T20:55:40.074Z",
+  "source": "../../docs/evidence/live-actions.json",
+  "logs": 2297,
+  "baseline": {
+    "actions": 2297,
+    "actions_per_hour": 52.53,
+    "median_gap_sec": 44.03,
+    "p10_gap_sec": 5,
+    "pause_count": 0,
+    "rest_count": 165,
+    "micro_count": 0,
+    "rest_share": 0.07,
+    "attention_share": 0.36,
+    "total_action_sec": 0,
+    "total_pause_sec": 0,
+    "tempo_score": 0.15
+  },
+  "variants": {
+    "steady": {
+      "actions": 2297,
+      "actions_per_hour": 51.6,
+      "median_gap_sec": 35,
+      "p10_gap_sec": 35,
+      "pause_count": 2297,
+      "rest_count": 2458,
+      "micro_count": 2297,
+      "rest_share": 1,
+      "attention_share": 0.36,
+      "total_action_sec": 79990,
+      "total_pause_sec": 80297,
+      "tempo_score": 0.64
+    },
+    "attentive": {
+      "actions": 2297,
+      "actions_per_hour": 41.12,
+      "median_gap_sec": 50,
+      "p10_gap_sec": 50,
+      "pause_count": 2297,
+      "rest_count": 2459,
+      "micro_count": 2297,
+      "rest_share": 1,
+      "attention_share": 0.36,
+      "total_action_sec": 86428,
+      "total_pause_sec": 114740,
+      "tempo_score": 0.67
+    }
+  },
+  "chosen_profile": "attentive",
+  "choice_reason": "Hoogste tempo_score (rust + aandacht + pauzes), met lagere acties per uur; kies attentive als die wint."
+}

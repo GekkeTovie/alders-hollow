@@ -210,6 +210,11 @@ function ActionCard({
         <p className="eyebrow">{now.world.sleeping ? "Alder is resting" : "Alder is doing"}</p>
       </div>
       <p className="mt-1.5 break-words font-display text-lg leading-snug text-hollow-parchment">{doingText(now)}</p>
+      {now.tempo ? (
+        <p className="mt-1 font-mono text-[9px] uppercase tracking-[0.14em] text-white/40">
+          {now.doing.mode === "pause" ? (now.doing.micro?.rest ? "Rest pause" : "Pause") : "Tempo"} · {now.tempo.label} · {now.tempo.actions_last_hour}/{now.tempo.hourly_action_budget} per hour
+        </p>
+      ) : null}
       {progress !== null ? (
         <div className="mt-2.5">
           <Meter value={progress} tone={now.world.sleeping ? "parchment" : "amber"} />

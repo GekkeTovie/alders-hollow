@@ -29,6 +29,9 @@ import {
   type RealtimeEventType,
   type TownLocation,
   type Vec3,
+  type IdleMicroBehavior,
+  type TempoPlan,
+  type TempoRuntimeState,
 } from "@alders-hollow/shared";
 import type { AppConfig } from "../config";
 import type {
@@ -66,6 +69,7 @@ import {
 import { Pathfinder } from "./Pathfinder";
 import { InteriorSystem, type InteriorState } from "./InteriorSystem";
 import { SeededRng } from "./rng";
+import { TempoController } from "./TempoController";
 import { AmbientPulse, type AmbientSnapshot } from "./v21/AmbientPulse";
 import { brainMriTickFromPayload, buildBrainMri } from "./v21/BrainMri";
 import { InventoryEngine, visualFxForItem } from "./v21/InventoryEngine";
@@ -223,6 +227,15 @@ interface InteriorWalkState {
   endsAtMs: number;
 }
 
+interface EnginePauseState {
+  startedAtMs: number;
+  untilMs: number;
+  micro: IdleMicroBehavior;
+  afterAction: string;
+  category: string;
+  isRest: boolean;
+}
+
 interface EngineRuntimeState {
   v: 1;
   tickCount: number;
@@ -238,6 +251,8 @@ interface EngineRuntimeState {
   interiorWalk?: InteriorWalkState | null;
   recentThoughts?: string[];
   recentSpeech?: string[];
+  tempo?: TempoRuntimeState;
+  pause?: EnginePauseState | null;
 }
 
 type NormalizeResult =
@@ -365,6 +380,10 @@ export class WorldEngine implements WorldEnginePort {
   private sleepNotifiedCycleDay: number | null = null;
 
   private readonly rng: SeededRng;
+  private readonly tempo: TempoController;
+  private tempoState: TempoRuntimeState;
+  private pause: EnginePauseState | null = null;
+  private lastPlan: TempoPlan | null = null;
   private readonly companion: CompanionNpc;
   private readonly inventory: InventoryEngine;
   private readonly repo: V21Repository;
@@ -387,6 +406,8 @@ export class WorldEngine implements WorldEnginePort {
     this.interiors = new InteriorSystem(config);
     this.movement = new MovementSystem(config, this.interiors.listRooms());
     this.autopilot = new Autopilot(config);
+    this.tempo = new TempoController(config.pacing);
+    this.tempoState = this.tempo.initialState();
     this.tickMs = Math.max(1, options.tickMs ?? config.tickMs);
     this.wallClock = options.nowMs === undefined;
     this.speechTtlMs = Math.max(1000, (config.character.speech_ttl_sec ?? 25) * 1000);
@@ -1295,6 +1316,12 @@ export class WorldEngine implements WorldEnginePort {
           if (Array.isArray(rt.recentSpeech)) {
             this.recentSpeech = rt.recentSpeech.filter((item): item is string => typeof item === "string").slice(0, 6);
           }
+          if (rt.tempo && isRecord(rt.tempo) && Array.isArray((rt.tempo as TempoRuntimeState).action_timestamps_ms)) {
+            this.tempoState = { ...this.tempo.initialState(), ...(rt.tempo as TempoRuntimeState) };
+          }
+          if (rt.pause && isRecord(rt.pause) && Number.isFinite((rt.pause as EnginePauseState).untilMs)) {
+            this.pause = rt.pause as EnginePauseState;
+          }
           if (typeof rt.lastDateKey === "string" && rt.lastDateKey.length > 0) this.lastDateKey = rt.lastDateKey;
           if (
             rt.interior === null ||
@@ -1703,7 +1730,10 @@ export class WorldEngine implements WorldEnginePort {
       if (!this.sleeping && !this.walking && !this.interiorWalk && this.active && this.simNowMs >= this.active.endsAtMs) {
         this.completeAction();
       }
-      if (!this.sleeping) this.handleIdle(this.simNowMs);
+      if (!this.sleeping && this.pause && this.simNowMs >= this.pause.untilMs) {
+        this.finishPause();
+      }
+      if (!this.sleeping && !this.pause) this.handleIdle(this.simNowMs);
     } else {
       this.idleSinceMs = this.simNowMs;
     }
@@ -2128,7 +2158,7 @@ export class WorldEngine implements WorldEnginePort {
       rejected,
     });
 
-    if (!this.active && !this.walking && !this.interiorWalk) this.startNextQueued();
+    if (!this.active && !this.walking && !this.interiorWalk && !this.pause) this.startNextQueued();
     return { accepted: accepted.length, rejected };
   }
 
@@ -2174,10 +2204,11 @@ export class WorldEngine implements WorldEnginePort {
 
   /** Loopsnelheid volgt licht het ritme: in schemering en nacht iets vlotter. */
   private walkSpeedUnitsPerSec(): number {
-    return WALK_SPEED_UNITS_PER_SEC * (0.95 + 0.1 * this.activityLevel());
+    return WALK_SPEED_UNITS_PER_SEC * (0.95 + 0.1 * this.activityLevel()) * this.tempo.profile().walk_speed_scale;
   }
 
   private startNextQueued(): void {
+    if (this.pause) return;
     while (!this.sleeping && !this.active && !this.walking && !this.interiorWalk && this.queue.length > 0) {
       const move = this.queue.shift()!;
       const started = this.dispatchMove(move);
@@ -2554,9 +2585,12 @@ export class WorldEngine implements WorldEnginePort {
 
   private beginAction(move: PlannedMove, def: ActionDef, locationId: string): void {
     const startedAtMs = this.simNowMs;
-    const durationSec = move.paced
-      ? Math.min(PACE_MAX_DURATION_SEC, Math.max(PACE_MIN_DURATION_SEC, def.duration_sec * PACE_DURATION_SCALE))
-      : Math.max(1, def.duration_sec);
+    // Temporegelaar: ondergrens per categorie, profielschaal en tempobudget.
+    const plan = this.tempo.planAction(move.action, def.duration_sec, { paced: Boolean(move.paced) });
+    const durationSec = plan.duration_sec;
+    this.lastPlan = plan;
+    this.pause = null;
+    this.tempoState = this.tempo.updateRuntime(this.tempoState, plan, startedAtMs);
     const endsAtMs = startedAtMs + Math.max(1, durationSec) * 1000;
     const node = this.pathfinder.getNode(locationId);
     this.location = locationId;
@@ -2958,6 +2992,96 @@ export class WorldEngine implements WorldEnginePort {
       source: move.source,
     });
 
+    if (move.help) this.continueAfterWork();
+    else this.beginPauseAfterAction(move.action, actionLocation, nowIso);
+  }
+
+  /** Start na een actie een pauze (of echte rustpauze) met idlemicrogedrag. */
+  private beginPauseAfterAction(action: string, locationId: string, nowIso: string): void {
+    const plan = this.lastPlan && this.lastPlan.action === action
+      ? this.lastPlan
+      : this.tempo.planAction(action, 1);
+    const pause = this.tempo.pauseFor(this.tempoState, plan, this.simNowMs, this.ticks + this.day * 1000);
+    if (pause.durationSec <= 0) {
+      this.continueAfterWork();
+      return;
+    }
+    const startedAtMs = this.simNowMs;
+    const untilMs = startedAtMs + Math.round(pause.durationSec * 1000);
+    this.pause = {
+      startedAtMs,
+      untilMs,
+      micro: pause.micro,
+      afterAction: action,
+      category: plan.category,
+      isRest: pause.isRest,
+    };
+    this.tempoState = {
+      ...this.tempoState,
+      actions_since_rest: pause.isRest ? 0 : this.tempoState.actions_since_rest,
+      last_micro_id: pause.micro.id,
+      pause_count: this.tempoState.pause_count + 1,
+      micro_count: this.tempoState.micro_count + 1,
+      rest_count: this.tempoState.rest_count + (pause.isRest ? 1 : 0),
+      total_pause_ms: this.tempoState.total_pause_ms + Math.round(pause.durationSec * 1000),
+    };
+    this.currentAction = "idle_micro";
+    this.actionStartedAtMs = startedAtMs;
+    this.actionEndsAtMs = untilMs;
+    this.awaitingDecision = false;
+    this.idleSinceMs = untilMs;
+    this.emit("action_started", {
+      action: "idle_micro",
+      location: locationId,
+      label: pause.micro.label,
+      ends_at: isoFromMs(untilMs),
+      why: pause.isRest ? "Tempobudget op: echte rustpauze." : "Pauze tussen twee acties.",
+      source: "autopilot",
+    });
+    // Laat het brein tijdens de pauze al nadenken; de beslissing wacht in de queue tot de pauze klaar is.
+    this.requestDecision("action_complete");
+    void nowIso;
+  }
+
+  /** Rondt een pauze af, logt het idlemicrogedrag en gaat daarna verder. */
+  private finishPause(): void {
+    const pause = this.pause;
+    if (!pause) return;
+    this.pause = null;
+    this.currentAction = null;
+    this.actionStartedAtMs = null;
+    this.actionEndsAtMs = null;
+    const durationSec = Math.max(1, Math.round((pause.untilMs - pause.startedAtMs) / 1000));
+    const nowIso = this.isoNow();
+    try {
+      this.store.insertActionLog({
+        world_day: this.day,
+        world_minute: this.minute,
+        action_type: "idle_micro",
+        target_location: this.location,
+        payload_json: JSON.stringify({
+          micro_id: pause.micro.id,
+          label: pause.micro.label,
+          after_action: pause.afterAction,
+          category: pause.category,
+          rest: pause.isRest,
+          duration_sec: durationSec,
+        }),
+        reason_why: pause.isRest ? "Tempobudget op: echte rustpauze." : "Pauze tussen twee acties.",
+        speech: pause.micro.thought,
+        decision_source: "autopilot",
+        created_at: nowIso,
+      });
+    } catch {
+      // een mislukte log mag de simulatie niet blokkeren
+    }
+    this.emit("action_completed", {
+      action: "idle_micro",
+      location: this.location,
+      label: pause.micro.label,
+      source: "autopilot",
+      outcome: pause.isRest ? "rest" : "pause",
+    });
     this.continueAfterWork();
   }
 
@@ -3052,7 +3176,7 @@ export class WorldEngine implements WorldEnginePort {
     const dest = { ...path[path.length - 1]! };
     const startedAtMs = this.simNowMs;
 
-    const endsAtMs = startedAtMs + Math.max(600, (total / 1.9) * 1000);
+    const endsAtMs = startedAtMs + Math.max(600, (total / (1.9 * this.tempo.profile().walk_speed_scale)) * 1000);
     this.interiorWalk = {
       move,
       target: dest,
@@ -3091,7 +3215,7 @@ export class WorldEngine implements WorldEnginePort {
     }
     const scope = this.movement.roomKey(this.interior.building_id);
     const dt = Math.max(0, dtMs) / 1000;
-    const speed = 1.9;
+    const speed = 1.9 * this.tempo.profile().walk_speed_scale;
     const targetPoint = { x: walk.target.x, z: walk.target.z };
     if (!walk.route || walk.route.length < 2) {
       walk.route = this.movement.planRoute(scope, { x: this.interior.x, z: this.interior.z }, targetPoint);
@@ -3588,6 +3712,22 @@ export class WorldEngine implements WorldEnginePort {
     return actions;
   }
 
+  /** Affordances: welke teken- en muziekacties zijn hier en nu beschikbaar? */
+  private buildAffordances(): { action: string; label: string; location: string; category: string; available: boolean }[] {
+    const out: { action: string; label: string; location: string; category: string; available: boolean }[] = [];
+    for (const loc of this.config.town.locations) {
+      for (const action of loc.actions) {
+        const category = this.tempo.categoryFor(action.id);
+        if (category !== "creative_drawing" && category !== "creative_music") continue;
+        const here = this.interior
+          ? this.interior.building_id === loc.id
+          : this.location === loc.id;
+        out.push({ action: action.id, label: action.label, location: loc.id, category, available: here });
+      }
+    }
+    return out;
+  }
+
   getDecisionContext(trigger: TriggerReason): DecisionContext {
     const companionLocation = this.companion.getState().location;
     const nearby = [
@@ -3607,8 +3747,8 @@ export class WorldEngine implements WorldEnginePort {
       message: o.message,
     }));
 
-    const logs = this.store.listActionLogs({ limit: 5 });
-    const recentMoves = logs.map((l) => ({
+    const logs = this.store.listActionLogs({ limit: 8 }).filter((l) => l.action_type !== "idle_micro");
+    const recentMoves = logs.slice(0, 5).map((l) => ({
       action_type: l.action_type,
       target_location: l.target_location,
       why: l.reason_why,
@@ -3685,6 +3825,8 @@ export class WorldEngine implements WorldEnginePort {
       current_beliefs: beliefs,
       missing_needs: missingNeeds(this.needs, this.config.needs),
       crafting_limits: this.inventory.available ? this.inventory.getCraftingLimits(this.day) : undefined,
+      tempo: this.tempo.getContext(this.tempoState, this.simNowMs, Math.floor(this.minute / 60)),
+      affordances: this.buildAffordances(),
       recent_creations: this.store
         .listArtifacts({ limit: 12 })
         .filter((artifact) => ["drawing", "code", "music_patch"].includes(artifact.kind))
@@ -3793,6 +3935,8 @@ export class WorldEngine implements WorldEnginePort {
     let label: string;
     if (this.sleeping) {
       label = "Sleeping in The Roost";
+    } else if (this.pause) {
+      label = this.pause.micro.label;
     } else if (this.interior && interiorRoom && this.interiorWalk) {
       label = `Inside ${interiorRoom.name_nl}`;
     } else if (this.interior && interiorRoom && this.currentAction === "exit_building") {
@@ -3839,7 +3983,13 @@ export class WorldEngine implements WorldEnginePort {
         ends_at: !this.sleeping && this.actionEndsAtMs !== null ? isoFromMs(this.actionEndsAtMs) : null,
         progress,
         progress_percent: progress === null ? null : Math.round(progress * 100),
+        mode: this.sleeping ? "sleep" : this.pause ? "pause" : "action",
+        pace: this.tempoState.profile,
+        micro: this.pause
+          ? { id: this.pause.micro.id, label: this.pause.micro.label, rest: this.pause.isRest }
+          : null,
       },
+      tempo: this.tempo.getContext(this.tempoState, this.simNowMs, Math.floor(this.minute / 60)),
       thought: this.thought,
       speech: this.speech,
       speech_expires_at: this.speech && this.speechExpiresAtMs !== null ? isoFromMs(this.speechExpiresAtMs) : null,
@@ -3967,6 +4117,8 @@ export class WorldEngine implements WorldEnginePort {
       interiorWalk: this.interiorWalk,
       recentThoughts: this.recentThoughts,
       recentSpeech: this.recentSpeech,
+      tempo: this.tempoState,
+      pause: this.pause,
     };
     this.store.setKv(RUNTIME_KV_KEY, JSON.stringify(runtime));
     this.store.saveCompanionState(this.companion.getState());

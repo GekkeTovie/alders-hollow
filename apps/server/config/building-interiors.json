@@ -19,16 +19,16 @@
         "file": "assets/trellis/building_roost.glb",
         "triangles": 7047,
         "dimensions_m": {
-          "x": 10.0,
-          "y": 8.0,
-          "z": 9.0
+          "x": 10,
+          "y": 8,
+          "z": 9
         },
         "live_in_manifest": true
       },
       "exterior": {
         "width_m": 10,
-        "depth_m": 9.0,
-        "height_m": 8.0,
+        "depth_m": 9,
+        "height_m": 8,
         "footprint_world": {
           "minX": -5,
           "maxX": 5,
@@ -36,8 +36,8 @@
           "maxZ": -31.35
         },
         "footprint_glb": {
-          "minX": -5.0,
-          "maxX": 5.0,
+          "minX": -5,
+          "maxX": 5,
           "minZ": -4.5,
           "maxZ": 4.5
         }
@@ -60,16 +60,16 @@
         "interior_floors": [
           {
             "level": 0,
-            "y_m": 0.0,
+            "y_m": 0,
             "ceiling_height_m": 3.2,
             "use": "begane grond; de speelbare interieurlaag"
           }
         ],
-        "exterior_height_m": 8.0,
+        "exterior_height_m": 8,
         "note": "Het TRELLIS-gebouwmodel toont ook dak/toren boven de begane grond; die bouwlagen hebben geen speelbare interieurruimte."
       },
       "floor": {
-        "y_m": 0.0,
+        "y_m": 0,
         "ceiling_height_m": 3.2,
         "entry_point": {
           "x": 0,
@@ -95,7 +95,7 @@
           "maxZ": 4.5
         },
         "width_m": 10,
-        "depth_m": 9.0,
+        "depth_m": 9,
         "wall_height_m": 3.2,
         "door": {
           "x": 0,
@@ -172,14 +172,14 @@
           ],
           "rotation_y": 0,
           "dimensions_m": {
-            "width": 2.0,
+            "width": 2,
             "height": 0.95,
             "depth": 0.8
           },
           "measured_glb": {
             "triangles": 2792,
             "dimensions_m": [
-              2.0,
+              2,
               0.95,
               0.8
             ]
@@ -366,9 +366,9 @@
             "top_m": 1.7,
             "aabb": {
               "minX": -4.4,
-              "maxX": -4.0,
+              "maxX": -4,
               "minZ": 2.6,
-              "maxZ": 3.0
+              "maxZ": 3
             }
           },
           "walkable": false,
@@ -438,16 +438,16 @@
         "file": "assets/trellis/building_atelier.glb",
         "triangles": 7285,
         "dimensions_m": {
-          "x": 11.0,
-          "y": 6.0,
-          "z": 9.0
+          "x": 11,
+          "y": 6,
+          "z": 9
         },
         "live_in_manifest": true
       },
       "exterior": {
-        "width_m": 11.0,
-        "depth_m": 9.0,
-        "height_m": 6.0,
+        "width_m": 11,
+        "depth_m": 9,
+        "height_m": 6,
         "footprint_world": {
           "minX": -30.5,
           "maxX": -19.5,
@@ -479,16 +479,16 @@
         "interior_floors": [
           {
             "level": 0,
-            "y_m": 0.0,
+            "y_m": 0,
             "ceiling_height_m": 3.2,
             "use": "begane grond; de speelbare interieurlaag"
           }
         ],
-        "exterior_height_m": 6.0,
+        "exterior_height_m": 6,
         "note": "Het TRELLIS-gebouwmodel toont ook dak/toren boven de begane grond; die bouwlagen hebben geen speelbare interieurruimte."
       },
       "floor": {
-        "y_m": 0.0,
+        "y_m": 0,
         "ceiling_height_m": 3.2,
         "entry_point": {
           "x": 0,
@@ -513,8 +513,8 @@
           "minZ": -4.5,
           "maxZ": 4.5
         },
-        "width_m": 11.0,
-        "depth_m": 9.0,
+        "width_m": 11,
+        "depth_m": 9,
         "wall_height_m": 3.2,
         "door": {
           "x": 0,
@@ -592,14 +592,14 @@
           "rotation_y": 0,
           "dimensions_m": {
             "width": 2.4,
-            "height": 1.0,
+            "height": 1,
             "depth": 0.9
           },
           "measured_glb": {
             "triangles": 4516,
             "dimensions_m": [
               2.4,
-              1.0,
+              1,
               0.9
             ]
           },
@@ -608,7 +608,7 @@
             "wall_clear": true,
             "floor_or_wall_mount_ok": true,
             "door_clear": true,
-            "top_m": 1.0,
+            "top_m": 1,
             "aabb": {
               "minX": -1.2,
               "maxX": 1.2,
@@ -877,7 +877,7 @@
         }
       ],
       "counts": {
-        "props_total": 6,
+        "props_total": 8,
         "reviewed_ok": 3,
         "replaced": 0,
         "new": 3,
@@ -893,15 +893,15 @@
         "file": "assets/trellis/building_terminal.glb",
         "triangles": 7276,
         "dimensions_m": {
-          "x": 10.0,
+          "x": 10,
           "y": 5.6,
-          "z": 9.0
+          "z": 9
         },
         "live_in_manifest": true
       },
       "exterior": {
         "width_m": 10,
-        "depth_m": 9.0,
+        "depth_m": 9,
         "height_m": 5.6,
         "footprint_world": {
           "minX": 20,
@@ -910,8 +910,8 @@
           "maxZ": -11.35
         },
         "footprint_glb": {
-          "minX": -5.0,
-          "maxX": 5.0,
+          "minX": -5,
+          "maxX": 5,
           "minZ": -4.5,
           "maxZ": 4.5
         }
@@ -934,7 +934,7 @@
         "interior_floors": [
           {
             "level": 0,
-            "y_m": 0.0,
+            "y_m": 0,
             "ceiling_height_m": 3.1,
             "use": "begane grond; de speelbare interieurlaag"
           }
@@ -943,7 +943,7 @@
         "note": "Het TRELLIS-gebouwmodel toont ook dak/toren boven de begane grond; die bouwlagen hebben geen speelbare interieurruimte."
       },
       "floor": {
-        "y_m": 0.0,
+        "y_m": 0,
         "ceiling_height_m": 3.1,
         "entry_point": {
           "x": 0,
@@ -969,7 +969,7 @@
           "maxZ": 4.5
         },
         "width_m": 10,
-        "depth_m": 9.0,
+        "depth_m": 9,
         "wall_height_m": 3.1,
         "door": {
           "x": 0,
@@ -1342,15 +1342,15 @@
         "file": "assets/trellis/building_archive.glb",
         "triangles": 7496,
         "dimensions_m": {
-          "x": 10.0,
+          "x": 10,
           "y": 5.4,
-          "z": 9.0
+          "z": 9
         },
         "live_in_manifest": true
       },
       "exterior": {
-        "width_m": 10.0,
-        "depth_m": 9.0,
+        "width_m": 10,
+        "depth_m": 9,
         "height_m": 5.4,
         "footprint_world": {
           "minX": -39.1,
@@ -1359,8 +1359,8 @@
           "maxZ": 23.35
         },
         "footprint_glb": {
-          "minX": -5.0,
-          "maxX": 5.0,
+          "minX": -5,
+          "maxX": 5,
           "minZ": -4.5,
           "maxZ": 4.5
         }
@@ -1383,7 +1383,7 @@
         "interior_floors": [
           {
             "level": 0,
-            "y_m": 0.0,
+            "y_m": 0,
             "ceiling_height_m": 3.3,
             "use": "begane grond; de speelbare interieurlaag"
           }
@@ -1392,7 +1392,7 @@
         "note": "Het TRELLIS-gebouwmodel toont ook dak/toren boven de begane grond; die bouwlagen hebben geen speelbare interieurruimte."
       },
       "floor": {
-        "y_m": 0.0,
+        "y_m": 0,
         "ceiling_height_m": 3.3,
         "entry_point": {
           "x": 0,
@@ -1418,7 +1418,7 @@
           "maxZ": 4.5
         },
         "width_m": 10,
-        "depth_m": 9.0,
+        "depth_m": 9,
         "wall_height_m": 3.3,
         "door": {
           "x": 0,
@@ -1496,14 +1496,14 @@
           "rotation_y": 0,
           "dimensions_m": {
             "width": 2.6,
-            "height": 3.0,
+            "height": 3,
             "depth": 0.55
           },
           "measured_glb": {
             "triangles": 4506,
             "dimensions_m": [
               2.6,
-              3.0,
+              3,
               0.55
             ]
           },
@@ -1512,7 +1512,7 @@
             "wall_clear": true,
             "floor_or_wall_mount_ok": true,
             "door_clear": true,
-            "top_m": 3.0,
+            "top_m": 3,
             "aabb": {
               "minX": -1.3,
               "maxX": 1.3,
@@ -1541,14 +1541,14 @@
           "dimensions_m": {
             "width": 1.9,
             "height": 0.9,
-            "depth": 1.0
+            "depth": 1
           },
           "measured_glb": {
             "triangles": 4676,
             "dimensions_m": [
               1.9,
               0.9,
-              1.0
+              1
             ]
           },
           "fit": {
@@ -1669,14 +1669,14 @@
           "rotation_y": -0.6,
           "dimensions_m": {
             "width": 0.95,
-            "height": 1.0,
+            "height": 1,
             "depth": 0.9
           },
           "measured_glb": {
             "triangles": 4654,
             "dimensions_m": [
               0.95,
-              1.0,
+              1,
               0.9
             ]
           },
@@ -1685,7 +1685,7 @@
             "wall_clear": true,
             "floor_or_wall_mount_ok": true,
             "door_clear": true,
-            "top_m": 1.0,
+            "top_m": 1,
             "aabb": {
               "minX": 1.95,
               "maxX": 3.25,
@@ -1771,15 +1771,15 @@
         "file": "assets/trellis/building_watchtower.glb",
         "triangles": 7450,
         "dimensions_m": {
-          "x": 8.0,
+          "x": 8,
           "y": 10.5,
-          "z": 8.0
+          "z": 8
         },
         "live_in_manifest": true
       },
       "exterior": {
-        "width_m": 8.0,
-        "depth_m": 8.0,
+        "width_m": 8,
+        "depth_m": 8,
         "height_m": 10.5,
         "footprint_world": {
           "minX": 33.4,
@@ -1788,10 +1788,10 @@
           "maxZ": 24.65
         },
         "footprint_glb": {
-          "minX": -4.0,
-          "maxX": 4.0,
-          "minZ": -4.0,
-          "maxZ": 4.0
+          "minX": -4,
+          "maxX": 4,
+          "minZ": -4,
+          "maxZ": 4
         }
       },
       "door": {
@@ -1812,7 +1812,7 @@
         "interior_floors": [
           {
             "level": 0,
-            "y_m": 0.0,
+            "y_m": 0,
             "ceiling_height_m": 3,
             "use": "begane grond; de speelbare interieurlaag"
           }
@@ -1821,7 +1821,7 @@
         "note": "Het TRELLIS-gebouwmodel toont ook dak/toren boven de begane grond; die bouwlagen hebben geen speelbare interieurruimte."
       },
       "floor": {
-        "y_m": 0.0,
+        "y_m": 0,
         "ceiling_height_m": 3,
         "entry_point": {
           "x": 0,
@@ -2117,7 +2117,7 @@
             "aabb": {
               "minX": -3.1,
               "maxX": -2.7,
-              "minZ": 2.0,
+              "minZ": 2,
               "maxZ": 2.4
             }
           },
@@ -2160,7 +2160,7 @@
             "aabb": {
               "minX": -3.78,
               "maxX": -3.32,
-              "minZ": -1.0,
+              "minZ": -1,
               "maxZ": 0.2
             }
           },
@@ -2188,15 +2188,15 @@
         "file": "assets/trellis/building_sound_corner.glb",
         "triangles": 7298,
         "dimensions_m": {
-          "x": 10.0,
+          "x": 10,
           "y": 5.2,
-          "z": 9.0
+          "z": 9
         },
         "live_in_manifest": true
       },
       "exterior": {
-        "width_m": 10.0,
-        "depth_m": 9.0,
+        "width_m": 10,
+        "depth_m": 9,
         "height_m": 5.2,
         "footprint_world": {
           "minX": -32.5,
@@ -2205,8 +2205,8 @@
           "maxZ": 13.65
         },
         "footprint_glb": {
-          "minX": -5.0,
-          "maxX": 5.0,
+          "minX": -5,
+          "maxX": 5,
           "minZ": -4.5,
           "maxZ": 4.5
         }
@@ -2229,7 +2229,7 @@
         "interior_floors": [
           {
             "level": 0,
-            "y_m": 0.0,
+            "y_m": 0,
             "ceiling_height_m": 3.1,
             "use": "begane grond; de speelbare interieurlaag"
           }
@@ -2238,7 +2238,7 @@
         "note": "Het TRELLIS-gebouwmodel toont ook dak/toren boven de begane grond; die bouwlagen hebben geen speelbare interieurruimte."
       },
       "floor": {
-        "y_m": 0.0,
+        "y_m": 0,
         "ceiling_height_m": 3.1,
         "entry_point": {
           "x": 0,
@@ -2264,7 +2264,7 @@
           "maxZ": 4.5
         },
         "width_m": 10,
-        "depth_m": 9.0,
+        "depth_m": 9,
         "wall_height_m": 3.1,
         "door": {
           "x": 0,
@@ -2349,16 +2349,16 @@
           ],
           "rotation_y": 0,
           "dimensions_m": {
-            "width": 2.0,
+            "width": 2,
             "height": 1.3,
-            "depth": 1.0
+            "depth": 1
           },
           "measured_glb": {
             "triangles": 4532,
             "dimensions_m": [
-              2.0,
+              2,
               1.3,
-              1.0
+              1
             ]
           },
           "fit": {
@@ -2437,14 +2437,14 @@
           ],
           "rotation_y": 0,
           "dimensions_m": {
-            "width": 1.0,
+            "width": 1,
             "height": 1.9,
             "depth": 1.2
           },
           "measured_glb": {
             "triangles": 4629,
             "dimensions_m": [
-              1.0,
+              1,
               1.9,
               1.2
             ]
@@ -2523,14 +2523,14 @@
           ],
           "rotation_y": 0,
           "dimensions_m": {
-            "width": 1.0,
+            "width": 1,
             "height": 1.2,
             "depth": 1.9
           },
           "measured_glb": {
             "triangles": 4462,
             "dimensions_m": [
-              1.0,
+              1,
               1.2,
               1.9
             ]
@@ -2635,7 +2635,7 @@
         }
       ],
       "counts": {
-        "props_total": 6,
+        "props_total": 8,
         "reviewed_ok": 0,
         "replaced": 0,
         "new": 6,
@@ -2651,15 +2651,15 @@
         "file": "assets/trellis/building_museum_newsstand.glb",
         "triangles": 7117,
         "dimensions_m": {
-          "x": 10.0,
+          "x": 10,
           "y": 5.6,
-          "z": 9.0
+          "z": 9
         },
         "live_in_manifest": true
       },
       "exterior": {
-        "width_m": 10.0,
-        "depth_m": 9.0,
+        "width_m": 10,
+        "depth_m": 9,
         "height_m": 5.6,
         "footprint_world": {
           "minX": -43.5,
@@ -2668,8 +2668,8 @@
           "maxZ": -14.95
         },
         "footprint_glb": {
-          "minX": -5.0,
-          "maxX": 5.0,
+          "minX": -5,
+          "maxX": 5,
           "minZ": -4.5,
           "maxZ": 4.5
         }
@@ -2692,7 +2692,7 @@
         "interior_floors": [
           {
             "level": 0,
-            "y_m": 0.0,
+            "y_m": 0,
             "ceiling_height_m": 3.2,
             "use": "begane grond; de speelbare interieurlaag"
           }
@@ -2701,7 +2701,7 @@
         "note": "Het TRELLIS-gebouwmodel toont ook dak/toren boven de begane grond; die bouwlagen hebben geen speelbare interieurruimte."
       },
       "floor": {
-        "y_m": 0.0,
+        "y_m": 0,
         "ceiling_height_m": 3.2,
         "entry_point": {
           "x": 0,
@@ -2727,7 +2727,7 @@
           "maxZ": 4.5
         },
         "width_m": 10,
-        "depth_m": 9.0,
+        "depth_m": 9,
         "wall_height_m": 3.2,
         "door": {
           "x": 0,
@@ -2900,14 +2900,14 @@
           ],
           "rotation_y": 0,
           "dimensions_m": {
-            "width": 2.0,
+            "width": 2,
             "height": 0.95,
             "depth": 0.9
           },
           "measured_glb": {
             "triangles": 4494,
             "dimensions_m": [
-              2.0,
+              2,
               0.95,
               0.9
             ]
@@ -2944,14 +2944,14 @@
           ],
           "rotation_y": 0,
           "dimensions_m": {
-            "width": 1.0,
+            "width": 1,
             "height": 2.1,
             "depth": 1.9
           },
           "measured_glb": {
             "triangles": 4495,
             "dimensions_m": [
-              1.0,
+              1,
               2.1,
               1.9
             ]
@@ -3084,9 +3084,9 @@
       "measured_glb": {
         "triangles": 7470,
         "dimensions_m": [
-          6.0,
+          6,
           3.4,
-          6.0
+          6
         ]
       },
       "live_in_manifest": true,
@@ -3158,7 +3158,7 @@
         "building": "roost",
         "original_measured": {
           "dims": [
-            2.0,
+            2,
             0.95,
             0.8
           ],
@@ -3167,13 +3167,13 @@
         "current_measured": {
           "triangles": 2792,
           "dimensions_m": [
-            2.0,
+            2,
             0.95,
             0.8
           ]
         },
         "target_dimensions_m": [
-          2.0,
+          2,
           0.95,
           0.8
         ],
@@ -3381,7 +3381,7 @@
         "original_measured": {
           "dims": [
             2.4,
-            1.0,
+            1,
             0.9
           ],
           "triangles": 4516
@@ -3390,13 +3390,13 @@
           "triangles": 4516,
           "dimensions_m": [
             2.4,
-            1.0,
+            1,
             0.9
           ]
         },
         "target_dimensions_m": [
           2.4,
-          1.0,
+          1,
           0.9
         ],
         "checks": {

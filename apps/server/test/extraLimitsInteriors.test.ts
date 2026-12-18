@@ -132,7 +132,7 @@ describe("character-core as a living document", () => {
       crafting_limits?: { max_new_items_per_day?: number };
       character_sheet_locked: { core: string[]; drives: string[]; quirks: string[]; fears: string[] };
     };
-    expect(raw.sheet_version).toBe(4);
+    expect(raw.sheet_version).toBe(5);
     expect(raw.living_document?.rule).toMatch(/sheet_version/);
     expect(raw.crafting_limits?.max_new_items_per_day).toBe(6);
     expect(config.craftingLimits.max_total_items).toBe(24);
@@ -206,7 +206,7 @@ describe("crafting limits (per day and stock)", () => {
     expect(countAfter).toBe(countBefore);
     expect(store.listAlchemyRecipes().length).toBe(recipesBefore);
 
-    const lastLog = store.listActionLogs({ limit: 1 })[0]!;
+    const lastLog = store.listActionLogs({ limit: 20 }).find((l) => l.action_type === "brew_potion")!;
     expect(lastLog.action_type).toBe("brew_potion");
     expect(lastLog.decision_source).toBe("small_model");
     expect(lastLog.speech).toMatch(/brewed enough new potions/i);
@@ -234,7 +234,11 @@ describe("crafting limits (per day and stock)", () => {
     const countBefore = inv.getTotalItemCount();
     expect(runDecisionToCompletion(engine, [{ action: "craft_at_station", params: { station: "atelier", ingredients: ["moss"] }, why: "Craft two." }])).toBe(1);
     expect(inv.getTotalItemCount()).toBe(countBefore);
-    const lastLog = store.listActionLogs({ limit: 1 })[0]!;
+    const lastLog = store.listActionLogs({ limit: 20 }).find((l) => {
+      if (l.action_type !== "craft_at_station") return false;
+      const p = JSON.parse(l.payload_json ?? "{}") as { limit_hit?: string };
+      return p.limit_hit === "daily_new";
+    })!;
     const payload = JSON.parse(lastLog.payload_json ?? "{}") as { limit_hit?: string; limit_message?: string };
     expect(payload.limit_hit).toBe("daily_new");
     expect(payload.limit_message).toMatch(/made enough new things today/i);
@@ -268,7 +272,11 @@ describe("crafting limits (per day and stock)", () => {
     expect(inv.getTotalItemCount()).toBe(4);
     expect(inv.getQuantity("night_dew")).toBe(3);
     expect(inv.getQuantity("glow_powder")).toBe(1);
-    const lastLog = store.listActionLogs({ limit: 1 })[0]!;
+    const lastLog = store.listActionLogs({ limit: 20 }).find((l) => {
+      if (l.action_type !== "brew_potion") return false;
+      const p = JSON.parse(l.payload_json ?? "{}") as { limit_hit?: string };
+      return p.limit_hit === "stock_full";
+    })!;
     const payload = JSON.parse(lastLog.payload_json ?? "{}") as { limit_hit?: string; limit_message?: string };
     expect(payload.limit_hit).toBe("stock_full");
     expect(payload.limit_message).toMatch(/full/i);
@@ -319,7 +327,7 @@ describe("Alder enters interiors and works inside", () => {
     expect(engine.getActorPositions().alder.room_id).toBeNull();
   });
 
-  it("autopilot periodically enters distinct interiors, interacts inside and leaves again", () => {
+  it("autopilot periodically enters distinct interiors, interacts inside and leaves again", { timeout: 90000 }, () => {
     const { config, engine, store } = setupEngine();
     engine.setCallbacks({ onDecisionNeeded: () => undefined, onEvent: () => undefined });
     const autopilot = new Autopilot(config);

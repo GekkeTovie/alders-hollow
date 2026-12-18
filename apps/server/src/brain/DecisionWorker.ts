@@ -82,10 +82,23 @@ const CREATIVE_ACTIONS = new Set([
   "brew_potion",
   "craft_at_station",
   "draw_in_atelier",
+  "draw_small_sketch",
+  "ink_sketch",
+  "mix_pigment",
+  "study_small_detail",
+  "sign_drawing",
+  "play_kalimba",
+  "play_glockenspiel",
+  "play_handpan",
+  "play_ocarina",
+  "play_frame_drum",
+  "compose_small_song",
+  "record_melody",
+  "tune_instrument",
   "write_mini_code",
   "patch_synth",
 ]);
-const CREATIVE_REQUEST = /(draw|sketch|paint|illustr|music|sound|synth|melody|song|compose|code|program|brew|potion|script|html|poem|story|photo|teken|schets|schilder|muziek|klank|melodie|lied|brouwsel)/i;
+const CREATIVE_REQUEST = /(draw|sketch|paint|illustr|music|sound|synth|melody|song|compose|kalimba|glockenspiel|handpan|ocarina|drum|instrument|code|program|brew|potion|script|html|poem|story|photo|teken|schets|schilder|muziek|klank|melodie|lied|instrument|brouwsel)/i;
 
 const CANONICAL_TO_LEGACY_NODE: Record<string, string> = {
   roost: "roost",

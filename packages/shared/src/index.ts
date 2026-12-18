@@ -8,4 +8,5 @@ export * from "./maker.js";
 export * from "./collision.js";
 export * from "./collision/v21.js";
 export * from "./interiors.js";
+export * from "./pacing.js";
 export * from "./v21/index.js";

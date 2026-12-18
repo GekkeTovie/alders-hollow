@@ -379,6 +379,154 @@
           ]
         }
       ]
+    },
+    {
+      "id": "atelier_drawing_table",
+      "name": "Drawing table",
+      "name_nl": "Drawing table",
+      "model": "assets/models/interiors/atelier/atelier_drawing_table.glb",
+      "position": [
+        2.6,
+        0,
+        1.8
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "collider": {
+        "type": "box",
+        "width": 1.8,
+        "depth": 0.8,
+        "height": 0.9,
+        "padding": 0.05
+      },
+      "interact_point": [
+        2.6,
+        0,
+        2.7
+      ],
+      "placeholder": "table",
+      "interactions": [
+        {
+          "action": "draw_small_sketch",
+          "label": "Draw a small sketch at the drawing table",
+          "duration_sec": 70,
+          "mood_effect": "focused",
+          "need_deltas": {
+            "expression": 0.32,
+            "curiosity": 0.08,
+            "quiet": 0.06
+          },
+          "reactions_nl": [
+            "A small thing, drawn slowly.",
+            "First the edge, then the rest.",
+            "The paper is patient with me."
+          ]
+        },
+        {
+          "action": "ink_sketch",
+          "label": "Ink a small sketch",
+          "duration_sec": 55,
+          "mood_effect": "focused",
+          "need_deltas": {
+            "expression": 0.28,
+            "quiet": 0.08
+          },
+          "reactions_nl": [
+            "The ink decides where the line ends.",
+            "One careful stroke at a time.",
+            "Dark lines on warm paper."
+          ]
+        },
+        {
+          "action": "sign_drawing",
+          "label": "Sign and date a finished drawing",
+          "duration_sec": 25,
+          "mood_effect": "content",
+          "need_deltas": {
+            "expression": 0.12,
+            "quiet": 0.06
+          },
+          "reactions_nl": [
+            "A small mark, and it is done.",
+            "Signed, not rushed.",
+            "This one can stay."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "atelier_pigment_shelf",
+      "name": "Pigment shelf",
+      "name_nl": "Pigment shelf",
+      "model": "assets/models/interiors/atelier/atelier_pigment_shelf.glb",
+      "position": [
+        -4.6,
+        0,
+        2.2
+      ],
+      "rotation": [
+        0,
+        0.2,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "collider": {
+        "type": "box",
+        "width": 1.4,
+        "depth": 0.5,
+        "height": 1.6,
+        "padding": 0.05
+      },
+      "interact_point": [
+        -3.2,
+        0,
+        2.2
+      ],
+      "placeholder": "bookshelf",
+      "interactions": [
+        {
+          "action": "mix_pigment",
+          "label": "Mix a small batch of pigment",
+          "duration_sec": 35,
+          "mood_effect": "curious",
+          "need_deltas": {
+            "curiosity": 0.1,
+            "expression": 0.06
+          },
+          "reactions_nl": [
+            "A little ochre, a little night.",
+            "The color changes when I stop stirring.",
+            "Enough for one small drawing."
+          ]
+        },
+        {
+          "action": "study_small_detail",
+          "label": "Study one small detail before drawing",
+          "duration_sec": 40,
+          "mood_effect": "quiet",
+          "need_deltas": {
+            "curiosity": 0.12,
+            "quiet": 0.08
+          },
+          "reactions_nl": [
+            "How does the light sit on that edge?",
+            "Small enough to remember.",
+            "I look longer than usual."
+          ]
+        }
+      ]
     }
   ],
   "decor": [

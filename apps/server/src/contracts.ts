@@ -595,6 +595,19 @@ export interface DecisionContext {
   interior?: { building_id: string; name_nl: string; prop_id: string | null } | null;
   /** Remaining room for new brews/crafts today and total stock. */
   crafting_limits?: CraftingLimitsStatus;
+  /** Tempostatus: profiel, restbudget en aandacht. */
+  tempo?: {
+    profile: string;
+    label: string;
+    actions_since_rest: number;
+    rest_due: boolean;
+    actions_last_hour: number;
+    hourly_action_budget: number;
+    attention_focus: number;
+    guidance: string;
+  };
+  /** Affordances: wat Alder hier en nu kan doen met tekenen en muziek. */
+  affordances?: { action: string; label: string; location: string; category: string; available: boolean }[];
   /** Compacte beschrijving van alle interieurs voor de kaart in de prompt. */
   interiors?: {
     building_id: string;

@@ -157,7 +157,11 @@
         {
           "id": "wooden_signpost",
           "asset": "wooden_signpost",
-          "position": [-6.1, 0, 0.7],
+          "position": [
+            -6.1,
+            0,
+            0.7
+          ],
           "rotation_y": 0.5,
           "collider": {
             "type": "cylinder",
@@ -168,7 +172,11 @@
         {
           "id": "clothesline",
           "asset": "clothesline",
-          "position": [7.2, 0, -1.5],
+          "position": [
+            7.2,
+            0,
+            -1.5
+          ],
           "rotation_y": 0.25,
           "collider": {
             "type": "box",
@@ -290,6 +298,79 @@
             "Once the table is there, everything else fits.",
             "A map in rough lines.",
             "I suddenly see the room from above."
+          ]
+        },
+        {
+          "id": "draw_small_sketch",
+          "label": "Draw a small sketch at the drawing table",
+          "duration_sec": 70,
+          "creates_artifact": "drawing",
+          "need_deltas": {
+            "expression": 0.32,
+            "curiosity": 0.08,
+            "quiet": 0.06
+          },
+          "reactions_nl": [
+            "A small thing, drawn slowly.",
+            "First the edge, then the rest.",
+            "The paper is patient with me."
+          ]
+        },
+        {
+          "id": "ink_sketch",
+          "label": "Ink a small sketch",
+          "duration_sec": 55,
+          "creates_artifact": "drawing",
+          "need_deltas": {
+            "expression": 0.28,
+            "quiet": 0.08
+          },
+          "reactions_nl": [
+            "The ink decides where the line ends.",
+            "One careful stroke at a time.",
+            "Dark lines on warm paper."
+          ]
+        },
+        {
+          "id": "mix_pigment",
+          "label": "Mix a small batch of pigment",
+          "duration_sec": 35,
+          "need_deltas": {
+            "curiosity": 0.1,
+            "expression": 0.06
+          },
+          "reactions_nl": [
+            "A little ochre, a little night.",
+            "The color changes when I stop stirring.",
+            "Enough for one small drawing."
+          ]
+        },
+        {
+          "id": "study_small_detail",
+          "label": "Study one small detail before drawing",
+          "duration_sec": 40,
+          "need_deltas": {
+            "curiosity": 0.12,
+            "quiet": 0.08
+          },
+          "reactions_nl": [
+            "How does the light sit on that edge?",
+            "Small enough to remember.",
+            "I look longer than usual."
+          ]
+        },
+        {
+          "id": "sign_drawing",
+          "label": "Sign and date a finished drawing",
+          "duration_sec": 25,
+          "need_deltas": {
+            "expression": 0.12,
+            "quiet": 0.06
+          },
+          "reactions_nl": [
+            "A small mark, and it is done.",
+            "Signed, not rushed.",
+            "This one can stay."
           ]
         }
       ],
@@ -517,7 +598,11 @@
         {
           "id": "stone_side_table",
           "asset": "stone_side_table",
-          "position": [-2.9, 0, 0.9],
+          "position": [
+            -2.9,
+            0,
+            0.9
+          ],
           "rotation_y": 0.3,
           "collider": {
             "type": "box",
@@ -529,19 +614,31 @@
         {
           "id": "extra_candles",
           "asset": "extra_candles",
-          "position": [-2.1, 0, 1.5],
+          "position": [
+            -2.1,
+            0,
+            1.5
+          ],
           "rotation_y": 0.2
         },
         {
           "id": "offering_bowl",
           "asset": "offering_bowl",
-          "position": [3.1, 0, -0.3],
+          "position": [
+            3.1,
+            0,
+            -0.3
+          ],
           "rotation_y": -0.2
         },
         {
           "id": "lamp_post",
           "asset": "lamp_post",
-          "position": [-10.2, 0, -4.4],
+          "position": [
+            -10.2,
+            0,
+            -4.4
+          ],
           "rotation_y": 0.2,
           "collider": {
             "type": "cylinder",
@@ -761,6 +858,121 @@
             "My wings move in time.",
             "A simple rhythm, but it is alive."
           ]
+        },
+        {
+          "id": "play_kalimba",
+          "label": "Play a few notes on the kalimba",
+          "duration_sec": 50,
+          "need_deltas": {
+            "expression": 0.24,
+            "quiet": 0.1
+          },
+          "reactions_nl": [
+            "Thumb, metal, a small ringing.",
+            "The kalimba leaves space between notes.",
+            "A short phrase, repeated once."
+          ]
+        },
+        {
+          "id": "play_glockenspiel",
+          "label": "Tap a melody on the glockenspiel",
+          "duration_sec": 50,
+          "need_deltas": {
+            "expression": 0.24,
+            "curiosity": 0.06
+          },
+          "reactions_nl": [
+            "Bright notes, then silence.",
+            "Each bar rings longer than I expect.",
+            "A tiny bell tune."
+          ]
+        },
+        {
+          "id": "play_handpan",
+          "label": "Play slow notes on the handpan",
+          "duration_sec": 60,
+          "need_deltas": {
+            "expression": 0.26,
+            "quiet": 0.14
+          },
+          "reactions_nl": [
+            "The handpan breathes.",
+            "One note rolls into the next.",
+            "Slow hands, slow sound."
+          ]
+        },
+        {
+          "id": "play_ocarina",
+          "label": "Play a soft line on the ocarina",
+          "duration_sec": 45,
+          "need_deltas": {
+            "expression": 0.22,
+            "quiet": 0.1
+          },
+          "reactions_nl": [
+            "A breath becomes a note.",
+            "The ocarina sounds like the room at night.",
+            "Four notes are enough."
+          ]
+        },
+        {
+          "id": "play_frame_drum",
+          "label": "Tap a slow rhythm on the frame drum",
+          "duration_sec": 45,
+          "need_deltas": {
+            "expression": 0.2,
+            "stimulation": 0.08
+          },
+          "reactions_nl": [
+            "Low, round, patient.",
+            "The drum keeps time with my breathing.",
+            "A heartbeat, then a rest."
+          ]
+        },
+        {
+          "id": "compose_small_song",
+          "label": "Compose a small song",
+          "duration_sec": 95,
+          "creates_artifact": "music_patch",
+          "need_deltas": {
+            "expression": 0.4,
+            "curiosity": 0.12,
+            "quiet": 0.06
+          },
+          "reactions_nl": [
+            "Four bars, one instrument, one mood.",
+            "The tune is small on purpose.",
+            "I write only the notes that matter."
+          ]
+        },
+        {
+          "id": "record_melody",
+          "label": "Record a short melody",
+          "duration_sec": 70,
+          "creates_artifact": "music_patch",
+          "need_deltas": {
+            "expression": 0.32,
+            "quiet": 0.08
+          },
+          "reactions_nl": [
+            "Press record, breathe, play.",
+            "One take is enough.",
+            "The room is part of the recording."
+          ]
+        },
+        {
+          "id": "tune_instrument",
+          "label": "Tune an instrument by ear",
+          "duration_sec": 40,
+          "need_deltas": {
+            "quiet": 0.1,
+            "curiosity": 0.06
+          },
+          "reactions_nl": [
+            "A little lower. There.",
+            "The note settles into place.",
+            "Tuning is mostly listening."
+          ]
         }
       ],
       "zone": "hearth_ring"
@@ -867,7 +1079,11 @@
         {
           "id": "reed_clump",
           "asset": "reed_clump",
-          "position": [-10.3, 0, 10.1],
+          "position": [
+            -10.3,
+            0,
+            10.1
+          ],
           "rotation_y": 0.6
         }
       ]
@@ -974,7 +1190,11 @@
         {
           "id": "stone_bench",
           "asset": "stone_bench",
-          "position": [-4.5, 0, -4],
+          "position": [
+            -4.5,
+            0,
+            -4
+          ],
           "rotation_y": 3.1416,
           "collider": {
             "type": "box",
@@ -1103,7 +1323,11 @@
         {
           "id": "barrel",
           "asset": "barrel",
-          "position": [-3, 0, 3.2],
+          "position": [
+            -3,
+            0,
+            3.2
+          ],
           "rotation_y": 0.4,
           "collider": {
             "type": "cylinder",
@@ -1114,7 +1338,11 @@
         {
           "id": "lamp_post_market",
           "asset": "lamp_post",
-          "position": [-7, 0, -3],
+          "position": [
+            -7,
+            0,
+            -3
+          ],
           "rotation_y": -0.3,
           "collider": {
             "type": "cylinder",
@@ -1442,25 +1670,41 @@
         {
           "id": "herb_pots",
           "asset": "herb_pots",
-          "position": [-3, 0, -1.7],
+          "position": [
+            -3,
+            0,
+            -1.7
+          ],
           "rotation_y": 0.3
         },
         {
           "id": "bread_basket",
           "asset": "bread_basket",
-          "position": [3.5, 0, -1],
+          "position": [
+            3.5,
+            0,
+            -1
+          ],
           "rotation_y": -0.4
         },
         {
           "id": "water_bucket",
           "asset": "water_bucket",
-          "position": [3.2, 0, -2.2],
+          "position": [
+            3.2,
+            0,
+            -2.2
+          ],
           "rotation_y": 0.1
         },
         {
           "id": "apple_crate",
           "asset": "apple_crate",
-          "position": [3.45, 0, -3.2],
+          "position": [
+            3.45,
+            0,
+            -3.2
+          ],
           "rotation_y": 0.35,
           "collider": {
             "type": "box",
@@ -1472,7 +1716,11 @@
         {
           "id": "crate",
           "asset": "crate",
-          "position": [3.6, 0, -4.3],
+          "position": [
+            3.6,
+            0,
+            -4.3
+          ],
           "rotation_y": 0.2,
           "collider": {
             "type": "box",
@@ -1484,7 +1732,11 @@
         {
           "id": "milk_can",
           "asset": "milk_can",
-          "position": [4, 0, -1.8],
+          "position": [
+            4,
+            0,
+            -1.8
+          ],
           "rotation_y": 0.4
         }
       ]
@@ -1606,7 +1858,11 @@
         {
           "id": "ivy",
           "asset": "ivy",
-          "position": [-3.3, 0, -1.9],
+          "position": [
+            -3.3,
+            0,
+            -1.9
+          ],
           "rotation_y": 0.1
         }
       ]
@@ -1732,7 +1988,11 @@
         {
           "id": "toolbox",
           "asset": "toolbox",
-          "position": [-5, 0, -1],
+          "position": [
+            -5,
+            0,
+            -1
+          ],
           "rotation_y": 0.3
         }
       ]
@@ -1853,13 +2113,21 @@
         {
           "id": "mushroom_cluster",
           "asset": "mushroom_cluster",
-          "position": [-5, 0, 5.7],
+          "position": [
+            -5,
+            0,
+            5.7
+          ],
           "rotation_y": 0.4
         },
         {
           "id": "bush",
           "asset": "bush",
-          "position": [3.6, 0, -0.5],
+          "position": [
+            3.6,
+            0,
+            -0.5
+          ],
           "rotation_y": 0.2,
           "collider": {
             "type": "cylinder",
@@ -1870,7 +2138,11 @@
         {
           "id": "small_tree",
           "asset": "small_tree",
-          "position": [-6, 0, 6.2],
+          "position": [
+            -6,
+            0,
+            6.2
+          ],
           "rotation_y": 1.1,
           "collider": {
             "type": "cylinder",

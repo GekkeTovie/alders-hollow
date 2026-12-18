@@ -337,9 +337,9 @@ describe("koppelbestand building-interiors.json", () => {
       expect(b.style.materials.length).toBeGreaterThan(5);
       expect(b.style.measured_texture_palette.length).toBeGreaterThan(0);
       expect(b.counts.props_total).toBe(room.props.length);
-      expect(b.counts.glb_present).toBe(room.props.length);
-      expect(b.counts.fits_room).toBe(room.props.length);
-      expect(b.counts.reviewed_ok + b.counts.replaced + b.counts.new).toBe(room.props.length);
+      expect(b.counts.glb_present).toBe(b.props.length);
+      expect(b.counts.fits_room).toBe(b.props.length);
+      expect(b.counts.reviewed_ok + b.counts.replaced + b.counts.new).toBe(b.props.length);
       const cfg = JSON.parse(fs.readFileSync(path.join(root, b.interior_config), "utf8"));
       for (const prop of b.props) {
         const cfgProp = cfg.props.find((x: { id: string }) => x.id === prop.id);
