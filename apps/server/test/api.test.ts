@@ -196,7 +196,7 @@ async function setup(options: {
   const readyRef = { value: true };
   const makerRequests = new MakerRequestStore({
     filePath: path.join(tmpDir, "maker-requests.json"),
-    limits: { cooldownCycles: 5, maxOpenRequests: 2 },
+    limits: { cooldownCycles: 1, maxOpenRequests: 6 },
   });
   const deps: BuildServerDeps = {
     config,
@@ -714,13 +714,13 @@ describe("REST API /api/v1", () => {
     expect(empty.headers["cache-control"]).toBe("no-store");
     expect(json(empty)).toMatchObject({
       v: 1,
-      meta: { last_request_cycle: 0, cooldown_cycles: 5, max_open_requests: 2 },
+      meta: { last_request_cycle: 0, cooldown_cycles: 1, max_open_requests: 6 },
       requests: [],
       pending_count: 0,
       unacknowledged_count: 0,
       can_submit: true,
       cooldown_remaining_cycles: 0,
-      open_slots: 2,
+      open_slots: 6,
     });
 
     const submitted = h.makerRequests.submitRequest(
@@ -744,11 +744,46 @@ describe("REST API /api/v1", () => {
     expect(body.requests[0]).toMatchObject({ id: "req-001", title: "De Glazen Kas", status: "granted", maker_note: "De kas staat klaar." });
     expect(body.pending_count).toBe(0);
     expect(body.unacknowledged_count).toBe(1);
-    expect(body.can_submit).toBe(false);
-    expect(body.cooldown_remaining_cycles).toBe(4);
+    expect(body.can_submit).toBe(true);
+    expect(body.cooldown_remaining_cycles).toBe(0);
 
     const posted = await h.app.inject({ method: "POST", url: "/api/v1/maker/requests", payload: {} });
     expect(posted.statusCode).toBe(404);
+  });
+
+  it("spiegelt het bounty board en de wereldruimte in de API", async () => {
+    const h = await setup();
+    h.store.createMakerRequest(
+      {
+        request_type: "draw",
+        title: "Draw the lantern bridge",
+        channel: "bounty_board",
+        reason_boredom: "I want to study how the lantern light falls on the old bridge.",
+        first_experiment: "Draw the bridge at dusk with one lit lantern.",
+        world_fit: "Pin the drawing on the Bounty Board near the shrine path.",
+      },
+      3,
+      "2026-12-16T12:00:00.000Z",
+    );
+    const wants = await h.app.inject({ method: "GET", url: "/api/v1/wants" });
+    expect(wants.statusCode).toBe(200);
+    expect(json(wants).requests[0]).toMatchObject({ title: "Draw the lantern bridge", request_type: "draw", channel: "bounty_board" });
+
+    const board = await h.app.inject({ method: "GET", url: "/api/v1/bounty-board" });
+    expect(board.statusCode).toBe(200);
+    expect(json(board).board).toMatchObject({ id: "bounty_board", location_id: "bounty_board", occupied: 1 });
+    expect(json(board).board.cards[0]).toMatchObject({
+      title: "Draw the lantern bridge",
+      kind: "draw",
+      kind_label: "Draw",
+      channel: "bounty_board",
+    });
+
+    const space = await h.app.inject({ method: "GET", url: "/api/v1/world/space" });
+    expect(space.statusCode).toBe(200);
+    expect(json(space).space.stations.atelier_bench.capacity).toBeGreaterThan(5);
+    expect(json(space).space.stations.roost_shelf.capacity).toBeGreaterThan(5);
+    expect(json(space).space.world_grid.capacity).toBeGreaterThanOrEqual(24);
   });
 
   it("stuurt CORS-headers voor toegestane origins en niet voor vreemde origins", async () => {

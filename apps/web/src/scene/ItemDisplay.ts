@@ -235,8 +235,18 @@ export function createItemDisplay(options: ItemDisplayOptions = {}): ItemDisplay
     }
     if (slot === "atelier_bench") {
       const anchor = propAnchor(activeRoom, ["workbench", "bench", "table"]) ?? BENCH_FALLBACK;
-      const offset = (index % 5) - 2;
-      return { group: benchGroup, x: anchor.x + offset * 0.34, y: anchor.y + 0.04, z: anchor.z + 0.05 };
+      // 10 columns x 3 rows = 30 visible spots, well above the old five-item cap.
+      const benchCols = 10;
+      const benchRows = 3;
+      const col = index % benchCols;
+      const row = Math.floor(index / benchCols) % benchRows;
+      const layer = Math.floor(index / (benchCols * benchRows));
+      return {
+        group: benchGroup,
+        x: anchor.x + (col - (benchCols - 1) / 2) * 0.24,
+        y: anchor.y + 0.04 + layer * 0.06,
+        z: anchor.z + 0.08 - row * 0.2,
+      };
     }
     if (slot === "world_placed" && placedPos) {
       return { group: worldGroup, x: placedPos.x, y: placedPos.y ?? 0.12, z: placedPos.z };

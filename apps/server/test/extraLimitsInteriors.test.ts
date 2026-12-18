@@ -135,7 +135,7 @@ describe("character-core as a living document", () => {
     expect(raw.sheet_version).toBe(5);
     expect(raw.living_document?.rule).toMatch(/sheet_version/);
     expect(raw.crafting_limits?.max_new_items_per_day).toBe(6);
-    expect(config.craftingLimits.max_total_items).toBe(24);
+    expect(config.craftingLimits.max_total_items).toBe(120);
     expect(config.craftingLimits.messages.stock_full).toMatch(/full/i);
     const sheetText = Object.values(raw.character_sheet_locked).flat().join(" ");
     expect(sheetText).toMatch(/library of interests/i);

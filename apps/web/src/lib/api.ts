@@ -4,6 +4,7 @@ import type {
   ArtifactRecord,
   ArtifactsResponse,
   BountiesResponse,
+  BountyBoardResponse,
   BountySubmissionInput,
   BrainMriResponse,
   CraftingResponse,
@@ -28,6 +29,7 @@ import type {
   WantRecord,
   WantsResponse,
   WhoResponse,
+  WorldSpaceResponse,
 } from "@alders-hollow/shared";
 
 /**
@@ -237,6 +239,14 @@ export async function fetchEconomy(): Promise<EconomyResponse> {
 
 export async function fetchWants(): Promise<WantsResponse> {
   return request<WantsResponse>("/api/v1/wants");
+}
+
+export async function fetchBountyBoard(): Promise<BountyBoardResponse> {
+  return request<BountyBoardResponse>("/api/v1/bounty-board");
+}
+
+export async function fetchWorldSpace(): Promise<WorldSpaceResponse> {
+  return request<WorldSpaceResponse>("/api/v1/world/space");
 }
 
 export async function updateWant(id: number, input: AdminWantUpdateInput): Promise<ApiEnvelope & { request: WantRecord }> {

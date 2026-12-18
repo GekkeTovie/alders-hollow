@@ -672,7 +672,9 @@ export type RealtimeEventType =
   | "effect_started"
   | "item_asset_ready"
   | "economy_updated"
-  | "actor_positions";
+  | "actor_positions"
+  | "bounty_board_updated"
+  | "world_space_updated";
 
 export interface RealtimeEvent<T = unknown> {
   type: RealtimeEventType;

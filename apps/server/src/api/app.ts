@@ -204,12 +204,8 @@ export async function buildServer(deps: BuildServerDeps): Promise<FastifyInstanc
     new MakerRequestStore({
       filePath: config.makerRequestsPath,
       limits: {
-        cooldownCycles: cooldownCyclesForRealTime(
-          characterExt.maker_protocol?.cooldown_cycles ?? 5,
-          config.character.rhythm.day_length_sec,
-        ),
-        maxOpenRequests: characterExt.maker_protocol?.max_open_requests ?? 2,
-      },
+        cooldownCycles: Math.max(0, Math.floor(characterExt.maker_protocol?.cooldown_cycles ?? 1)),
+        maxOpenRequests: characterExt.maker_protocol?.max_open_requests ?? 6,      },
     });
   const maxSseClients = deps.maxSseClients ?? DEFAULT_MAX_SSE_CLIENTS;
   let sseClients = 0;

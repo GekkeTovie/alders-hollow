@@ -3,9 +3,11 @@
 import { useState } from "react";
 import {
   AdminWantUpdateInputSchema,
-  type WantChannel,
+  WANT_CHANNEL_LABELS,
+  WANT_KIND_META,
+  WANT_TYPE_LABELS,
+  wantKindOf,
   type WantRecord,
-  type WantRequestType,
   type WantStatus,
 } from "@alders-hollow/shared";
 import { ApiError, fetchWants, updateWant } from "@/lib/api";
@@ -19,18 +21,6 @@ const STATUS_META: Record<WantStatus, { label: string; color: string; icon: stri
   pending: { label: "Waiting for Maker", color: "#FFB84C", icon: "ring" },
   granted: { label: "Granted", color: "#38BDF8", icon: "check" },
   declined: { label: "Declined", color: "#A78BFA", icon: "stop" },
-};
-
-const TYPE_LABELS: Record<WantRequestType, string> = {
-  tool: "Tool",
-  building: "Building",
-  api_ingredient: "API ingredient",
-  trellis_prop: "TRELLIS prop",
-};
-
-const CHANNEL_LABELS: Record<WantChannel, string> = {
-  offering_altar: "Offering altar",
-  phone_booth: "Phone booth",
 };
 
 function WantStatusBadge({ status }: { status: WantStatus }) {
@@ -58,6 +48,7 @@ function WantCard({
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const meta = STATUS_META[request.status];
+  const kindMeta = WANT_KIND_META[wantKindOf(request.request_type)];
 
   const submitDecision = async (status: "granted" | "declined") => {
     setError(null);
@@ -89,8 +80,18 @@ function WantCard({
       />
       <div className="flex flex-wrap items-start justify-between gap-3 pl-1.5">
         <div className="min-w-0">
-          <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-white/35">
-            Request #{request.id} · {TYPE_LABELS[request.request_type]} · via {CHANNEL_LABELS[request.channel] ?? request.channel}
+          <p className="flex flex-wrap items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.14em] text-white/35">
+            <span>
+              Request #{request.id} · {WANT_TYPE_LABELS[request.request_type] ?? request.request_type} · via{" "}
+              {WANT_CHANNEL_LABELS[request.channel] ?? request.channel}
+            </span>
+            <span
+              className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5"
+              style={{ borderColor: `${kindMeta.color}55`, color: kindMeta.color, backgroundColor: `${kindMeta.color}12` }}
+            >
+              <Icon name={kindMeta.icon} className="h-3 w-3" />
+              {kindMeta.form_label}
+            </span>
           </p>
           <h2 className="mt-1.5 break-words font-display text-2xl leading-snug text-hollow-parchment">{request.title}</h2>
         </div>
@@ -216,7 +217,7 @@ export default function WantsPage() {
       <ObservatoryHero
         eyebrow="Wants · Maker protocol"
         title="What Alder wants built"
-        lead="When Alder is bored he can ask the Maker for a tool, a building, an API ingredient or a TRELLIS prop. The Maker grants or declines each request with a note."
+        lead="When Alder has a wish he walks to the Bounty Board and pins a card: a photograph, something to make, a drawing, or something else. The Maker grants or declines each request with a note."
         visual={<WantsBlueprintVisual pending={data?.pending_count ?? 0} slots={data?.open_slots ?? 0} />}
         meta={
           <>
@@ -255,6 +256,25 @@ export default function WantsPage() {
             ))}
           </div>
         ) : null}
+
+        <Panel className="hollow-reveal hollow-reveal-delay-2 p-4">
+          <p className="eyebrow">Bounty Board forms</p>
+          <div className="mt-3 grid gap-2 sm:grid-cols-4">
+            {Object.values(WANT_KIND_META).map((kind) => (
+              <div
+                key={kind.label}
+                className="rounded-xl border border-white/10 bg-white/[0.02] p-3"
+                style={{ borderColor: `${kind.color}33` }}
+              >
+                <p className="flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.12em]" style={{ color: kind.color }}>
+                  <Icon name={kind.icon} className="h-3.5 w-3.5" />
+                  {kind.label}
+                </p>
+                <p className="mt-1.5 text-[11px] leading-relaxed text-white/55">{kind.hint}</p>
+              </div>
+            ))}
+          </div>
+        </Panel>
 
         {data ? (
           <div className="flex flex-wrap items-center justify-between gap-3">

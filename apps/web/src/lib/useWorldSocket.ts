@@ -162,6 +162,8 @@ const SSE_EVENTS = [
   "inventory_updated",
   "effect_started",
   "item_asset_ready",
+  "bounty_board_updated",
+  "world_space_updated",
 ];
 
 const MAX_TOASTS = 5;
@@ -346,6 +348,10 @@ export function useWorldSocket(): WorldSocketState {
         return;
       }
       if (event.type === "wall_art_updated") {
+        setEventTick((value) => value + 1);
+        return;
+      }
+      if (event.type === "bounty_board_updated" || event.type === "world_space_updated") {
         setEventTick((value) => value + 1);
         return;
       }

@@ -35,9 +35,9 @@ export class V21Repository {
   private mapWant(row: Row): WantRecord {
     return {
       id: Math.max(1, Math.floor(num(row.id, 1))),
-      request_type: (str(row.request_type, "tool") as WantRequestType) || "tool",
+      request_type: (str(row.request_type, "something_else") as WantRequestType) || "something_else",
       title: str(row.title),
-      channel: (str(row.channel, "offering_altar") as WantChannel) || "offering_altar",
+      channel: (str(row.channel, "bounty_board") as WantChannel) || "bounty_board",
       reason_boredom: str(row.reason_boredom),
       first_experiment: str(row.first_experiment),
       world_fit: str(row.world_fit),

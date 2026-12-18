@@ -320,6 +320,16 @@
       "radius": 0.46,
       "height": 0.8,
       "tag": "obstacle"
+    },
+    {
+      "id": "bounty_board:frame",
+      "type": "box",
+      "x": -14,
+      "z": 7,
+      "halfW": 1.5,
+      "halfD": 0.28,
+      "height": 2.4,
+      "tag": "obstacle"
     }
   ]
 }

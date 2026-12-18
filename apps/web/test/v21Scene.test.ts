@@ -451,6 +451,6 @@ describe("v2.1 scene-collision, portalen en camera", () => {
       smithyJson,
     ].map(parseInteriorRoom);
     expect(rooms.every((room) => room.has_interior)).toBe(true);
-    expect(townLayoutJson.locations.length).toBe(16);
+    expect(townLayoutJson.locations.length).toBe(17);
   });
 });

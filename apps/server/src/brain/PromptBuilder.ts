@@ -197,12 +197,8 @@ export class PromptBuilder {
     this.store = store;
     const extended = config.character as CharacterCoreWithExtensions;
     this.maker = new MakerProtocolManager(store, {
-      cooldownCycles: cooldownCyclesForRealTime(
-        extended.maker_protocol?.cooldown_cycles ?? 5,
-        config.character.rhythm.day_length_sec,
-      ),
-      maxOpenRequests: extended.maker_protocol?.max_open_requests ?? 2,
-    });
+      cooldownCycles: Math.max(0, Math.floor(extended.maker_protocol?.cooldown_cycles ?? 1)),
+      maxOpenRequests: extended.maker_protocol?.max_open_requests ?? 6,    });
     this.hobby = new HobbySkillManager(store);
     this.interests = new InterestManager(store, { library: config.interestLibrary ?? [] });
     this.learning = new LearningPathManager(store, loadLearningPath(config.rootDir));
@@ -283,7 +279,7 @@ export class PromptBuilder {
       "interest_library lists candidates; follow one via interest_choice; lookup i:<id> for detail.",
       "## Craft, repetition & Maker",
       `Inspect recent_creations and reflectie. ${antiRepetitionRule} If saturated: ${boredomResponse}`,
-      `Address ${makerConfig?.address_as ?? "the Maker"} dryly. Submit only if maker.can_submit: maker_request {request_type,title,channel,reason_boredom,first_experiment,world_fit}. React to maker.recent_answers.`,
+      `Address ${makerConfig?.address_as ?? "the Maker"} dryly. Submit only if maker.can_submit: maker_request fields request_type (photo|make|draw|something_else), title, channel bounty_board, reason_boredom, first_experiment, world_fit; pin via post_bounty. React to maker.recent_answers.`,
       "Latent sparks: reflectie.latent_sparks. At 0 brew_left/craft_left/new_left_today say so dryly.",
       "## Output",
       "Respond ONLY with one compact JSON object in English (never Dutch), no markdown: ",

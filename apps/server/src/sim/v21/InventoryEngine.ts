@@ -65,7 +65,8 @@ export interface InventoryEngineOptions {
   recipes?: SmithRecipeDef[];
   /** Fase 4 rune recipes from apps/server/config/runes.json. */
   runes?: RuneRecipeDef[];
-}
+  /** Display-station capacities and world-ground expansion. */
+  space?: import("./WorldSpaceManager").WorldSpaceManager;}
 
 export type CraftingKind = "brew" | "craft";
 
@@ -653,6 +654,12 @@ export class InventoryEngine {
     const rows = this.inventoryRowsFor(slug, "satchel");
     const sourceRow = rows.find((row) => num(row.quantity) > 0);
     if (!sourceRow) return null;
+    let pos = placedPos ?? null;
+    if (this.options.space) {
+      const allocation = this.options.space.allocatePlacement(targetSlot);
+      if (!allocation.ok) return null;
+      if (allocation.position) pos = allocation.position;
+    }
     const source = str(sourceRow.source, "scavenged") as InventorySource;
     const note = typeof sourceRow.source_note === "string" ? sourceRow.source_note : null;
     if (!this.removeQuantity(slug, 1, "satchel")) return null;
@@ -662,7 +669,7 @@ export class InventoryEngine {
       storage_slot: targetSlot,
       source,
       source_note: note,
-      placed_pos: targetSlot === "world_placed" ? (placedPos ?? { x: 0, y: 0, z: 0 }) : null,
+      placed_pos: targetSlot === "world_placed" ? (pos ?? { x: 0, y: 0, z: 0 }) : null,
       day,
       nowIso,
       enqueueAsset: false,

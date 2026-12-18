@@ -535,6 +535,31 @@ export default function TownScene({
         refreshInventory();
       }, 250);
     };
+    const applyBountyBoardPayload = (payload: unknown): void => {
+      if (disposed || !payload || typeof payload !== "object") return;
+      const record = payload as Record<string, unknown>;
+      const boardRaw = record.board && typeof record.board === "object" ? (record.board as Record<string, unknown>) : record;
+      const rawCards = Array.isArray(boardRaw.cards) ? boardRaw.cards : [];
+      const cards = rawCards
+        .filter((entry): entry is Record<string, unknown> => Boolean(entry) && typeof entry === "object")
+        .map((entry) => ({
+          title: typeof entry.title === "string" ? entry.title : "Wish",
+          color: typeof entry.color === "string" ? entry.color : "#C1762F",
+          kind_label: typeof entry.kind_label === "string" ? entry.kind_label : "Wish",
+          status: (entry.status === "granted" || entry.status === "declined" ? entry.status : "pending") as
+            | "pending"
+            | "granted"
+            | "declined",
+        }));
+      world.setBountyBoardCards(cards);
+    };
+    const refreshBountyBoard = (): void => {
+      if (disposed || !apiBase) return;
+      void fetch(`${apiBase}/api/v1/bounty-board`, { cache: "no-store" })
+        .then((response) => (response.ok ? response.json() : null))
+        .then((payload) => applyBountyBoardPayload(payload))
+        .catch(() => undefined);
+    };
     const onWindowItemAsset = (event: Event): void => {
       const detail = (event as CustomEvent).detail;
       applyItemAssetReadyEvent(detail);
@@ -563,6 +588,8 @@ export default function TownScene({
             scheduleInventoryRefresh();
           } else if (parsed.type === "inventory_updated" || parsed.type === "effect_started") {
             scheduleInventoryRefresh();
+          } else if (parsed.type === "bounty_board_updated") {
+            applyBountyBoardPayload(parsed.data ?? parsed);
           }
         } catch {
           // Ignore malformed live messages.
@@ -576,6 +603,7 @@ export default function TownScene({
       socket.onerror = () => undefined;
     };
     refreshInventory();
+    refreshBountyBoard();
     connectSceneSocket();
 
     /* --------------------------- Interieurs & colliders --------------------------- */
