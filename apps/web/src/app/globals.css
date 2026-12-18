@@ -156,6 +156,102 @@
   background: transparent;
 }
 
+/* ---------- Field-atlas motion for the non-first-person pages ---------- */
+@keyframes hollow-rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes hollow-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+
+@keyframes hollow-drift {
+  0% { transform: translate3d(0, 0, 0); opacity: 0.25; }
+  50% { opacity: 0.7; }
+  100% { transform: translate3d(18px, -22px, 0); opacity: 0.25; }
+}
+
+@keyframes hollow-dash {
+  to { stroke-dashoffset: -40; }
+}
+
+@keyframes hollow-breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.018); }
+}
+
+@keyframes hollow-scan {
+  0% { transform: translateY(0); opacity: 0; }
+  12% { opacity: 0.75; }
+  88% { opacity: 0.75; }
+  100% { transform: translateY(390px); opacity: 0; }
+}
+
+@keyframes hollow-pulse-ring {
+  0% { transform: scale(0.85); opacity: 0.7; }
+  80%, 100% { transform: scale(1.55); opacity: 0; }
+}
+
+@keyframes hollow-bar {
+  from { transform: scaleY(0.12); opacity: 0.35; }
+  to { transform: scaleY(1); opacity: 1; }
+}
+
+@keyframes hollow-shimmer {
+  0% { transform: translateX(-120%); }
+  100% { transform: translateX(220%); }
+}
+
+@keyframes hollow-spin-slow {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes hollow-signal {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 1; }
+}
+
+@keyframes hollow-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.25; }
+}
+
+@keyframes hollow-draw {
+  from { stroke-dashoffset: 240; }
+  to { stroke-dashoffset: 0; }
+}
+
+.hollow-reveal { animation: hollow-rise 0.55s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.hollow-reveal-delay-1 { animation-delay: 0.08s; }
+.hollow-reveal-delay-2 { animation-delay: 0.16s; }
+.hollow-reveal-delay-3 { animation-delay: 0.24s; }
+.hollow-float { animation: hollow-float 5.5s ease-in-out infinite; }
+.hollow-drift { animation: hollow-drift 9s ease-in-out infinite; }
+.hollow-breathe { animation: hollow-breathe 5.2s ease-in-out infinite; transform-origin: 380px 300px; }
+.hollow-scan { animation: hollow-scan 6.5s linear infinite; }
+.hollow-spin-slow { animation: hollow-spin-slow 18s linear infinite; transform-origin: center; }
+.hollow-signal { animation: hollow-signal 2.6s ease-in-out infinite; }
+.hollow-blink { animation: hollow-blink 1.8s ease-in-out infinite; }
+.hollow-draw { stroke-dasharray: 240; animation: hollow-draw 1.8s ease-out both; }
+.brain-flow { stroke-dasharray: 7 13; animation: hollow-dash 1.5s linear infinite; }
+.brain-gyri-live { stroke-dasharray: 16 26; animation: hollow-dash 4.5s linear infinite; }
+.brain-pulse-ring { transform-box: fill-box; transform-origin: center; animation: hollow-pulse-ring 2.4s ease-out infinite; }
+.hollow-bar { transform-box: fill-box; transform-origin: bottom; animation: hollow-bar 0.7s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.hollow-shimmer { animation: hollow-shimmer 2.8s ease-in-out infinite; }
+.hollow-grid {
+  background-image:
+    linear-gradient(rgba(232, 217, 184, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(232, 217, 184, 0.045) 1px, transparent 1px);
+  background-size: 34px 34px;
+}
+.hollow-card {
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: linear-gradient(160deg, rgba(18, 26, 40, 0.9), rgba(9, 14, 23, 0.92));
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.32);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

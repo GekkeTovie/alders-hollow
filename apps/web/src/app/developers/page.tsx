@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { fetchHealth } from "@/lib/api";
 import { formatDateTime, type Tone } from "@/lib/format";
 import { usePolled } from "@/lib/hooks";
-import { Badge, cn, CONTAINER, PageHeader, Panel, SectionHeading } from "@/components/Ui";
+import { Icon } from "@/components/Icon";
+import { ApiFlowVisual, LivePill, ObservatoryHero } from "@/components/PageVisuals";
+import { Badge, cn, CONTAINER, Panel, SectionHeading } from "@/components/Ui";
 
 interface EndpointDoc {
   method: string;
@@ -64,29 +66,73 @@ const METHOD_TONES: Record<string, Tone> = {
   SSE: "sky",
 };
 
+type Filter = "all" | "read" | "write" | "live";
+
+const FILTERS: Array<{ key: Filter; label: string }> = [
+  { key: "all", label: "All" },
+  { key: "read", label: "Read" },
+  { key: "write", label: "Write" },
+  { key: "live", label: "Live" },
+];
+
+function groupOf(method: string): Exclude<Filter, "all"> {
+  if (method === "WS" || method === "SSE") return "live";
+  if (method === "GET") return "read";
+  return "write";
+}
+
 function CodeBlock({ title, children }: { title?: string; children: string }) {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(children);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1600);
+    } catch {
+      setCopied(false);
+    }
+  };
   return (
     <div className="min-w-0 overflow-hidden rounded-xl border border-white/10 bg-[#060a11]">
       {title ? (
-        <div className="flex items-center justify-between border-b border-white/10 px-4 py-2">
+        <div className="flex items-center justify-between gap-2 border-b border-white/10 px-4 py-2">
           <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-white/35">{title}</span>
-          <span className="flex gap-1.5" aria-hidden="true">
-            <span className="h-1.5 w-1.5 rounded-full bg-rose-300/50" />
-            <span className="h-1.5 w-1.5 rounded-full bg-hollow-lantern/50" />
-            <span className="h-1.5 w-1.5 rounded-full bg-teal-300/50" />
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="flex gap-1.5" aria-hidden="true">
+              <span className="h-1.5 w-1.5 rounded-full bg-rose-300/50" />
+              <span className="h-1.5 w-1.5 rounded-full bg-hollow-lantern/50" />
+              <span className="h-1.5 w-1.5 rounded-full bg-teal-300/50" />
+            </span>
+            <button
+              type="button"
+              onClick={() => void copy()}
+              className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.03] px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] text-white/45 transition hover:border-hollow-lantern/40 hover:text-hollow-lantern"
+            >
+              <Icon name={copied ? "check" : "log"} className="h-2.5 w-2.5" />
+              {copied ? "Copied" : "Copy"}
+            </button>
+          </div>
         </div>
       ) : null}
-      <pre className="max-w-full whitespace-pre-wrap break-words p-4 font-mono text-[11px] leading-relaxed text-teal-100/75">
+      <pre className="max-w-full overflow-x-auto whitespace-pre-wrap break-words p-4 font-mono text-[11px] leading-relaxed text-teal-100/75">
         <code>{children}</code>
       </pre>
     </div>
   );
 }
 
+const PAGE_LINKS = [
+  { href: "#quickstart", label: "Quick start" },
+  { href: "#endpoints", label: "Endpoints" },
+  { href: "#examples", label: "Examples" },
+  { href: "#realtime", label: "Realtime" },
+  { href: "#agreements", label: "Agreements" },
+];
+
 export default function DevelopersPage() {
   const { data: health, error: healthError, loading: healthLoading, refresh } = usePolled(fetchHealth, 15000);
   const [origin, setOrigin] = useState<string | null>(null);
+  const [filter, setFilter] = useState<Filter>("all");
 
   useEffect(() => {
     setOrigin(window.location.origin);
@@ -94,26 +140,67 @@ export default function DevelopersPage() {
 
   const healthOk = Boolean(health?.ok);
   const baseUrl = `${origin ?? "same origin"}/api/v1`;
+  const endpoints = useMemo(
+    () => (filter === "all" ? ENDPOINTS : ENDPOINTS.filter((endpoint) => groupOf(endpoint.method) === filter)),
+    [filter],
+  );
 
   return (
     <div className="pb-24">
-      <PageHeader
+      <ObservatoryHero
         eyebrow="Developers · API v1"
         title="Build along the edge"
         lead="Everything the Hollow knows is readable through a small, predictable JSON API. Writing is possible in a few places: a note at the Offering Altar, a visitor action for Alder, a bounty entry or a vending gift."
-        meta="REFERENCE · API v1"
+        visual={<ApiFlowVisual />}
+        accent="#38BDF8"
+        meta={
+          <>
+            <LivePill
+              label={healthLoading && !health ? "checking…" : health && !healthError ? (healthOk ? "API reachable" : "API not ready") : healthError ? "not reachable" : "live check"}
+              color={health && !healthError ? (healthOk ? "#38BDF8" : "#A78BFA") : healthError ? "#F0A8B8" : "#FFB84C"}
+            />
+            <span>{health?.ready === false ? "brain starting up" : health ? `API v${health.v}` : "live check"}</span>
+            <button type="button" onClick={refresh} disabled={healthLoading} className="btn-ghost !px-3 !py-1.5 !text-xs">
+              <Icon name="refresh" className={cn("h-3.5 w-3.5", healthLoading && "animate-spin")} />
+              {healthLoading ? "Checking…" : "Test connection"}
+            </button>
+          </>
+        }
       />
-      <div className={cn(CONTAINER, "space-y-12 pt-8 sm:pt-10")}>
-        <section className="grid gap-5 lg:grid-cols-12" aria-label="Quick start">
-          <Panel className="p-5 sm:p-6 lg:col-span-7">
+
+      <div className={cn(CONTAINER, "max-w-6xl space-y-10 pt-8 sm:pt-10")}>
+        <nav aria-label="Sections" className="flex flex-wrap gap-1.5">
+          {PAGE_LINKS.map((link) => (
+            <a
+              key={link.href}
+              href={link.href}
+              className="rounded-full border border-white/10 bg-white/[0.025] px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.08em] text-white/50 transition hover:border-hollow-lantern/40 hover:text-hollow-lantern"
+            >
+              {link.label}
+            </a>
+          ))}
+        </nav>
+
+        <section id="quickstart" aria-label="Quick start" className="grid scroll-mt-24 gap-5 lg:grid-cols-12">
+          <Panel className="hollow-reveal p-5 sm:p-6 lg:col-span-7">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="eyebrow">Base URL</p>
                 <p className="mt-2 break-all font-mono text-sm text-hollow-parchment/85">{baseUrl}</p>
               </div>
-              <button type="button" onClick={refresh} disabled={healthLoading} className="btn-ghost !px-3 !py-1.5 !text-xs">
-                {healthLoading ? "Checking…" : "Test connection"}
-              </button>
+              <span
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.1em]",
+                  healthOk
+                    ? "border-cyan-300/35 bg-cyan-300/10 text-cyan-100"
+                    : healthError
+                      ? "border-rose-300/35 bg-rose-300/10 text-rose-100"
+                      : "border-white/12 bg-white/[0.03] text-white/45",
+                )}
+              >
+                <span className={cn("h-1.5 w-1.5 rounded-full", !health && "hollow-blink")} style={{ backgroundColor: healthOk ? "#38BDF8" : healthError ? "#F0A8B8" : "#FFB84C" }} aria-hidden="true" />
+                {healthOk ? "live" : healthError ? "offline" : "checking"}
+              </span>
             </div>
             <div className="mt-4 flex flex-wrap items-center gap-2.5">
               {healthLoading && !health ? <Badge tone="muted">checking…</Badge> : null}
@@ -124,7 +211,7 @@ export default function DevelopersPage() {
               </span>
             </div>
             <p className="mt-4 text-sm leading-relaxed text-white/55">
-              All responses carry an envelope with version and timestamp. The browser talks only to this server; the server talks to SQLite and the local LLM on the Maker's PC. Keys and endpoints live only in the server environment.
+              All responses carry an envelope with version and timestamp. The browser talks only to this server; the server talks to SQLite and the local LLM on the Maker&apos;s PC. Keys and endpoints live only in the server environment.
             </p>
             <p className="mt-2 text-sm leading-relaxed text-white/55">
               You can read everything raw at{" "}
@@ -135,7 +222,7 @@ export default function DevelopersPage() {
             </p>
           </Panel>
 
-          <Panel className="p-5 sm:p-6 lg:col-span-5">
+          <Panel className="hollow-reveal hollow-reveal-delay-1 p-5 sm:p-6 lg:col-span-5">
             <p className="eyebrow">Envelope</p>
             <div className="mt-3">
               <CodeBlock title="JSON">{`{
@@ -148,13 +235,39 @@ export default function DevelopersPage() {
 }`}</CodeBlock>
             </div>
             <p className="mt-3 text-xs leading-relaxed text-white/40">
-              On error: <code className="font-mono text-rose-200/75">{"{ v, at, error: { code, message, issues? } }"}</code>.
+              On error: <code className="break-all font-mono text-rose-200/75">{`{ v, at, error: { code, message, issues? } }`}</code>.
             </p>
           </Panel>
         </section>
 
-        <section aria-label="Endpoints">
+        <section id="endpoints" aria-label="Endpoints" className="scroll-mt-24">
           <SectionHeading index="01" title="Endpoints" note="reading is always open; writing via Offering Altar, visitor actions, bounties and vending" />
+          <div className="mb-3 flex flex-wrap items-center gap-1.5">
+            {FILTERS.map((item) => {
+              const count = item.key === "all" ? ENDPOINTS.length : ENDPOINTS.filter((endpoint) => groupOf(endpoint.method) === item.key).length;
+              const active = filter === item.key;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => setFilter(item.key)}
+                  aria-pressed={active}
+                  className={cn(
+                    "inline-flex min-h-[34px] items-center gap-1.5 rounded-full border px-3 font-mono text-[10px] uppercase tracking-[0.1em] transition",
+                    active
+                      ? "border-hollow-lantern/55 bg-hollow-lantern/12 text-hollow-lantern"
+                      : "border-white/10 bg-white/[0.02] text-white/45 hover:border-white/25 hover:text-white/70",
+                  )}
+                >
+                  {item.label}
+                  <span className={cn("rounded-full px-1.5 py-0.5 text-[9px]", active ? "bg-hollow-lantern/20" : "bg-white/[0.06]")}>{count}</span>
+                </button>
+              );
+            })}
+            <span className="ml-auto font-mono text-[9px] uppercase tracking-[0.12em] text-white/30">
+              {endpoints.length} shown
+            </span>
+          </div>
           <Panel className="overflow-hidden">
             <div className="hidden grid-cols-[78px_1.05fr_1.8fr] gap-4 border-b border-white/10 bg-white/[0.025] px-5 py-3 font-mono text-[10px] uppercase tracking-[0.16em] text-white/35 md:grid">
               <span>Method</span>
@@ -162,10 +275,10 @@ export default function DevelopersPage() {
               <span>What it does</span>
             </div>
             <ul>
-              {ENDPOINTS.map((endpoint) => (
+              {endpoints.map((endpoint) => (
                 <li
                   key={`${endpoint.method}-${endpoint.path}`}
-                  className="grid gap-2 border-b border-white/10 px-4 py-4 last:border-b-0 md:grid-cols-[78px_1.05fr_1.8fr] md:items-start md:gap-4 md:px-5"
+                  className="grid gap-2 border-b border-white/10 px-4 py-4 transition-colors last:border-b-0 hover:bg-white/[0.018] md:grid-cols-[78px_1.05fr_1.8fr] md:items-start md:gap-4 md:px-5"
                 >
                   <div>
                     <Badge tone={METHOD_TONES[endpoint.method] ?? "muted"}>{endpoint.method}</Badge>
@@ -184,7 +297,7 @@ export default function DevelopersPage() {
           </Panel>
         </section>
 
-        <section className="grid gap-6 lg:grid-cols-12" aria-label="Examples and realtime">
+        <section id="examples" className="grid scroll-mt-24 gap-6 lg:grid-cols-12" aria-label="Examples and realtime">
           <div className="min-w-0 space-y-5 lg:col-span-7">
             <SectionHeading index="02" title="Examples" note="cURL" />
             <CodeBlock title="Fetch the current state">{`curl -s ${origin ?? "https://alders-hollow.example"}/api/v1/now \\
@@ -202,7 +315,7 @@ export default function DevelopersPage() {
             </p>
           </div>
 
-          <div className="min-w-0 space-y-5 lg:col-span-5">
+          <div id="realtime" className="min-w-0 scroll-mt-24 space-y-5 lg:col-span-5">
             <SectionHeading index="03" title="Realtime" note="WebSocket & SSE" />
             <Panel className="p-5 sm:p-6">
               <p className="text-sm leading-relaxed text-white/60">
@@ -217,24 +330,30 @@ export default function DevelopersPage() {
               </div>
               <p className="mt-4 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/35">Events</p>
               <div className="mt-2 flex flex-wrap gap-1.5">
-                {EVENTS.map((event) => (
-                  <span key={event} className="rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1 font-mono text-[10px] text-white/55">{event}</span>
+                {EVENTS.map((event, index) => (
+                  <span
+                    key={event}
+                    className="hollow-reveal rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1 font-mono text-[10px] text-white/55"
+                    style={{ animationDelay: `${index * 35}ms` }}
+                  >
+                    {event}
+                  </span>
                 ))}
               </div>
             </Panel>
           </div>
         </section>
 
-        <section className="grid gap-5 md:grid-cols-3" aria-label="Agreements">
-          <Panel className="p-5 sm:p-6">
+        <section id="agreements" className="grid scroll-mt-24 gap-5 md:grid-cols-3" aria-label="Agreements">
+          <Panel className="hollow-reveal p-5 sm:p-6">
             <p className="eyebrow">Validation</p>
             <h2 className="mt-2 font-display text-2xl text-hollow-parchment">Strict but friendly</h2>
             <p className="mt-2.5 text-sm leading-relaxed text-white/55">
               The server validates input with Zod, per visitor action kind. The LLM gets a strict JSON contract and at most one repair attempt; after that the deterministic autopilot takes over. Visitor actions are carried out deterministically by the engine; the LLM only writes the reply.
             </p>
           </Panel>
-          <Panel className="p-5 sm:p-6">
-            <p className="eyebrow">Status & limits</p>
+          <Panel className="hollow-reveal hollow-reveal-delay-1 p-5 sm:p-6">
+            <p className="eyebrow">Status &amp; limits</p>
             <h2 className="mt-2 font-display text-2xl text-hollow-parchment">Predictable behaviour</h2>
             <ul className="mt-3 space-y-1.5 text-sm leading-relaxed text-white/55">
               <li><span className="font-mono text-xs text-hollow-parchment/80">200 / 201</span> · request succeeded</li>
@@ -245,7 +364,7 @@ export default function DevelopersPage() {
               <li><span className="font-mono text-xs text-hollow-parchment/80">503</span> · brain starting up or restarting</li>
             </ul>
           </Panel>
-          <Panel className="p-5 sm:p-6">
+          <Panel className="hollow-reveal hollow-reveal-delay-2 p-5 sm:p-6">
             <p className="eyebrow">Architecture</p>
             <h2 className="mt-2 font-display text-2xl text-hollow-parchment">Two worlds, one border</h2>
             <ol className="mt-3 space-y-2 text-sm leading-relaxed text-white/55">
