@@ -98,9 +98,9 @@ function baseRoomColliders(room: InteriorRoomDef) {
 const DIMENSIONS = new Map(manifest.assets.map((asset) => [asset.id, asset.dimensions]));
 
 describe("TRELLIS-decorplacements in de wereld en kamers", () => {
-  it("plaatst elk manifest-asset (35 vaste + D2 building_*/landmark_*-assets) minstens op één plek en elk GLB bestaat", () => {
+  it("plaatst elk manifest-asset (29 extra props, oude locatie-assets en D2 building_*/landmark_*-assets) minstens op één plek en elk GLB bestaat", () => {
     const placed = new Set<string>();
-    // Bestaande P0-koppelingen via location/prop_style (6 stuks).
+    // Bestaande P0-koppelingen via location/prop_style.
     for (const entry of parseTrellisManifest(manifest)) {
       const locationId = matchAssetLocation(town, entry);
       if (locationId && town.locations.some((loc) => loc.id === locationId)) placed.add(entry.id);
@@ -120,7 +120,12 @@ describe("TRELLIS-decorplacements in de wereld en kamers", () => {
     );
     const extras = allIds.filter((id) => !p0.has(id) && !revampIds.includes(id));
     expect(extras).toHaveLength(29);
-    expect(allIds).toHaveLength(extras.length + p0.size + revampIds.length);
+    expect(allIds).toHaveLength(42);
+    // Elke basislocatie heeft een oud locatie-asset of een vervangend D2-asset.
+    expect(p0.size + revampIds.length).toBe(13);
+    for (const slug of ["landmark_shrine", "landmark_night_market", "landmark_payphone", "landmark_old_bridge"]) {
+      expect(allIds).toContain(slug);
+    }
     for (const id of extras) expect(placed.has(id), `extra prop ${id} is geplaatst`).toBe(true);
     // Elk D2-gebouw/landmark hoort bij een revamp-locatie waar de TownWorld-hook hem plaatst.
     for (const id of revampIds) {

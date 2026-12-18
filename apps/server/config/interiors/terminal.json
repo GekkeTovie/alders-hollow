@@ -136,7 +136,7 @@
       "model": "assets/models/interiors/terminal/terminal_crt_monitor.glb",
       "position": [
         0.15,
-        0.97,
+        0.95,
         -3.85
       ],
       "rotation": [
@@ -236,9 +236,9 @@
       "name_nl": "Coffee mug and teapot",
       "model": "assets/models/interiors/terminal/terminal_mug.glb",
       "position": [
-        1.65,
-        0.97,
-        -3.78
+        -0.75,
+        0.95,
+        -3.75
       ],
       "rotation": [
         0,
@@ -258,9 +258,9 @@
         "height": 0.25
       },
       "interact_point": [
-        0.8,
+        -0.75,
         0,
-        -2.55
+        -2.85
       ],
       "placeholder": "mug",
       "interactions": [

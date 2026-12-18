@@ -280,7 +280,7 @@
       "name": "Acoustic wall panel",
       "name_nl": "Acoustic wall panel",
       "model": "assets/models/interiors/sound_corner/sound_wall_panel.glb",
-      "position": [0, 2.2, -4.35],
+      "position": [0, 1.95, -4.35],
       "rotation": [0, 0, 0],
       "scale": [1, 1, 1],
       "walkable": true,
