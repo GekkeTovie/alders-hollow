@@ -168,6 +168,16 @@ export function loadConfig(options: { env?: NodeJS.ProcessEnv; rootDir?: string;
     path.join(configDir, "character-core.json"),
   );
   const character: CharacterCore = rawCharacter;
+  // Daglengte en bestaande v2.1-schalen moeten geldig en positief zijn.
+  const rhythm = character.rhythm;
+  if (rhythm) {
+    const dayLength = Number(rhythm.day_length_sec);
+    rhythm.day_length_sec = Number.isFinite(dayLength) && dayLength > 0 ? dayLength : 86400;
+    const activeScale = Number(rhythm.active_time_scale);
+    rhythm.active_time_scale = Number.isFinite(activeScale) && activeScale > 0 ? activeScale : 1;
+    const sleepScale = Number(rhythm.sleep_time_scale);
+    rhythm.sleep_time_scale = Number.isFinite(sleepScale) && sleepScale > 0 ? sleepScale : 1;
+  }
   const rawLimits = rawCharacter.crafting_limits ?? {};
   const positiveInt = (value: unknown, fallback: number): number => {
     const n = typeof value === "number" ? Math.floor(value) : Number(value);

@@ -4,6 +4,11 @@ import * as THREE from "three";
  * Bayer 4x4 ordered dithering als materiaal-shader (geen post-processing).
  * De kleurkwantisatie gebeurt per materiaal in de fragment-shader met
  * gl_FragCoord.xy, zodat elk oppervlak zijn eigen 4x4-patroon krijgt.
+ *
+ * Kwantisatie gebeurt in een perceptuele (gamma 2.2) ruimte. Linear
+ * kwantiseren duwde donkere muren, daken en grond naar 0 (zwart) en maakte
+ * van lichtverloop ronde banden; gamma-correct kwantiseren houdt de
+ * donkere tinten leesbaar met dezelfde 6 niveaus.
  */
 
 export const BAYER_4X4: readonly number[] = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
@@ -40,10 +45,15 @@ float alderBayer4(vec2 p) {
 }
 
 vec3 alderApplyDither(vec3 color, vec2 fragCoord) {
+  float strength = clamp(uDitherStrength, 0.0, 1.0);
+  if (strength <= 0.001) return color;
   float steps = max(1.0, max(2.0, uDitherLevels) - 1.0);
   float threshold = alderBayer4(fragCoord) - 0.5;
-  vec3 quantized = floor(color * steps + 0.5 + threshold) / steps;
-  return mix(color, clamp(quantized, 0.0, 1.0), clamp(uDitherStrength, 0.0, 1.0));
+  vec3 linearColor = clamp(color, 0.0, 1.0);
+  vec3 perceptual = pow(linearColor, vec3(1.0 / 2.2));
+  vec3 quantized = floor(perceptual * steps + 0.5 + threshold) / steps;
+  vec3 dithered = pow(clamp(quantized, 0.0, 1.0), vec3(2.2));
+  return mix(color, dithered, strength);
 }
 `;
 
@@ -60,6 +70,7 @@ interface DitherUniforms {
 type CompiledMaterial = THREE.Material & {
   userData: {
     ditherUniforms?: DitherUniforms;
+    ditherBaseStrength?: number;
     shader?: { uniforms: Record<string, { value: unknown }> };
     [key: string]: unknown;
   };
@@ -85,6 +96,7 @@ export function applyBayerDither<T extends THREE.Material>(material: T, options:
     uDitherStrength: { value: strength },
     uDitherScale: { value: scale },
   };
+  compiled.userData.ditherBaseStrength = strength;
 
   material.onBeforeCompile = (shader, renderer) => {
     if (typeof previousBeforeCompile === "function") {
@@ -121,7 +133,7 @@ export function applyBayerDither<T extends THREE.Material>(material: T, options:
 
   material.customProgramCacheKey = () => {
     const base = typeof previousCacheKey === "function" ? previousCacheKey.call(material) : "";
-    return `${base}|alder-bayer4x4|${levels}|${strength.toFixed(2)}|${scale}`;
+    return `${base}|alder-bayer4x4-gamma|${levels}|${strength.toFixed(2)}|${scale}`;
   };
 
   material.needsUpdate = true;
@@ -163,4 +175,23 @@ export function updateDither(material: THREE.Material, options: DitherOptions): 
     if (target) target.uDitherScale.value = scale;
     if (compiled.userData.shader?.uniforms.uDitherScale) compiled.userData.shader.uniforms.uDitherScale.value = scale;
   }
+}
+
+/**
+ * Zet de Bayer-dithering aan of uit voor alle dither-materialen onder `root`.
+ * Lage kwaliteit rendert zonder dithering (0); midden/hoog herstellen de
+ * oorspronkelijke sterkte per materiaal.
+ */
+export function setDitherQuality(root: THREE.Object3D, quality: "low" | "medium" | "high"): void {
+  const enabled = quality !== "low";
+  root.traverse((object) => {
+    const mesh = object as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const materials = Array.isArray(mesh.material) ? mesh.material : mesh.material ? [mesh.material] : [];
+    for (const material of materials) {
+      const compiled = material as CompiledMaterial;
+      if (!compiled.userData.ditherUniforms) continue;
+      updateDither(material, { strength: enabled ? (compiled.userData.ditherBaseStrength ?? 0.9) : 0 });
+    }
+  });
 }

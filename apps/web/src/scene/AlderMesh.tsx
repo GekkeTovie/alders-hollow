@@ -43,6 +43,24 @@ function makeGlowTexture(color: string): THREE.CanvasTexture | null {
   return texture;
 }
 
+function makeSoftShadowTexture(): THREE.CanvasTexture | null {
+  if (typeof document === "undefined") return null;
+  const canvas = document.createElement("canvas");
+  canvas.width = 64;
+  canvas.height = 64;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  const grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grad.addColorStop(0, "rgba(255,255,255,0.62)");
+  grad.addColorStop(0.55, "rgba(255,255,255,0.28)");
+  grad.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 64, 64);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
 /* ----------------------- Procedurele 1024px-texturen ----------------------- */
 
 function seeded(seed: number): () => number {
@@ -335,6 +353,7 @@ export function createAlderMesh(character: CharacterCore, levels = 6): AlderRig 
     return createDitherMaterial({ color, flatShading: false, ...params }, { levels, strength: 0.9 });
   };
 
+  const softShadowTex = makeSoftShadowTexture();
   const mats = {
     // De textuur bevat al de palettekleur; materiaalkleur wit voorkomt dubbel vermenigvuldigen.
     primary: lam(primaryTex ? "#ffffff" : primary, { map: primaryTex ?? undefined }),
@@ -391,7 +410,13 @@ export function createAlderMesh(character: CharacterCore, levels = 6): AlderRig 
       side: THREE.DoubleSide,
       blending: THREE.AdditiveBlending,
     }),
-    shadow: new THREE.MeshBasicMaterial({ color: 0x04060a, transparent: true, opacity: 0.34, depthWrite: false }),
+    shadow: new THREE.MeshBasicMaterial({
+      color: 0x04060a,
+      ...(softShadowTex ? { map: softShadowTex } : {}),
+      transparent: true,
+      opacity: 0.85,
+      depthWrite: false,
+    }),
   };
 
   const root = new THREE.Group();

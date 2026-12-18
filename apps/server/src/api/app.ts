@@ -35,6 +35,7 @@ import { HelpService } from "../help/HelpService";
 import { MakerRequestStore } from "../maker/MakerRequestStore";
 import { InventoryEngine } from "../sim/v21/InventoryEngine";
 import { V21Repository } from "../sim/v21/V21Repository";
+import { cooldownCyclesForRealTime } from "../sim/TimeSystem";
 import { registerV21Routes } from "./v21Routes";
 import type { RealtimeHub } from "./wsHub";
 
@@ -200,7 +201,10 @@ export async function buildServer(deps: BuildServerDeps): Promise<FastifyInstanc
     new MakerRequestStore({
       filePath: config.makerRequestsPath,
       limits: {
-        cooldownCycles: characterExt.maker_protocol?.cooldown_cycles ?? 5,
+        cooldownCycles: cooldownCyclesForRealTime(
+          characterExt.maker_protocol?.cooldown_cycles ?? 5,
+          config.character.rhythm.day_length_sec,
+        ),
         maxOpenRequests: characterExt.maker_protocol?.max_open_requests ?? 2,
       },
     });

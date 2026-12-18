@@ -605,14 +605,15 @@ export function createLocationLights(town: TownLayout, ctx: WorldCtx): LocationL
   for (const [color, list] of poolByColor) {
     const material = new THREE.MeshBasicMaterial({
       color: new THREE.Color(color),
+      ...(ctx.glowTex ? { map: ctx.glowTex } : {}),
       transparent: true,
-      opacity: 0.2,
+      opacity: 0.26,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide,
       fog: false,
     });
-    const baseOpacity = 0.19;
+    const baseOpacity = 0.26;
     poolMaterials.push({ material, baseOpacity });
     const mesh = new THREE.InstancedMesh(poolGeometry, material, list.length);
     mesh.name = `light-pools:${color}`;
@@ -634,14 +635,14 @@ export function createLocationLights(town: TownLayout, ctx: WorldCtx): LocationL
     const sprite = ctx.addGlow(
       group,
       anchor.color,
-      anchor.radius * 2.15,
+      anchor.radius * 1.75,
       anchor.x,
       anchor.y,
       anchor.z,
-      anchor.kind === "lantern" ? 0.42 : anchor.kind === "ember" ? 0.36 : 0.32,
+      anchor.kind === "lantern" ? 0.3 : anchor.kind === "ember" ? 0.26 : 0.22,
       1,
     );
-    glows.push({ sprite, baseScale: anchor.radius * 2.15, anchor });
+    glows.push({ sprite, baseScale: anchor.radius * 1.75, anchor });
   }
 
   const update = (lanternFactor: number, nightFactor: number, elapsed: number): void => {

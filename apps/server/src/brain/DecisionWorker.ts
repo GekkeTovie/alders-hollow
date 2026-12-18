@@ -9,6 +9,7 @@ import {
   type RealtimeEvent,
 } from "@alders-hollow/shared";
 import { llmFallbackTiers, type AppConfig } from "../config";
+import { cooldownCyclesForRealTime } from "../sim/TimeSystem";
 import type {
   ApplyDecisionResult,
   DecisionContext,
@@ -252,7 +253,10 @@ export class DecisionWorker implements DecisionWorkerPort {
     this.makerProtocol = new MakerProtocolManager(
       this.store,
       {
-        cooldownCycles: extendedCharacter.maker_protocol?.cooldown_cycles ?? 5,
+        cooldownCycles: cooldownCyclesForRealTime(
+          extendedCharacter.maker_protocol?.cooldown_cycles ?? 5,
+          this.config.character.rhythm.day_length_sec,
+        ),
         maxOpenRequests: extendedCharacter.maker_protocol?.max_open_requests ?? 2,
       },
       { nowMs: this.nowMs },

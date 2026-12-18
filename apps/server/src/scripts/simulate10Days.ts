@@ -26,9 +26,9 @@ async function main(): Promise<void> {
     },
   });
 
-  // Deze versnelde simulatie draait de klok gelijkmatig 12× sneller dan productie (1:1 = 24 echte uren per dag).
-  config.character.rhythm.active_time_scale = 12;
-  config.character.rhythm.sleep_time_scale = 12;
+  // Deze versnelde simulatie draait de klok 12× sneller via day_length_sec (7200 s);
+  // productie gebruikt 28800 s = 3× (8 echte uren per werelddag).
+  config.character.rhythm.day_length_sec = 7200;
 
   const store = new AppDatabase(config);
   store.initLockedSheet(config.character.character_sheet_locked);
@@ -52,13 +52,7 @@ async function main(): Promise<void> {
 
   worker.start();
 
-  const activeStart = config.character.rhythm.active_start_hour;
-  const activeEnd = config.character.rhythm.active_end_hour;
-  const activeHours = (activeEnd - activeStart + 24) % 24 || 24;
-  const sleepHours = 24 - activeHours;
-  const ticksPerDay = Math.ceil(
-    (activeHours * 3600) / config.character.rhythm.active_time_scale + (sleepHours * 3600) / config.character.rhythm.sleep_time_scale,
-  );
+  const ticksPerDay = Math.ceil(config.character.rhythm.day_length_sec);
   const totalTicks = ticksPerDay * 10;
   const chunk = 20;
 

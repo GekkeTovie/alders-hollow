@@ -50,34 +50,37 @@ describe("TimeSystem", () => {
     expect(asleep).toMatchObject({ sleeping: true, phase: "slaap", activity: 0 });
   });
 
-  it("versnelt de klok: 4.7 wakker en 30 tijdens slaap", () => {
-    expect(time.timeScaleFor(false)).toBe(4.7);
-    expect(time.timeScaleFor(true)).toBe(30);
+  it("loopt 3× op day_length_sec 28800: 20 echte seconden per wereldminuut en 8 uur per dag", () => {
+    expect(time.timeScaleFor(false)).toBe(3);
+    expect(time.timeScaleFor(true)).toBe(3);
+    expect(time.secondsPerWorldMinute).toBe(20);
+    expect(time.needDecayScaleFor(false)).toBe(4.7);
+    expect(time.needDecayScaleFor(true)).toBe(30);
 
     const awake = time.advance(1, 960, 60_000, false);
     expect(awake.day).toBe(1);
-    expect(awake.minute).toBeCloseTo(960 + 4.7, 8);
+    expect(awake.minute).toBeCloseTo(960 + 3, 8);
 
-    const asleep = time.advance(2, 540, 1000, true);
+    const twentySeconds = time.advance(1, 960, 20_000, false);
+    expect(twentySeconds.minute).toBeCloseTo(961, 8);
+
+    const asleep = time.advance(2, 540, 20_000, true);
     expect(asleep.day).toBe(2);
-    expect(asleep.minute).toBeCloseTo(540.5, 8);
+    expect(asleep.minute).toBeCloseTo(541, 8);
 
-    const oneMinuteLater = time.advance(1, 960, 60000, false);
-    expect(oneMinuteLater.minute).toBeCloseTo(964.7, 8);
-
-    // 24 echte uren wakker: 24 * 60 * 4.7 = 6768 wereldminuten = 4 dagen + 1008 minuten.
+    // 24 echte uren = 3 werelddagen = 3 × 1440 wereldminuten.
     const afterFullDay = time.advance(1, 960, 24 * 3600 * 1000, false);
-    expect(afterFullDay.day).toBe(6);
-    expect(afterFullDay.minute).toBeCloseTo(528, 8);
+    expect(afterFullDay.day).toBe(4);
+    expect(afterFullDay.minute).toBeCloseTo(960, 8);
   });
 
   it("telt dagen over middernacht goed door", () => {
     const wrapped = time.advance(1, 1439.9, 60 * 1000, false);
     expect(wrapped.day).toBe(2);
-    expect(wrapped.minute).toBeCloseTo(4.6, 8);
-    const newDay = time.advance(2, 0, 1000, true);
+    expect(wrapped.minute).toBeCloseTo(1439.9 + 3 - 1440, 8);
+    const newDay = time.advance(2, 0, 20_000, true);
     expect(newDay.day).toBe(2);
-    expect(newDay.minute).toBeCloseTo(0.5, 8);
+    expect(newDay.minute).toBeCloseTo(1, 8);
   });
 
   it("formatteert klok en normaliseert minuten", () => {

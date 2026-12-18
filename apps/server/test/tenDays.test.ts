@@ -37,10 +37,9 @@ describe("10 in-world dagen (versnelde integratietest)", () => {
         },
       });
 
-      // Versnel de testklok gelijkmatig 12× zodat 10 dagen in enkele seconden lopen.
-      // Productie draait op 1:1 (24 echte uren per werelddag); sim.time.test.ts bewaakt die waarden.
-      config.character.rhythm.active_time_scale = 12;
-      config.character.rhythm.sleep_time_scale = 12;
+      // Versnel de testklok via day_length_sec (7200 s = 12×) zodat 10 dagen in enkele seconden lopen.
+      // Productie draait op 28800 s = 3× (8 echte uren per werelddag); sim.time.test.ts bewaakt die waarden.
+      config.character.rhythm.day_length_sec = 7200;
 
       const store = new AppDatabase(config);
       store.initLockedSheet(config.character.character_sheet_locked);
@@ -69,11 +68,7 @@ describe("10 in-world dagen (versnelde integratietest)", () => {
         onEvent: () => undefined,
       });
 
-      const activeHours = (config.character.rhythm.active_end_hour - config.character.rhythm.active_start_hour + 24) % 24 || 24;
-      const sleepHours = 24 - activeHours;
-      const ticksPerDay = Math.ceil(
-        (activeHours * 3600) / config.character.rhythm.active_time_scale + (sleepHours * 3600) / config.character.rhythm.sleep_time_scale,
-      );
+      const ticksPerDay = Math.ceil(config.character.rhythm.day_length_sec);
       const totalTicks = ticksPerDay * 10;
       const chunk = 20;
 

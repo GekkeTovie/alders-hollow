@@ -182,3 +182,15 @@
 - **Trigger:** je maakt een trap of platform beloopbaar via een hoogtefunctie, maar de bovenste tree ligt tegen een bestaande ronde collider (zoals het altaar) en de speler komt er niet op.
 - **Les:** teken de trap eerst vanuit de colliderrand: de speler stopt op `collider.radius + playerRadius` van het middelpunt, dus een tree moet over een band van minstens ~0,25 m voorbij dat stoppunt lopen. Test het oplopen met echte `moveCircle`-stappen en controleer de bereikte hoogte, niet alleen de hoogtefunctie op losse punten.
 - **Bewijs/referentie:** commit `d37a900`; bij de altaartrap stopte de speler op z=3,34 terwijl de bovenste ring (r=1,84) daar net voorbij lag; na verbreden naar r=3,10/2,58/2,12 kwam de test in `apps/web/test/terrainTraversal.test.ts` op de bovenste tree (3,47 m).
+## 2026-12-18 — Alder's Hollow: CDP-scenario's voor graphics/weer
+
+- **Trigger:** dezelfde productiebuild met CDP gemockte `/api/v1/now` geeft voor onweer, regen en schemer identieke screenshots of een leeg canvasscherm ("did not answer in time" / client-side exception).
+- **Les:** de Next-rewrite naar poort 8787 kan door een bestaande lokale server worden afgevangen; mock daarom `/api/v1/now` en `/api/v1/state` direct in de browser met `Fetch.enable` + `Fetch.fulfillRequest`, en laat alle andere `/api/v1/*`-verzoeken (vooral `/api/v1/inventory` en `/api/v1/feed`) gewoon doorlopen. Een vereenvoudigde inventory-mock laat de React-client crashen en een niet-gemockte now geeft steeds hetzelfde scenario; controleer per scenario dat de screenshot echt verschilt voordat je meet.
+- **Bewijs/referentie:** `docs/screenshots/graphics-fog/before/` en `after/` (onweer, regen, schemer, schemer+regen, mist en mobiel) uit de productiebuild met CDP-Fetch-mock; `report.json` bevat de bijbehorende FPS-metingen.
+
+
+## 2026-12-18 — Alder's Hollow: minideploy naast een live Bouw1-worktree
+
+- **Trigger:** je deployt een gerichte archive vanuit een eigen worktree (gfx/time) terwijl de live VPS al een nieuwere deploy uit een andere worktree (bouw1) draait.
+- **Les:** controleer vóór extract per bestand of het live doelbestand nog overeenkomt met je basis (md5 of bron-worktree); neem alleen bestanden mee die je echt wijzigt en raak gedeelde web-scenebestanden zoals `TownScene.tsx`/`DitherMaterial.ts` niet aan als een andere worktree ze al heeft bijgewerkt. Overschrijf je toch een bestand, herstel dan de live-compatibele versie (hier: een `TownScene` zonder `setDitherQuality`-import maar met `quality`-prop) en bouw opnieuw; een `git archive` van je eigen commit kan een bestand terugzetten dat niet bij de live `DitherMaterial`/`TownViewport` past.
+- **Bewijs/referentie:** time-deploy 18 december 2026: de eerste VPS-build faalde op `setDitherQuality` na het overschrijven van live `TownScene.tsx`; met de compatibele `TownScene`-versie bouwde de VPS groen, bleven live `DitherMaterial`/`TownViewport` staan en liep de publieke klok daarna 3×.

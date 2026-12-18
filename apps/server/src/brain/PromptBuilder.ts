@@ -19,6 +19,7 @@ import { AlchemyEngine } from "./AlchemyEngine";
 import { HobbySkillManager } from "./HobbySkillManager";
 import { InterestManager } from "./InterestManager";
 import { MakerProtocolManager, makerToneForEscalation } from "./MakerProtocolManager";
+import { cooldownCyclesForRealTime } from "../sim/TimeSystem";
 import { englishFeeling, englishWeather, promptNeeds, rhythmStateForMinute, urgentMissingNeeds } from "./rhythm";
 
 export interface SleepPromptPattern {
@@ -171,7 +172,10 @@ export class PromptBuilder {
     this.store = store;
     const extended = config.character as CharacterCoreWithExtensions;
     this.maker = new MakerProtocolManager(store, {
-      cooldownCycles: extended.maker_protocol?.cooldown_cycles ?? 5,
+      cooldownCycles: cooldownCyclesForRealTime(
+        extended.maker_protocol?.cooldown_cycles ?? 5,
+        config.character.rhythm.day_length_sec,
+      ),
       maxOpenRequests: extended.maker_protocol?.max_open_requests ?? 2,
     });
     this.hobby = new HobbySkillManager(store);

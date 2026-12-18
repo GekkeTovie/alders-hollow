@@ -131,7 +131,14 @@ describe("v2.1 free roaming: autopilot exploration", () => {
   });
 
   it("changes place between consecutive autopilot decisions and stays collision-free while walking", () => {
-    const { engine } = makeEngine(11);
+    // Weer duurt nu in echte tijd en kan een hele korte testrun mistig houden; gebruik clear weer
+    // zodat deze test puur de vrije verkenning en botsvrije wandeling meet.
+    const clearType = config.weather.types.find((type) => type.kind === "clear") ?? config.weather.types[0]!;
+    const clearConfig = {
+      ...config,
+      weather: { ...config.weather, types: [{ ...clearType, min_hours: 24, max_hours: 24 }] },
+    };
+    const engine = new WorldEngine(clearConfig, new FakeBrainStore(), { nowMs: T0, tickMs: 1000, seed: 11 });
     engine.setCallbacks({ onDecisionNeeded: () => undefined, onEvent: () => undefined });
     const movement = new MovementSystem(config);
     const autopilot = new Autopilot(config);

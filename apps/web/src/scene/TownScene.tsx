@@ -348,7 +348,7 @@ export default function TownScene({
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile ? 1.5 : 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.16;
+    renderer.toneMappingExposure = 1.18;
     renderer.shadowMap.enabled = qualityRef.current !== "low";
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.setClearColor(PALETTE.night_sky, 1);
@@ -365,7 +365,7 @@ export default function TownScene({
     camera.position.set(8.1, 9.2, -0.7);
     camera.lookAt(initialSnap.position.x, 1.7, initialSnap.position.z);
 
-    const hemisphere = new THREE.HemisphereLight(0x94a9cc, 0x1b1d24, 0.55);
+    const hemisphere = new THREE.HemisphereLight(0x94a9cc, 0x2e3440, 0.8);
     scene.add(hemisphere);
     const nightHemi = new THREE.Color("#8EA5CC");
     const dayHemi = new THREE.Color("#D6E4F2");
@@ -380,13 +380,14 @@ export default function TownScene({
     sunLight.shadow.camera.bottom = -25;
     sunLight.shadow.camera.near = 1;
     sunLight.shadow.camera.far = 120;
-    sunLight.shadow.bias = -0.0006;
-    sunLight.shadow.normalBias = 0.045;
+    sunLight.shadow.bias = -0.0005;
+    sunLight.shadow.normalBias = 0.04;
+    sunLight.shadow.intensity = 0.72;
     scene.add(sunLight);
     scene.add(sunLight.target);
     sunLight.target.position.set(0, 0, 1);
 
-    const ambientLight = new THREE.AmbientLight(0x9fb2d0, 0.16);
+    const ambientLight = new THREE.AmbientLight(0x9fb2d0, 0.24);
     scene.add(ambientLight);
     const postfx = createPostFX(renderer, scene, camera, qualityRef.current);
 
@@ -967,6 +968,8 @@ export default function TownScene({
       }
       const ratioCap = next === "high" ? 2 : next === "medium" ? 1.5 : 1.25;
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, ratioCap));
+      sunLight.shadow.intensity = 0.72;
+      setDitherQuality(scene, next);
       postfx.setQuality(next);
       reflections.setQuality(next);
       groundFog.setQuality(next);
@@ -1000,6 +1003,8 @@ export default function TownScene({
     const sunHigh = new THREE.Color("#FFF1DC");
     const moonLight = new THREE.Color("#9FB7E0");
     const lightDir = new THREE.Vector3();
+    const fogLift = new THREE.Color("#9BA8B8");
+    const volFogColor = new THREE.Color();
 
     const frame = (time: number): void => {
       if (contextLost) return;
@@ -1063,14 +1068,16 @@ export default function TownScene({
                 12,
               )
             : 0;
-        hemisphere.intensity = (0.4 + 0.56 * sky.dayFactor) * (1 - weather.sunDim * 0.32) + flash * 0.7;
-        ambientLight.intensity = 0.12 + 0.14 * sky.dayFactor + flash * 0.25;
+        // More sky/ground fill and a softer sun in storms keeps walls and roofs
+        // readable without flattening the shadows in clear weather.
+        hemisphere.intensity = (0.48 + 0.52 * sky.dayFactor) * (1 - weather.sunDim * 0.2) + flash * 0.65;
+        ambientLight.intensity = 0.15 + 0.15 * sky.dayFactor + weather.sunDim * 0.05 + flash * 0.25;
         if (useSun) {
           sunLight.color.copy(sunWarm).lerp(sunHigh, THREE.MathUtils.smoothstep(sunElev, 0.02, 0.38));
-          sunLight.intensity = (0.42 + 1.5 * sky.dayFactor) * (1 - weather.sunDim * 0.62) + flash * 1.5;
+          sunLight.intensity = (0.36 + 1.3 * sky.dayFactor) * (1 - weather.sunDim * 0.72) + flash * 1.3;
         } else {
           sunLight.color.copy(moonLight);
-          sunLight.intensity = 0.62 * sky.nightFactor * (1 - weather.sunDim * 0.45) + flash * 1.5;
+          sunLight.intensity = 0.62 * sky.nightFactor * (1 - weather.sunDim * 0.45) + flash * 1.3;
         }
         sunLight.target.position.set(renderSnap.position.x, 0, renderSnap.position.z);
         sunLight.position.set(
@@ -1132,6 +1139,23 @@ export default function TownScene({
           if (interiorSpeechRef.current) interiorSpeechRef.current.style.display = "none";
         }
       }
+
+      // Depth-aware ground fog: density and height falloff follow the weather;
+      // mist hugs the ground, rain/storm reaches higher, clear is a thin haze.
+      const fogAmount = THREE.MathUtils.clamp(weather.fog, 0, 1);
+      volFogColor
+        .copy(fog.color)
+        .lerp(fogLift, 0.24 + 0.22 * fogAmount * (0.35 + 0.65 * sky.dayFactor));
+      postfx.setAtmosphere({
+        density: activeRoomId ? 0 : 0.008 + fogAmount * 0.06,
+        falloff: 2.6 + weather.rain * 1.4 + (1 - fogAmount) * 1.1,
+        baseHeight: 0.2,
+        color: volFogColor,
+        time: elapsed,
+        steps: qualityRef.current === "high" ? 16 : qualityRef.current === "medium" ? 12 : 8,
+        maxDistance: 150,
+        strength: activeRoomId ? 0 : 1,
+      });
 
       alderVec.set(renderSnap.position.x, renderSnap.position.y, renderSnap.position.z);
       controller.setJoystick(joystickRef.current?.x ?? 0, joystickRef.current?.y ?? 0);

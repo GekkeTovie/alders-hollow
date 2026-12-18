@@ -26,6 +26,7 @@ import { InventoryEngine } from "../sim/v21/InventoryEngine";
 import { V21Repository } from "../sim/v21/V21Repository";
 import { buildWorldLayout } from "../sim/v21/WorldLayout";
 import { canonicalLocationId } from "../sim/v21/db";
+import { cooldownCyclesForRealTime } from "../sim/TimeSystem";
 import type { RealtimeHub } from "./wsHub";
 
 export interface V21RouteDeps {
@@ -124,7 +125,10 @@ export function registerV21Routes(app: FastifyInstance, deps: V21RouteDeps): voi
     const requestExt = config.character as unknown as {
       maker_protocol?: { cooldown_cycles?: number; max_open_requests?: number };
     };
-    const cooldown = Math.max(0, Math.floor(requestExt.maker_protocol?.cooldown_cycles ?? 5));
+    const cooldown = cooldownCyclesForRealTime(
+      requestExt.maker_protocol?.cooldown_cycles ?? 5,
+      config.character.rhythm.day_length_sec,
+    );
     const maxOpen = Math.max(1, Math.floor(requestExt.maker_protocol?.max_open_requests ?? 2));
     const requests = repository.listMakerRequests();
     const pending = requests.filter((r) => r.status === "pending").length;
