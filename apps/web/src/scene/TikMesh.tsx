@@ -198,7 +198,7 @@ export function createTikMesh(character: CharacterCore, levels = 6): TikRig {
     scuttle = damp(scuttle, mode === "roaming" && isMoving ? 1 : 0, 9, safeDt);
     flipped = damp(flipped, mode === "flipped" ? 1 : 0, 7, safeDt);
 
-    root.position.set(currentPos.x, 0, currentPos.z);
+    root.position.set(currentPos.x, currentPos.y, currentPos.z);
     root.rotation.y = facing;
 
     // Omrollen: lichaam kantelt op zijn rug; de pootjes komen omhoog.

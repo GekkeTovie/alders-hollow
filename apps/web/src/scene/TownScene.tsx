@@ -12,7 +12,13 @@ import type {
   NowResponse,
   TownLayout,
 } from "@alders-hollow/shared";
-import { NEED_KEYS, buildNeedMeta, sortedMissingNeeds } from "@alders-hollow/shared";
+import {
+  ALDER_TERRAIN_PROFILE,
+  NEED_KEYS,
+  TIK_TERRAIN_PROFILE,
+  buildNeedMeta,
+  sortedMissingNeeds,
+} from "@alders-hollow/shared";
 import townLayoutJson from "../../../server/config/town-layout.json";
 import characterCoreJson from "../../../server/config/character-core.json";
 import needsConfigJson from "../../../server/config/needs.json";
@@ -22,6 +28,8 @@ import { TownCameraController, type CameraMode, type CameraRoomInfo } from "./Ca
 import { createTownWorld } from "./TownWorld";
 import { createInteriorRoom, type InteriorRig } from "./InteriorWorld";
 import { createColliderDebug, disposeColliderDebug } from "./ColliderDebug";
+import { createWalkDebug, disposeWalkDebug } from "./WalkDebug";
+import { setDitherQuality } from "./DitherMaterial";
 import { ActorPositionBuffer } from "./ActorInterpolation";
 import {
   COLLISION_WORLD,
@@ -582,6 +590,12 @@ export default function TownScene({
         })
       : null;
     if (exteriorDebug) scene.add(exteriorDebug);
+    const debugWalkParam = new URLSearchParams(window.location.search).get("debugWalk");
+    const walkDebug =
+      debugWalkParam !== null
+        ? createWalkDebug(TOWN, debugWalkParam === "tik" ? TIK_TERRAIN_PROFILE : ALDER_TERRAIN_PROFILE, 1)
+        : null;
+    if (walkDebug) scene.add(walkDebug);
     const interiorRigs = new Map<string, InteriorRig>();
     const roomInfos: Record<string, CameraRoomInfo> = {};
     for (const room of Object.values(INTERIORS_BY_BUILDING)) {
@@ -1292,6 +1306,10 @@ export default function TownScene({
       if (exteriorDebug) {
         scene.remove(exteriorDebug);
         disposeColliderDebug(exteriorDebug);
+      }
+      if (walkDebug) {
+        scene.remove(walkDebug);
+        disposeWalkDebug(walkDebug);
       }
       if (interiorDebug) {
         scene.remove(interiorDebug);

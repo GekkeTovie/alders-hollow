@@ -834,7 +834,8 @@ describe("WorldEngine", () => {
       { ...MODEL_META, trigger: "companion_flipped" },
     );
     expect(res.accepted).toBe(1);
-    engine.advance(40);
+    // De grotere wereld kan een langere wandeling naar Tik vragen; laat de actie afronden.
+    engine.advance(150);
     expect(engine.getCompanionState().mode).toBe("roaming");
     expect(engine.getCompanionState().flipped_since_minute).toBeNull();
     const log = store.logs.find((l) => l.action_type === "help_tik")!;

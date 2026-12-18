@@ -1,5 +1,6 @@
 import {
   CraftingStationSchema,
+  surfaceHeightAt,
   ItemSlugSchema,
   NEED_KEYS,
   WALK_TO,
@@ -1258,7 +1259,11 @@ export class WorldEngine implements WorldEnginePort {
       this.sleeping = this.time.isSleepMinute(this.minute);
       this.location = this.config.town.spawn_location;
       const spawnLoc = this.pathfinder.getLocation(this.location);
-      this.position = { ...spawnLoc.position };
+      this.position = {
+        x: spawnLoc.position.x,
+        y: this.sleeping ? 0 : round3(surfaceHeightAt(this.config.town, spawnLoc.position.x, spawnLoc.position.z)),
+        z: spawnLoc.position.z,
+      };
       this.needs = initialNeeds(this.config.needs);
       this.thought = "";
       this.speech = null;
@@ -1317,6 +1322,13 @@ export class WorldEngine implements WorldEnginePort {
       }
     }
 
+    // Oude opgeslagen posities kunnen y=0 hebben; zet Alder op de echte vloerhoogte.
+    this.position = {
+      x: this.position.x,
+      y: this.interior ? 0 : round3(surfaceHeightAt(this.config.town, this.position.x, this.position.z)),
+      z: this.position.z,
+    };
+
     // In productie (zonder vaste nowMs) hervat de wereldklok op de bewaarde dag en
     // minuut en loopt daarna door op day_length_sec. Niet gelijkzetten met de lokale
     // klok: anders springt de wereldtijd bij de omschakeling of een herstart.
@@ -1339,7 +1351,11 @@ export class WorldEngine implements WorldEnginePort {
       this.actionEndsAtMs = null;
       this.location = this.roostId;
       const roost = this.pathfinder.getLocation(this.roostId);
-      this.position = { ...roost.position };
+      this.position = {
+        x: roost.position.x,
+        y: round3(surfaceHeightAt(this.config.town, roost.position.x, roost.position.z)),
+        z: roost.position.z,
+      };
       if (this.sleepCycleDay === null) this.sleepCycleDay = this.day;
     } else {
       if (this.walking) {
@@ -1739,7 +1755,11 @@ export class WorldEngine implements WorldEnginePort {
     this.location = this.roostId;
     this.lastLocation = this.roostId;
     const roost = this.pathfinder.getLocation(this.roostId);
-    this.position = { ...roost.position };
+    this.position = {
+      x: roost.position.x,
+      y: round3(surfaceHeightAt(this.config.town, roost.position.x, roost.position.z)),
+      z: roost.position.z,
+    };
     this.currentAction = "rest_at_roost";
     this.actionStartedAtMs = this.simNowMs;
     this.actionEndsAtMs = null;
@@ -2243,7 +2263,11 @@ export class WorldEngine implements WorldEnginePort {
     const node = this.pathfinder.getNode(destination);
     this.location = destination;
     if (this.pathfinder.hasLocation(destination)) this.lastLocation = destination;
-    this.position = { ...node.position };
+    this.position = {
+      x: node.position.x,
+      y: round3(surfaceHeightAt(this.config.town, node.position.x, node.position.z)),
+      z: node.position.z,
+    };
     this.beginAction(move, def, destination);
     return true;
   }
@@ -2373,6 +2397,12 @@ export class WorldEngine implements WorldEnginePort {
     return { x: node.x, z: node.z };
   }
 
+  /** Vloerhoogte voor Alder: buiten de gedeelde terreinhoogte, binnen de vlakke kamervloer. */
+  private floorYAt(x: number, z: number): number {
+    if (this.interior) return 0;
+    return round3(surfaceHeightAt(this.config.town, x, z));
+  }
+
   private advanceWalking(dtMs: number = this.tickMs): void {
     const walk = this.walking;
     if (!walk) return;
@@ -2385,8 +2415,8 @@ export class WorldEngine implements WorldEnginePort {
       walk.routeIndex = 1;
     }
     if (!walk.route || walk.route.length < 2) {
-      const free = this.movement.nearestFreePoint(null, targetPoint.x, targetPoint.z);
-      this.position = { x: round3(free.x), y: round3(this.position.y), z: round3(free.z) };
+      const free = this.movement.reachableFreePoint(null, targetPoint.x, targetPoint.z, this.position.y);
+      this.position = { x: round3(free.x), y: this.floorYAt(free.x, free.z), z: round3(free.z) };
       this.finishWalk();
       return;
     }
@@ -2415,7 +2445,7 @@ export class WorldEngine implements WorldEnginePort {
       const result = this.movement.move(null, px, pz, (dx / dist) * moveDist, (dz / dist) * moveDist);
       const actual = Math.hypot(result.x - px, result.z - pz);
       if (actual > 0.001) {
-        this.position = { x: result.x, y: this.position.y, z: result.z };
+        this.position = { x: result.x, y: this.floorYAt(result.x, result.z), z: result.z };
         movedAny = true;
       }
       budget -= actual;
@@ -2431,7 +2461,7 @@ export class WorldEngine implements WorldEnginePort {
     }
 
     walk.routeIndex = idx;
-    this.position = { x: round3(this.position.x), y: this.position.y, z: round3(this.position.z) };
+    this.position = { x: round3(this.position.x), y: this.floorYAt(this.position.x, this.position.z), z: round3(this.position.z) };
     walk.traveled = Math.min(walk.totalDistance, (walk.traveled ?? 0) + Math.hypot(this.position.x - prevX, this.position.z - prevZ));
     if (movedAny) {
       this.alderYaw += shortestAngle(desiredYaw, this.alderYaw) * (1 - Math.exp(-10 * dt));
@@ -2451,9 +2481,9 @@ export class WorldEngine implements WorldEnginePort {
       }
       walk.stuckMs = 0;
       if (walk.stuckRetries >= 2) {
-        // Still blocked after a second replan: recover to a free point and pick a new decision.
-        const free = this.movement.nearestFreePoint(null, this.position.x, this.position.z);
-        this.position = { x: round3(free.x), y: this.position.y, z: round3(free.z) };
+        // Still blocked after a second replan: recover to a reachable free point and pick a new decision.
+        const free = this.movement.reachableFreePoint(null, this.position.x, this.position.z, this.position.y);
+        this.position = { x: round3(free.x), y: this.floorYAt(free.x, free.z), z: round3(free.z) };
         const forAction = walk.forAction;
         this.walking = null;
         this.currentAction = null;
@@ -2469,7 +2499,7 @@ export class WorldEngine implements WorldEnginePort {
       Math.hypot(targetPoint.x - this.position.x, targetPoint.z - this.position.z) <= 0.12 ||
       idx >= walk.route.length;
     if (reached) {
-      this.position = { x: round3(targetPoint.x), y: round3(this.position.y), z: round3(targetPoint.z) };
+      this.position = { x: round3(targetPoint.x), y: this.floorYAt(targetPoint.x, targetPoint.z), z: round3(targetPoint.z) };
       this.finishWalk();
     }
   }
@@ -2483,7 +2513,7 @@ export class WorldEngine implements WorldEnginePort {
     this.location = targetNode.id;
     if (this.pathfinder.hasLocation(targetNode.id)) this.lastLocation = targetNode.id;
     const finalPoint = walk.targetPoint ?? { x: targetNode.position.x, z: targetNode.position.z };
-    this.position = { x: round3(finalPoint.x), y: round3(targetNode.position.y ?? 0), z: round3(finalPoint.z) };
+    this.position = { x: round3(finalPoint.x), y: this.floorYAt(finalPoint.x, finalPoint.z), z: round3(finalPoint.z) };
     this.currentAction = null;
     this.actionStartedAtMs = null;
     this.actionEndsAtMs = null;
@@ -2542,7 +2572,11 @@ export class WorldEngine implements WorldEnginePort {
     const node = this.pathfinder.getNode(locationId);
     this.location = locationId;
     if (this.pathfinder.hasLocation(locationId)) this.lastLocation = locationId;
-    this.position = { ...node.position };
+    this.position = {
+      x: node.position.x,
+      y: round3(surfaceHeightAt(this.config.town, node.position.x, node.position.z)),
+      z: node.position.z,
+    };
     this.active = { move, startedAtMs, endsAtMs };
     this.currentAction = move.action;
     this.actionStartedAtMs = startedAtMs;
@@ -2789,6 +2823,8 @@ export class WorldEngine implements WorldEnginePort {
             x: round3(entry.x),
             z: round3(entry.z),
           };
+          // Binnen blijft de buitenpositie staan; alleen de vloerhoogte gaat naar de kamervloer.
+          this.position = { ...this.position, y: desc.room.entry_point.y ?? 0 };
           const roomId = canonicalRoomId(desc.room.building_id);
           if (roomId) {
             this.repo.setAgentRoom(roomId);
@@ -2811,7 +2847,11 @@ export class WorldEngine implements WorldEnginePort {
           this.location = desc.room.location_id;
           this.lastLocation = desc.room.location_id;
           const outside = this.movement.nearestFreePoint(null, desc.room.outside_door.x, desc.room.outside_door.z);
-          this.position = { x: round3(outside.x), y: desc.room.outside_door.y ?? 0, z: round3(outside.z) };
+          this.position = {
+            x: round3(outside.x),
+            y: round3(surfaceHeightAt(this.config.town, outside.x, outside.z)),
+            z: round3(outside.z),
+          };
           this.repo.setAgentRoom(null);
           this.lastSavedRoom = null;
           const roomId = canonicalRoomId(desc.room.building_id);

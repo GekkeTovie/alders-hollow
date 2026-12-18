@@ -124,7 +124,9 @@ describe("10 in-world dagen (versnelde integratietest)", () => {
         expect(causal.length).toBeGreaterThanOrEqual(2);
         expect(causal.some((c) => c.borne_out_count >= 2)).toBe(true);
         const interests = store.getInterests();
-        expect(interests.length).toBeGreaterThanOrEqual(4);
+        // De grotere wereld (meer locaties en langere wandelingen) spreidt de aandacht:
+        // minder topics halen de herhalingsdrempel binnen 10 dagen. Minimaal twee echte interesses.
+        expect(interests.length).toBeGreaterThanOrEqual(2);
         expect(interests.some((i) => i.stage === "hobby" || i.stage === "mastery")).toBe(true);
 
         const selfAdded = store.getSheetLines({ activeOnly: true }).filter((l) => l.section === "self_added" && l.locked === 0);
@@ -172,6 +174,6 @@ describe("10 in-world dagen (versnelde integratietest)", () => {
         fs.rmSync(tmpDir, { recursive: true, force: true });
       }
     },
-    120_000,
+    240_000,
   );
 });

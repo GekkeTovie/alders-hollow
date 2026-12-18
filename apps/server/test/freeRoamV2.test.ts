@@ -145,7 +145,7 @@ describe("v2.1 free roaming: autopilot exploration", () => {
     const chosenTargets: string[] = [];
     let guard = 0;
     let last = engine.getNow().position;
-    while (chosenTargets.length < 18 && guard < 6000) {
+    while (chosenTargets.length < 26 && guard < 6000) {
       guard += 1;
       const now = engine.getNow();
       const interior = now.interior ?? null;

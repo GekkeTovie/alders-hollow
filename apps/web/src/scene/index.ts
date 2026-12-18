@@ -57,6 +57,7 @@ export {
 export type { DitherOptions } from "./DitherMaterial";
 export { CAMERA_EYE_HEIGHT } from "./CameraController";
 export { createColliderDebug, disposeColliderDebug } from "./ColliderDebug";
+export { createWalkDebug, disposeWalkDebug, walkDebugColor } from "./WalkDebug";
 export type { ColliderDebugExtras } from "./ColliderDebug";
 export {
   SCENE_PALETTE,
