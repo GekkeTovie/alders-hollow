@@ -8,6 +8,54 @@ export interface SeedItemDef {
   alchemy_tags: string[];
   effects: EffectModifiers;
   trellis_prompt: string;
+  /** Fase 2 additieve velden. */
+  item_kind?: string;
+  base_value?: number;
+  rarity?: "common" | "uncommon" | "rare";
+  enchant_slots?: number;
+  stats?: Record<string, number>;
+}
+
+/** Default referentiewaarde in Embers per seed-item (Fase 2). */
+export const SEED_BASE_VALUES: Record<string, number> = {
+  night_dew: 3,
+  glow_powder: 3,
+  pond_water: 1,
+  copper_wire: 2,
+  glass_shard: 2,
+  ink: 2,
+  moss: 2,
+  moon_cap_mushroom: 3,
+  strange_stone: 5,
+  dried_leaf: 1,
+  herbal_leaf: 2,
+  river_moss: 2,
+  iron_ore: 3,
+  copper_scrap: 2,
+  wood: 1,
+  leather_scrap: 2,
+  charcoal: 2,
+  soot: 1,
+  sludge: 1,
+  rune_dust: 4,
+  soot_puff: 2,
+  hiccup_mist: 2,
+  herbal_tea: 4,
+  sour_sweets: 3,
+  honey_pastry: 4,
+  moon_elixir: 5,
+  parchment_paper: 3,
+  brass_button: 2,
+  stray_feather: 1,
+  glass_bead: 2,
+  old_ticket: 1,
+};
+
+export function seedItemKind(item: Pick<SeedItemDef, "item_kind" | "category">): string {
+  if (item.item_kind) return item.item_kind;
+  if (item.category === "ingredient" || item.category === "food_drink") return "material";
+  if (item.category === "potion_concoction") return "potion";
+  return "misc";
 }
 
 const style = (name: string, category: ItemCategory, description: string): string =>
@@ -189,6 +237,128 @@ export const SEED_ITEMS: SeedItemDef[] = [
     alchemy_tags: ["paper", "memory", "trinket"],
     effects: {},
     trellis_prompt: style("Old Ticket", "trinket_gift", "a small faded paper train ticket"),
+  },
+  {
+    slug: "herbal_leaf",
+    name: "Bitter Herb",
+    category: "ingredient",
+    description: "A serrated leaf from the herb garden with a sharp, medicinal smell.",
+    alchemy_tags: ["plant", "bitter", "calming", "herbal"],
+    effects: {},
+    trellis_prompt: style("Bitter Herb", "ingredient", "a small bundle of serrated dark green herb leaves tied with twine"),
+    base_value: 2,
+  },
+  {
+    slug: "river_moss",
+    name: "River Moss",
+    category: "ingredient",
+    description: "A damp clump of moss from the pond bank, soft as felt and smelling of cold water.",
+    alchemy_tags: ["plant", "damp", "green", "herbal"],
+    effects: {},
+    trellis_prompt: style("River Moss", "ingredient", "a small clump of damp bright green river moss on a dark pebble"),
+    base_value: 2,
+  },
+  {
+    slug: "iron_ore",
+    name: "Iron Ore",
+    category: "ingredient",
+    description: "A rust-brown lump of iron ore with dark veins from the grove roots.",
+    alchemy_tags: ["ore", "metal", "iron", "stone"],
+    effects: {},
+    trellis_prompt: style("Iron Ore", "ingredient", "a rust-brown chunk of iron ore with dark metallic veins"),
+    base_value: 3,
+  },
+  {
+    slug: "copper_scrap",
+    name: "Copper Scrap",
+    category: "ingredient",
+    description: "A bent strip of copper scrap, still bright where it was sheared.",
+    alchemy_tags: ["metal", "copper", "scrap"],
+    effects: {},
+    trellis_prompt: style("Copper Scrap", "ingredient", "a small pile of bent copper scrap strips"),
+    base_value: 2,
+  },
+  {
+    slug: "wood",
+    name: "Wood Bundle",
+    category: "ingredient",
+    description: "A tight bundle of dry fallen branches, good for a small fire.",
+    alchemy_tags: ["wood", "fuel", "forest"],
+    effects: {},
+    trellis_prompt: style("Wood Bundle", "ingredient", "a tight bundle of dry fallen branches tied with twine"),
+    base_value: 1,
+  },
+  {
+    slug: "leather_scrap",
+    name: "Leather Scrap",
+    category: "ingredient",
+    description: "An old belt and a strip of worn leather from the night market.",
+    alchemy_tags: ["leather", "scrap", "worn"],
+    effects: {},
+    trellis_prompt: style("Leather Scrap", "ingredient", "a small bundle of worn brown leather belt scraps"),
+    base_value: 2,
+  },
+  {
+    slug: "charcoal",
+    name: "Charcoal",
+    category: "ingredient",
+    description: "A handful of black charcoal chunks that burn slow and hot.",
+    alchemy_tags: ["fuel", "charcoal", "fire"],
+    effects: {},
+    trellis_prompt: style("Charcoal", "ingredient", "a small handful of black charcoal chunks"),
+    base_value: 2,
+  },
+  {
+    slug: "soot",
+    name: "Soot",
+    category: "ingredient",
+    description: "A little paper twist of fine black soot collected after a brew.",
+    alchemy_tags: ["soot", "byproduct", "dark"],
+    effects: {},
+    trellis_prompt: style("Soot", "ingredient", "a tiny paper twist of black soot"),
+    base_value: 1,
+  },
+  {
+    slug: "sludge",
+    name: "Sludge",
+    category: "ingredient",
+    description: "A murky jar of thick sludge; it smells like a lesson learned.",
+    alchemy_tags: ["sludge", "byproduct", "murky"],
+    effects: {},
+    trellis_prompt: style("Sludge", "ingredient", "a squat jar of thick grey-green sludge"),
+    base_value: 1,
+  },
+  {
+    slug: "rune_dust",
+    name: "Rune Dust",
+    category: "ingredient",
+    description: "Pale violet shavings left over from grinding strange stone or glass.",
+    alchemy_tags: ["rune", "dust", "byproduct", "stone"],
+    effects: {},
+    trellis_prompt: style("Rune Dust", "ingredient", "a small corked vial of pale violet rune dust"),
+    base_value: 4,
+  },
+  {
+    slug: "soot_puff",
+    name: "Soot Puff",
+    category: "potion_concoction",
+    description: "A squat bottle of dull black powder and ink; drinking it produces a brief, undignified cloud of soot.",
+    alchemy_tags: ["backfire", "soot", "dust"],
+    effects: { need_deltas: { quiet: -0.08 }, mood_delta: -0.1, energy_delta: -0.05 },
+    trellis_prompt: style("Soot Puff", "potion_concoction", "a squat dark bottle leaking a small puff of black soot from its cork"),
+    item_kind: "potion",
+    base_value: 2,
+  },
+  {
+    slug: "hiccup_mist",
+    name: "Hiccup Mist",
+    category: "potion_concoction",
+    description: "A fizzy pale yellow brew that tastes of mushrooms and causes a short bout of glittering hiccups.",
+    alchemy_tags: ["backfire", "hiccup", "fizzy"],
+    effects: { need_deltas: { quiet: -0.05 }, mood_delta: 0.05, energy_delta: 0.04 },
+    trellis_prompt: style("Hiccup Mist", "potion_concoction", "a small pale yellow fizzy potion bottle with a loose cork and tiny sparkles"),
+    item_kind: "potion",
+    base_value: 2,
   },
 ];
 

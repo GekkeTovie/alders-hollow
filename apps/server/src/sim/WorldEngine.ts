@@ -65,6 +65,7 @@ import {
   stableHash,
 } from "./NeedsSystem";
 import { Pathfinder } from "./Pathfinder";
+import { ProfessionManager } from "./ProfessionManager";
 import { InteriorSystem, type InteriorState } from "./InteriorSystem";
 import { SeededRng } from "./rng";
 import { AmbientPulse, type AmbientSnapshot } from "./v21/AmbientPulse";
@@ -369,6 +370,7 @@ export class WorldEngine implements WorldEnginePort {
   private readonly rng: SeededRng;
   private readonly companion: CompanionNpc;
   private readonly inventory: InventoryEngine;
+  private readonly professions: ProfessionManager;
   private readonly repo: V21Repository;
   private readonly companionGiftSim = new SeededRng(0x71c6a17f);
   private readonly movement: MovementSystem;
@@ -400,6 +402,7 @@ export class WorldEngine implements WorldEnginePort {
       now: () => this.isoNow(),
       limits: config.craftingLimits,
     });
+    this.professions = new ProfessionManager(store, config.professions);
     this.repo = new V21Repository(store);
 
     for (const loc of config.town.locations) this.locations.set(loc.id, loc);
@@ -1018,17 +1021,50 @@ export class WorldEngine implements WorldEnginePort {
         this.thought = message;
         return message;
       }
-      const result = this.inventory.brewPotion({ ingredients, station, day: this.day, nowIso });
+      const alchemyLevel = this.professions.level("alchemy");
+      const result = this.inventory.brewPotion({
+        ingredients,
+        station,
+        day: this.day,
+        nowIso,
+        seed: stableHash([this.day, Math.round(this.minute * 100), this.ticks, "brew"]),
+        alchemyLevel,
+        bonuses: {
+          successChance: this.professions.bonus("alchemy", "success_chance_per_level"),
+          qualityShift: this.professions.bonus("alchemy", "quality_shift_per_level"),
+          byproductChance: this.professions.bonus("alchemy", "byproduct_chance_per_level"),
+        },
+      });
       if (!result) return "The mixture refuses to settle.";
       const counts = new Map<string, number>();
       for (const slug of ingredients) counts.set(slug, (counts.get(slug) ?? 0) + 1);
       for (const [slug, quantity] of counts) this.emitInventoryUpdated("consumed", slug, quantity, "satchel", null);
-      this.emitInventoryUpdated("brewed", result.recipe.result_item_slug, 1, "satchel", "brewed");
-      extras.recipe_id = result.recipe.id;
-      extras.result_item_slug = result.recipe.result_item_slug;
+      extras.brew_success = result.success;
+      extras.brew_quality = result.quality;
+      extras.brew_output_kind = result.output_kind;
+      extras.brew_miss_slug = result.miss_slug;
+      extras.brew_byproduct_slug = result.byproduct_slug;
+      extras.brew_effect_key = result.effect_key;
+      extras.brew_duration_minutes = result.duration_minutes;
+      if (result.success && result.recipe) {
+        this.emitInventoryUpdated("brewed", result.recipe.result_item_slug, 1, "satchel", "brewed");
+        extras.recipe_id = result.recipe.id;
+        extras.result_item_slug = result.recipe.result_item_slug;
+        extras.result_item_name = result.name;
+        extras.newly_discovered = result.newly_discovered;
+        if (result.byproduct_slug) {
+          this.emitInventoryUpdated("brewed", result.byproduct_slug, 1, "satchel", "brewed");
+        }
+        return result.newly_discovered ? `A new recipe: ${result.name}.` : `Brewed ${result.name} again.`;
+      }
+      const missSlug = result.miss_slug ?? result.byproduct_slug ?? result.catalog_item?.slug ?? "soot_puff";
+      this.emitInventoryUpdated("brewed", missSlug, 1, "satchel", "brewed");
+      extras.result_item_slug = missSlug;
       extras.result_item_name = result.name;
-      extras.newly_discovered = result.newly_discovered;
-      return result.newly_discovered ? `A new recipe: ${result.name}.` : `Brewed ${result.name} again.`;
+      extras.newly_discovered = false;
+      return result.output_kind === "miss"
+        ? `The brew fizzles into ${result.name}.`
+        : `The brew fails, but leaves ${result.name}.`;
     }
     if (action === "craft_at_station") {
       const station = this.inventoryStationFor(action, params);
@@ -1054,9 +1090,11 @@ export class WorldEngine implements WorldEnginePort {
       const counts = new Map<string, number>();
       for (const slug of ingredients) counts.set(slug, (counts.get(slug) ?? 0) + 1);
       for (const [slug, quantity] of counts) this.emitInventoryUpdated("consumed", slug, quantity, "satchel", null);
-      this.emitInventoryUpdated("crafted", result.recipe.result_item_slug, 1, "satchel", "crafted");
-      extras.recipe_id = result.recipe.id;
-      extras.result_item_slug = result.recipe.result_item_slug;
+      const resultSlug = result.recipe?.result_item_slug ?? result.catalog_item?.slug ?? null;
+      if (!resultSlug) return "The parts do not fit together yet.";
+      this.emitInventoryUpdated("crafted", resultSlug, 1, "satchel", "crafted");
+      extras.recipe_id = result.recipe?.id ?? 0;
+      extras.result_item_slug = resultSlug;
       extras.result_item_name = result.name;
       return `Crafted ${result.name}.`;
     }
@@ -2604,6 +2642,117 @@ export class WorldEngine implements WorldEnginePort {
     this.setSpeech(effectiveSpeech, move.action);
   }
 
+  private applyGatherYield(
+    move: PlannedMove,
+    def: ActionDef,
+    extras: Record<string, unknown>,
+    nowIso: string,
+  ): void {
+    const yields = def.yields;
+    if (!yields) return;
+    const window = yields.time_window;
+    if (window) {
+      const hour = Math.floor(normalizeMinute(this.minute) / 60) % 24;
+      const start = ((window.start_hour % 24) + 24) % 24;
+      const end = ((window.end_hour % 24) + 24) % 24;
+      const inWindow = start <= end ? hour >= start && hour < end : hour >= start || hour < end;
+      if (!inWindow) {
+        extras.gather_blocked = "time_window";
+        return;
+      }
+    }
+    const limit = Math.max(1, Math.floor(yields.daily_limit ?? 1));
+    if (this.inventory.dailyYieldUsed(this.day, move.action) >= limit) {
+      extras.gather_blocked = "daily_limit";
+      return;
+    }
+    const candidates: Array<{ slug: string; qty: number; chance: number }> = [];
+    if (yields.pool && yields.pool.length > 0) {
+      const idx = stableHash([this.day, Math.round(this.minute * 100), this.ticks, move.action, "pool"]) % yields.pool.length;
+      const picked = yields.pool[idx]!;
+      candidates.push({ slug: picked.slug, qty: Math.max(1, Math.floor(picked.qty ?? 1)), chance: 1 });
+    }
+    for (const item of yields.items ?? []) {
+      const chance = item.chance === undefined ? 1 : clamp(item.chance, 0, 1);
+      if (chance >= 1) {
+        candidates.push({ slug: item.slug, qty: Math.max(1, Math.floor(item.qty ?? 1)), chance: 1 });
+        continue;
+      }
+      const roll = stableHash([this.day, Math.round(this.minute * 100), this.ticks, move.action, item.slug]) / 4294967296;
+      if (roll < chance) candidates.push({ slug: item.slug, qty: Math.max(1, Math.floor(item.qty ?? 1)), chance });
+    }
+    const profession = yields.profession ?? "gathering";
+    const extraChance = this.professions.bonus(profession, "extra_yield_chance_per_level");
+    if (candidates.length > 0 && extraChance > 0) {
+      const roll = stableHash([this.day, Math.round(this.minute * 100), this.ticks, move.action, "extra"]) / 4294967296;
+      if (roll < extraChance) candidates[0]!.qty += 1;
+    }
+    const gathered: Array<{ slug: string; qty: number }> = [];
+    for (const entry of candidates) {
+      const added = this.inventory.addItem({
+        slug: entry.slug,
+        quantity: entry.qty,
+        storage_slot: "satchel",
+        source: "scavenged",
+        source_note: `Gathered: ${def.label}`,
+        day: this.day,
+        nowIso,
+      });
+      if (!added) continue;
+      this.inventory.recordDailyYield(this.day, move.action, entry.slug, entry.qty);
+      this.emitInventoryUpdated("acquired", entry.slug, entry.qty, "satchel", "scavenged");
+      gathered.push({ slug: entry.slug, qty: entry.qty });
+    }
+    if (gathered.length > 0) {
+      extras.gathered_items = gathered;
+      extras.gathered_slugs = gathered.map((g) => g.slug);
+    } else {
+      extras.gather_empty = true;
+    }
+  }
+
+  private professionActionKey(move: PlannedMove): string {
+    const params = move.params ?? {};
+    if (move.action === "brew_potion" || move.action === "craft_at_station") {
+      const ingredients = Array.isArray(params.ingredients)
+        ? params.ingredients.filter((x): x is string => typeof x === "string").slice().sort()
+        : [];
+      const station = typeof params.station === "string" ? params.station : "";
+      return `${move.action}:${station}:${ingredients.join("+")}`;
+    }
+    if (this.interiors.isInteriorAction(move.action)) {
+      const desc = this.interiors.describeInteriorMove(move);
+      if (desc.ok && desc.kind === "interact" && desc.prop && desc.interaction) {
+        return `interior:${desc.prop.id}:${desc.interaction.action}`;
+      }
+    }
+    return move.action;
+  }
+
+  private awardProfessionXp(move: PlannedMove, def: ActionDef | null, extras: Record<string, unknown>): void {
+    if (move.action === "help_tik") return;
+    const actionId = this.interiors.isInteriorAction(move.action)
+      ? (() => {
+          const desc = this.interiors.describeInteriorMove(move);
+          return desc.ok && desc.kind === "interact" && desc.interaction ? desc.interaction.action : move.action;
+        })()
+      : move.action;
+    const yieldsProfession = def?.yields?.profession;
+    const profession = yieldsProfession ?? this.professions.professionForAction(actionId);
+    if (!profession) return;
+    const success = extras.brew_success === false ? false : true;
+    const result = this.professions.addXp(profession, this.professions.configFor(profession)?.xp_per_success ?? 1, {
+      day: this.day,
+      actionKey: this.professionActionKey(move),
+      newDiscovery: extras.newly_discovered === true,
+    });
+    extras.profession = result.profession;
+    extras.profession_xp = result.gained;
+    extras.profession_level = result.level;
+    if (result.leveled_up) extras.profession_level_up = true;
+    if (!success) extras.profession_failure = true;
+  }
+
   private completeAction(): void {
     const active = this.active;
     if (!active) return;
@@ -2805,6 +2954,12 @@ export class WorldEngine implements WorldEnginePort {
         move.speech = v21Speech;
         this.setSpeech(v21Speech, move.action);
       }
+    }
+    if (!move.help && def?.yields && !this.isInventoryAction(move.action)) {
+      this.applyGatherYield(move, def, extras, nowIso);
+    }
+    if (!move.help) {
+      this.awardProfessionXp(move, def, extras);
     }
     if (this.repo.available && canonicalLocationId(actionLocation) === "the_edge") {
       extras.boundary_curiosity = this.repo.addBoundaryCuriosity(1);

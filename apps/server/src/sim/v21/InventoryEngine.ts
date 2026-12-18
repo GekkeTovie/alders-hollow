@@ -4,6 +4,8 @@ import {
   ItemSlugSchema,
   type ActiveEffect,
   type AlchemyRecipe,
+  type AlchemyQuality,
+  resolveAlchemyBrew,
   type CraftingStation,
   type EffectModifiers,
   type InventoryItem,
@@ -30,7 +32,7 @@ import {
   type Row,
   type SqlDb,
 } from "./db";
-import { SEED_ITEMS } from "./seedCatalog";
+import { SEED_BASE_VALUES, SEED_ITEMS, seedItemKind } from "./seedCatalog";
 import { buildTrellisItemBrief, trellisMaxAttempts } from "./trellisStyle";
 
 export interface InventoryEngineOptions {
@@ -66,15 +68,26 @@ export interface AddItemInput {
   day: number;
   nowIso?: string;
   enqueueAsset?: boolean;
+  quality?: AlchemyQuality;
+  durability?: number | null;
+  enchantments?: Array<Record<string, unknown>>;
+  equipped_slot?: "weapon" | "armor" | "tool" | null;
 }
 
 export interface BrewResult {
-  recipe: AlchemyRecipe;
-  catalog_item: ItemCatalogEntry;
+  recipe: AlchemyRecipe | null;
+  catalog_item: ItemCatalogEntry | null;
   inventory_item: InventoryItem | null;
   newly_discovered: boolean;
   consumed: string[];
   name: string;
+  success: boolean;
+  quality: AlchemyQuality;
+  miss_slug: string | null;
+  byproduct_slug: string | null;
+  output_kind: "potion" | "miss" | "byproduct";
+  effect_key: string;
+  duration_minutes: number;
 }
 
 export interface InventorySnapshot {
@@ -299,8 +312,9 @@ export class InventoryEngine {
       `INSERT OR IGNORE INTO item_catalog
         (slug, name, category, description, alchemy_tags_json, effects_json,
          is_custom_invented, invented_by, trellis_prompt, model_glb_url, photo_url,
-         asset_status, created_day, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, 0, NULL, ?, NULL, NULL, 'placeholder', ?, ?)`,
+         asset_status, created_day, created_at,
+         item_kind, stats_json, enchant_slots, base_value, rarity)
+       VALUES (?, ?, ?, ?, ?, ?, 0, NULL, ?, NULL, NULL, 'placeholder', ?, ?, ?, ?, ?, ?, ?)`,
     );
     for (const item of SEED_ITEMS) {
       insert.run(
@@ -313,6 +327,11 @@ export class InventoryEngine {
         item.trellis_prompt,
         Math.max(1, Math.floor(day)),
         createdAt,
+        seedItemKind(item),
+        JSON.stringify(item.stats ?? {}),
+        Math.max(0, Math.floor(item.enchant_slots ?? 0)),
+        Math.max(0, Math.floor(item.base_value ?? SEED_BASE_VALUES[item.slug] ?? 1)),
+        item.rarity ?? "common",
       );
     }
     this.syncPrebuiltItemAssets();
@@ -378,6 +397,11 @@ export class InventoryEngine {
     trellis_prompt: string;
     day: number;
     nowIso: string;
+    item_kind?: string;
+    base_value?: number;
+    rarity?: "common" | "uncommon" | "rare";
+    enchant_slots?: number;
+    stats?: Record<string, number>;
   }): ItemCatalogEntry | null {
     if (!this.db) return null;
     this.db
@@ -385,8 +409,9 @@ export class InventoryEngine {
         `INSERT OR IGNORE INTO item_catalog
           (slug, name, category, description, alchemy_tags_json, effects_json,
            is_custom_invented, invented_by, trellis_prompt, model_glb_url, photo_url,
-           asset_status, created_day, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, 'placeholder', ?, ?)`,
+           asset_status, created_day, created_at,
+           item_kind, stats_json, enchant_slots, base_value, rarity)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, 'placeholder', ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         input.slug,
@@ -400,6 +425,11 @@ export class InventoryEngine {
         input.trellis_prompt.slice(0, 1000),
         Math.max(1, Math.floor(input.day)),
         input.nowIso,
+        input.item_kind ?? (input.category === "ingredient" || input.category === "food_drink" ? "material" : input.category === "potion_concoction" ? "potion" : "misc"),
+        JSON.stringify(input.stats ?? {}),
+        Math.max(0, Math.floor(input.enchant_slots ?? 0)),
+        Math.max(0, Math.floor(input.base_value ?? 1)),
+        input.rarity ?? "common",
       );
     const inserted = this.getCatalogItem(input.slug);
     // Every new catalog item (emergent brew/craft/maker item) queues its TRELLIS asset job directly.
@@ -463,8 +493,10 @@ export class InventoryEngine {
     if (target) {
       rowId = Math.floor(num(target.id));
       this.db
-        .prepare("UPDATE inventory_items SET quantity = quantity + ?, updated_at = ? WHERE id = ?")
-        .run(qty, now, rowId);
+        .prepare(
+          "UPDATE inventory_items SET quantity = quantity + ?, updated_at = ?, quality = CASE WHEN ? != 'common' THEN ? ELSE quality END WHERE id = ?",
+        )
+        .run(qty, now, input.quality ?? "common", input.quality ?? "common", rowId);
       if (input.source_note) {
         this.db
           .prepare(
@@ -476,8 +508,9 @@ export class InventoryEngine {
       const result = this.db
         .prepare(
           `INSERT INTO inventory_items
-            (item_slug, quantity, storage_slot, placed_pos_json, source, source_note, acquired_day, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+            (item_slug, quantity, storage_slot, placed_pos_json, source, source_note, acquired_day, updated_at,
+             quality, durability, enchantments_json, equipped_slot)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(
           slug,
@@ -488,6 +521,10 @@ export class InventoryEngine {
           input.source_note ? input.source_note.slice(0, 240) : null,
           Math.max(1, Math.floor(input.day)),
           now,
+          input.quality ?? "common",
+          input.durability ?? null,
+          JSON.stringify(input.enchantments ?? []),
+          input.equipped_slot ?? null,
         );
       rowId = Number(result.lastInsertRowid ?? 0);
     }
@@ -715,46 +752,39 @@ export class InventoryEngine {
     return out;
   }
 
-  private inventPotion(
-    ingredients: string[],
-    station: CraftingStation,
-    ingredientItems: ItemCatalogEntry[],
-    day: number,
-    nowIso: string,
-  ): { catalog: ItemCatalogEntry | null; description: string; name: string } {
-    const sorted = canonicalIngredients(ingredients);
-    const hash = stableHash([...sorted, station, "potion"]);
-    const adjectives = [
-      "Moonlit",
-      "Copper",
-      "Luminous",
-      "Quiet",
-      "Frosted",
-      "Amber",
-      "Velvet",
-      "Twilight",
-      "Bitter",
-      "Effervescent",
-    ];
+  private inventBrewCatalog(input: {
+    slug: string;
+    ingredients: string[];
+    station: CraftingStation;
+    ingredientItems: ItemCatalogEntry[];
+    outcome: ReturnType<typeof resolveAlchemyBrew>;
+    day: number;
+    nowIso: string;
+  }): { catalog: ItemCatalogEntry | null; description: string; name: string } {
+    const { outcome, ingredientItems, station } = input;
+    const hash = stableHash([...canonicalIngredients(input.ingredients), station, input.slug]);
+    const adjectives = ["Moonlit", "Copper", "Luminous", "Quiet", "Frosted", "Amber", "Velvet", "Twilight", "Bitter", "Sparking"];
     const nouns = ["Tonic", "Draught", "Elixir", "Infusion", "Tincture", "Cordial", "Decoction", "Philtre"];
-    const backfire = hash % 7 === 0;
+    const qualityWord: Record<string, string> = { poor: "Thin", common: "", fine: "Fine", masterwork: "Master" };
     const lead = ingredientItems[0]?.name.split(/\s+/)[0] ?? "Hollow";
-    const adj = backfire ? "Sooty" : adjectives[hash % adjectives.length]!;
-    const noun = backfire ? "Mishap" : nouns[Math.floor(hash / 7) % nouns.length]!;
-    const name = `${adj} ${lead} ${noun}`.slice(0, 100);
-    const description = backfire
-      ? `A custom potion brewed by Alder at the ${STATION_NAMES[station]} from ${ingredientItems.map((i) => i.name).join(" and ")}. It puffs a little soot and tastes of regret.`
-      : `A custom potion invented by Alder at the ${STATION_NAMES[station]} from ${ingredientItems.map((i) => i.name).join(" and ")}. It hums softly in the bottle, patient and strange.`;
+    const adj = adjectives[hash % adjectives.length]!;
+    const noun = nouns[Math.floor(hash / 7) % nouns.length]!;
+    const prefix = qualityWord[outcome.quality] ?? "";
+    const name = `${prefix ? `${prefix} ` : ""}${adj} ${lead} ${noun}`.slice(0, 100);
+    const description = `A ${outcome.quality} ${outcome.effect_profile.label.toLowerCase()} brewed by Alder at the ${STATION_NAMES[station]} from ${ingredientItems
+      .map((i) => i.name)
+      .join(" and ")}. Strength ${outcome.strength}, stability ${outcome.stability.toFixed(2)}.`;
     const tags = uniqueStrings([
       ...ingredientItems.flatMap((item) => item.alchemy_tags),
-      ...(backfire ? ["soot_puff", "backfire"] : ["custom_brew"]),
+      outcome.effect_profile.effect_key,
+      "custom_brew",
+      outcome.quality,
     ]);
-    const effects: EffectModifiers = backfire
-      ? { need_deltas: { quiet: -0.05, stimulation: -0.04 }, mood_delta: -0.04, energy_delta: -0.03 }
-      : this.combinedEffects(ingredientItems);
-    const slug = `potion_${sorted.map((slug) => slugPart(slug)).join("_")}_${(hash % 10000).toString(36)}`.slice(0, 64);
+    const effects: EffectModifiers = this.combinedEffects(ingredientItems);
+    const materialValue = ingredientItems.reduce((sum, item) => sum + (item.base_value ?? SEED_BASE_VALUES[item.slug] ?? 1), 0);
+    const baseValue = Math.max(1, Math.ceil(materialValue * 1.6 + outcome.duration_minutes / 2));
     const catalog = this.insertCatalogItem({
-      slug,
+      slug: input.slug,
       name,
       category: "potion_concoction",
       description,
@@ -763,8 +793,11 @@ export class InventoryEngine {
       is_custom_invented: true,
       invented_by: "alder",
       trellis_prompt: `Low-poly alchemy potion bottle "${name}": ${description}`.slice(0, 1000),
-      day,
-      nowIso,
+      day: input.day,
+      nowIso: input.nowIso,
+      item_kind: "potion",
+      base_value: baseValue,
+      rarity: "common",
     });
     return { catalog, description, name };
   }
@@ -774,6 +807,9 @@ export class InventoryEngine {
     station?: CraftingStation;
     day: number;
     nowIso?: string;
+    seed?: number;
+    alchemyLevel?: number;
+    bonuses?: { successChance?: number; qualityShift?: number; byproductChance?: number };
   }): BrewResult | null {
     if (!this.db) return null;
     const station: CraftingStation = input.station ?? "atelier";
@@ -790,7 +826,49 @@ export class InventoryEngine {
     }
     if (!this.hasIngredients(ingredients)) return null;
     if (this.checkCraftLimit("brew", input.day).limit_code !== null) return null;
+
+    const outcome = resolveAlchemyBrew({
+      ingredients: items.map((item) => ({
+        slug: item.slug,
+        category: item.category,
+        tags: item.alchemy_tags,
+      })),
+      seed: input.seed ?? 1,
+      day: input.day,
+      station,
+      level: input.alchemyLevel ?? 1,
+      bonuses: input.bonuses,
+    });
     this.consumedSlugs(ingredients);
+
+    if (!outcome.success) {
+      const added = this.addItem({
+        slug: outcome.slug,
+        quantity: 1,
+        storage_slot: "satchel",
+        source: "brewed",
+        source_note: outcome.output_kind === "miss" ? "A failed brew" : "Byproduct of a failed brew",
+        day: input.day,
+        nowIso: now,
+      });
+      this.incrementCounter(input.day, "brew");
+      const catalogItem = added?.item ?? this.getCatalogItem(outcome.slug);
+      return {
+        recipe: null,
+        catalog_item: catalogItem,
+        inventory_item: added,
+        newly_discovered: false,
+        consumed: ingredients,
+        name: catalogItem?.name ?? outcome.slug,
+        success: false,
+        quality: "poor",
+        miss_slug: outcome.miss_slug,
+        byproduct_slug: outcome.byproduct_slug,
+        output_kind: outcome.output_kind,
+        effect_key: outcome.effect_profile.effect_key,
+        duration_minutes: outcome.duration_minutes,
+      };
+    }
 
     const existing = this.findRecipe(ingredients, station);
     let recipeRow: Row | undefined;
@@ -798,26 +876,35 @@ export class InventoryEngine {
     let newly = false;
     if (existing) {
       this.db
-        .prepare("UPDATE alchemy_recipes SET times_crafted = times_crafted + 1 WHERE id = ?")
-        .run(existing.recipe.id);
+        .prepare("UPDATE alchemy_recipes SET times_crafted = times_crafted + 1, last_crafted_day = ? WHERE id = ?")
+        .run(Math.max(1, Math.floor(input.day)), existing.recipe.id);
       recipeRow =
         asRow(this.db.prepare("SELECT * FROM alchemy_recipes WHERE id = ?").get(existing.recipe.id)) ?? undefined;
       name = existing.recipe.result_item.name;
     } else {
-      const invented = this.inventPotion(ingredients, station, items, input.day, now);
+      const invented = this.inventBrewCatalog({
+        slug: outcome.slug,
+        ingredients,
+        station,
+        ingredientItems: items,
+        outcome,
+        day: input.day,
+        nowIso: now,
+      });
       if (!invented.catalog) return null;
       name = invented.name;
       const insert = this.db
         .prepare(
           `INSERT INTO alchemy_recipes
-            (ingredients_json, station, result_item_slug, discovery_note, times_crafted, discovered_day)
-           VALUES (?, ?, ?, ?, 1, ?)`,
+            (ingredients_json, station, result_item_slug, discovery_note, times_crafted, discovered_day, last_crafted_day, recipe_kind)
+           VALUES (?, ?, ?, ?, 1, ?, ?, 'brew')`,
         )
         .run(
           JSON.stringify(canonicalIngredients(ingredients)),
           station,
           invented.catalog.slug,
           `First brewed at the ${STATION_NAMES[station]} on day ${Math.max(1, Math.floor(input.day))}.`,
+          Math.max(1, Math.floor(input.day)),
           Math.max(1, Math.floor(input.day)),
         );
       recipeRow =
@@ -836,8 +923,21 @@ export class InventoryEngine {
       source_note: `Brewed at the ${STATION_NAMES[station]}`,
       day: input.day,
       nowIso: now,
+      quality: outcome.quality,
     });
-    if (inventoryItem) this.incrementCounter(input.day, "brew");
+    if (!inventoryItem) return null;
+    this.incrementCounter(input.day, "brew");
+    if (outcome.byproduct_slug) {
+      this.addItem({
+        slug: outcome.byproduct_slug,
+        quantity: 1,
+        storage_slot: "satchel",
+        source: "brewed",
+        source_note: "Byproduct of brewing",
+        day: input.day,
+        nowIso: now,
+      });
+    }
     return {
       recipe,
       catalog_item: recipe.result_item,
@@ -845,6 +945,13 @@ export class InventoryEngine {
       newly_discovered: newly,
       consumed: ingredients,
       name,
+      success: true,
+      quality: outcome.quality,
+      miss_slug: null,
+      byproduct_slug: outcome.byproduct_slug,
+      output_kind: "potion",
+      effect_key: outcome.effect_profile.effect_key,
+      duration_minutes: outcome.duration_minutes,
     };
   }
 
@@ -896,8 +1003,8 @@ export class InventoryEngine {
     if (existingRecipe) {
       resultSlug = existingRecipe.recipe.result_item_slug;
       this.db
-        .prepare("UPDATE alchemy_recipes SET times_crafted = times_crafted + 1 WHERE id = ?")
-        .run(existingRecipe.recipe.id);
+        .prepare("UPDATE alchemy_recipes SET times_crafted = times_crafted + 1, last_crafted_day = ? WHERE id = ?")
+        .run(Math.max(1, Math.floor(input.day)), existingRecipe.recipe.id);
       const row = asRow(this.db.prepare("SELECT * FROM alchemy_recipes WHERE id = ?").get(existingRecipe.recipe.id));
       recipe = row ? this.recipeRowToRecipe(row) : existingRecipe.recipe;
     } else {
@@ -921,14 +1028,15 @@ export class InventoryEngine {
         const insert = this.db
           .prepare(
             `INSERT INTO alchemy_recipes
-              (ingredients_json, station, result_item_slug, discovery_note, times_crafted, discovered_day)
-             VALUES (?, ?, ?, ?, 1, ?)`,
+              (ingredients_json, station, result_item_slug, discovery_note, times_crafted, discovered_day, last_crafted_day, recipe_kind)
+             VALUES (?, ?, ?, ?, 1, ?, ?, 'brew')`,
           )
           .run(
             JSON.stringify(canonicalIngredients(ingredients)),
             input.station,
             resultSlug,
             `First crafted at the ${STATION_NAMES[input.station]} on day ${Math.max(1, Math.floor(input.day))}.`,
+            Math.max(1, Math.floor(input.day)),
             Math.max(1, Math.floor(input.day)),
           );
         const row = asRow(
@@ -958,6 +1066,9 @@ export class InventoryEngine {
         discovery_note: `Crafted at the ${STATION_NAMES[input.station]} on day ${Math.max(1, Math.floor(input.day))}.`,
         times_crafted: 1,
         discovered_day: Math.max(1, Math.floor(input.day)),
+        last_crafted_day: Math.max(1, Math.floor(input.day)),
+        is_favorite: false,
+        recipe_kind: "brew",
         result_item: catalogItem,
       };
     }
@@ -968,7 +1079,39 @@ export class InventoryEngine {
       newly_discovered: newly,
       consumed: ingredients,
       name: catalogItem.name,
+      success: true,
+      quality: "common",
+      miss_slug: null,
+      byproduct_slug: null,
+      output_kind: "potion",
+      effect_key: "craft",
+      duration_minutes: 0,
     };
+  }
+
+  /* ---------------------------- daily yields --------------------------------- */
+
+  /** Hoevaak een oogstbron vandaag al gebruikt is (som over items). */
+  dailyYieldUsed(day: number, source: string): number {
+    if (!this.db) return 0;
+    const row = asRow(
+      this.db.prepare("SELECT COALESCE(SUM(used), 0) AS total FROM daily_yields WHERE day = ? AND source = ?").get(
+        Math.max(1, Math.floor(day)),
+        source,
+      ),
+    );
+    return Math.max(0, Math.floor(num(row?.total, 0)));
+  }
+
+  /** Registreer een oogstopbrengst voor de daglimiet van een bron. */
+  recordDailyYield(day: number, source: string, slug: string, qty = 1): void {
+    if (!this.db) return;
+    this.db
+      .prepare(
+        `INSERT INTO daily_yields (day, source, item_slug, used) VALUES (?, ?, ?, ?)
+         ON CONFLICT(day, source, item_slug) DO UPDATE SET used = used + excluded.used`,
+      )
+      .run(Math.max(1, Math.floor(day)), source, slug, Math.max(1, Math.floor(qty)));
   }
 
   /* ------------------------------- TRELLIS ---------------------------------- */

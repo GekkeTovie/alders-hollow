@@ -108,6 +108,28 @@ export interface ActionDef {
   /** Korte, droge Nederlandse reacties bij deze actie. */
   reactions_nl?: string[];
   night_only?: boolean;
+  /** Optionele oogstopbrengst (Fase 2): items die deze actie oplevert, met daglimiet. */
+  yields?: ActionYieldDef;
+}
+
+export interface ActionYieldItemDef {
+  slug: string;
+  qty?: number;
+  /** Kans 0-1 voor een extra/bonusitem (deterministisch via hash). */
+  chance?: number;
+}
+
+export interface ActionYieldDef {
+  /** Vaste opbrengst per uitvoering. */
+  items?: ActionYieldItemDef[];
+  /** Kies één item uit deze pool (deterministisch via hash). */
+  pool?: ActionYieldItemDef[];
+  /** Maximaal aantal keren per werelddag dat deze bron oogst. */
+  daily_limit: number;
+  /** Optioneel nachtvenster in werelduren [start, eind), bijv. 20..6. */
+  time_window?: { start_hour: number; end_hour: number };
+  /** Professie die xp krijgt (standaard gathering). */
+  profession?: string;
 }
 
 export interface TownBounds {

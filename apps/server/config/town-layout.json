@@ -884,6 +884,66 @@
             "The circles know exactly how they grow.",
             "Where the circles disappear, the water remains calm."
           ]
+        },
+        {
+          "id": "gather_pond_materials",
+          "label": "Gather pond water, moss and glass",
+          "duration_sec": 30,
+          "need_deltas": {
+            "curiosity": 0.05,
+            "quiet": 0.05
+          },
+          "reactions_nl": [
+            "Green water in a corked bottle.",
+            "Soft moss from the bank.",
+            "A smooth shard of bottle glass."
+          ],
+          "yields": {
+            "pool": [
+              {
+                "slug": "pond_water",
+                "qty": 1
+              },
+              {
+                "slug": "river_moss",
+                "qty": 1
+              },
+              {
+                "slug": "glass_shard",
+                "qty": 1
+              }
+            ],
+            "daily_limit": 2,
+            "profession": "gathering"
+          }
+        },
+        {
+          "id": "collect_dew",
+          "label": "Collect night dew from the reeds",
+          "duration_sec": 35,
+          "need_deltas": {
+            "curiosity": 0.07,
+            "quiet": 0.06
+          },
+          "reactions_nl": [
+            "Cold drops, gathered before dawn.",
+            "The reeds hold the night in tiny glasses.",
+            "One vial is enough."
+          ],
+          "yields": {
+            "items": [
+              {
+                "slug": "night_dew",
+                "qty": 1
+              }
+            ],
+            "daily_limit": 1,
+            "time_window": {
+              "start_hour": 20,
+              "end_hour": 6
+            },
+            "profession": "gathering"
+          }
         }
       ],
       "zone": "hearth_ring",
@@ -1128,6 +1188,30 @@
             "Copper lights up when it's alive.",
             "The darkness between the lamps is just as beautiful."
           ]
+        },
+        {
+          "id": "collect_scrap",
+          "label": "Collect leather and scrap near the stalls",
+          "duration_sec": 25,
+          "need_deltas": {
+            "curiosity": 0.05,
+            "expression": 0.04
+          },
+          "reactions_nl": [
+            "An old belt, still good leather.",
+            "The market leaves useful scraps behind.",
+            "Worn, but worth keeping."
+          ],
+          "yields": {
+            "items": [
+              {
+                "slug": "leather_scrap",
+                "qty": 1
+              }
+            ],
+            "daily_limit": 2,
+            "profession": "gathering"
+          }
         }
       ],
       "zone": "hearth_ring",
@@ -1446,7 +1530,16 @@
             "Seven beans in my basket.",
             "They are heavy and slippery.",
             "The foliage smells of summer."
-          ]
+          ],
+          "yields": {
+            "items": [
+              {
+                "slug": "herbal_leaf",
+                "qty": 1
+              }
+            ],
+            "daily_limit": 2
+          }
         },
         {
           "id": "smell_soil",
@@ -1475,6 +1568,35 @@
             "A full basket is a peaceful thought.",
             "Without throwing anything away."
           ]
+        },
+        {
+          "id": "gather_herbs",
+          "label": "Gather bitter herbs and leaves",
+          "duration_sec": 30,
+          "need_deltas": {
+            "curiosity": 0.06,
+            "expression": 0.04
+          },
+          "reactions_nl": [
+            "A handful of sharp-smelling leaves.",
+            "Only the serrated ones; they are strongest.",
+            "The garden keeps giving, if I ask gently."
+          ],
+          "yields": {
+            "items": [
+              {
+                "slug": "herbal_leaf",
+                "qty": 1
+              },
+              {
+                "slug": "dried_leaf",
+                "qty": 1,
+                "chance": 0.35
+              }
+            ],
+            "daily_limit": 2,
+            "profession": "gathering"
+          }
         }
       ],
       "zone": "hearth_ring",
@@ -1903,7 +2025,16 @@
             "Not yet brown, not yet green.",
             "I keep this sheet.",
             "The edge is intact, the grain is fine."
-          ]
+          ],
+          "yields": {
+            "items": [
+              {
+                "slug": "dried_leaf",
+                "qty": 1
+              }
+            ],
+            "daily_limit": 2
+          }
         },
         {
           "id": "sit_between_roots",
@@ -1918,6 +2049,64 @@
             "For a moment I only hear my breathing.",
             "The trees don't talk, but they are there."
           ]
+        },
+        {
+          "id": "gather_wood",
+          "label": "Gather fallen wood",
+          "duration_sec": 30,
+          "need_deltas": {
+            "expression": 0.05,
+            "quiet": 0.04
+          },
+          "reactions_nl": [
+            "Dry branches, good for a small fire.",
+            "This bundle will burn hot.",
+            "The grove sheds a little every night."
+          ],
+          "yields": {
+            "items": [
+              {
+                "slug": "wood",
+                "qty": 1
+              }
+            ],
+            "daily_limit": 2,
+            "profession": "gathering"
+          }
+        },
+        {
+          "id": "gather_ore",
+          "label": "Pick ore and scrap from the roots",
+          "duration_sec": 40,
+          "need_deltas": {
+            "curiosity": 0.07,
+            "expression": 0.05
+          },
+          "reactions_nl": [
+            "Rust and bright metal under the roots.",
+            "Heavy pieces: this is forge material.",
+            "A strange stone, straight grooved."
+          ],
+          "yields": {
+            "items": [
+              {
+                "slug": "iron_ore",
+                "qty": 1
+              },
+              {
+                "slug": "copper_scrap",
+                "qty": 1,
+                "chance": 0.5
+              },
+              {
+                "slug": "strange_stone",
+                "qty": 1,
+                "chance": 0.15
+              }
+            ],
+            "daily_limit": 2,
+            "profession": "gathering"
+          }
         }
       ],
       "zone": "hearth_ring",

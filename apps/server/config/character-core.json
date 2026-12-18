@@ -103,7 +103,7 @@
     "behavior": "roams_waypoints_and_occasionally_flips_on_back",
     "flip_chance_per_minute": 0.015
   },
-  "sheet_version": 4,
+  "sheet_version": 5,
   "living_document": {
     "rule": "Update sheet_version and the locked lines whenever a new capability ships; the startup sync in Database.initLockedSheet keeps existing databases current.",
     "last_updated": "2026-12-18"

@@ -279,7 +279,7 @@ describe("wereldconfig: 2,5x afstand, 15 locaties, 23 waypoints, zones en veilig
       expect(loc.actions.length, `${loc.id} acties`).toBeGreaterThanOrEqual(4);
       expect(loc.actions.length, `${loc.id} acties`).toBeLessThanOrEqual(8);
     }
-    expect(locationActions).toBe(84);
+    expect(locationActions).toBe(90);
     expect(town.global_actions).toHaveLength(6);
     expect(defs).toHaveLength(locationActions + 6);
     expect(new Set(defs.map((d) => d.id)).size).toBe(defs.length);

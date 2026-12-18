@@ -122,7 +122,7 @@ function seedIngredients(
 }
 
 describe("character-core as a living document", () => {
-  it("carries sheet_version 4, the living-document rule and data-driven crafting limits", () => {
+  it("carries sheet_version 5, the living-document rule and data-driven crafting limits", () => {
     const config = makeConfig();
     const raw = JSON.parse(
       fs.readFileSync(path.join(config.rootDir, "apps", "server", "config", "character-core.json"), "utf8"),
@@ -132,7 +132,7 @@ describe("character-core as a living document", () => {
       crafting_limits?: { max_new_items_per_day?: number };
       character_sheet_locked: { core: string[]; drives: string[]; quirks: string[]; fears: string[] };
     };
-    expect(raw.sheet_version).toBe(4);
+    expect(raw.sheet_version).toBe(5);
     expect(raw.living_document?.rule).toMatch(/sheet_version/);
     expect(raw.crafting_limits?.max_new_items_per_day).toBe(6);
     expect(config.craftingLimits.max_total_items).toBe(24);

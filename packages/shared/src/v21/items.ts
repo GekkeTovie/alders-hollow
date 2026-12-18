@@ -95,6 +95,12 @@ export const ItemCatalogEntrySchema = z
     asset_status: ItemAssetStatusSchema,
     created_day: z.number().int().min(1),
     created_at: z.string().min(1),
+    /** Fase 2 additieve velden (optioneel voor bestaande clients/tests). */
+    item_kind: z.string().trim().min(1).max(40).optional(),
+    stats: z.record(z.number()).optional(),
+    enchant_slots: z.number().int().min(0).max(2).optional(),
+    base_value: z.number().int().min(0).optional(),
+    rarity: z.enum(["common", "uncommon", "rare"]).optional(),
   })
   .strict();
 export type ItemCatalogEntry = z.infer<typeof ItemCatalogEntrySchema>;
@@ -112,6 +118,11 @@ export const InventoryItemSchema = z
     acquired_day: z.number().int().min(1),
     updated_at: z.string().min(1),
     item: ItemCatalogEntrySchema,
+    /** Fase 2 additieve velden. */
+    quality: z.enum(["poor", "common", "fine", "masterwork"]).optional(),
+    durability: z.number().int().min(0).nullable().optional(),
+    enchantments: z.array(z.record(z.unknown())).optional(),
+    equipped_slot: z.enum(["weapon", "armor", "tool"]).nullable().optional(),
   })
   .strict();
 export type InventoryItem = z.infer<typeof InventoryItemSchema>;
@@ -127,6 +138,10 @@ export const AlchemyRecipeSchema = z
     times_crafted: z.number().int().min(0),
     discovered_day: z.number().int().min(1),
     result_item: ItemCatalogEntrySchema,
+    /** Fase 2 grimoire-velden. */
+    last_crafted_day: z.number().int().min(1).nullable().optional(),
+    is_favorite: z.boolean().optional(),
+    recipe_kind: z.enum(["brew", "smith", "rune"]).optional(),
   })
   .strict();
 export type AlchemyRecipe = z.infer<typeof AlchemyRecipeSchema>;

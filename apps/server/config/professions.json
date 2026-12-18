@@ -1,0 +1,233 @@
+{
+  "version": 1,
+  "thresholds": [0, 20, 50, 100, 200],
+  "professions": [
+    {
+      "id": "alchemy",
+      "label": "Alchemy",
+      "actions": ["brew_potion", "craft_at_station"],
+      "xp_per_success": 6,
+      "xp_per_new_discovery": 6,
+      "xp_per_failure": 1,
+      "daily_xp_cap": 40,
+      "bonuses": {
+        "success_chance_per_level": 0.05,
+        "quality_shift_per_level": 0.02,
+        "byproduct_chance_per_level": 0.03
+      },
+      "unlocks": {
+        "1": "Free mixing of 2 ingredients",
+        "2": "3 ingredients and steadier brews",
+        "3": "Fine quality chance +10%",
+        "4": "Byproduct chance +10%",
+        "5": "Masterwork chance +5%"
+      }
+    },
+    {
+      "id": "smithing",
+      "label": "Smithing",
+      "actions": ["smith_item", "repair_item"],
+      "xp_per_success": 10,
+      "xp_per_new_discovery": 0,
+      "xp_per_failure": 1,
+      "daily_xp_cap": 40,
+      "bonuses": {
+        "success_chance_per_level": 0.06,
+        "quality_shift_per_level": 0.02
+      },
+      "unlocks": {
+        "1": "Copper tools",
+        "2": "Iron weapons and leather vest",
+        "3": "Bronze work",
+        "4": "Iron armour",
+        "5": "Master tools"
+      }
+    },
+    {
+      "id": "runecrafting",
+      "label": "Runecrafting",
+      "actions": ["craft_rune", "enchant_item", "disenchant_item", "transfer_rune"],
+      "xp_per_success": 8,
+      "xp_per_new_discovery": 7,
+      "xp_per_failure": 1,
+      "daily_xp_cap": 30,
+      "bonuses": {
+        "success_chance_per_level": 0.05
+      },
+      "unlocks": {
+        "1": "Tier I runes",
+        "2": "Tier II runes",
+        "3": "Steadier carving",
+        "4": "Tier III runes",
+        "5": "Instability -0.05"
+      }
+    },
+    {
+      "id": "trading",
+      "label": "Trading",
+      "actions": ["sell_item", "buy_item"],
+      "xp_per_success": 3,
+      "xp_per_new_discovery": 3,
+      "xp_per_failure": 1,
+      "daily_xp_cap": 24,
+      "bonuses": {
+        "xp_multiplier_per_level": 0.05
+      },
+      "unlocks": {
+        "1": "Sell to Echo",
+        "2": "One extra sale per day",
+        "3": "Price +5%",
+        "4": "Two extra sales per day",
+        "5": "Price +10%"
+      }
+    },
+    {
+      "id": "gathering",
+      "label": "Gathering",
+      "actions": [
+        "gather_herbs",
+        "gather_wood",
+        "gather_ore",
+        "gather_pond_materials",
+        "collect_scrap",
+        "collect_dew",
+        "pick_beans",
+        "collect_leaf",
+        "scavenge_yard",
+        "water_herbs",
+        "tend_garden"
+      ],
+      "xp_per_success": 4,
+      "xp_per_new_discovery": 0,
+      "xp_per_failure": 1,
+      "daily_xp_cap": 30,
+      "bonuses": {
+        "extra_yield_chance_per_level": 0.04
+      },
+      "unlocks": {
+        "1": "Gather basic materials",
+        "2": "Sharper eye for extra finds",
+        "3": "Steady harvests",
+        "4": "Rare finds come easier",
+        "5": "Master gatherer"
+      }
+    },
+    {
+      "id": "cooking",
+      "label": "Cooking",
+      "actions": ["eat_snack", "sip_tea", "brew_tea", "taste_spice"],
+      "xp_per_success": 3,
+      "xp_per_new_discovery": 0,
+      "xp_per_failure": 1,
+      "daily_xp_cap": 24,
+      "bonuses": {
+        "xp_multiplier_per_level": 0.05
+      },
+      "unlocks": {
+        "1": "Simple snacks and tea",
+        "2": "Better portions",
+        "3": "Careful seasoning",
+        "4": "Guest-worthy dishes",
+        "5": "Hollow kitchen master"
+      }
+    },
+    {
+      "id": "learning",
+      "label": "Learning",
+      "actions": [
+        "read_archive",
+        "study_old_notes",
+        "study_patterns",
+        "study_symbols",
+        "read_aloud_softly",
+        "copy_passage",
+        "inspect_inventory",
+        "read_compass",
+        "read_old_mail",
+        "read_newsstand",
+        "research_web"
+      ],
+      "xp_per_success": 3,
+      "xp_per_new_discovery": 0,
+      "xp_per_failure": 1,
+      "daily_xp_cap": 24,
+      "bonuses": {
+        "xp_multiplier_per_level": 0.05
+      },
+      "unlocks": {
+        "1": "Read and study",
+        "2": "Better recall",
+        "3": "Connect ideas",
+        "4": "Deep study",
+        "5": "Scholar of the Hollow"
+      }
+    },
+    {
+      "id": "social",
+      "label": "Social",
+      "actions": [
+        "reply_to_offering",
+        "help_tik",
+        "give_item_tik",
+        "leave_voice_note",
+        "haggle_with_echo",
+        "fold_cloth",
+        "browse_stall"
+      ],
+      "xp_per_success": 3,
+      "xp_per_new_discovery": 0,
+      "xp_per_failure": 1,
+      "daily_xp_cap": 24,
+      "bonuses": {
+        "xp_multiplier_per_level": 0.05
+      },
+      "unlocks": {
+        "1": "Talk and help",
+        "2": "Warmer greetings",
+        "3": "Good listener",
+        "4": "Trusted neighbour",
+        "5": "Heart of the Hollow"
+      }
+    },
+    {
+      "id": "exploring",
+      "label": "Exploring",
+      "actions": [
+        "explore_grove",
+        "explore_edge",
+        "observe_edge",
+        "observe_sky",
+        "map_landmarks",
+        "map_stars",
+        "drop_pebble",
+        "watch_horizon",
+        "follow_fireflies",
+        "listen_owls",
+        "touch_bark",
+        "sit_between_roots",
+        "watch_water",
+        "listen_under_bridge",
+        "count_bridge_stones",
+        "stare_at_pond",
+        "skip_stones",
+        "watch_reflections",
+        "listen_reeds",
+        "observe_ripples"
+      ],
+      "xp_per_success": 3,
+      "xp_per_new_discovery": 0,
+      "xp_per_failure": 1,
+      "daily_xp_cap": 24,
+      "bonuses": {
+        "xp_multiplier_per_level": 0.05
+      },
+      "unlocks": {
+        "1": "Walk and observe",
+        "2": "Notice small details",
+        "3": "Read the land",
+        "4": "Find hidden paths",
+        "5": "Know every corner"
+      }
+    }
+  ]
+}
