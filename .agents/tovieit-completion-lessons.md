@@ -146,3 +146,9 @@
 - **Trigger:** live Playwright-controle van bezoekersacties en Alder-poses op alder.tovie.it.com waarbij `/api/v1/now` gemockt wordt voor plek of tijd.
 - **Les:** de pagina krijgt de eerste `now` server-side en de client-poll overschrijft die elke seconde; pas de mock dus op elke poll toe (niet alleen de eerste). Gebruik per plek een vers browsercontext: hergebruik van dezelfde pagina hield de eerste viewerpositie vast (pill "Old Bridge" bij kitchen_garden). De viewer spawnt 5,5 m achter de gemockte Alder; houd kort `W` vast om binnen de nearby-radius (5,4 m) te komen.
 - **Bewijs/referentie:** live ronde 18 december 2026: lookout, kitchen_garden en dark_grove gaven form + done (POST 201, WS `help`-frames) en echte Alder-reacties; de Alder-shots (terminal-nacht, archive-dag, atelier-stir, marktkraam, zitten, lopen) toonden de juiste pose.
+
+## 2026-12-18 — Alder's Hollow: POI verplaatsen en de interieur-wachtrij
+
+- **Trigger:** een locatie in `town-layout.json` verplaatsen om POI-overlap op te lossen, of de interieur-TRELLIS-batch automatisch laten starten na de hoofdbatch.
+- **Les:** verplaats niet alleen `position`, maar verschuif ook lantaarns en decor en draai direct de bestaande controles (`shared` POI-test, `world-graph`, `trellisPlacements`, `interiors`, `v21FreeMovement`); de waypoint-edges en decor-afstand tot paden breken anders. De PowerShell-wachter in `wait_and_run_interiors.py` matchte zijn eigen commandline (`alder-assets.*batch.py`), waardoor de wachtrij nooit startte; filter op `Name -match 'python'` en sluit eigen/interieur-commandlines uit.
+- **Bewijs/referentie:** `night_market` van (-38.5,-13) naar (-52,-8) met aangepaste lanterns/decor; `packages/shared/test/v21Pois.test.ts` groen, web 107 en server 244 tests groen, live `/api/v1/world/layout` toont de nieuwe positie; commit `529c116`.
