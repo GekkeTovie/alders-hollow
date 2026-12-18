@@ -562,6 +562,8 @@ export function WorldPanels({
   qualityPreference = "auto",
   quality,
   onQualityChange,
+  weatherSound = false,
+  onWeatherSoundChange,
 }: {
   view: PanelView | null;
   onSelect: (view: PanelView) => void;
@@ -575,6 +577,8 @@ export function WorldPanels({
   qualityPreference?: QualityPreference;
   quality?: QualityLevel;
   onQualityChange?: (preference: QualityPreference) => void;
+  weatherSound?: boolean;
+  onWeatherSoundChange?: (enabled: boolean) => void;
 }) {
   if (!view) return null;
   const isMenu = view === "menu";
@@ -696,6 +700,32 @@ export function WorldPanels({
               <p className="mt-2 text-[10px] leading-relaxed text-white/45">
                 Active: {quality ?? "auto"}. Shadows, bloom, reflections and particles scale with this.
               </p>
+            </div>
+          ) : null}
+          {onWeatherSoundChange ? (
+            <div className="mt-4 border-t border-white/10 pt-3" data-testid="weather-sound-control">
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="eyebrow">Weather sound</p>
+                  <p className="mt-1 text-[10px] leading-relaxed text-white/45">
+                    Rain, wind and soft thunder. Off by default.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  data-testid="weather-sound-toggle"
+                  aria-pressed={weatherSound}
+                  onClick={() => onWeatherSoundChange(!weatherSound)}
+                  className={cn(
+                    "min-h-[44px] shrink-0 rounded-xl border px-4 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/50",
+                    weatherSound
+                      ? "border-hollow-lantern/60 bg-hollow-lantern/20 text-hollow-lantern"
+                      : "border-white/10 bg-white/[0.025] text-white/65 hover:border-hollow-lantern/40 hover:text-hollow-parchment",
+                  )}
+                >
+                  {weatherSound ? "On" : "Off"}
+                </button>
+              </div>
             </div>
           ) : null}
           </>

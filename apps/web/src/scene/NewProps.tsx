@@ -33,10 +33,31 @@ const buildNightMarket: LocationBuilder = (ctx: WorldCtx) => {
       addBox(g, 0.16, 3.0, 0.16, woodDark, px, 1.5, pz);
     }
   }
-  // Schuin gestreept zeil.
+  // Schuin gestreept zeil in twee instanced banen, zodat de wind het doek laat wapperen.
+  const canopyEven = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), cloth, 4);
+  const canopyOdd = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), clothStripe, 4);
+  canopyEven.name = "market-canopy-even";
+  canopyOdd.name = "market-canopy-odd";
+  const canopyDummy = new THREE.Object3D();
+  let evenIndex = 0;
+  let oddIndex = 0;
   for (let i = 0; i < 8; i += 1) {
-    const px = -2.05 + i * 0.585;
-    addBox(g, 0.585, 0.09, 2.35, i % 2 === 0 ? cloth : clothStripe, px, 3.16, 0.38, { rx: 0.2 });
+    const mesh = i % 2 === 0 ? canopyEven : canopyOdd;
+    const index = i % 2 === 0 ? evenIndex++ : oddIndex++;
+    canopyDummy.position.set(-2.05 + i * 0.585, 3.16, 0.38);
+    canopyDummy.rotation.set(0.2, 0, 0);
+    canopyDummy.scale.set(0.585, 0.09, 2.35);
+    canopyDummy.updateMatrix();
+    mesh.setMatrixAt(index, canopyDummy.matrix);
+  }
+  for (const mesh of [canopyEven, canopyOdd]) {
+    mesh.instanceMatrix.needsUpdate = true;
+    g.add(mesh);
+    ctx.windEntries.push({
+      mesh,
+      base: Float32Array.from(mesh.instanceMatrix.array as Float32Array),
+      sway: 0.038,
+    });
   }
   addBox(g, 4.3, 0.16, 0.16, woodDark, 0, 3.34, -0.68);
   addBox(g, 4.3, 0.1, 0.1, wood, 0, 2.86, 1.36);
