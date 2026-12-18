@@ -1,7 +1,7 @@
 {
   "width": 3200,
   "height": 2320,
-  "bytes": 769006,
+  "bytes": 776688,
   "colors": 256,
   "bounds": {
     "minX": -100,
@@ -39,6 +39,11 @@
       "id": "dark_grove_gate",
       "file": "dark_grove_gate.glb",
       "location": "dark_grove"
+    },
+    {
+      "id": "building_roost",
+      "file": "building_roost.glb",
+      "location": "roost"
     }
   ]
 }
