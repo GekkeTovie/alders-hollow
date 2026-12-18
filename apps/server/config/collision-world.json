@@ -145,9 +145,29 @@
       "id": "shrine:altar",
       "type": "circle",
       "x": 0,
-      "z": 1.5,
-      "radius": 2.75,
-      "height": 4.4,
+      "z": 2.02,
+      "radius": 0.95,
+      "height": 1.75,
+      "tag": "obstacle"
+    },
+    {
+      "id": "shrine:pillar:west",
+      "type": "box",
+      "x": -1.42,
+      "z": 1.26,
+      "halfW": 0.42,
+      "halfD": 0.38,
+      "height": 4.3,
+      "tag": "obstacle"
+    },
+    {
+      "id": "shrine:pillar:east",
+      "type": "box",
+      "x": 1.42,
+      "z": 1.26,
+      "halfW": 0.42,
+      "halfD": 0.38,
+      "height": 4.3,
       "tag": "obstacle"
     },
     {

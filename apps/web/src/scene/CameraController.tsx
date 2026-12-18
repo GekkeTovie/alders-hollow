@@ -1,12 +1,15 @@
 import * as THREE from "three";
-import type { BridgeZone, Collider2D, DoorTrigger, DoorwayPortal, TownBounds, WaterZone } from "@alders-hollow/shared";
+import type { BridgeZone, Collider2D, DoorTrigger, DoorwayPortal, TownBounds, TownTerrain, WaterZone } from "@alders-hollow/shared";
 import {
+  TERRAIN_MAX_STEP_DOWN,
+  TERRAIN_MAX_STEP_UP,
   V21_CAMERA_EYE_HEIGHT,
   V21_STEP_OVER_HEIGHT,
   clampToWorldBounds,
   isWalkable,
   moveCircleV21,
   portalTriggerRadius,
+  surfaceHeightAt,
 } from "@alders-hollow/shared";
 import { cameraRadiusLimits, normalizeJoystick } from "./worldMath";
 
@@ -25,6 +28,8 @@ export interface CameraWorldBounds {
   bridges?: BridgeZone[];
   /** Gedeelde buitenwereld-colliders (gebouwen, obstakels, lantaarns). */
   colliders?: Collider2D[];
+  /** Terreinreliëf, brugdek en altaartrappen voor hoogtetraversie. */
+  terrain?: TownTerrain;
   /** Deurtriggers buiten die naar een interieur leiden. */
   doors?: DoorTrigger[];
   /** Per gebouw: entreepunt, buitendeur, kamercolliders en binnentrigger. */
@@ -82,7 +87,17 @@ export class TownCameraController {
   private readonly rooms?: Record<string, CameraRoomInfo>;
   private readonly portals: DoorwayPortal[];
   private readonly onInteriorChange?: (buildingId: string | null) => void;
-  private readonly movementWorld: { bounds: TownBounds; water?: WaterZone[]; bridges?: BridgeZone[]; useTerrain: boolean };
+  private readonly terrain?: TownTerrain;
+  private readonly heightWorld: { bounds: TownBounds; water?: WaterZone[]; bridges?: BridgeZone[]; terrain?: TownTerrain };
+  private readonly movementWorld: {
+    bounds: TownBounds;
+    water?: WaterZone[];
+    bridges?: BridgeZone[];
+    useTerrain: boolean;
+    heightAt?: (x: number, z: number) => number;
+    maxStepUp?: number;
+    maxStepDown?: number;
+  };
   private activeInterior: string | null = null;
   private activePortalId: string | null = null;
   private doorArmed = true;
@@ -123,6 +138,8 @@ export class TownCameraController {
     this.rooms = world.rooms;
     this.portals = world.portals ?? [];
     this.onInteriorChange = world.onInteriorChange;
+    this.terrain = world.terrain;
+    this.heightWorld = { bounds: this.bounds, water: this.water, bridges: this.bridges, terrain: this.terrain };
     const inset = 0.9;
     this.movementWorld = {
       bounds: {
@@ -135,6 +152,9 @@ export class TownCameraController {
       water: this.water,
       bridges: this.bridges,
       useTerrain: true,
+      heightAt: (x, z) => this.outdoorFootHeight(x, z),
+      maxStepUp: TERRAIN_MAX_STEP_UP,
+      maxStepDown: TERRAIN_MAX_STEP_DOWN,
     };
     if (typeof window !== "undefined") {
       window.addEventListener("keydown", this.onKeyDown);
@@ -199,14 +219,21 @@ export class TownCameraController {
       this.firstYaw = Math.PI;
       this.firstPitch = 0.02;
     }
+    this.firstPos.y = this.outdoorFootHeight(this.firstPos.x, this.firstPos.z);
     this.applyFirstCamera(0);
     this.onInteriorChange?.(null);
   }
 
   /** Alleen voor tests: zet de eerste-persoonspositie direct. */
   setFirstPosition(x: number, z: number): void {
-    this.firstPos.set(x, 0, z);
+    this.firstPos.set(x, this.activeInterior ? 0 : this.outdoorFootHeight(x, z), z);
     this.applyFirstCamera(0);
+  }
+
+  /** Loopvlakhoogte buiten: terrein, brugdek en altaartrappen. */
+  private outdoorFootHeight(x: number, z: number): number {
+    if (!this.terrain) return 0;
+    return surfaceHeightAt(this.heightWorld, x, z);
   }
 
   isDragging(): boolean {
@@ -338,7 +365,7 @@ export class TownCameraController {
   }
 
   private placeFirstSpotNear(x: number, z: number, targetX: number, targetZ: number): void {
-    this.firstPos.set(x, 0, z);
+    this.firstPos.set(x, this.outdoorFootHeight(x, z), z);
     this.firstYaw = Math.atan2(x - targetX, z - targetZ);
     this.firstPitch = 0.03;
     this.applyFirstCamera(0);
@@ -397,7 +424,7 @@ export class TownCameraController {
   }
 
   private applyFirstCamera(bob: number): void {
-    this.camera.position.set(this.firstPos.x, CAMERA_EYE_HEIGHT + bob, this.firstPos.z);
+    this.camera.position.set(this.firstPos.x, this.firstPos.y + CAMERA_EYE_HEIGHT + bob, this.firstPos.z);
     this.camera.rotation.order = "YXZ";
     this.camera.rotation.set(this.firstPitch, this.firstYaw, 0);
   }
@@ -510,6 +537,7 @@ export class TownCameraController {
         );
         this.firstPos.x = moved.x;
         this.firstPos.z = moved.z;
+        this.firstPos.y = this.outdoorFootHeight(moved.x, moved.z);
       }
     }
     // Check doorway portals every first-person frame, so entering/exiting is
@@ -695,7 +723,7 @@ export class TownCameraController {
   }
 
   /** Alleen voor tests/diagnose: huidige eerste-persoonspositie. */
-  getFirstPosition(): { x: number; z: number } {
-    return { x: this.firstPos.x, z: this.firstPos.z };
+  getFirstPosition(): { x: number; y: number; z: number } {
+    return { x: this.firstPos.x, y: this.firstPos.y, z: this.firstPos.z };
   }
 }

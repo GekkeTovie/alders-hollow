@@ -2,9 +2,11 @@
 
 Output: apps/web/public/assets/map/hollow-map.png (3200 x 2320) + report.json
 The minimap overlays live POI markers and names on top of this image, so the
-image holds terrain, water, paths and the real TRELLIS models only. Every
-location with an entry in apps/web/public/assets/trellis/manifest.json is
-rendered from its actual GLB with a simple orthographic top-down projection.
+image holds terrain, water, paths and the real TRELLIS models only. The terrain
+comes from the same hill/flat/water rules as the shared height function, drawn
+with hillshade and contour lines so the relief is visible. Every location with
+an entry in apps/web/public/assets/trellis/manifest.json is rendered from its
+actual GLB with a simple orthographic top-down projection.
 """
 import json
 import math
@@ -28,6 +30,8 @@ bounds = TOWN["bounds"]
 MINX, MAXX, MINZ, MAXZ = bounds["minX"], bounds["maxX"], bounds["minZ"], bounds["maxZ"]
 K = W / BASE_W
 PAD = 60
+TERRAIN = TOWN.get("terrain", {})
+NEW_WAYPOINTS = {"mossy_steps", "shrine_walk", "garden_lane", "ridge_bend"}
 
 
 def px(x, z):
@@ -37,39 +41,134 @@ def px(x, z):
     )
 
 
+def bpx(x, z):
+    """World coordinates to the 2400 x 1740 base image."""
+    p = px(x, z)
+    return p[0] / K, p[1] / K
+
+
 def scale(v):
     return v / (MAXX - MINX) * (W - 2 * PAD)
+
+
+def smooth01(t):
+    t = np.clip(t, 0.0, 1.0)
+    return t * t * (3.0 - 2.0 * t)
+
+
+def terrain_field():
+    """Vectorised heightfield on the base map grid (same rules as shared/terrain.ts)."""
+    pad = PAD / K
+    span_x = (W - 2 * PAD) / K
+    span_z = (H - 2 * PAD) / K
+    xs = MINX + (np.arange(BASE_W, dtype=np.float64) - pad) / span_x * (MAXX - MINX)
+    zs = MINZ + (np.arange(BASE_H, dtype=np.float64) - pad) / span_z * (MAXZ - MINZ)
+    X, Y = np.meshgrid(xs, zs)
+    base = float(TERRAIN.get("base", 0.55))
+    Hh = np.full((BASE_H, BASE_W), base, dtype=np.float64)
+    inside = (X > MINX) & (X < MAXX) & (Y > MINZ) & (Y < MAXZ)
+    for hill in TERRAIN.get("hills", []):
+        d = np.hypot(X - hill["x"], Y - hill["z"])
+        t = np.where(d < hill["radius"], 1.0 - d / max(1e-6, hill["radius"]), 0.0)
+        Hh += hill["height"] * smooth01(t)
+    margin = float(TERRAIN.get("edgeMargin", 6))
+    if margin > 0:
+        edge = np.minimum(np.minimum(X - MINX, MAXX - X), np.minimum(Y - MINZ, MAXZ - Y))
+        Hh *= smooth01(np.maximum(0.0, edge / margin))
+    water_level = float(TERRAIN.get("waterLevel", 0.28))
+    for water in TOWN.get("water", []):
+        nx = (X - water["x"]) / max(1e-6, water["rx"])
+        nz = (Y - water["z"]) / max(1e-6, water["rz"])
+        d = np.hypot(nx, nz)
+        w = 1.0 - smooth01((d - 0.85) / 0.6)
+        Hh = np.where(w > 0, Hh * (1.0 - w) + (water_level - 0.75) * w, Hh)
+    for flat in TERRAIN.get("flats", []):
+        d = np.hypot(X - flat["x"], Y - flat["z"])
+        w = 1.0 - smooth01((d - flat["inner"]) / max(1e-6, flat["outer"] - flat["inner"]))
+        w = np.where(d < flat["outer"], w, 0.0)
+        Hh = Hh * (1.0 - w) + flat["height"] * w
+    Hh = np.where(inside, Hh, 0.0)
+    return xs, zs, X, Y, Hh, pad, span_x, span_z
+
+
+def terrain_base_image():
+    """Hillshaded terrain with contour lines at the 2400 x 1740 base size."""
+    xs, zs, X, Y, Hh, pad, span_x, span_z = terrain_field()
+    dx_m = (MAXX - MINX) / span_x
+    dz_m = (MAXZ - MINZ) / span_z
+    gy, gx = np.gradient(Hh, dz_m, dx_m)
+    # Light from the north-west, like the map's compass.
+    lx, ly, lz = -0.56, 0.66, -0.5
+    ln = math.sqrt(lx * lx + ly * ly + lz * lz)
+    lx, ly, lz = lx / ln, ly / ln, lz / ln
+    nx = -gx.astype(np.float32)
+    ny = np.ones_like(nx)
+    nz = -gy.astype(np.float32)
+    nn = np.sqrt(nx * nx + ny * ny + nz * nz)
+    shade = np.clip((nx * lx + ny * ly + nz * lz) / nn, 0.0, 1.0)
+    hmax = max(1e-6, float(Hh.max()))
+    t = np.clip(Hh / max(1e-6, hmax), 0.0, 1.0)
+    stops = [
+        (0.0, (14, 25, 33)),
+        (0.22, (32, 49, 47)),
+        (0.5, (63, 89, 66)),
+        (0.78, (112, 120, 88)),
+        (1.0, (158, 150, 116)),
+    ]
+    rgb = np.zeros((BASE_H, BASE_W, 3), dtype=np.float32)
+    for i in range(3):
+        rgb[:, :, i] = np.interp(t, [s[0] for s in stops], [s[1][i] for s in stops])
+    # Rocky faces catch more light; flat lowland stays dark and cool.
+    slope = np.clip(np.hypot(gx, gy) * 1.6, 0.0, 1.0)
+    rock = np.array([78, 82, 88], dtype=np.float32)
+    rgb = rgb * (1.0 - slope[:, :, None] * 0.35) + rock[None, None, :] * (slope[:, :, None] * 0.35)
+    light = 0.52 + 0.82 * shade
+    rgb *= light[:, :, None]
+    # Contour lines every metre (and a bit stronger every 2 m).
+    band = np.floor((Hh + 0.25) / 1.0)
+    edge_h = band != np.roll(band, 1, axis=1)
+    edge_v = band != np.roll(band, 1, axis=0)
+    contour = (edge_h | edge_v) & ((Hh > 0.08) | (X < MINX))
+    major_band = np.floor((Hh + 0.25) / 2.0)
+    major = contour & ((major_band != np.roll(major_band, 1, axis=1)) | (major_band != np.roll(major_band, 1, axis=0)))
+    inside = (X > MINX) & (X < MAXX) & (Y > MINZ) & (Y < MAXZ)
+    contour &= inside
+    major &= inside
+    rgb[contour] = rgb[contour] * 0.68 + np.array([196, 168, 110], dtype=np.float32) * 0.32
+    rgb[major] = rgb[major] * 0.52 + np.array([236, 198, 126], dtype=np.float32) * 0.48
+    # Subtle grain to avoid a plastic gradient.
+    rng = np.random.default_rng(1847)
+    rgb += rng.normal(0.0, 2.2, size=(BASE_H, BASE_W, 1)).astype(np.float32)
+    arr = np.clip(rgb, 0, 255).astype(np.uint8)
+    img = Image.fromarray(arr, "RGB")
+    # Dark vignette outside the world rectangle.
+    draw = ImageDraw.Draw(img, "RGBA")
+    pad_px = int(round(pad))
+    draw.rectangle([0, 0, BASE_W, pad_px - 1], fill=(8, 13, 22, 255))
+    draw.rectangle([0, BASE_H - pad_px + 1, BASE_W, BASE_H], fill=(8, 13, 22, 255))
+    draw.rectangle([0, 0, pad_px - 1, BASE_H], fill=(8, 13, 22, 255))
+    draw.rectangle([BASE_W - pad_px + 1, 0, BASE_W, BASE_H], fill=(8, 13, 22, 255))
+    stats = {"min": round(float(Hh.min()), 3), "max": round(float(Hh.max()), 3), "hills": len(TERRAIN.get("hills", []))}
+    return img, stats
 
 
 def base_map():
     """Terrain, forest, paths, water, zones and border at the original 2400 x 1740."""
     random.seed(1847)
-    img = Image.new("RGB", (BASE_W, BASE_H), "#0b1220")
+    img, terrain_stats = terrain_base_image()
     draw = ImageDraw.Draw(img, "RGBA")
 
-    for y in range(BASE_H):
-        t = y / BASE_H
-        draw.line([(0, y), (BASE_W, y)], fill=(int(14 + 12 * t), int(20 + 16 * t), int(34 + 22 * t)))
-
-    for _ in range(900):
-        cx = random.randint(0, BASE_W)
-        cy = random.randint(0, BASE_H)
-        rx = random.randint(18, 120)
-        ry = random.randint(12, 70)
-        tone = random.choice([(34, 54, 46, 26), (46, 62, 48, 22), (22, 28, 44, 34), (62, 52, 38, 18)])
-        draw.ellipse([cx - rx, cy - ry, cx + rx, cy + ry], fill=tone)
-
-    for _ in range(520):
-        x = random.uniform(MINX, MAXX)
-        z = random.uniform(MINZ, MAXZ)
-        if math.hypot(x, z - 8) < 26:
+    # Bosjes: transparante clusters die het reliëf niet helemaal afdekken.
+    for _ in range(420):
+        x = random.uniform(MINX + 3, MAXX - 3)
+        z = random.uniform(MINZ + 3, MAXZ - 3)
+        if math.hypot(x, z - 8) < 24:
             continue
-        c = px(x, z)
-        bx, by = c[0] / K, c[1] / K
-        r = random.uniform(3.5, 9)
-        draw.ellipse([bx - r * 1.3, by - r * 0.9, bx + r * 1.3, by + r * 1.1], fill=(16, 38, 34, 150))
-        draw.ellipse([bx - r, by - r * 1.4, bx + r, by + r * 0.4], fill=(28, 68, 54, 170))
-        draw.ellipse([bx - r * 0.5, by - r * 1.5, bx + r * 0.2, by - r * 0.6], fill=(44, 92, 66, 150))
+        bx, by = bpx(x, z)
+        r = random.uniform(3.0, 8.0)
+        draw.ellipse([bx - r * 1.3, by - r * 0.9, bx + r * 1.3, by + r * 1.1], fill=(12, 28, 24, 95))
+        draw.ellipse([bx - r, by - r * 1.4, bx + r, by + r * 0.4], fill=(26, 58, 44, 125))
+        draw.ellipse([bx - r * 0.5, by - r * 1.5, bx + r * 0.2, by - r * 0.6], fill=(44, 84, 58, 120))
 
     draw.rounded_rectangle([15, 15, BASE_W - 15, BASE_H - 15], radius=46,
                            outline=(255, 184, 76, 90), width=4)
@@ -79,8 +178,7 @@ def base_map():
     for zone in TOWN.get("zones", []):
         if zone.get("unlocked"):
             continue
-        cx, cy = px(zone["center"]["x"], zone["center"]["z"])
-        cx, cy = cx / K, cy / K
+        cx, cy = bpx(zone["center"]["x"], zone["center"]["z"])
         rx = scale(zone["radius"]) / K
         ry = rx * (BASE_H - 2 * 45) / (BASE_W - 2 * 45) * (MAXX - MINX) / (MAXZ - MINZ)
         draw.ellipse([cx - rx, cy - ry, cx + rx, cy + ry], outline=(167, 139, 250, 50), width=3)
@@ -88,13 +186,12 @@ def base_map():
                      fill=(167, 139, 250, 12))
 
     for water in TOWN.get("water", []):
-        cx, cy = px(water["x"], water["z"])
-        cx, cy = cx / K, cy / K
+        cx, cy = bpx(water["x"], water["z"])
         rx = scale(water["rx"]) / K
         ry = scale(water["rz"]) * (BASE_H - 90) / (BASE_W - 90) / K
-        draw.ellipse([cx - rx - 14, cy - ry - 14, cx + rx + 14, cy + ry + 14], fill=(30, 58, 74, 150))
-        draw.ellipse([cx - rx, cy - ry, cx + rx, cy + ry], fill=(22, 54, 82, 235))
-        draw.ellipse([cx - rx * 0.92, cy - ry * 0.86, cx + rx * 0.92, cy + ry * 0.86], fill=(28, 72, 104, 235))
+        draw.ellipse([cx - rx - 14, cy - ry - 14, cx + rx + 14, cy + ry + 14], fill=(22, 46, 58, 140))
+        draw.ellipse([cx - rx, cy - ry, cx + rx, cy + ry], fill=(18, 48, 72, 238))
+        draw.ellipse([cx - rx * 0.92, cy - ry * 0.86, cx + rx * 0.92, cy + ry * 0.86], fill=(24, 64, 92, 236))
         for i in range(5):
             ox = cx - rx * 0.5 + i * rx * 0.25
             draw.arc([ox - rx * 0.18, cy - ry * 0.2 + i * 6, ox + rx * 0.18, cy + ry * 0.25 + i * 6],
@@ -110,26 +207,38 @@ def base_map():
     for a, neighbours in TOWN.get("waypoint_graph", {}).items():
         for b in neighbours:
             edges.add(tuple(sorted((a, b))))
-    for a, b in edges:
-        if a not in points or b not in points:
-            continue
-        p1 = px(*points[a])
-        p2 = px(*points[b])
-        p1 = (p1[0] / K, p1[1] / K)
-        p2 = (p2[0] / K, p2[1] / K)
-        draw.line([p1, p2], fill=(70, 50, 34, 170), width=22)
-        draw.line([p1, p2], fill=(124, 92, 58, 200), width=12)
-        draw.line([p1, p2], fill=(196, 148, 92, 90), width=3)
+    edge_list = sorted(edges)
+
+    def is_new(edge):
+        return edge[0] in NEW_WAYPOINTS or edge[1] in NEW_WAYPOINTS
+
+    # Oude paden eerst, nieuwe paden daarna zodat die duidelijk opvallen.
+    for fresh in (False, True):
+        for a, b in edge_list:
+            if is_new((a, b)) != fresh:
+                continue
+            if a not in points or b not in points:
+                continue
+            p1 = bpx(*points[a])
+            p2 = bpx(*points[b])
+            draw.line([p1, p2], fill=(18, 16, 15, 190), width=26 if fresh else 22)
+            if fresh:
+                draw.line([p1, p2], fill=(86, 68, 48, 235), width=20)
+                draw.line([p1, p2], fill=(243, 198, 112, 245), width=13)
+                draw.line([p1, p2], fill=(255, 238, 194, 200), width=4)
+            else:
+                draw.line([p1, p2], fill=(64, 48, 34, 225), width=14)
+                draw.line([p1, p2], fill=(126, 101, 70, 220), width=8)
+                draw.line([p1, p2], fill=(166, 138, 98, 90), width=2)
 
     for bridge in TOWN.get("bridges", []):
-        p1 = px(bridge["x1"], bridge["z1"])
-        p2 = px(bridge["x2"], bridge["z2"])
-        p1 = (p1[0] / K, p1[1] / K)
-        p2 = (p2[0] / K, p2[1] / K)
-        draw.line([p1, p2], fill=(24, 20, 18, 230), width=34)
-        draw.line([p1, p2], fill=(88, 74, 58, 245), width=24)
-        draw.line([p1, p2], fill=(176, 148, 108, 200), width=5)
+        p1 = bpx(bridge["x1"], bridge["z1"])
+        p2 = bpx(bridge["x2"], bridge["z2"])
+        draw.line([p1, p2], fill=(24, 20, 18, 235), width=36)
+        draw.line([p1, p2], fill=(96, 82, 64, 248), width=26)
+        draw.line([p1, p2], fill=(190, 160, 116, 210), width=5)
 
+    # Kompasnaald rechtsboven.
     ccx, ccy = BASE_W - 150, 150
     draw.ellipse([ccx - 64, ccy - 64, ccx + 64, ccy + 64], fill=(8, 13, 24, 170),
                  outline=(255, 184, 76, 150), width=3)
@@ -137,7 +246,7 @@ def base_map():
     draw.polygon([(ccx, ccy + 52), (ccx + 14, ccy), (ccx, ccy + 12), (ccx - 14, ccy)], fill=(124, 143, 166, 200))
     draw.polygon([(ccx - 52, ccy), (ccx, ccy - 14), (ccx - 12, ccy), (ccx, ccy + 14)], fill=(124, 143, 166, 200))
     draw.polygon([(ccx + 52, ccy), (ccx, ccy - 14), (ccx + 12, ccy), (ccx, ccy + 14)], fill=(124, 143, 166, 200))
-    return img.resize((W, H), Image.LANCZOS)
+    return img.resize((W, H), Image.LANCZOS).convert("RGBA"), terrain_stats
 
 
 def load_glb(path):
@@ -272,7 +381,7 @@ def compose_models(base):
 
 
 def build():
-    base = base_map().convert("RGBA")
+    base, terrain_stats = base_map()
     used = compose_models(base)
 
     vignette = Image.new("L", (W, H), 0)
@@ -286,22 +395,33 @@ def build():
     img = Image.composite(dark, base, vignette).convert("RGB")
 
     colors = 256
-    for colors in (256, 192, 128, 96):
+    for colors in (256, 192, 128, 96, 72, 64, 48, 32):
         quant = img.quantize(colors=colors, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
         OUT.parent.mkdir(parents=True, exist_ok=True)
         quant.save(OUT, optimize=True)
         if OUT.stat().st_size <= 2_500_000:
             break
+    edges = set()
+    for a, neighbours in TOWN.get("waypoint_graph", {}).items():
+        for b in neighbours:
+            edges.add(tuple(sorted((a, b))))
     report = {
         "width": W,
         "height": H,
         "bytes": OUT.stat().st_size,
         "colors": colors,
         "bounds": {"minX": MINX, "maxX": MAXX, "minZ": MINZ, "maxZ": MAXZ},
+        "terrain": {
+            **terrain_stats,
+            "flat_pads": len(TERRAIN.get("flats", [])),
+            "stairs": len(TERRAIN.get("steps", [])),
+            "new_waypoints": sorted(NEW_WAYPOINTS),
+            "paths": {"waypoints": len(TOWN.get("waypoints", [])), "edges": len(edges)},
+        },
         "models": used,
     }
     REPORT.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    print(f"wrote {OUT} ({OUT.stat().st_size // 1024} KB, {colors} colors, {len(used)} models)")
+    print(f"wrote {OUT} ({OUT.stat().st_size // 1024} KB, {colors} colors, {len(used)} models, terrain {terrain_stats})")
 
 
 if __name__ == "__main__":

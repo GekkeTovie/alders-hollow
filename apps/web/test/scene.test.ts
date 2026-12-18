@@ -145,8 +145,8 @@ describe("locaties, waypoints en wereldopbouw", () => {
     const ids = new Set(town.locations.map((loc) => loc.id));
     for (const wp of town.waypoints) ids.add(wp.id);
     expect(town.locations).toHaveLength(15);
-    expect(town.waypoints).toHaveLength(19);
-    expect(ids.size).toBe(34);
+    expect(town.waypoints).toHaveLength(23);
+    expect(ids.size).toBe(38);
 
     const graph = town.waypoint_graph as Record<string, string[]>;
     const bounds = town.bounds;

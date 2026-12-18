@@ -92,6 +92,9 @@ const buildNightMarket: LocationBuilder = (ctx: WorldCtx) => {
   return g;
 };
 
+/** Lokale hoogte van het brugdek boven de holder, na de 2,5x schaal. */
+export const OLD_BRIDGE_DECK_TOP_LOCAL = 0.44 * 2.5;
+
 const buildOldBridge: LocationBuilder = (ctx: WorldCtx) => {
   const g = new THREE.Group();
   const stone = ctx.lam("#585C63");
