@@ -605,6 +605,14 @@ export interface DecisionContext {
     hourly_action_budget: number;
     attention_focus: number;
     guidance: string;
+    focus_session?: {
+      domain: string;
+      label: string;
+      goal: string;
+      planned_minutes: number;
+      remaining_sec: number;
+      actions_completed: number;
+    } | null;
   };
   /** Affordances: wat Alder hier en nu kan doen met tekenen en muziek. */
   affordances?: { action: string; label: string; location: string; category: string; available: boolean }[];

@@ -1,9 +1,13 @@
 import type {
+  FocusConfig,
+  FocusDomainConfig,
   IdleMicroBehavior,
+  Needs,
   PaceCategory,
   PaceProfileConfig,
   PacingConfig,
   TempoContext,
+  TempoFocusContext,
   TempoMetrics,
   TempoPlan,
   TempoRuntimeState,
@@ -179,13 +183,20 @@ export class TempoController {
     return block ? `${block.label}: ${block.guidance}` : "";
   }
 
-  getContext(state: TempoRuntimeState, nowMs: number, hour: number): TempoContext {
+  getContext(
+    state: TempoRuntimeState,
+    nowMs: number,
+    hour: number,
+    focusSession: TempoFocusContext | null = null,
+  ): TempoContext {
     const profile = this.profile(state.profile);
     const lastHour = this.actionsLastHour(state, nowMs);
-    const restDue = this.restDue(state, nowMs, state.profile);
-    const guidance = restDue
-      ? "Your tempo budget is spent: rest properly before you start something new."
-      : this.dayShapeGuidance(hour);
+    const restDue = focusSession ? false : this.restDue(state, nowMs, state.profile);
+    const guidance = focusSession
+      ? `Focus session (${focusSession.label}): keep working on "${focusSession.goal}" until the block ends; only urgent needs interrupt.`
+      : restDue
+        ? "Your tempo budget is spent: rest properly before you start something new."
+        : this.dayShapeGuidance(hour);
     return {
       profile: state.profile,
       label: profile.label,
@@ -195,11 +206,87 @@ export class TempoController {
       hourly_action_budget: profile.hourly_action_budget,
       attention_focus: profile.attention_focus,
       guidance,
+      focus_session: focusSession,
     };
   }
 
   attentionRules(): { id: string; guidance: string }[] {
     return this.config.attention_rules.map((rule) => ({ id: rule.id, guidance: rule.guidance }));
+  }
+
+  /** Focus-sessies (alchemy/muziek) met duur in echte minuten. */
+  focusConfig(): FocusConfig {
+    return (
+      this.config.focus ?? {
+        version: 1,
+        default_minutes: 30,
+        min_minutes: 10,
+        max_minutes: 60,
+        interrupt_needs: { food: 0.18, rest: 0.12 },
+        interrupt_on_companion_flipped: true,
+        domains: {},
+      }
+    );
+  }
+
+  focusDomain(id: string): FocusDomainConfig | null {
+    return this.focusConfig().domains[id] ?? null;
+  }
+
+  /** Domein van een actie (of interieur-interactie) als die focusbaar is. */
+  focusDomainFor(action: string): string | null {
+    const config = this.focusConfig();
+    for (const [id, domain] of Object.entries(config.domains)) {
+      if (domain.actions.includes(action)) return id;
+    }
+    return null;
+  }
+
+  /** Klem de gevraagde duur in echte minuten binnen de configuratie. */
+  resolveFocusMinutes(value: unknown): number {
+    const config = this.focusConfig();
+    const requested = typeof value === "number" ? value : typeof value === "string" && value.trim() !== "" ? Number(value) : NaN;
+    const minutes = Number.isFinite(requested) ? requested : config.default_minutes;
+    return Math.min(config.max_minutes, Math.max(config.min_minutes, Math.round(minutes)));
+  }
+
+  /**
+   * Urgente behoefte die een focus-sessie mag onderbreken (honger/dorst, slaap,
+   * gevaar). Geeft de reden-key en leesbare tekst terug, of null.
+   */
+  urgentFocusInterrupt(
+    needs: Needs,
+    options: { companionFlipped?: boolean } = {},
+  ): { key: string; label: string } | null {
+    const config = this.focusConfig();
+    for (const [key, threshold] of Object.entries(config.interrupt_needs)) {
+      if (typeof threshold !== "number" || !Number.isFinite(threshold)) continue;
+      const value = needs[key as keyof Needs];
+      if (typeof value === "number" && value < threshold) {
+        return { key, label: config.interrupt_labels?.[key] ?? key };
+      }
+    }
+    if (config.interrupt_on_companion_flipped && options.companionFlipped) {
+      const key = "companion_flipped";
+      return { key, label: config.interrupt_labels?.[key] ?? "danger" };
+    }
+    return null;
+  }
+
+  focusContext(
+    session: { domain: string; goal: string; plannedMinutes: number; startedAtMs: number; endsAtMs: number; actionsCompleted: number } | null,
+    nowMs: number,
+  ): TempoFocusContext | null {
+    if (!session) return null;
+    const domain = this.focusDomain(session.domain);
+    return {
+      domain: session.domain,
+      label: domain?.label ?? session.domain,
+      goal: session.goal,
+      planned_minutes: session.plannedMinutes,
+      remaining_sec: Math.max(0, Math.round((session.endsAtMs - nowMs) / 1000)),
+      actions_completed: session.actionsCompleted,
+    };
   }
 
   /**

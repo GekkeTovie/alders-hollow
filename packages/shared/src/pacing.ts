@@ -76,6 +76,30 @@ export interface DayShapeBlock {
   guidance: string;
 }
 
+export interface FocusDomainConfig {
+  label: string;
+  description?: string;
+  /** Acties (en interieur-interacties) die bij dit domein horen. */
+  actions: string[];
+  /** Volgorde van acties waarmee een lopende sessie automatisch doorgaat. */
+  session_actions?: string[];
+}
+
+export interface FocusConfig {
+  version: number;
+  /** Standaardduur van een focus-sessie in echte minuten. */
+  default_minutes: number;
+  min_minutes: number;
+  max_minutes: number;
+  /** Urgentiedrempel per behoefte (vervulling 0-1); daaronder stopt de sessie. */
+  interrupt_needs: Partial<Record<NeedKey, number>>;
+  /** Leesbare reden per onderbreking (voor UI/trace). */
+  interrupt_labels?: Record<string, string>;
+  /** Tik die op zijn rug ligt (gevaar/hulp) onderbreekt de sessie. */
+  interrupt_on_companion_flipped?: boolean;
+  domains: Record<string, FocusDomainConfig>;
+}
+
 export interface PacingConfig {
   version: number;
   active_profile: string;
@@ -85,6 +109,7 @@ export interface PacingConfig {
   idle_micro: IdleMicroBehavior[];
   attention_rules: AttentionRule[];
   day_shape: DayShapeBlock[];
+  focus?: FocusConfig;
 }
 
 export interface TempoPlan {
@@ -114,6 +139,15 @@ export interface TempoRuntimeState {
   total_pause_ms: number;
 }
 
+export interface TempoFocusContext {
+  domain: string;
+  label: string;
+  goal: string;
+  planned_minutes: number;
+  remaining_sec: number;
+  actions_completed: number;
+}
+
 export interface TempoContext {
   profile: string;
   label: string;
@@ -123,6 +157,7 @@ export interface TempoContext {
   hourly_action_budget: number;
   attention_focus: number;
   guidance: string;
+  focus_session?: TempoFocusContext | null;
 }
 
 export interface TempoMetrics {

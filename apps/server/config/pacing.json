@@ -326,6 +326,76 @@
       "guidance": "Your tempo budget is spent: rest properly, even if something interesting is waiting."
     }
   ],
+  "focus": {
+    "version": 1,
+    "default_minutes": 30,
+    "min_minutes": 10,
+    "max_minutes": 60,
+    "interrupt_needs": {
+      "food": 0.18,
+      "rest": 0.12
+    },
+    "interrupt_labels": {
+      "food": "hunger or thirst",
+      "rest": "sleep",
+      "companion_flipped": "danger"
+    },
+    "interrupt_on_companion_flipped": true,
+    "domains": {
+      "alchemy": {
+        "label": "Alchemy",
+        "description": "Brewing, essences and mixtures at the Atelier.",
+        "actions": [
+          "mix_ink",
+          "brew_potion",
+          "craft_at_station",
+          "mix_flasks",
+          "distill_essence",
+          "stir_cauldron",
+          "inspect_notes"
+        ],
+        "session_actions": [
+          "mix_flasks",
+          "distill_essence",
+          "stir_cauldron",
+          "mix_ink",
+          "inspect_notes"
+        ]
+      },
+      "music": {
+        "label": "Music",
+        "description": "Playing, tuning and writing small pieces at the Sound Corner.",
+        "actions": [
+          "play_piano",
+          "tune_strings",
+          "play_kalimba",
+          "play_glockenspiel",
+          "play_handpan",
+          "play_ocarina",
+          "play_frame_drum",
+          "compose_small_song",
+          "record_melody",
+          "tune_instrument",
+          "patch_synth",
+          "write_lullaby",
+          "tap_rhythm",
+          "hum_with_synth"
+        ],
+        "session_actions": [
+          "compose_small_song",
+          "play_kalimba",
+          "record_melody",
+          "play_handpan",
+          "play_glockenspiel",
+          "play_ocarina",
+          "play_frame_drum",
+          "tune_instrument",
+          "play_piano",
+          "tune_strings"
+        ]
+      }
+    }
+  },
   "day_shape": [
     {
       "start_hour": 16,

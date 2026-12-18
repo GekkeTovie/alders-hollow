@@ -236,6 +236,32 @@ interface EnginePauseState {
   isRest: boolean;
 }
 
+interface EngineFocusState {
+  domain: string;
+  label: string;
+  goal: string;
+  locationId: string | null;
+  startedAtMs: number;
+  endsAtMs: number;
+  plannedMinutes: number;
+  actionsCompleted: number;
+  nextIndex: number;
+}
+
+interface EngineFocusOutcome {
+  domain: string;
+  label: string;
+  goal: string;
+  planned_minutes: number;
+  started_at: string;
+  ended_at: string;
+  actual_sec: number;
+  actions_completed: number;
+  ended_reason: "completed" | "interrupted";
+  interrupted_by: string | null;
+  interrupted_label: string | null;
+}
+
 interface EngineRuntimeState {
   v: 1;
   tickCount: number;
@@ -253,6 +279,7 @@ interface EngineRuntimeState {
   recentSpeech?: string[];
   tempo?: TempoRuntimeState;
   pause?: EnginePauseState | null;
+  focus?: EngineFocusState | null;
 }
 
 type NormalizeResult =
@@ -383,6 +410,8 @@ export class WorldEngine implements WorldEnginePort {
   private readonly tempo: TempoController;
   private tempoState: TempoRuntimeState;
   private pause: EnginePauseState | null = null;
+  private focus: EngineFocusState | null = null;
+  private lastFocusOutcome: EngineFocusOutcome | null = null;
   private lastPlan: TempoPlan | null = null;
   private readonly companion: CompanionNpc;
   private readonly inventory: InventoryEngine;
@@ -1322,6 +1351,31 @@ export class WorldEngine implements WorldEnginePort {
           if (rt.pause && isRecord(rt.pause) && Number.isFinite((rt.pause as EnginePauseState).untilMs)) {
             this.pause = rt.pause as EnginePauseState;
           }
+          if (rt.focus && isRecord(rt.focus)) {
+            const f = rt.focus as Partial<EngineFocusState>;
+            if (
+              typeof f.domain === "string" &&
+              this.tempo.focusDomain(f.domain) &&
+              typeof f.goal === "string" &&
+              Number.isFinite(f.startedAtMs) &&
+              Number.isFinite(f.endsAtMs) &&
+              Number.isFinite(f.plannedMinutes) &&
+              Number.isFinite(f.actionsCompleted) &&
+              Number.isFinite(f.nextIndex)
+            ) {
+              this.focus = {
+                domain: f.domain,
+                label: typeof f.label === "string" ? f.label : (this.tempo.focusDomain(f.domain)?.label ?? f.domain),
+                goal: f.goal,
+                locationId: typeof f.locationId === "string" ? f.locationId : null,
+                startedAtMs: f.startedAtMs as number,
+                endsAtMs: f.endsAtMs as number,
+                plannedMinutes: f.plannedMinutes as number,
+                actionsCompleted: f.actionsCompleted as number,
+                nextIndex: f.nextIndex as number,
+              };
+            }
+          }
           if (typeof rt.lastDateKey === "string" && rt.lastDateKey.length > 0) this.lastDateKey = rt.lastDateKey;
           if (
             rt.interior === null ||
@@ -1375,6 +1429,7 @@ export class WorldEngine implements WorldEnginePort {
     }
 
     // Herstel tijden/acties consistent met slaapstatus en agent_state.
+    if (this.focus && (this.sleeping || this.simNowMs >= this.focus.endsAtMs)) this.focus = null;
     if (this.sleeping) {
       this.queue = [];
       this.active = null;
@@ -1717,6 +1772,7 @@ export class WorldEngine implements WorldEnginePort {
       this.handleCompanionTick(this.companion.tick(this.day, this.minute, this.tickMs));
     }
     if (!this.sleeping) this.maybeCompanionGift();
+    if (this.focus) this.updateFocus(this.simNowMs);
 
     // 4. Beweging, actievoortgang en idle-detectie.
     if (!this.sleeping) {
@@ -1770,6 +1826,7 @@ export class WorldEngine implements WorldEnginePort {
   }
 
   private enterSleep(): void {
+    if (this.focus) this.endFocus("interrupted", "sleep", "sleep", this.simNowMs);
     // Een lopende hulpactie wordt onderbroken door de ochtend en blijft in de wachtrij.
     const interruptedHelp = this.active?.move.help?.id ?? this.walking?.forAction?.help?.id ?? null;
     if (interruptedHelp) {
@@ -1835,6 +1892,10 @@ export class WorldEngine implements WorldEnginePort {
   private handleIdle(nowMs: number): void {
     if (this.active || this.walking || this.interiorWalk || this.queue.length > 0) {
       this.idleSinceMs = nowMs;
+      return;
+    }
+    if (this.focus) {
+      this.continueFocus();
       return;
     }
     const idleRetryMs = Math.max(30000, this.config.llm.small.timeoutMs + 10000);
@@ -2082,6 +2143,10 @@ export class WorldEngine implements WorldEnginePort {
     if (this.sleeping) {
       this.awaitingDecision = false;
       return { accepted: 0, rejected: decision.moves.map((m) => ({ action: m.action, reason: "Alder slaapt" })) };
+    }
+    if (this.focus) {
+      this.awaitingDecision = false;
+      return { accepted: 0, rejected: decision.moves.map((m) => ({ action: m.action, reason: "focus-sessie actief" })) };
     }
 
     const projected = {
@@ -2585,8 +2650,14 @@ export class WorldEngine implements WorldEnginePort {
 
   private beginAction(move: PlannedMove, def: ActionDef, locationId: string): void {
     const startedAtMs = this.simNowMs;
+    if (!this.focus) this.maybeStartFocus(move, locationId, startedAtMs);
     // Temporegelaar: ondergrens per categorie, profielschaal en tempobudget.
-    const plan = this.tempo.planAction(move.action, def.duration_sec, { paced: Boolean(move.paced) });
+    // Interieurinteracties gebruiken de categorie van hun interactie (bv. mix_flasks -> craft).
+    const tempoAction =
+      move.action === "interact_with_prop" && typeof move.params?.interaction === "string"
+        ? move.params.interaction
+        : move.action;
+    const plan = this.tempo.planAction(tempoAction, def.duration_sec, { paced: Boolean(move.paced) });
     const durationSec = plan.duration_sec;
     this.lastPlan = plan;
     this.pause = null;
@@ -2949,6 +3020,12 @@ export class WorldEngine implements WorldEnginePort {
       mood_after: this.mood,
       energy_after: this.energy,
     };
+    if (this.focus) {
+      extras.focus_domain = this.focus.domain;
+      extras.focus_goal = this.focus.goal;
+      extras.focus_started_at = isoFromMs(this.focus.startedAtMs);
+    }
+    if (typeof move.params?.interaction === "string") extras.interaction = move.params.interaction;
 
     const isQueued = move.source === "queued";
     const logInput: ActionLogInput = {
@@ -2992,15 +3069,34 @@ export class WorldEngine implements WorldEnginePort {
       source: move.source,
     });
 
-    if (move.help) this.continueAfterWork();
-    else this.beginPauseAfterAction(move.action, actionLocation, nowIso);
+    if (move.help) {
+      this.continueAfterWork();
+      return;
+    }
+    if (this.focus) {
+      this.focus.actionsCompleted += 1;
+      this.updateFocus(this.simNowMs);
+      if (this.focus) {
+        this.continueFocus();
+        return;
+      }
+    }
+    const tempoAction =
+      move.action === "interact_with_prop" && typeof move.params?.interaction === "string"
+        ? move.params.interaction
+        : move.action;
+    this.beginPauseAfterAction(move.action, actionLocation, nowIso, tempoAction);
   }
 
   /** Start na een actie een pauze (of echte rustpauze) met idlemicrogedrag. */
-  private beginPauseAfterAction(action: string, locationId: string, nowIso: string): void {
-    const plan = this.lastPlan && this.lastPlan.action === action
+  private beginPauseAfterAction(action: string, locationId: string, nowIso: string, tempoAction: string = action): void {
+    if (this.focus) {
+      this.continueFocus();
+      return;
+    }
+    const plan = this.lastPlan && this.lastPlan.action === tempoAction
       ? this.lastPlan
-      : this.tempo.planAction(action, 1);
+      : this.tempo.planAction(tempoAction, 1);
     const pause = this.tempo.pauseFor(this.tempoState, plan, this.simNowMs, this.ticks + this.day * 1000);
     if (pause.durationSec <= 0) {
       this.continueAfterWork();
@@ -3083,6 +3179,182 @@ export class WorldEngine implements WorldEnginePort {
       outcome: pause.isRest ? "rest" : "pause",
     });
     this.continueAfterWork();
+  }
+
+  /* --------------------------------- focus ---------------------------------- */
+
+  private focusDomainForMove(move: PlannedMove): string | null {
+    const direct = this.tempo.focusDomainFor(move.action);
+    if (direct) return direct;
+    const interaction = typeof move.params?.interaction === "string" ? move.params.interaction : null;
+    return interaction ? this.tempo.focusDomainFor(interaction) : null;
+  }
+
+  /** Start een focus-sessie als het brein op een alchemy- of muziekactie om een blok vraagt. */
+  private maybeStartFocus(move: PlannedMove, locationId: string, nowMs: number): void {
+    const params = move.params ?? {};
+    const requested =
+      params.focus_minutes !== undefined || params.focus === true || params.focus_goal !== undefined;
+    if (!requested) return;
+    const domainId = this.focusDomainForMove(move);
+    if (!domainId) return;
+    const domain = this.tempo.focusDomain(domainId);
+    if (!domain) return;
+    const minutes = this.tempo.resolveFocusMinutes(params.focus_minutes);
+    const rawGoal = typeof params.focus_goal === "string" ? params.focus_goal.trim() : "";
+    const goal = (rawGoal || move.why || `Work on ${domain.label.toLowerCase()}`).slice(0, 160);
+    this.focus = {
+      domain: domainId,
+      label: domain.label,
+      goal,
+      locationId,
+      startedAtMs: nowMs,
+      endsAtMs: nowMs + minutes * 60_000,
+      plannedMinutes: minutes,
+      actionsCompleted: 0,
+      nextIndex: 0,
+    };
+    this.queue = [];
+  }
+
+  /** Controleer of de sessie vanzelf eindigt of door een urgente behoefte moet stoppen. */
+  private updateFocus(nowMs: number): void {
+    const focus = this.focus;
+    if (!focus) return;
+    if (this.sleeping) {
+      this.endFocus("interrupted", "sleep", "sleep", nowMs);
+      return;
+    }
+    if (nowMs >= focus.endsAtMs) {
+      this.endFocus("completed", null, null, nowMs);
+      return;
+    }
+    const urgent = this.tempo.urgentFocusInterrupt(this.needs, {
+      companionFlipped: this.companion.isFlipped(),
+    });
+    if (urgent) this.endFocus("interrupted", urgent.key, urgent.label, nowMs);
+  }
+
+  private endFocus(
+    reason: "completed" | "interrupted",
+    interruptedBy: string | null,
+    interruptedLabel: string | null,
+    nowMs: number,
+  ): void {
+    const focus = this.focus;
+    if (!focus) return;
+    this.focus = null;
+    this.lastFocusOutcome = {
+      domain: focus.domain,
+      label: focus.label,
+      goal: focus.goal,
+      planned_minutes: focus.plannedMinutes,
+      started_at: isoFromMs(focus.startedAtMs),
+      ended_at: isoFromMs(nowMs),
+      actual_sec: Math.max(0, Math.round(((nowMs - focus.startedAtMs) / 1000) * 100) / 100),
+      actions_completed: focus.actionsCompleted,
+      ended_reason: reason,
+      interrupted_by: interruptedBy,
+      interrupted_label: interruptedLabel,
+    };
+  }
+
+  /** Zet de sessie voort met dezelfde activiteit; geen pauze en geen nieuwe LLM-beslissing. */
+  private continueFocus(): void {
+    const focus = this.focus;
+    if (!focus) {
+      this.continueAfterWork();
+      return;
+    }
+    this.updateFocus(this.simNowMs);
+    if (!this.focus) {
+      this.continueAfterWork();
+      return;
+    }
+    const candidates = this.focusCandidates(focus);
+    if (candidates.length === 0) {
+      this.endFocus("interrupted", "no_action", "no action available", this.simNowMs);
+      this.continueAfterWork();
+      return;
+    }
+    const count = candidates.length;
+    for (let offset = 0; offset < count; offset += 1) {
+      const idx = (focus.nextIndex + offset) % count;
+      const move = candidates[idx]!;
+      focus.nextIndex = (idx + 1) % count;
+      if (this.dispatchMove(move)) return;
+    }
+    this.endFocus("interrupted", "no_action", "no action available", this.simNowMs);
+    this.continueAfterWork();
+  }
+
+  /** Kandidaten voor een lopende sessie: één domein, bij voorkeur op de huidige plek. */
+  private focusCandidates(focus: EngineFocusState): PlannedMove[] {
+    const domain = this.tempo.focusDomain(focus.domain);
+    if (!domain) return [];
+    const list = domain.session_actions && domain.session_actions.length > 0 ? domain.session_actions : domain.actions;
+    const why = `Continue ${focus.label.toLowerCase()} focus: ${focus.goal}`;
+    const makeMove = (action: string, target: string | null, params: Record<string, unknown>): PlannedMove => ({
+      action,
+      target,
+      params,
+      why,
+      speech: null,
+      source: "autopilot",
+      meta: { source: "autopilot", trigger: "action_complete" },
+    });
+    const interiorMoves: { building: string; move: PlannedMove }[] = [];
+    const townMoves: { location: string | null; move: PlannedMove }[] = [];
+    const seen = new Set<string>();
+    for (const actionId of list) {
+      const townDef = findActionDef(this.config.town, actionId);
+      if (townDef) {
+        const loc = locationOfAction(this.config.town, actionId) ?? focus.locationId ?? null;
+        const key = `town:${actionId}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          townMoves.push({ location: loc, move: makeMove(actionId, loc, {}) });
+        }
+      }
+      for (const room of this.interiors.listRooms()) {
+        for (const prop of room.props) {
+          for (const inter of prop.interactions) {
+            if (inter.action !== actionId) continue;
+            const key = `interior:${room.building_id}:${prop.id}:${inter.action}`;
+            if (seen.has(key)) continue;
+            seen.add(key);
+            interiorMoves.push({
+              building: room.building_id,
+              move: makeMove("interact_with_prop", prop.id, {
+                building_id: room.building_id,
+                interaction: inter.action,
+              }),
+            });
+          }
+        }
+      }
+    }
+    const currentBuilding = this.interior?.building_id ?? null;
+    const currentLocation = this.location;
+    if (currentBuilding) {
+      const inRoom = interiorMoves.filter((m) => m.building === currentBuilding).map((m) => m.move);
+      if (inRoom.length > 0) return inRoom;
+    }
+    const atPlace = townMoves.filter((m) => m.location === currentLocation).map((m) => m.move);
+    const sameRoomInterior = interiorMoves
+      .filter((m) => {
+        const room = this.interiors.getRoom(m.building);
+        return room ? room.location_id === currentLocation : false;
+      })
+      .map((m) => m.move);
+    const restTown = townMoves.filter((m) => m.location !== currentLocation).map((m) => m.move);
+    const restInterior = interiorMoves
+      .filter((m) => {
+        const room = this.interiors.getRoom(m.building);
+        return room ? room.location_id !== currentLocation : true;
+      })
+      .map((m) => m.move);
+    return [...atPlace, ...sameRoomInterior, ...restTown, ...restInterior];
   }
 
   /* ------------------------------ interieur-acties ------------------------------ */
@@ -3825,7 +4097,12 @@ export class WorldEngine implements WorldEnginePort {
       current_beliefs: beliefs,
       missing_needs: missingNeeds(this.needs, this.config.needs),
       crafting_limits: this.inventory.available ? this.inventory.getCraftingLimits(this.day) : undefined,
-      tempo: this.tempo.getContext(this.tempoState, this.simNowMs, Math.floor(this.minute / 60)),
+      tempo: this.tempo.getContext(
+        this.tempoState,
+        this.simNowMs,
+        Math.floor(this.minute / 60),
+        this.tempo.focusContext(this.focus, this.simNowMs),
+      ),
       affordances: this.buildAffordances(),
       recent_creations: this.store
         .listArtifacts({ limit: 12 })
@@ -3989,7 +4266,24 @@ export class WorldEngine implements WorldEnginePort {
           ? { id: this.pause.micro.id, label: this.pause.micro.label, rest: this.pause.isRest }
           : null,
       },
-      tempo: this.tempo.getContext(this.tempoState, this.simNowMs, Math.floor(this.minute / 60)),
+      tempo: this.tempo.getContext(
+        this.tempoState,
+        this.simNowMs,
+        Math.floor(this.minute / 60),
+        this.tempo.focusContext(this.focus, this.simNowMs),
+      ),
+      focus: this.focus
+        ? {
+            domain: this.focus.domain,
+            label: this.focus.label,
+            goal: this.focus.goal,
+            planned_minutes: this.focus.plannedMinutes,
+            started_at: isoFromMs(this.focus.startedAtMs),
+            ends_at: isoFromMs(this.focus.endsAtMs),
+            remaining_sec: Math.max(0, Math.round((this.focus.endsAtMs - this.simNowMs) / 1000)),
+            actions_completed: this.focus.actionsCompleted,
+          }
+        : null,
       thought: this.thought,
       speech: this.speech,
       speech_expires_at: this.speech && this.speechExpiresAtMs !== null ? isoFromMs(this.speechExpiresAtMs) : null,
@@ -4045,6 +4339,16 @@ export class WorldEngine implements WorldEnginePort {
 
   getTicks(): number {
     return this.ticks;
+  }
+
+  /** Actieve focus-sessie (voor tests/trace) of null. */
+  getFocusSession(): EngineFocusState | null {
+    return this.focus ? { ...this.focus } : null;
+  }
+
+  /** Uitkomst van de laatst afgeronde of onderbroken focus-sessie. */
+  getLastFocusOutcome(): EngineFocusOutcome | null {
+    return this.lastFocusOutcome ? { ...this.lastFocusOutcome } : null;
   }
 
   getCompanionState(): CompanionState {
@@ -4119,6 +4423,7 @@ export class WorldEngine implements WorldEnginePort {
       recentSpeech: this.recentSpeech,
       tempo: this.tempoState,
       pause: this.pause,
+      focus: this.focus,
     };
     this.store.setKv(RUNTIME_KV_KEY, JSON.stringify(runtime));
     this.store.saveCompanionState(this.companion.getState());

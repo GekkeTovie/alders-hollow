@@ -102,7 +102,7 @@ const SLEEP_SCHEMA_TEXT = `{
 }`;
 
 const ACTION_GUIDE =
-  "walk_to_room(room_id); walk_to(target); roam(x,z); enter_building/exit_building(target); interact_prop(prop_id); reply_offering(offering_id); submit_maker_request(fields); sleep_roost; brew_potion(ingredients 2-3, station); craft_at_station(station, ingredients 1-3); or any id in available_actions.";
+  "walk_to_room(room_id); walk_to(target); roam(x,z); enter_building/exit_building(target); interact_prop(prop_id); reply_offering(offering_id); submit_maker_request(fields); sleep_roost; brew_potion(ingredients 2-3, station); craft_at_station(station, ingredients 1-3); or any available_actions id.";
 
 const LEGACY_LOCATION_TO_CANONICAL: Record<string, string> = {
   terminal: "terminal_cafe",
@@ -240,10 +240,10 @@ export class PromptBuilder {
       "Awake 16:00-09:00; sleep 09:00-16:00 in roost; near dawn return, speech=null.",
       "",
       "## Tempo",
-      "Slow, one thing at a time; pause after each action; rest when tempo.rest_due; see learning_path.",
+      "Slow; pause after each action; rest when rest_due; learning_path. Focus block (alchemy/music): params.focus_minutes 10-60 + params.focus_goal on first action; no pauses, only urgent needs interrupt.",
       "",
       "## Free roaming",
-      "No fixed routine: pick your place and activity from map/available_actions; enter buildings, use 1-2 props, leave.",
+      "No fixed routine: choose place/action from map/available_actions; use 1-2 props, leave.",
       "",
       "## Canonical places (English only)",
       `${CANONICAL_LOCATIONS.map((l) => l.id).join(", ")}.`,
@@ -251,18 +251,18 @@ export class PromptBuilder {
       ACTION_GUIDE,
       "",
       "## Interests",
-      "interest_library lists candidates (id + summary). Follow one via interest_choice; avoid repeating a medium. lookup i:<id> or a summary ref gives detail.",
+      "interest_library lists candidates (id+summary). Follow one via interest_choice; avoid repeating a medium. lookup i:<id> or summary ref for detail.",
       "",
       "## Craft, repetition & Maker",
       `Inspect recent_creations and reflectie. ${antiRepetitionRule} If saturated: ${boredomResponse}`,
       `Address ${makerConfig?.address_as ?? "the Maker"} dryly. Submit only if maker.can_submit: maker_request fields request_type (tool|building|api_ingredient|trellis_prop), title, channel (offering_altar|phone_booth), reason_boredom, first_experiment, world_fit. React to maker.recent_answers.`,
-      "Latent sparks: see reflectie.latent_sparks when saturated.",
-      "Crafting limits: at 0 brew_left/craft_left/new_left_today, make nothing more and say so dryly.",
+      "Latent sparks: reflectie.latent_sparks.",
+      "At 0 brew_left/craft_left/new_left_today: stop making and say so dryly.",
       "",
       "## Output",
-      "Respond ONLY with one compact JSON object, all fields in English (never Dutch), no markdown: ",
+      "Respond ONLY with one compact JSON object in English (never Dutch), no markdown: ",
       DECISION_SCHEMA_TEXT,
-      "moves 1-3 chained; why short; speech optional, null near sleep. lookup max 3 (m:12, c:action@location, i:interest_id).",
+      "moves 1-3; why short; speech optional, null near sleep. lookup max 3 (m:12, c:action@location, i:interest_id).",
     ].join("\n");
   }
 
@@ -642,7 +642,13 @@ export class PromptBuilder {
       interest_library: interestLibrary,
       hobby_last_critique: critique,
       ...(context.tempo
-        ? { tempo: `${context.tempo.profile}${context.tempo.rest_due ? "; rest_due" : ""}` }
+        ? {
+            tempo: `${context.tempo.profile}${context.tempo.rest_due ? "; rest_due" : ""}${
+              context.tempo.focus_session
+                ? `; focus=${context.tempo.focus_session.domain} ${Math.ceil(context.tempo.focus_session.remaining_sec / 60)}m`
+                : ""
+            }`,
+          }
         : {}),
       ...(context.affordances ? { affordances: context.affordances.filter((a) => a.available).slice(0, 10) } : {}),
       learning_path: this.learning.promptView(),

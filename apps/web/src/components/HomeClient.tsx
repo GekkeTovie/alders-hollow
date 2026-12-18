@@ -167,6 +167,14 @@ function doingText(now: NowResponse): string {
   return now.doing.label || "Alder is busy";
 }
 
+function focusRemaining(now: NowResponse, nowMs: number): string {
+  const end = now.focus?.ends_at ? Date.parse(now.focus.ends_at) : NaN;
+  if (!Number.isFinite(end)) return "";
+  const sec = Math.max(0, Math.ceil((end - nowMs) / 1000));
+  const minutes = Math.floor(sec / 60);
+  return `${minutes}:${String(sec % 60).padStart(2, "0")}`;
+}
+
 function doingProgress(now: NowResponse, nowMs: number): number | null {
   if (typeof now.doing.progress_percent === "number" && Number.isFinite(now.doing.progress_percent)) {
     return clamp(now.doing.progress_percent / 100);
@@ -210,9 +218,19 @@ function ActionCard({
         <p className="eyebrow">{now.world.sleeping ? "Alder is resting" : "Alder is doing"}</p>
       </div>
       <p className="mt-1.5 break-words font-display text-lg leading-snug text-hollow-parchment">{doingText(now)}</p>
+      {now.focus ? (
+        <div data-testid="focus-session" className="mt-1.5">
+          <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-hollow-lantern/80">
+            Focus · {now.focus.label} · {focusRemaining(now, nowMs)} left
+          </p>
+          <p className="mt-0.5 break-words text-[11px] leading-snug text-white/55">
+            {now.focus.goal} · {now.focus.actions_completed} steps done
+          </p>
+        </div>
+      ) : null}
       {now.tempo ? (
         <p className="mt-1 font-mono text-[9px] uppercase tracking-[0.14em] text-white/40">
-          {now.doing.mode === "pause" ? (now.doing.micro?.rest ? "Rest pause" : "Pause") : "Tempo"} · {now.tempo.label} · {now.tempo.actions_last_hour}/{now.tempo.hourly_action_budget} per hour
+          {now.doing.mode === "pause" ? (now.doing.micro?.rest ? "Rest pause" : "Pause") : now.focus ? "Focus" : "Tempo"} · {now.tempo.label} · {now.tempo.actions_last_hour}/{now.tempo.hourly_action_budget} per hour
         </p>
       ) : null}
       {progress !== null ? (

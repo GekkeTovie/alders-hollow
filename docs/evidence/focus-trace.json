@@ -1,0 +1,154 @@
+{
+  "generated_at": "2026-12-18T22:08:42.245Z",
+  "time_scale_note": "De sessies rekenen in echte simtijd (1 tick = 1 seconde). De wereldklok loopt daarnaast 4.7x sneller tijdens waken; de 3x/4.7x wereldtijd blijft ongewijzigd.",
+  "focus_config": {
+    "default_minutes": 30,
+    "min_minutes": 10,
+    "max_minutes": 60,
+    "interrupt_needs": {
+      "food": 0.18,
+      "rest": 0.12
+    },
+    "interrupt_labels": {
+      "food": "hunger or thirst",
+      "rest": "sleep",
+      "companion_flipped": "danger"
+    },
+    "domains": {
+      "alchemy": "Alchemy",
+      "music": "Music"
+    }
+  },
+  "sessions": [
+    {
+      "id": "music_30_min",
+      "title": "Muzieksessie van 30 echte minuten",
+      "domain": "music",
+      "planned_minutes": 30,
+      "requested_minutes": 30,
+      "started_at": "2026-12-16T17:00:50.000Z",
+      "ended_at": "2026-12-16T17:30:50.000Z",
+      "actual_sec": 1800,
+      "ended_reason": "completed",
+      "interrupted_by": null,
+      "interrupted_label": null,
+      "actions_completed": 24,
+      "action_logs_during_focus": 24,
+      "pauses_during_focus": 0,
+      "distinct_actions": [
+        "compose_small_song",
+        "play_kalimba",
+        "record_melody",
+        "play_handpan",
+        "play_glockenspiel",
+        "play_ocarina",
+        "play_frame_drum",
+        "tune_instrument",
+        "play_piano",
+        "tune_strings"
+      ],
+      "music_or_alchemy_only": true,
+      "median_gap_sec": 69,
+      "actions_per_hour": 48,
+      "goal": "Write a short night motif",
+      "first_actions": [
+        "compose_small_song",
+        "compose_small_song",
+        "play_kalimba"
+      ],
+      "last_actions": [
+        "record_melody",
+        "play_handpan",
+        "play_glockenspiel"
+      ],
+      "pauses_after_focus": 2
+    },
+    {
+      "id": "alchemy_30_min",
+      "title": "Alchemiesessie van 30 echte minuten",
+      "domain": "alchemy",
+      "planned_minutes": 30,
+      "requested_minutes": 30,
+      "started_at": "2026-12-16T17:01:17.000Z",
+      "ended_at": "2026-12-16T17:31:17.000Z",
+      "actual_sec": 1800,
+      "ended_reason": "completed",
+      "interrupted_by": null,
+      "interrupted_label": null,
+      "actions_completed": 65,
+      "action_logs_during_focus": 65,
+      "pauses_during_focus": 0,
+      "distinct_actions": [
+        "mix_flasks",
+        "distill_essence",
+        "stir_cauldron",
+        "inspect_notes"
+      ],
+      "music_or_alchemy_only": true,
+      "median_gap_sec": 27.5,
+      "actions_per_hour": 130,
+      "goal": "Study one luminous mixture",
+      "first_actions": [
+        "mix_flasks",
+        "mix_flasks",
+        "distill_essence"
+      ],
+      "last_actions": [
+        "distill_essence",
+        "stir_cauldron",
+        "inspect_notes"
+      ],
+      "pauses_after_focus": 2
+    },
+    {
+      "id": "music_urgent_hunger",
+      "title": "Muzieksessie onderbroken door urgente honger",
+      "domain": "music",
+      "planned_minutes": 30,
+      "requested_minutes": 30,
+      "started_at": "2026-12-16T17:00:50.000Z",
+      "ended_at": "2026-12-16T17:12:10.000Z",
+      "actual_sec": 680,
+      "ended_reason": "interrupted",
+      "interrupted_by": "food",
+      "interrupted_label": "hunger or thirst",
+      "actions_completed": 9,
+      "action_logs_during_focus": 9,
+      "pauses_during_focus": 0,
+      "distinct_actions": [
+        "compose_small_song",
+        "play_kalimba",
+        "record_melody",
+        "play_handpan",
+        "play_glockenspiel",
+        "play_ocarina",
+        "play_frame_drum",
+        "tune_instrument"
+      ],
+      "music_or_alchemy_only": true,
+      "median_gap_sec": 69,
+      "actions_per_hour": 47.65,
+      "goal": "Write a short night motif",
+      "first_actions": [
+        "compose_small_song",
+        "compose_small_song",
+        "play_kalimba"
+      ],
+      "last_actions": [
+        "play_ocarina",
+        "play_frame_drum",
+        "tune_instrument"
+      ],
+      "pauses_after_focus": 1,
+      "needs_at_interrupt": {
+        "rest": 0.7813799999999719,
+        "curiosity": 0.8470984476999703,
+        "social": 0.6542534477000177,
+        "expression": 0.994712500000002,
+        "quiet": 0.9997179999999999,
+        "food": 0.6599715522999876,
+        "stimulation": 0.5842534477000177
+      }
+    }
+  ]
+}

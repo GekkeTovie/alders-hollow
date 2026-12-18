@@ -149,7 +149,26 @@ export interface NowResponse extends ApiEnvelope {
     hourly_action_budget: number;
     attention_focus: number;
     guidance: string;
+    focus_session?: {
+      domain: string;
+      label: string;
+      goal: string;
+      planned_minutes: number;
+      remaining_sec: number;
+      actions_completed: number;
+    } | null;
   };
+  /** Actieve focus-sessie (alchemy/muziek) in echte tijd. */
+  focus?: {
+    domain: string;
+    label: string;
+    goal: string;
+    planned_minutes: number;
+    started_at: string;
+    ends_at: string;
+    remaining_sec: number;
+    actions_completed: number;
+  } | null;
   thought: string;
   speech: string | null;
   speech_expires_at: string | null;
