@@ -13,7 +13,7 @@ import {
   type StorageSlot,
   type TrellisAssetJob,
 } from "@alders-hollow/shared";
-import type { WorldStore } from "../../contracts";
+import type { CraftingLimits, CraftingLimitsStatus, WorldStore } from "../../contracts";
 import { stableHash } from "../NeedsSystem";
 import {
   asRow,
@@ -36,7 +36,25 @@ import { buildTrellisItemBrief, trellisMaxAttempts } from "./trellisStyle";
 export interface InventoryEngineOptions {
   publicWebDir?: string;
   now?: () => string;
+  /** Daily and stock limits for items Alder creates (from character-core.json). */
+  limits?: CraftingLimits;
 }
+
+export type CraftingKind = "brew" | "craft";
+
+const DEFAULT_CRAFTING_LIMITS: CraftingLimits = {
+  max_new_items_per_day: 6,
+  max_brewed_per_day: 3,
+  max_crafted_per_day: 4,
+  max_total_items: 24,
+  messages: {
+    daily_new: "I have made enough new things today; the rest can wait for tomorrow.",
+    daily_brew: "I have brewed enough new potions today; the kettle can rest until tomorrow.",
+    daily_craft: "I have crafted enough new things today; the workbench can rest until tomorrow.",
+    stock_full: "My satchel and shelves are full; I will not make another thing for now.",
+    stock_full_gather: "My satchel and shelves are full; I cannot carry another thing tonight.",
+  },
+};
 
 export interface AddItemInput {
   slug: string;
@@ -155,6 +173,120 @@ export class InventoryEngine {
     if (explicit && explicit.trim()) return explicit;
     if (this.options.now) return this.options.now();
     return new Date().toISOString();
+  }
+
+  /* --------------------------- crafting limits ----------------------------- */
+
+  private limits(): CraftingLimits {
+    const raw = this.options.limits;
+    if (!raw) return DEFAULT_CRAFTING_LIMITS;
+    return {
+      max_new_items_per_day: Math.max(1, Math.floor(raw.max_new_items_per_day)),
+      max_brewed_per_day: Math.max(1, Math.floor(raw.max_brewed_per_day)),
+      max_crafted_per_day: Math.max(1, Math.floor(raw.max_crafted_per_day)),
+      max_total_items: Math.max(1, Math.floor(raw.max_total_items)),
+      messages: { ...DEFAULT_CRAFTING_LIMITS.messages, ...(raw.messages ?? {}) },
+    };
+  }
+
+  private limitMessage(key: string): string {
+    return this.limits().messages[key] ?? DEFAULT_CRAFTING_LIMITS.messages[key] ?? "That is enough for today.";
+  }
+
+  private counterKey(day: number): string {
+    return `craft_limits:${Math.max(1, Math.floor(Number.isFinite(day) ? day : 1))}`;
+  }
+
+  private readCounters(day: number): { brewed: number; crafted: number } {
+    try {
+      const raw = this.store.getKv(this.counterKey(day));
+      if (!raw) return { brewed: 0, crafted: 0 };
+      const parsed = JSON.parse(raw) as { brewed?: unknown; crafted?: unknown };
+      const brewed = Number(parsed.brewed);
+      const crafted = Number(parsed.crafted);
+      return {
+        brewed: Number.isFinite(brewed) && brewed > 0 ? Math.floor(brewed) : 0,
+        crafted: Number.isFinite(crafted) && crafted > 0 ? Math.floor(crafted) : 0,
+      };
+    } catch {
+      return { brewed: 0, crafted: 0 };
+    }
+  }
+
+  private incrementCounter(day: number, kind: CraftingKind): void {
+    const counters = this.readCounters(day);
+    if (kind === "brew") counters.brewed += 1;
+    else counters.crafted += 1;
+    try {
+      this.store.setKv(this.counterKey(day), JSON.stringify(counters));
+    } catch {
+      // A missing kv store must never lose a crafted item.
+    }
+  }
+
+  /** Total quantity currently held across satchel, shelves, bench and world. */
+  getTotalItemCount(): number {
+    if (!this.db) return 0;
+    const row = asRow(this.db.prepare("SELECT COALESCE(SUM(quantity), 0) AS total FROM inventory_items WHERE quantity > 0").get());
+    return Math.max(0, Math.floor(num(row?.total, 0)));
+  }
+
+  private evaluateLimits(day: number, kind: CraftingKind | null): CraftingLimitsStatus {
+    const limits = this.limits();
+    const counters = this.readCounters(day);
+    const newToday = counters.brewed + counters.crafted;
+    const totalItems = this.getTotalItemCount();
+    let code: CraftingLimitsStatus["limit_code"] = null;
+    let message: string | null = null;
+    if (totalItems >= limits.max_total_items) {
+      code = "stock_full";
+      message = this.limitMessage("stock_full");
+    } else if (kind === "brew" && counters.brewed >= limits.max_brewed_per_day) {
+      code = "daily_brew";
+      message = this.limitMessage("daily_brew");
+    } else if (kind === "craft" && counters.crafted >= limits.max_crafted_per_day) {
+      code = "daily_craft";
+      message = this.limitMessage("daily_craft");
+    } else if (newToday >= limits.max_new_items_per_day) {
+      code = "daily_new";
+      message = this.limitMessage("daily_new");
+    }
+    const brewBlocked = code !== null && (code !== "daily_craft" || kind === null);
+    const craftBlocked = code !== null && (code !== "daily_brew" || kind === null);
+    return {
+      brewed_today: counters.brewed,
+      crafted_today: counters.crafted,
+      new_items_today: newToday,
+      total_items: totalItems,
+      max_new_items_per_day: limits.max_new_items_per_day,
+      max_brewed_per_day: limits.max_brewed_per_day,
+      max_crafted_per_day: limits.max_crafted_per_day,
+      max_total_items: limits.max_total_items,
+      room_new_today: Math.max(0, limits.max_new_items_per_day - newToday),
+      room_stock: Math.max(0, limits.max_total_items - totalItems),
+      can_brew: kind === "brew" ? code === null : !brewBlocked,
+      can_craft: kind === "craft" ? code === null : !craftBlocked,
+      limit_code: code,
+      message,
+    };
+  }
+
+  /** Current daily/stock room for Alder's creations (persisted across restarts in kv). */
+  getCraftingLimits(day: number): CraftingLimitsStatus {
+    const brew = this.evaluateLimits(day, "brew");
+    const craft = this.evaluateLimits(day, "craft");
+    return {
+      ...brew,
+      can_brew: brew.limit_code === null,
+      can_craft: craft.limit_code === null,
+      limit_code: brew.limit_code ?? craft.limit_code,
+      message: brew.message ?? craft.message,
+    };
+  }
+
+  /** Check whether one more item of this kind may be created on this world day. */
+  checkCraftLimit(kind: CraftingKind, day: number): CraftingLimitsStatus {
+    return this.evaluateLimits(day, kind);
   }
 
   /* ------------------------------ catalog ---------------------------------- */
@@ -627,6 +759,7 @@ export class InventoryEngine {
       items.push(item);
     }
     if (!this.hasIngredients(ingredients)) return null;
+    if (this.checkCraftLimit("brew", input.day).limit_code !== null) return null;
     this.consumedSlugs(ingredients);
 
     const existing = this.findRecipe(ingredients, station);
@@ -674,6 +807,7 @@ export class InventoryEngine {
       day: input.day,
       nowIso: now,
     });
+    if (inventoryItem) this.incrementCounter(input.day, "brew");
     return {
       recipe,
       catalog_item: recipe.result_item,
@@ -703,6 +837,7 @@ export class InventoryEngine {
       items.push(item);
     }
     if (!this.hasIngredients(ingredients)) return null;
+    if (this.checkCraftLimit("craft", input.day).limit_code !== null) return null;
 
     const existingRecipe = ingredients.length >= 2 ? this.findRecipe(ingredients, input.station) : null;
     this.consumedSlugs(ingredients);
@@ -783,6 +918,7 @@ export class InventoryEngine {
       day: input.day,
       nowIso: now,
     });
+    if (inventoryItem) this.incrementCounter(input.day, "craft");
     if (!recipe) {
       recipe = {
         id: 0,

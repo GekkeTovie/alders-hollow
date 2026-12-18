@@ -77,6 +77,10 @@ import { daysBetweenDateKeys, formatClock, normalizeMinute, worldMinuteAbsolute,
 const WALK_SPEED_UNITS_PER_SEC = 2.6;
 const IDLE_DECISION_MAX_DELAY_MS = 2100;
 const IDLE_DECISION_ACTIVITY_SPAN_MS = 1100;
+/** Fallback/autopilot moves stay shorter so Alder drifts around instead of camping in one spot. */
+const PACE_DURATION_SCALE = 0.75;
+const PACE_MAX_DURATION_SEC = 60;
+const PACE_MIN_DURATION_SEC = 4;
 const RUNTIME_KV_KEY = "engine_runtime";
 const MAX_QUEUE_LENGTH = 6;
 const INVENTORY_ACTIONS = new Set<string>([
@@ -167,6 +171,8 @@ interface PlannedMove {
   speech: string | null;
   source: DecisionSource;
   meta: DecisionMeta;
+  /** True for fallback/autopilot moves: shorten action stays (pacing). */
+  paced?: boolean;
   help?: { id: string; kind: HelpKind };
 }
 
@@ -380,6 +386,7 @@ export class WorldEngine implements WorldEnginePort {
     this.inventory = new InventoryEngine(store, {
       publicWebDir: config.publicWebDir,
       now: () => this.isoNow(),
+      limits: config.craftingLimits,
     });
     this.repo = new V21Repository(store);
 
@@ -920,6 +927,15 @@ export class WorldEngine implements WorldEnginePort {
         ingredients.push(slug);
       }
       const station = this.inventoryStationFor(action, params) ?? "atelier";
+      const limit = this.inventory.checkCraftLimit("brew", this.day);
+      if (limit.limit_code) {
+        const message = limit.message ?? "I have brewed enough for today.";
+        extras.limit_hit = limit.limit_code;
+        extras.limit_message = message;
+        extras.crafting_limits = limit;
+        this.thought = message;
+        return message;
+      }
       const result = this.inventory.brewPotion({ ingredients, station, day: this.day, nowIso });
       if (!result) return "The mixture refuses to settle.";
       const counts = new Map<string, number>();
@@ -941,6 +957,15 @@ export class WorldEngine implements WorldEnginePort {
         const slug = this.parseSlug(entry);
         if (!slug) return null;
         ingredients.push(slug);
+      }
+      const limit = this.inventory.checkCraftLimit("craft", this.day);
+      if (limit.limit_code) {
+        const message = limit.message ?? "I have made enough new things for today.";
+        extras.limit_hit = limit.limit_code;
+        extras.limit_message = message;
+        extras.crafting_limits = limit;
+        this.thought = message;
+        return message;
       }
       const result = this.inventory.craftAtStation({ station, ingredients, day: this.day, nowIso });
       if (!result) return "The parts do not fit together yet.";
@@ -985,6 +1010,15 @@ export class WorldEngine implements WorldEnginePort {
       return `Alder hands ${item.name} to Tik.`;
     }
     if (action === "scavenge_yard") {
+      const stock = this.inventory.getCraftingLimits(this.day);
+      if (stock.room_stock <= 0) {
+        const message = this.config.craftingLimits.messages.stock_full_gather ?? "My satchel is full; I cannot carry another thing tonight.";
+        extras.limit_hit = "stock_full";
+        extras.limit_message = message;
+        extras.crafting_limits = stock;
+        this.thought = message;
+        return message;
+      }
       const hash = stableHash([this.day, Math.floor(this.minute), this.ticks, "scavenge"]);
       const slug = SCAVENGE_SLUGS[hash % SCAVENGE_SLUGS.length] ?? SCAVENGE_SLUGS[0];
       const added = this.inventory.addItem({
@@ -1002,6 +1036,15 @@ export class WorldEngine implements WorldEnginePort {
       return `Found ${added.item.name} in the yard.`;
     }
     if (action === "use_vending") {
+      const stock = this.inventory.getCraftingLimits(this.day);
+      if (stock.room_stock <= 0) {
+        const message = this.config.craftingLimits.messages.stock_full_gather ?? "My satchel is full; I cannot carry another thing tonight.";
+        extras.limit_hit = "stock_full";
+        extras.limit_message = message;
+        extras.crafting_limits = stock;
+        this.thought = message;
+        return message;
+      }
       const hash = stableHash([this.day, Math.floor(this.minute), this.ticks, "vending"]);
       if (hash % 10 < 3) {
         const slug = FOOD_DRINK_SLUGS[hash % FOOD_DRINK_SLUGS.length] ?? FOOD_DRINK_SLUGS[0];
@@ -1706,6 +1749,9 @@ export class WorldEngine implements WorldEnginePort {
     }
 
     if (action === WALK_TO) {
+      if (projected.interiorBuilding) {
+        return { ok: false, reason: "Alder is binnen; ga eerst naar buiten met exit_building" };
+      }
       const px = params.x;
       const pz = params.z;
       const hasPoint =
@@ -1879,6 +1925,7 @@ export class WorldEngine implements WorldEnginePort {
         ...normalized.move,
         source,
         meta: moveMeta,
+        ...(meta.source === "fallback" || meta.source === "autopilot" ? { paced: true } : {}),
       });
     }
 
@@ -1892,6 +1939,10 @@ export class WorldEngine implements WorldEnginePort {
     this.thought = decision.thought;
     this.feelingWords = decision.feeling_words;
 
+    // An explicit brain decision supersedes stale fallback/autopilot plans that have not started yet.
+    if (meta.source !== "fallback" && meta.source !== "autopilot") {
+      this.queue = this.queue.filter((move) => !move.paced && move.source !== "fallback" && move.source !== "autopilot");
+    }
     const highPriority = meta.trigger === "offering" || meta.trigger === "companion_flipped";
     if (highPriority) {
       this.queue = [...accepted, ...this.queue].slice(0, MAX_QUEUE_LENGTH);
@@ -2323,7 +2374,10 @@ export class WorldEngine implements WorldEnginePort {
 
   private beginAction(move: PlannedMove, def: ActionDef, locationId: string): void {
     const startedAtMs = this.simNowMs;
-    const endsAtMs = startedAtMs + Math.max(1, def.duration_sec) * 1000;
+    const durationSec = move.paced
+      ? Math.min(PACE_MAX_DURATION_SEC, Math.max(PACE_MIN_DURATION_SEC, def.duration_sec * PACE_DURATION_SCALE))
+      : Math.max(1, def.duration_sec);
+    const endsAtMs = startedAtMs + Math.max(1, durationSec) * 1000;
     const node = this.pathfinder.getNode(locationId);
     this.location = locationId;
     if (this.pathfinder.hasLocation(locationId)) this.lastLocation = locationId;
@@ -3356,7 +3410,7 @@ export class WorldEngine implements WorldEnginePort {
     }));
 
     const logs = this.store.listActionLogs({ limit: 5 });
-    const recentMoves = [...logs].reverse().map((l) => ({
+    const recentMoves = logs.map((l) => ({
       action_type: l.action_type,
       target_location: l.target_location,
       why: l.reason_why,
@@ -3418,6 +3472,7 @@ export class WorldEngine implements WorldEnginePort {
       current_compass: compassArtifact ? compassArtifact.content.slice(0, 500) : null,
       current_beliefs: beliefs,
       missing_needs: missingNeeds(this.needs, this.config.needs),
+      crafting_limits: this.inventory.available ? this.inventory.getCraftingLimits(this.day) : undefined,
       recent_creations: this.store
         .listArtifacts({ limit: 12 })
         .filter((artifact) => ["drawing", "code", "music_patch"].includes(artifact.kind))

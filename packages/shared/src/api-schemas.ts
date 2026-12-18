@@ -46,6 +46,8 @@ export const DecisionSchema = z
     lookup: z.array(z.string().trim().min(2).max(80)).max(3).optional(),
     /** Optioneel Maker-verzoek dat Alder in deze beslissing indient (cooldown/max gecontroleerd door de worker). */
     maker_request: MakerRequestDraftSchema.nullable().optional(),
+    /** Optionele interesse uit de interessebibliotheek of een nieuw onderwerp dat Alder wil volgen. */
+    interest_choice: z.string().trim().min(2).max(60).nullable().optional(),
   })
   .strict();
 

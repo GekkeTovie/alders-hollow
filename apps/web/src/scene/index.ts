@@ -2,8 +2,17 @@ export { default as TownScene } from "./TownScene";
 export type { TownSceneProps, CameraMode, ViewerState, FocusRequest, ContextMenuInfo } from "./TownScene";
 export { TownCameraController } from "./CameraController";
 export type { CameraWorldBounds } from "./CameraController";
-export { createAlderMesh } from "./AlderMesh";
-export type { AlderRig } from "./AlderMesh";
+export { createAlderMesh, resolveAlderGesture } from "./AlderMesh";
+export type { AlderRig, AlderGesture } from "./AlderMesh";
+export {
+  ALDER_GLB_SCALE,
+  ALDER_GLB_URL,
+  ALDER_REQUIRED_CLIPS,
+  GESTURE_TO_CLIP,
+  createAlderGlbController,
+  resolveAlderClip,
+} from "./AlderGlb";
+export type { AlderClipName, AlderClipOptions, AlderGestureName, AlderGlbController } from "./AlderGlb";
 export { createTikMesh } from "./TikMesh";
 export type { TikRig } from "./TikMesh";
 export { createTownWorld } from "./TownWorld";

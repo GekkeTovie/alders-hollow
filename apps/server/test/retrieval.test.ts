@@ -146,7 +146,8 @@ describe("kennis-index (FTS5) en ContextRetriever", () => {
            (SELECT COUNT(*) FROM memories WHERE archived = 0) +
            (SELECT COUNT(*) FROM character_sheet_lines WHERE active = 1) +
            (SELECT COUNT(*) FROM beliefs) +
-           (SELECT COUNT(*) FROM causal_learnings) AS c`,
+           (SELECT COUNT(*) FROM causal_learnings) +
+           (SELECT COUNT(*) FROM interest_library) AS c`,
       )
       .get() as { c: number };
     expect(countAfterFirst).toBe(Number(source.c));

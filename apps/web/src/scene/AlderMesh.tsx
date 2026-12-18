@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { CharacterCore, NowResponse } from "@alders-hollow/shared";
 import { createDitherMaterial, createDitherStandardMaterial } from "./DitherMaterial";
+import { createAlderGlbController } from "./AlderGlb";
 
 export interface AlderRig {
   group: THREE.Group;
@@ -783,6 +784,19 @@ export function createAlderMesh(character: CharacterCore, levels = 6): AlderRig 
   monocleChain.name = "alder-monocle-chain";
   monocle.add(monocleChain);
 
+  /* -------------------------- GLB-rig (met terugval) ------------------------- */
+  // De procedurele uil hieronder blijft de terugval; zodra de GLB laadt, verbergt
+  // hij de procedurele onderdelen (behalve de schaduw) en speelt hij de clips.
+  const glb = createAlderGlbController(root, {
+    onReady: () => {
+      for (const child of root.children) {
+        if (child === glb.group) continue;
+        if (child.name === "alder-shadow") continue;
+        child.visible = false;
+      }
+    },
+  });
+
   /* ---------------------------- Animatietoestand ---------------------------- */
   const currentPos = new THREE.Vector3(0, 0, -12);
   const targetPos = new THREE.Vector3(0, 0, -12);
@@ -1233,9 +1247,13 @@ export function createAlderMesh(character: CharacterCore, levels = 6): AlderRig 
           : thinking
             ? "thinking"
             : "idle";
+
+    /* GLB-animaties: positie en yaw komen uit de root hierboven; de mixer speelt de clip. */
+    glb.update(now, safeDt, elapsed, { moving, gesture, sitting });
   };
 
   const dispose = (): void => {
+    glb.dispose();
     root.traverse((obj) => {
       const mesh = obj as THREE.Mesh;
       if (mesh.geometry) mesh.geometry.dispose();

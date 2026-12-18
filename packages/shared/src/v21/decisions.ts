@@ -1,10 +1,5 @@
 import { z } from "zod";
-import {
-  CANONICAL_ROOM_IDS,
-  CanonicalRoomIdSchema,
-  V21ActionIdSchema,
-  type V21ActionId,
-} from "./locations.js";
+import { V21ActionIdSchema, type V21ActionId } from "./locations.js";
 import { CRAFTING_STATIONS, ItemSlugSchema, type CraftingStation } from "./items.js";
 import { MEMORY_PARTITIONS, type MemoryPartition } from "./core.js";
 
@@ -118,11 +113,20 @@ function validateInventoryParams(
       }
       break;
     }
-    case "walk_to_room": {
-      if (params.room_id !== undefined && typeof params.room_id === "string") {
-        const parsed = CanonicalRoomIdSchema.safeParse(params.room_id);
-        if (!parsed.success || !(CANONICAL_ROOM_IDS as readonly string[]).includes(parsed.data)) {
-          addParamIssue(ctx, [...base, "room_id"], "walk_to_room params.room_id must be a canonical room ID");
+    case "walk_to_room":
+    case "walk_to":
+    case "roam": {
+      if (params.room_id !== undefined && (typeof params.room_id !== "string" || !params.room_id.trim())) {
+        addParamIssue(ctx, [...base, "room_id"], `${action} params.room_id must be a place id`);
+      }
+      const hasX = params.x !== undefined;
+      const hasZ = params.z !== undefined;
+      if (hasX !== hasZ) {
+        addParamIssue(ctx, base, `${action} free point needs both params.x and params.z`);
+      }
+      if (hasX && hasZ) {
+        if (typeof params.x !== "number" || !Number.isFinite(params.x) || typeof params.z !== "number" || !Number.isFinite(params.z)) {
+          addParamIssue(ctx, base, `${action} params.x and params.z must be finite numbers`);
         }
       }
       break;
@@ -163,6 +167,8 @@ export const DecisionV21Schema = z
     moves: z.array(DecisionMoveV21Schema).min(1).max(3),
     lookup: z.array(z.string().trim().min(2).max(80)).max(3).optional(),
     maker_request: MakerRequestV21DraftSchema.nullable().optional(),
+    /** Optional interest from interest_library (id/topic) or a new interest label Alder wants to follow. */
+    interest_choice: z.string().trim().min(2).max(60).nullable().optional(),
   })
   .strict();
 

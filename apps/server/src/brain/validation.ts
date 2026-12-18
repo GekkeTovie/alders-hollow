@@ -77,6 +77,7 @@ function englishText(ctx: z.RefinementCtx, value: unknown, path: (string | numbe
 const EnglishDecisionV21Schema = DecisionV21Schema.superRefine((decision, ctx) => {
   englishText(ctx, decision.feeling_words, ["feeling_words"], "feeling_words");
   englishText(ctx, decision.thought, ["thought"], "thought");
+  if (decision.interest_choice) englishText(ctx, decision.interest_choice, ["interest_choice"], "interest_choice");
   decision.moves.forEach((move, index) => {
     englishText(ctx, move.why, ["moves", index, "why"], "why");
     englishText(ctx, move.speech, ["moves", index, "speech"], "speech");

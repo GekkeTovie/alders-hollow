@@ -32,6 +32,12 @@ const WHY_BY_NEED: Record<NeedKey, string> = {
   stimulation: "De nacht is te leeg; ik verveel me.",
 };
 
+const ARTIFACT_KIND: Record<string, "drawing" | "code" | "music_patch"> = {
+  draw_in_atelier: "drawing",
+  write_mini_code: "code",
+  patch_synth: "music_patch",
+};
+
 function countWords(text: string): number {
   return text.trim().split(/\s+/).filter(Boolean).length;
 }
@@ -39,10 +45,6 @@ function countWords(text: string): number {
 function trimWords(text: string, maxWords: number): string {
   const words = text.trim().split(/\s+/).filter(Boolean);
   return words.slice(0, maxWords).join(" ");
-}
-
-function actionKey(action: string, target: string | null): string {
-  return `${action}@${target ?? ""}`;
 }
 
 function cleanText(value: string, max = 180): string {
@@ -122,14 +124,26 @@ export class Autopilot {
     const available = context.available_actions;
     if (available.length === 0) return null;
 
-    const nonWalk = available.filter((a) => a.kind !== "walk");
-    const pool = nonWalk.length > 0 ? nonWalk : available;
+    // Binnen geldt alleen wat de engine binnen toestaat (prop-interacties, inventory, exit).
+    const ALLOWED_INSIDE = new Set([
+      "interact_with_prop",
+      "walk_to_prop",
+      "exit_building",
+      "inspect_inventory",
+      "use_item",
+      "eat_drink_item",
+      "place_item_display",
+      "give_item_tik",
+    ]);
+    const pool = context.interior
+      ? available.filter((a) => a.kind === "special" && ALLOWED_INSIDE.has(a.action))
+      : available;
+    if (pool.length === 0) return null;
 
     const defByAction = new Map<string, ActionDef>();
     for (const def of allActionDefs(this.config.town)) defByAction.set(def.id, def);
     const missing = context.missing_needs ?? missingNeeds(context.needs, this.config.needs);
 
-    // Score elke kandidaat-actie op basis van de urgentie (1 - vervulling) per behoefte.
     const availableByAction = new Map<string, AvailableAction>();
     for (const item of pool) {
       if (!availableByAction.has(item.action)) availableByAction.set(item.action, item);
@@ -137,6 +151,7 @@ export class Autopilot {
 
     const recent = context.recent_moves;
     const recentActions = recent.map((m) => m.action_type);
+    const recentTargets = recent.map((m) => m.target_location ?? "");
     const scores = new Map<string, number>();
 
     const sortedNeeds = [...NEED_KEYS].sort((a, b) => context.needs[a] - context.needs[b]);
@@ -151,15 +166,6 @@ export class Autopilot {
         const base = urgency * (1 - i * 0.11);
         scores.set(actionId, (scores.get(actionId) ?? 0) + Math.max(0.02, base));
       }
-    }
-
-    // Deterministische creatieve rotatie: tekenen, code en klank krijgen elk hun beurt
-    // wanneer expressie laag is, zodat de fallback niet eenzijdig één atelier vult.
-    const creativeRotation = ["draw_in_atelier", "write_mini_code", "patch_synth"] as const;
-    const featuredCreative = creativeRotation[Math.floor(context.world_minute / 45) % creativeRotation.length]!;
-    if (availableByAction.has(featuredCreative)) {
-      const expressionUrgency = Math.max(0.25, 1 - context.needs.expression);
-      scores.set(featuredCreative, (scores.get(featuredCreative) ?? 0) + 0.18 * expressionUrgency);
     }
 
     // Sociale en zorgbonussen.
@@ -182,61 +188,131 @@ export class Autopilot {
         }
       }
     }
-
-    // Recente herhaling afstraffen.
-    for (const actionId of scores.keys()) {
-      let penalty = 0;
-      for (let i = 0; i < recentActions.length; i += 1) {
-        if (recentActions[i] === actionId) penalty += i < 3 ? 0.22 : 0.08;
+    if (context.needs.expression < 0.35) {
+      for (const actionId of ["draw_in_atelier", "write_mini_code", "patch_synth"]) {
+        if (availableByAction.has(actionId)) {
+          scores.set(actionId, (scores.get(actionId) ?? 0) + 0.12 * Math.max(0.25, 1 - context.needs.expression));
+        }
       }
-      scores.set(actionId, (scores.get(actionId) ?? 0) - penalty);
     }
 
-    // Interieur-acties: interacties scoren op hun behoefte-effect, exit/enter krijgen een kleine basiskans.
-    const interiorPool = available.filter((a) => a.kind === "special");
+    const currentLoc = context.location;
+    const lastTarget = recentTargets[0] ?? null;
+    const stayStreak = recent.slice(0, 3).filter((m) => m.target_location === currentLoc).length;
+    const sinceEnterIdx = recentActions.indexOf("enter_building");
+    const sinceEnter = sinceEnterIdx >= 0 ? recentActions.slice(0, sinceEnterIdx) : recentActions;
+    const insideInteractions = sinceEnter.filter((a) => a === "interact_with_prop" || a === "walk_to_prop").length;
+    const movesSinceIndoor = (() => {
+      const idx = recentActions.findIndex((a) => a === "enter_building" || a === "interact_with_prop");
+      return idx === -1 ? recentActions.length : idx;
+    })();
+    const novelty = (loc: string | null | undefined): number => {
+      if (!loc) return 0;
+      if (loc === currentLoc) return 0;
+      const index = recentTargets.findIndex((t) => t === loc);
+      if (index === -1) return 1;
+      return Math.max(0, 0.6 - index * 0.12);
+    };
+    const actionPenalty = (id: string): number => {
+      let penalty = 0;
+      for (let i = 0; i < recentActions.length; i += 1) {
+        if (recentActions[i] === id) penalty += 0.3 / (i + 1) + 0.04;
+      }
+      return Math.min(0.8, penalty);
+    };
+    const curiosityUrgency = 1 - context.needs.curiosity;
+    const stimulationUrgency = 1 - context.needs.stimulation;
+    const exploreWeight = 0.16 + 0.28 * curiosityUrgency + 0.18 * stimulationUrgency;
     const itemKey = (action: AvailableAction): string =>
-      action.kind === "special"
-        ? `${action.action}@${action.target ?? ""}@${String(action.params?.interaction ?? "")}`
-        : action.action;
+      `${action.action}@${action.target ?? ""}@${String(action.params?.interaction ?? "")}@${String(action.params?.item_slug ?? "")}`;
+
     const scoreFor = (action: AvailableAction): number => {
+      const loc = action.target ?? currentLoc;
+      const nov = novelty(action.target);
+      const jitter =
+        (stableHash([context.world_day, Math.floor(context.world_minute / 3), action.action, action.target ?? "", String(action.params?.interaction ?? "")]) %
+          1000) /
+        1000;
+      if (action.action === "walk_to") {
+        let score = 0.04 + nov * exploreWeight - actionPenalty("walk_to") * 0.15 + jitter * 0.05;
+        if (action.target === lastTarget) score -= 0.16;
+        if (action.target === currentLoc) score -= 0.5;
+        return score;
+      }
+      if (action.action === "enter_building") {
+        // Step inside regularly: recently entered rooms cool down, unseen rooms are favored.
+        if (recentActions[0] === "enter_building") return -1;
+        const visitedIndex = recentTargets.indexOf(action.target ?? "");
+        let score = 0.06 + nov * exploreWeight * 0.9 + jitter * 0.05;
+        score += visitedIndex === -1 ? 0.16 : Math.max(0, 0.06 - visitedIndex * 0.01);
+        if (movesSinceIndoor >= 5) score += 0.16;
+        if (action.target === lastTarget) score -= 0.12;
+        return score;
+      }
+      if (action.action === "exit_building") {
+        // Stay long enough to actually do something inside: two prop interactions, then leave.
+        if (insideInteractions === 0) return 0.02 + jitter * 0.02;
+        if (insideInteractions === 1) {
+          return 0.09 + 0.05 * ((curiosityUrgency + stimulationUrgency) / 2) + jitter * 0.02;
+        }
+        return (
+          0.55 +
+          0.16 * (stayStreak / 3) +
+          0.2 * ((curiosityUrgency + stimulationUrgency) / 2) +
+          jitter * 0.03
+        );
+      }
       if (action.kind === "special" && action.needs && Object.keys(action.needs).length > 0) {
-        let score = 0.03;
+        let score = insideInteractions === 0 ? 0.24 : insideInteractions === 1 ? 0.18 : 0.02;
         for (const [needKey, delta] of Object.entries(action.needs)) {
           if (typeof delta !== "number" || delta <= 0) continue;
           const urgency = Math.max(0, 1 - (context.needs[needKey as NeedKey] ?? 0.5));
           score += urgency * delta * 4.2;
         }
-        for (const recentAction of recentActions) {
-          if (recentAction === "interact_with_prop") score -= 0.04;
-        }
-        return score;
+        return score + nov * 0.08 + jitter * 0.04 - insideInteractions * 0.06;
       }
-      if (action.action === "exit_building") return 0.02;
-      if (action.action === "enter_building") return 0.025;
-      return (scores.get(action.action) ?? 0.01) + (action.action === "walk_to" ? 0 : 0.001);
+      let score = 0.05 + (scores.get(action.action) ?? 0) + nov * exploreWeight * 0.55;
+      score -= actionPenalty(action.action) * 0.85;
+      if (action.action === "brew_potion" && context.crafting_limits && !context.crafting_limits.can_brew) score -= 1;
+      if (action.action === "craft_at_station" && context.crafting_limits && !context.crafting_limits.can_craft) score -= 1;
+      if (loc === currentLoc) score -= 0.35 * Math.min(1, stayStreak / 2 + 0.3);
+      if (loc !== currentLoc && loc === lastTarget) score -= 0.1;
+      // Pivot the medium based on what he actually made lately (no fixed time-slot rotation).
+      const artifactKind = ARTIFACT_KIND[action.action];
+      if (artifactKind) {
+        const recentKinds = (context.recent_creations ?? []).slice(0, 3).map((creation) => creation.kind);
+        const expressionUrgency = 1 - context.needs.expression;
+        if (recentKinds.length > 0 || expressionUrgency >= 0.33) {
+          const sameKind = recentKinds.filter((kind) => kind === artifactKind).length;
+          score += sameKind === 0 ? 0.45 : sameKind === 1 ? -0.25 : -0.5;
+        }
+      } else if (
+        ["draw_blueprint", "sketch_arch", "sketch_sky_chart", "write_tiny_script", "write_lullaby"].includes(
+          action.action,
+        )
+      ) {
+        // Keep the fallback on the core drawing/code/sound actions so their artifacts register in sleep consolidation.
+        score -= 0.35;
+      }
+      return score;
     };
 
-    // Acties zonder score krijgen een kleine basiskans zodat er altijd iets te kiezen valt.
-    const candidates = [...availableByAction.values()]
-      .map((action, index) => ({
-        action,
-        score: scoreFor(action),
-        index,
-      }))
-      .sort((a, b) => b.score - a.score || a.index - b.index);
-    // Interieur-interacties zijn meerdere kandidaten met dezelfde actie-id; voeg ze apart toe.
-    for (const action of interiorPool) {
-      if (action.action !== "interact_with_prop") continue;
+    // Dedupe op actie+doel+params; houd ook alle walk_to-doelen en prop-interacties apart.
+    const seenKeys = new Set<string>();
+    const candidates: { action: AvailableAction; score: number; index: number }[] = [];
+    pool.forEach((action) => {
+      const key = itemKey(action);
+      if (seenKeys.has(key)) return;
+      seenKeys.add(key);
       candidates.push({ action, score: scoreFor(action), index: candidates.length });
-    }
+    });
     candidates.sort((a, b) => b.score - a.score || a.index - b.index);
 
-    const strongestUrgency = 1 - topNeed(context.needs, this.config.needs).value;
-    const desiredCount = Math.min(3, Math.max(1, pool.length >= 2 ? (strongestUrgency >= 0.5 ? 3 : 2) : 1));
+    const desiredCount = Math.min(3, Math.max(1, pool.length >= 3 ? 3 : pool.length));
 
     const chosen: AvailableAction[] = [];
     const seenActions = new Set<string>();
-    const seenTargets = new Set<string>();
+    const usedLocations = new Set<string>();
 
     // Zorg eerst dat een dringend briefje of omgerolde Tik voorgaat.
     const urgent = candidates.find(
@@ -247,7 +323,7 @@ export class Autopilot {
     if (urgent) {
       chosen.push(urgent.action);
       seenActions.add(itemKey(urgent.action));
-      seenTargets.add(actionKey(urgent.action.action, urgent.action.target));
+      if (urgent.action.target) usedLocations.add(urgent.action.target);
     }
 
     // Als een briefje om een schepping vraagt, plan die direct na het antwoord in.
@@ -258,20 +334,29 @@ export class Autopilot {
       if (creative && !seenActions.has(itemKey(creative))) {
         chosen.push(creative);
         seenActions.add(itemKey(creative));
-        seenTargets.add(actionKey(creative.action, creative.target));
+        if (creative.target) usedLocations.add(creative.target);
       }
     }
 
+    let chosenInsideInteractions = 0;
     for (const candidate of candidates) {
       if (chosen.length >= desiredCount) break;
       const a = candidate.action;
       const key = itemKey(a);
       if (seenActions.has(key)) continue;
-      const targetKey = actionKey(a.action, a.target);
-      if (a.kind !== "special" && seenTargets.has(targetKey)) continue;
+      // Wissel van plek: geen tweede actie op dezelfde locatie als er nog iets anders is.
+      if (a.kind !== "special" && a.target && usedLocations.has(a.target)) continue;
+      if (context.interior && a.action === "interact_with_prop") {
+        if (chosenInsideInteractions >= 2) continue;
+        chosenInsideInteractions += 1;
+      }
       chosen.push(a);
       seenActions.add(key);
-      seenTargets.add(targetKey);
+      if (a.target) usedLocations.add(a.target);
+      // Naar buiten gaan is het einde van dit binnenbezoek; plan er niets achter.
+      if (context.interior && a.action === "exit_building") break;
+      // Een binnenstap is een eigen stap: de volgende beslissing kiest binnen een prop.
+      if (!context.interior && a.action === "enter_building") break;
     }
 
     if (chosen.length === 0) return null;
@@ -320,6 +405,12 @@ export class Autopilot {
       } else if (action.action === "help_tik") {
         why = "Tik ligt weer op zijn rug; dat laat ik zo niet.";
         speech = "Tik ligt weer op zijn rug; dat laat ik zo niet.";
+      } else if (action.action === "walk_to") {
+        why = "Er ligt meer van de Hollow te ontdekken.";
+        speech = pickReaction(
+          ["I will wander over there for a while.", "The path bends that way tonight.", "A short walk to clear my head."],
+          [context.world_day, context.clock, action.target ?? "", index],
+        );
       } else {
         const deltas = def?.need_deltas ?? {};
         const addressed = missing.find((m) => (deltas[m.key] ?? 0) > 0);

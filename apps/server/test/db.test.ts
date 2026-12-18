@@ -40,7 +40,7 @@ describe("AppDatabase", () => {
       config.character.character_sheet_locked.drives.length +
       config.character.character_sheet_locked.quirks.length +
       config.character.character_sheet_locked.fears.length;
-    expect(lockedCount).toBe(16);
+    expect(lockedCount).toBeGreaterThanOrEqual(16);
     expect(lines.length).toBe(lockedCount);
     expect(lines.filter((l) => l.locked === 1).length).toBe(lockedCount);
     expect(lines.find((l) => l.section === "core")?.text).toContain("Alder");

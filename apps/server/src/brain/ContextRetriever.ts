@@ -31,6 +31,7 @@ const REF_KINDS: Record<string, KnowledgeKind> = {
   s: "sheet",
   b: "belief",
   c: "causal",
+  i: "interest",
 };
 
 const KIND_PREFIX: Record<KnowledgeKind, string> = {
@@ -38,6 +39,7 @@ const KIND_PREFIX: Record<KnowledgeKind, string> = {
   sheet: "s",
   belief: "b",
   causal: "c",
+  interest: "i",
 };
 
 const STOPWORDS = new Set([
@@ -322,6 +324,15 @@ export class ContextRetriever {
           .find((item) => `${item.action_type}@${item.location_id}` === refId);
         if (!causal) return "";
         return `effect: ${causal.effect_summary} | mood ${causal.avg_mood_delta} | energy ${causal.avg_energy_delta} | confirmed ${causal.borne_out_count}`;
+      }
+      if (kind === "interest") {
+        const clean = String(refId ?? "").trim().toLowerCase();
+        const entry =
+          this.store.getInterestLibraryEntry?.(clean) ??
+          this.config.interestLibrary.find((item) => item.id.toLowerCase() === clean || item.topic.toLowerCase() === clean) ??
+          null;
+        if (!entry) return "";
+        return `${entry.summary} ${entry.detail}${entry.spark ? ` Spark: ${entry.spark}` : ""}`;
       }
     } catch {
       // ignore

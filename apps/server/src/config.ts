@@ -1,8 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import dotenv from "dotenv";
 import type { CharacterCore, HelpActionsConfig, NeedsConfig, TownLayout } from "@alders-hollow/shared";
-import type { LlmTier } from "./contracts";
+import type { CraftingLimits, InterestLibraryEntry, LlmTier } from "./contracts";
 
 export interface LlmEndpointConfig {
   baseUrl: string;
@@ -39,6 +40,10 @@ export interface AppConfig {
     circuitCooldownMs: number;
   };
   character: CharacterCore;
+  /** Data-driven limits on how many items Alder may create per day and hold in stock. */
+  craftingLimits: CraftingLimits;
+  /** Compact discoverable interest library; summaries are prompt-cheap, details load on lookup. */
+  interestLibrary: InterestLibraryEntry[];
   town: TownLayout;
   needs: NeedsConfig;
   help: HelpActionsConfig;
@@ -100,6 +105,52 @@ function readJson<T>(filePath: string): T {
   return JSON.parse(fs.readFileSync(filePath, "utf8")) as T;
 }
 
+function asStringArray(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string" && item.trim().length > 0) : [];
+}
+
+/** Load the interest library from config (fallback: next to this source file, for tests rooted elsewhere). */
+export function loadInterestLibrary(rootDir: string): InterestLibraryEntry[] {
+  const candidates = [
+    path.join(rootDir, "apps", "server", "config", "interest-library.json"),
+    path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "config", "interest-library.json"),
+    path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "config", "interest-library.json"),
+  ];
+  for (const candidate of candidates) {
+    if (!fs.existsSync(candidate)) continue;
+    try {
+      const raw = JSON.parse(fs.readFileSync(candidate, "utf8")) as { entries?: unknown };
+      if (!Array.isArray(raw.entries)) continue;
+      const seen = new Set<string>();
+      const entries: InterestLibraryEntry[] = [];
+      for (const item of raw.entries) {
+        if (!item || typeof item !== "object") continue;
+        const row = item as Record<string, unknown>;
+        const id = typeof row.id === "string" ? row.id.trim().toLowerCase() : "";
+        const topic = typeof row.topic === "string" ? row.topic.trim() : "";
+        const summary = typeof row.summary === "string" ? row.summary.trim() : "";
+        const detail = typeof row.detail === "string" ? row.detail.trim() : "";
+        if (!id || !topic || !summary || !detail || seen.has(id)) continue;
+        seen.add(id);
+        entries.push({
+          id,
+          topic,
+          summary,
+          detail,
+          locations: asStringArray(row.locations),
+          actions: asStringArray(row.actions),
+          tags: asStringArray(row.tags),
+          spark: typeof row.spark === "string" ? row.spark.trim() : "",
+        });
+      }
+      if (entries.length > 0) return entries;
+    } catch {
+      // try the next candidate; a broken library must never block startup
+    }
+  }
+  return [];
+}
+
 /**
  * Laad de leidende JSON-configs en alle env-instellingen.
  * `env` kan in tests worden overschreven zonder het echte proces-env te wijzigen.
@@ -110,7 +161,30 @@ export function loadConfig(options: { env?: NodeJS.ProcessEnv; rootDir?: string;
   if (!options.doNotLoadEnvFile) loadEnv(rootDir, env);
 
   const configDir = path.join(rootDir, "apps", "server", "config");
-  const character = readJson<CharacterCore>(path.join(configDir, "character-core.json"));
+  const rawCharacter = readJson<CharacterCore & { crafting_limits?: Partial<CraftingLimits> }>(
+    path.join(configDir, "character-core.json"),
+  );
+  const character: CharacterCore = rawCharacter;
+  const rawLimits = rawCharacter.crafting_limits ?? {};
+  const positiveInt = (value: unknown, fallback: number): number => {
+    const n = typeof value === "number" ? Math.floor(value) : Number(value);
+    return Number.isFinite(n) && n > 0 ? n : fallback;
+  };
+  const craftingLimits: CraftingLimits = {
+    max_new_items_per_day: positiveInt(rawLimits.max_new_items_per_day, 6),
+    max_brewed_per_day: positiveInt(rawLimits.max_brewed_per_day, 3),
+    max_crafted_per_day: positiveInt(rawLimits.max_crafted_per_day, 4),
+    max_total_items: positiveInt(rawLimits.max_total_items, 24),
+    messages: {
+      daily_new: "I have made enough new things today; the rest can wait for tomorrow.",
+      daily_brew: "I have brewed enough new potions today; the kettle can rest until tomorrow.",
+      daily_craft: "I have crafted enough new things today; the workbench can rest until tomorrow.",
+      stock_full: "My satchel and shelves are full; I will not make another thing for now.",
+      stock_full_gather: "My satchel and shelves are full; I cannot carry another thing tonight.",
+      ...(rawLimits.messages && typeof rawLimits.messages === "object" ? rawLimits.messages : {}),
+    },
+  };
+  const interestLibrary = loadInterestLibrary(rootDir);
   const town = readJson<TownLayout>(path.join(configDir, "town-layout.json"));
   const needs = readJson<NeedsConfig>(path.join(configDir, "needs.json"));
   const help = readJson<HelpActionsConfig>(path.join(configDir, "help-actions.json"));
@@ -203,6 +277,8 @@ export function loadConfig(options: { env?: NodeJS.ProcessEnv; rootDir?: string;
       circuitCooldownMs: num(env.LLM_CIRCUIT_COOLDOWN_MS, 300000),
     },
     character,
+    craftingLimits,
+    interestLibrary,
     town,
     needs,
     help,

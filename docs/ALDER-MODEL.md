@@ -133,3 +133,20 @@ Een GLB/Blender-versie is alleen inwisselbaar als:
 4. alle frames in rust/loop/poses geen clipping met de grond, muts, monocle, boek of schoudertas geven;
 5. `dispose()` alle geometrie, materialen en textures vrijgeeft;
 6. de spraakbubbel op `ALDER_BUBBLE_HEIGHT` blijft passen.
+
+## 8. Rigged GLB-versie (18 december 2026)
+
+Alder heeft nu een echte GLB met skelet, skin en animatieclips. De procedurele uil uit §1–§4 blijft bestaan als terugval en als testbare basis.
+
+- **Bestand:** `apps/web/public/assets/alder/alder_rigged.glb` (364.412 bytes, glTF 2.0 binair, één skinned mesh, 19 materialen zonder externe textures, geen camera's/lights).
+- **Bron/export:** `scripts/alder/build_alder_rig.py` (Blender 4.5.9). Opnieuw maken:
+  `"C:/Users/TovieIT/AppData/Local/AetherfallDevTools/blender-4.5.9-windows-x64/blender.exe" --background --python scripts/alder/build_alder_rig.py`
+  (optioneel `-- --preview <tempmap>` voor CPU-Cycles-controlebeelden; houd previews buiten de repo).
+- **Skelet:** 14 botten: `root`, `hips`, `chest`, `head`, `hat`, `beak_lower`, `wing_L`, `wing_R`, `satchel`, `tail`, `leg_L`, `foot_L`, `leg_R`, `foot_R`. Alle onderdelen zijn via vertex groups aan de botten gebonden (3.504 vertices, 6.716 tris). De grondschaduw zit als `ground_shadow` in de mesh maar wordt in de scene verborgen; de procedurele schaduw volgt Alder.
+- **Maat en oriëntatie:** authored 1,72 breed × 3,72 hoog × 1,79 diep (Y-up, front +Z, voeten op y=0). De GLB-houder in de scene schaalt met `ALDER_GLB_SCALE = 0.96` bovenop de root-schaal 1.18, zodat de hoogte ≈ 4,22 m blijft en de bubbel op `ALDER_BUBBLE_HEIGHT = 4.05` past. Geen root motion: positie, yaw en loopbeweging komen uit de bestaande root-update.
+- **Clips (16):** `idle` (2,00 s), `walk` (0,83 s), `think` (2,33 s), `sleep` (3,17 s), `sit` (2,00 s), `call` (1,25 s), `stir` (1,67 s), `read` (2,00 s), `write` (1,25 s), `play` (1,25 s), `offer` (1,67 s), `market` (1,67 s), `lean` (2,00 s), `look_around` (3,00 s), `wave` (1,00 s), `hop` (0,83 s).
+- **Mapping (`resolveAlderClip` in `apps/web/src/scene/AlderGlb.ts`):** slapen → `sleep`; lopen (`moving` of `walk_to`) → `walk`; zit/rustacties → `sit`; `resolveAlderGesture` stuurt `stir`/`write`/`read`/`play`/`offer`/`market`/`lean` en `lookup` → `look_around`; praten of `speak_aloud` → `call`; vrolijkheid (> 0,55) geeft elke ~16 s een korte `wave`, > 0,25 elke ~9 s een korte `hop`; anders `think` bij geen actie en `idle`.
+- **Laden en terugval:** `createAlderMesh` maakt eerst de procedurele rig en start daarna asynchroon `createAlderGlbController` (dynamische `GLTFLoader`-import). Zodra de GLB laadt, verbergt de rig de procedurele onderdelen (behalve `alder-shadow`) en speelt een `AnimationMixer` de clips met korte crossfades; `wave` en `hop` zijn one-shots die daarna in `idle` rusten. Mislukt laden (offline, geen browser, testomgeving), dan blijft de procedurele uil zichtbaar. `dispose()` stopt de mixer en geeft mixer, acties, geometrie, materialen en textures vrij.
+- **Testen:** `apps/web/test/alderGlb.test.ts` controleert het GLB (glTF 2.0, skin/joints, botten, alle 16 clips, maat/oriëntatie, geen camera's/lights), de clip-mapping, het laden/spelen/opruimen met een testloader, terugval bij fout en de procedurele terugval. `alderMesh.test.ts` blijft ongewijzigd groen.
+- **Visuele controle:** CPU-Cycles-previews (front, threequarter, side, back, walk, stir, wave) in een tijdelijke map op 18 december 2026: ronde bruine uil, scheve puntmuts met band en ster, koperen monocle, buik, riem en tas, poten op de grond; `wave` toont de rechtervleugel omhoog. De previews zijn daarna verwijderd.
+- **Oude bestanden:** er waren geen eerdere Alder-GLB's; alleen de nieuwe GLB is toegevoegd. De oude TRELLIS-modellen op C: horen bij andere assets en zijn niet aangeraakt.

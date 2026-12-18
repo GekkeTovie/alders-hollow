@@ -379,7 +379,10 @@ describe("REST API /api/v1", () => {
     expect(whoBody.name).toBe("Alder");
     expect(whoBody.species).toBe("Alchemy Owl");
     expect(whoBody.core).toHaveLength(h.config.character.character_sheet_locked.core.length);
-    expect(whoBody.sheet_locked).toHaveLength(16);
+    const locked = h.config.character.character_sheet_locked;
+    expect(whoBody.sheet_locked).toHaveLength(
+      locked.core.length + locked.drives.length + locked.quirks.length + locked.fears.length,
+    );
     expect(whoBody.sheet_locked.some((l: { section: string }) => l.section === "fears")).toBe(true);
     expect(whoBody.sheet_self_added).toHaveLength(1);
     expect(whoBody.sheet_self_added[0].text).toBe("Ik teken het liefst bij stilte.");

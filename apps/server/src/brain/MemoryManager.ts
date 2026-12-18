@@ -225,13 +225,16 @@ export class MemoryManager {
     }
 
     // Trim any overfull partition (e.g. after legacy rows were inserted before v2.1 partitioning).
-    let partitionActive = this.listPartition(partition);
-    while (partitionActive.length > limit) {
-      const lowest = this.lowestIn(partitionActive, createdDay);
-      if (!lowest) break;
-      this.evict(lowest, createdDay, lowest.id === stored.id ? null : stored.id);
-      if (lowest.id === stored.id) break;
-      partitionActive = partitionActive.filter((m) => m.id !== lowest.id);
+    for (const part of MEMORY_PARTITIONS) {
+      const partLimit = MEMORY_PARTITION_LIMITS[part];
+      let partitionActive = this.listPartition(part);
+      while (partitionActive.length > partLimit) {
+        const lowest = this.lowestIn(partitionActive, createdDay);
+        if (!lowest) break;
+        this.evict(lowest, createdDay, lowest.id === stored.id ? null : stored.id);
+        if (lowest.id === stored.id) break;
+        partitionActive = partitionActive.filter((m) => m.id !== lowest.id);
+      }
     }
 
     // Optional global cap for legacy callers/tests that pass maxMemories < 50.

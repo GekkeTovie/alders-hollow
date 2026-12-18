@@ -320,6 +320,34 @@ export class SleepConsolidator {
       .filter((artifact) => artifact.kind !== "diary" && artifact.kind !== "compass")
       .slice(-4)
       .map((artifact) => `${artifact.kind}: ${artifact.title}`);
+    let interestSparks: { id: string; topic: string; spark: string }[] = [];
+    try {
+      const seenSparks = new Set<string>();
+      for (const line of interests) {
+        const topic = line.replace(/\s*\(.*$/, "").trim();
+        const entry = this.interestManager.libraryEntry(topic);
+        if (!entry || !entry.spark || seenSparks.has(entry.id)) continue;
+        seenSparks.add(entry.id);
+        interestSparks.push({ id: entry.id, topic: entry.topic, spark: entry.spark });
+        if (interestSparks.length >= 2) break;
+      }
+      if (interestSparks.length < 2) {
+        const activeTopics = this.store
+          .getInterests()
+          .filter((interest) => interest.stage !== "faded")
+          .map((interest) => interest.topic);
+        for (const candidate of this.interestManager.suggest(2, day, activeTopics)) {
+          if (interestSparks.length >= 2) break;
+          if (seenSparks.has(candidate.id)) continue;
+          const entry = this.interestManager.libraryEntry(candidate.id);
+          if (!entry?.spark) continue;
+          seenSparks.add(entry.id);
+          interestSparks.push({ id: entry.id, topic: entry.topic, spark: entry.spark });
+        }
+      }
+    } catch {
+      interestSparks = [];
+    }
     return {
       day,
       daybook,
@@ -328,6 +356,7 @@ export class SleepConsolidator {
       compass: compassArtifact?.content ?? null,
       candidate_memories: candidateMemories,
       active_interests: interests,
+      interest_sparks: interestSparks,
       hobby_critiques: hobbyCritiques,
       recent_creations: recentCreations,
     };
@@ -488,6 +517,9 @@ export class SleepConsolidator {
     }
     if (avgEnergy < -0.01 && beliefUpdates.length < 4) {
       beliefUpdates.push({ text: "Too much roaming drains me; rest belongs to the work.", confidence: 0.45, evidence_delta: 1 });
+    }
+    if (beliefUpdates.length < 2) {
+      beliefUpdates.push({ text: "The Hollow teaches me something new every night.", confidence: 0.45, evidence_delta: 1 });
     }
 
     const questions = [

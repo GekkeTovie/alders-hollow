@@ -50,7 +50,7 @@ import type {
 
 /* ------------------------------ Kennis-index ----------------------------- */
 
-export type KnowledgeKind = "memory" | "sheet" | "belief" | "causal";
+export type KnowledgeKind = "memory" | "sheet" | "belief" | "causal" | "interest";
 
 export interface KnowledgeHit {
   kind: KnowledgeKind;
@@ -59,6 +59,18 @@ export interface KnowledgeHit {
   summary: string;
   detail: string;
   score: number;
+}
+
+/** One compact, discoverable interest in Alder's library (details fetched only on lookup). */
+export interface InterestLibraryEntry {
+  id: string;
+  topic: string;
+  summary: string;
+  detail: string;
+  locations: string[];
+  actions: string[];
+  tags: string[];
+  spark: string;
 }
 
 /* ------------------------------- Database ------------------------------- */
@@ -353,6 +365,8 @@ export interface WorldStore {
     opts?: { kinds?: KnowledgeKind[]; limit?: number },
   ): KnowledgeHit[];
   getKnowledgeDetail?(kind: KnowledgeKind, refId: string): KnowledgeHit | null;
+  listInterestLibrary?(): InterestLibraryEntry[];
+  getInterestLibraryEntry?(id: string): InterestLibraryEntry | null;
 
   initLockedSheet(sheet: CharacterCore["character_sheet_locked"], nowIso?: string): void;
   getSheetLines(opts?: { activeOnly?: boolean }): CharacterSheetLine[];
@@ -512,6 +526,31 @@ export interface AvailableAction {
   needs?: Partial<Record<NeedKey, number>>;
 }
 
+export interface CraftingLimits {
+  max_new_items_per_day: number;
+  max_brewed_per_day: number;
+  max_crafted_per_day: number;
+  max_total_items: number;
+  messages: Record<string, string>;
+}
+
+export interface CraftingLimitsStatus {
+  brewed_today: number;
+  crafted_today: number;
+  new_items_today: number;
+  total_items: number;
+  max_new_items_per_day: number;
+  max_brewed_per_day: number;
+  max_crafted_per_day: number;
+  max_total_items: number;
+  room_new_today: number;
+  room_stock: number;
+  can_brew: boolean;
+  can_craft: boolean;
+  limit_code: "stock_full" | "daily_new" | "daily_brew" | "daily_craft" | null;
+  message: string | null;
+}
+
 export interface DecisionContext {
   trigger: TriggerReason;
   world_day: number;
@@ -546,6 +585,8 @@ export interface DecisionContext {
   looked_up_details?: { ref: string; kind: string; detail: string }[];
   /** Huidige binnenruimte van Alder (null als hij buiten is). */
   interior?: { building_id: string; name_nl: string; prop_id: string | null } | null;
+  /** Remaining room for new brews/crafts today and total stock. */
+  crafting_limits?: CraftingLimitsStatus;
   /** Compacte beschrijving van alle interieurs voor de kaart in de prompt. */
   interiors?: {
     building_id: string;

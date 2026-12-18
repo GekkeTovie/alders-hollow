@@ -1,6 +1,7 @@
 import {
   V21_LLM_DISCIPLINE,
   allActionDefs,
+  locationOfAction,
   type CharacterCoreWithExtensions,
   type Decision,
   type DecisionMove,
@@ -226,6 +227,7 @@ export class DecisionWorker implements DecisionWorkerPort {
   private readonly retriever: ContextRetriever;
   private readonly makerProtocol: MakerProtocolManager;
   private readonly hobby: HobbySkillManager;
+  private readonly interests: InterestManager;
   private readonly consolidator: { consolidate(day: number): Promise<unknown> };
   private readonly zoneUnlocks: ZoneUnlockManager;
   private readonly appliedZoneUnlocks = new Set<string>();
@@ -256,6 +258,7 @@ export class DecisionWorker implements DecisionWorkerPort {
       { nowMs: this.nowMs },
     );
     this.hobby = new HobbySkillManager(this.store, { nowMs: this.nowMs });
+    this.interests = new InterestManager(this.store, { library: this.config.interestLibrary ?? [] });
     this.zoneUnlocks = new ZoneUnlockManager(this.config, this.store, { nowMs: this.nowMs });
     this.promptBuilder = new PromptBuilder(this.config, this.store);
     this.retriever = new ContextRetriever(this.config, this.store);
@@ -264,6 +267,7 @@ export class DecisionWorker implements DecisionWorkerPort {
       ...ENGINE_INVENTORY_ACTIONS,
       ...ENGINE_INTERIOR_ACTIONS,
       "walk_to",
+      "roam",
     ]);
     const memoryManager = new MemoryManager(this.store, this.config.character.evolution_rules.max_long_term_memories, {
       nowMs: this.nowMs,
@@ -274,7 +278,7 @@ export class DecisionWorker implements DecisionWorkerPort {
       const sheetManager = new CharacterSheetManager(this.store, this.config.character.evolution_rules, {
         nowMs: this.nowMs,
       });
-      const interestManager = new InterestManager(this.store);
+      const interestManager = this.interests;
       this.consolidator = new SleepConsolidator({
         config: this.config,
         store: this.store,
@@ -669,38 +673,49 @@ export class DecisionWorker implements DecisionWorkerPort {
 
     const currentCanonical = canonicalNodeId(context.location) ?? "roost";
     const currentSafe = this.safeActionFor(currentCanonical);
+    const reachable = new Set(context.reachable_nodes ?? []);
+    const resolveNode = (id: string | null): string | null => {
+      if (!id) return null;
+      if (reachable.has(id)) return id;
+      return legacyNodeId(id) ?? id;
+    };
+    const resolveRoom = (id: string | null): string | null => {
+      if (!id) return null;
+      const exact = (context.interiors ?? []).find((room) => room.building_id === id || room.location_id === id);
+      if (exact) return exact.building_id;
+      const wanted = canonicalNodeId(id);
+      const alias = (context.interiors ?? []).find(
+        (room) => canonicalNodeId(room.building_id) === wanted || canonicalNodeId(room.location_id) === wanted,
+      );
+      return alias?.building_id ?? id;
+    };
 
     if (action === "submit_maker_request") {
       action = params.channel === "phone_booth" ? "use_payphone" : "inspect_shrine";
       target = params.channel === "phone_booth" ? "payphone" : "shrine";
       speech = null;
-    } else if (action === "walk_to_room") {
-      const room = typeof params.room_id === "string" && params.room_id.trim() ? params.room_id : target;
-      const mapped = legacyNodeId(room ?? "roost") ?? "roost";
+    } else if (action === "walk_to_room" || action === "walk_to" || action === "roam") {
+      const room = typeof params.room_id === "string" && params.room_id.trim() ? params.room_id : null;
+      const wanted = target ?? room;
+      const hasPoint = typeof params.x === "number" && typeof params.z === "number";
       action = "walk_to";
-      target = mapped;
-    } else if (action === "interact_prop") {
-      let matchedProp: { id: string; building: string } | null = null;
-      const wanted = target ?? (typeof params.prop_id === "string" ? params.prop_id : null);
-      if (wanted) {
-        for (const room of context.interiors ?? []) {
-          const prop = room.props.find((p) => p.id === wanted);
-          if (prop) {
-            matchedProp = { id: prop.id, building: room.building_id };
-            break;
-          }
-        }
-      }
-      if (matchedProp) {
-        action = "interact_with_prop";
-        target = matchedProp.id;
-        params.building_id = matchedProp.building;
-      } else {
-        const loc = wanted && CANONICAL_TO_LEGACY_NODE[wanted] ? wanted : currentCanonical;
-        const fallback = this.safeActionFor(loc);
-        action = fallback.action;
-        target = fallback.target;
-      }
+      target = wanted ? resolveNode(wanted) : hasPoint ? null : resolveNode("roost");
+    } else if (action === "interact_prop" || action === "interact_with_prop") {
+      const wanted =
+        target ?? (typeof params.prop_id === "string" && params.prop_id.trim() ? params.prop_id : null);
+      if (!wanted) return null;
+      action = "interact_with_prop";
+      target = wanted;
+      const matched = (context.interiors ?? [])
+        .flatMap((room) => room.props.map((prop) => ({ room, prop })))
+        .find(({ prop }) => prop.id === wanted);
+      if (matched) params.building_id = matched.room.building_id;
+    } else if (action === "enter_building" || action === "exit_building") {
+      const wanted = target ?? (typeof params.building_id === "string" ? params.building_id : null);
+      target = resolveRoom(wanted);
+      if (!target) return null;
+    } else if (action === "walk_to_prop") {
+      if (!target) return null;
     } else {
       const fixed: Record<string, { action: string; target: string }> = {
         sketch_atelier: { action: "draw_in_atelier", target: "atelier" },
@@ -731,7 +746,12 @@ export class DecisionWorker implements DecisionWorkerPort {
         }
         if (raw.action === "sleep_roost") speech = null;
       } else if (ENGINE_INVENTORY_ACTIONS.has(action)) {
-        if (target) target = legacyNodeId(target);
+        if (target) target = resolveNode(target);
+      } else if (this.allowedEngineActions.has(action)) {
+        // Real town action chosen from map/available_actions: keep it; the engine walks there.
+        const location = locationOfAction(this.config.town, action);
+        if (location) target = location;
+        else if (!ENGINE_INTERIOR_ACTIONS.has(action)) target = null;
       } else {
         // Unknown action for the current engine: stay safe at the current location.
         action = currentSafe.action;
@@ -848,6 +868,7 @@ export class DecisionWorker implements DecisionWorkerPort {
 
     if (applied.accepted > 0 && !effectiveContext.sleeping) {
       this.recordCreativeCritique(engineDecision);
+      this.recordInterestChoice(decision, effectiveContext, meta, nowIso);
     }
 
     if (logNow) {
@@ -877,6 +898,51 @@ export class DecisionWorker implements DecisionWorkerPort {
       } catch {
         // do not leak engine errors
       }
+    }
+  }
+
+  /** Record an accepted interest_choice in the interests table and one study_interest action log. */
+  private recordInterestChoice(
+    decision: DecisionV21,
+    context: DecisionContext,
+    meta: DecisionMeta,
+    nowIso: string,
+  ): void {
+    const raw = typeof decision.interest_choice === "string" ? decision.interest_choice.trim() : "";
+    if (!raw) return;
+    try {
+      const choice = this.interests.resolveChoice({ id: raw, topic: raw });
+      if (!choice) return;
+      const source = choice.source === "library" ? "library" : "custom";
+      const record = this.interests.discover({ topic: choice.topic }, context.world_day, 0.6, source);
+      if (!record) return;
+      const reachable = new Set(context.reachable_nodes ?? []);
+      const target =
+        choice.entry?.locations.find((id) => reachable.size === 0 || reachable.has(id)) ??
+        canonicalNodeId(context.location) ??
+        "roost";
+      this.store.insertActionLog({
+        world_day: context.world_day,
+        world_minute: context.world_minute,
+        action_type: "study_interest",
+        target_location: choice.entry?.locations[0] ?? target,
+        payload_json: JSON.stringify({
+          kind: "interest_choice",
+          interest_id: choice.entry?.id ?? null,
+          topic: choice.topic,
+          source,
+        }),
+        reason_why: `I chose to look closer at ${choice.topic}.`,
+        speech: null,
+        decision_source: meta.source,
+        model_name: meta.model_name ?? null,
+        prompt_tokens: meta.prompt_tokens ?? null,
+        completion_tokens: meta.completion_tokens ?? null,
+        latency_ms: meta.latency_ms ?? null,
+        created_at: nowIso,
+      });
+    } catch {
+      // Interest recording is best effort and must never block a decision.
     }
   }
 

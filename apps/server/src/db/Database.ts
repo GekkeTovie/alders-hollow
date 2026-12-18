@@ -47,6 +47,7 @@ import type {
   ActionLogQuery,
   BrainThreadRecord,
   HobbySkillRecord,
+  InterestLibraryEntry,
   KnowledgeHit,
   KnowledgeKind,
   LlmCallInput,
@@ -177,8 +178,25 @@ CREATE INDEX IF NOT EXISTS idx_visitor_tasks_kind_status ON visitor_tasks(kind, 
 
 const NEEDS_SEMANTICS_KV_KEY = "needs_semantics_v2";
 const KNOWLEDGE_FTS_KV_KEY = "knowledge_fts_version";
-const KNOWLEDGE_FTS_VERSION = "1";
-const KNOWLEDGE_KINDS: KnowledgeKind[] = ["memory", "sheet", "belief", "causal"];
+const KNOWLEDGE_FTS_VERSION = "2";
+const KNOWLEDGE_KINDS: KnowledgeKind[] = ["memory", "sheet", "belief", "causal", "interest"];
+
+/** Terugval als het migratiebestand niet naast schema.sql staat (bijv. in de gebouwde bundel). */
+const INTEREST_LIBRARY_SQL_FALLBACK = `
+CREATE TABLE IF NOT EXISTS interest_library (
+  id TEXT PRIMARY KEY,
+  topic TEXT NOT NULL,
+  summary TEXT NOT NULL,
+  detail TEXT NOT NULL,
+  locations_json TEXT NOT NULL DEFAULT '[]',
+  actions_json TEXT NOT NULL DEFAULT '[]',
+  tags_json TEXT NOT NULL DEFAULT '[]',
+  spark TEXT NOT NULL DEFAULT '',
+  version INTEGER NOT NULL DEFAULT 1,
+  updated_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_interest_library_topic ON interest_library(topic COLLATE NOCASE);
+`;
 
 /** Terugval als het migratiebestand niet naast schema.sql staat (bijv. in een gebouwde bundel). */
 const RETRIEVAL_MIGRATION_SQL_FALLBACK = `
@@ -466,6 +484,7 @@ export class AppDatabase implements WorldStore, V21Store {
     if (isConfig) {
       const config = input as AppConfig;
       this.initLockedSheet(config.character.character_sheet_locked);
+      if (Array.isArray(config.interestLibrary)) this.seedInterestLibrary(config.interestLibrary);
     }
     this.ensureKnowledgeIndex();
   }
@@ -535,6 +554,12 @@ export class AppDatabase implements WorldStore, V21Store {
     this.ensureColumn("trellis_asset_jobs", "attempts", "INTEGER NOT NULL DEFAULT 0");
     this.ensureColumn("trellis_asset_jobs", "max_attempts", "INTEGER NOT NULL DEFAULT 3");
 
+    // Additive, idempotent: compact interest library table (2026-12-18).
+    const interestMigrationPath = path.join(path.dirname(schemaPath), "migrations", "20261218_interest_library.sql");
+    let interestSql = INTEREST_LIBRARY_SQL_FALLBACK;
+    if (fs.existsSync(interestMigrationPath)) interestSql = fs.readFileSync(interestMigrationPath, "utf8");
+    this.raw.exec(interestSql);
+
     // Vul alleen de nieuwe partition-kolom voor bestaande herinneringen; raak oude kolommen niet aan.
     this.raw.exec(`
       UPDATE memories SET partition = kind
@@ -557,7 +582,8 @@ export class AppDatabase implements WorldStore, V21Store {
              (SELECT COUNT(*) FROM memories WHERE archived = 0) +
              (SELECT COUNT(*) FROM character_sheet_lines WHERE active = 1) +
              (SELECT COUNT(*) FROM beliefs) +
-             (SELECT COUNT(*) FROM causal_learnings) AS c`,
+             (SELECT COUNT(*) FROM causal_learnings) +
+             (SELECT COUNT(*) FROM interest_library) AS c`,
         )
         .get() as Row;
       const indexedRow = this.raw.prepare("SELECT COUNT(*) AS c FROM knowledge_fts").get() as Row;
@@ -602,6 +628,11 @@ export class AppDatabase implements WorldStore, V21Store {
           summarizeKnowledge(record.effect_summary),
           `effect: ${record.effect_summary} | stemming ${record.avg_mood_delta} | energie ${record.avg_energy_delta} | bevestigd ${record.borne_out_count}`,
         );
+      }
+      const library = this.raw.prepare("SELECT * FROM interest_library ORDER BY id ASC").all() as Row[];
+      for (const row of library) {
+        const entry = this.mapInterestLibrary(row);
+        insert.run("interest", entry.id, entry.topic, summarizeKnowledge(entry.summary), entry.detail);
       }
     });
     tx();
@@ -829,24 +860,65 @@ export class AppDatabase implements WorldStore, V21Store {
 
   /* ----------------------------- Character sheet ----------------------------- */
 
+  /**
+   * Syncs locked seed traits from config to the database. Locked lines are read-only
+   * config mirrors: new lines are inserted, previously removed lines are deactivated,
+   * and self-added adaptive traits are never touched. Idempotent and version-safe.
+   */
   initLockedSheet(sheet: CharacterCore["character_sheet_locked"], createdAt: string = nowIso()): void {
     const insert = this.raw.prepare(
       `INSERT INTO character_sheet_lines (section, text, locked, evidence_nights, last_confirmed_day, created_at, active)
        VALUES (?, ?, 1, 0, NULL, ?, 1)`,
     );
-    const exists = this.raw.prepare(
-      "SELECT id FROM character_sheet_lines WHERE locked = 1 AND section = ? AND text = ? LIMIT 1",
-    );
+    const sections: Array<[CharacterSheetLine["section"], string[]]> = [
+      ["core", sheet.core],
+      ["drives", sheet.drives],
+      ["quirks", sheet.quirks],
+      ["fears", sheet.fears],
+    ];
+    const desired = new Set<string>();
+    for (const [section, lines] of sections) {
+      for (const text of lines) desired.add(`${section}\u0000${text}`);
+    }
     const tx = this.raw.transaction(() => {
-      const sections: Array<[CharacterSheetLine["section"], string[]]> = [
-        ["core", sheet.core],
-        ["drives", sheet.drives],
-        ["quirks", sheet.quirks],
-        ["fears", sheet.fears],
-      ];
+      const existing = this.raw.prepare("SELECT * FROM character_sheet_lines WHERE locked = 1").all() as Row[];
+      const byKey = new Map<string, Row[]>();
+      for (const row of existing) {
+        const key = `${String(row.section)}\u0000${String(row.text)}`;
+        const list = byKey.get(key) ?? [];
+        list.push(row);
+        byKey.set(key, list);
+      }
       for (const [section, lines] of sections) {
         for (const text of lines) {
-          if (!exists.get(section, text)) insert.run(section, text, createdAt);
+          const key = `${section}\u0000${text}`;
+          const matches = byKey.get(key) ?? [];
+          const activeMatch = matches.find((row) => Number(row.active) === 1);
+          const inactiveMatch = matches.find((row) => Number(row.active) !== 1);
+          if (activeMatch) {
+            // Keep one active row; deactivate any duplicates.
+            for (const row of matches) {
+              if (row !== activeMatch && Number(row.active) === 1) {
+                this.raw.prepare("UPDATE character_sheet_lines SET active = 0 WHERE id = ?").run(Number(row.id));
+              }
+            }
+            continue;
+          }
+          if (inactiveMatch) {
+            this.raw.prepare("UPDATE character_sheet_lines SET active = 1 WHERE id = ?").run(Number(inactiveMatch.id));
+            const line = this.mapSheetLine({ ...inactiveMatch, active: 1 });
+            this.indexSheetRow(line);
+            continue;
+          }
+          insert.run(section, text, createdAt);
+        }
+      }
+      // Deactivate locked lines that are no longer in config (keep self_added untouched).
+      for (const row of existing) {
+        const key = `${String(row.section)}\u0000${String(row.text)}`;
+        if (!desired.has(key) && Number(row.active) === 1) {
+          this.raw.prepare("UPDATE character_sheet_lines SET active = 0 WHERE id = ?").run(Number(row.id));
+          this.removeKnowledge("sheet", String(row.id));
         }
       }
     });
@@ -1114,6 +1186,87 @@ export class AppDatabase implements WorldStore, V21Store {
       .get(input.action_type, input.location_id) as Row;
     this.indexCausalRow(row);
     return this.mapCausal(row);
+  }
+
+  /* ----------------------------- Interest library ----------------------------- */
+
+  private mapInterestLibrary(row: Row): InterestLibraryEntry {
+    return {
+      id: String(row.id),
+      topic: String(row.topic),
+      summary: String(row.summary),
+      detail: String(row.detail),
+      locations: parseJson<string[]>(row.locations_json, []),
+      actions: parseJson<string[]>(row.actions_json, []),
+      tags: parseJson<string[]>(row.tags_json, []),
+      spark: String(row.spark ?? ""),
+    };
+  }
+
+  /** Upsert one interest library entry and keep its FTS row in sync (details on lookup i:<id>). */
+  upsertInterestLibraryEntry(entry: InterestLibraryEntry, updatedAt: string = nowIso()): InterestLibraryEntry {
+    this.raw
+      .prepare(
+        `INSERT INTO interest_library (id, topic, summary, detail, locations_json, actions_json, tags_json, spark, version, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+         ON CONFLICT(id) DO UPDATE SET
+           topic = excluded.topic,
+           summary = excluded.summary,
+           detail = excluded.detail,
+           locations_json = excluded.locations_json,
+           actions_json = excluded.actions_json,
+           tags_json = excluded.tags_json,
+           spark = excluded.spark,
+           version = excluded.version,
+           updated_at = excluded.updated_at`,
+      )
+      .run(
+        entry.id,
+        entry.topic,
+        entry.summary,
+        entry.detail,
+        JSON.stringify(entry.locations ?? []),
+        JSON.stringify(entry.actions ?? []),
+        JSON.stringify(entry.tags ?? []),
+        entry.spark ?? "",
+        updatedAt,
+      );
+    const row = this.raw.prepare("SELECT * FROM interest_library WHERE id = ?").get(entry.id) as Row;
+    const stored = this.mapInterestLibrary(row);
+    try {
+      this.indexKnowledge("interest", stored.id, stored.topic, stored.summary, stored.detail);
+    } catch {
+      // indexfout mag de bibliotheek niet blokkeren
+    }
+    return stored;
+  }
+
+  /** Seed the compact library from config (idempotent). */
+  seedInterestLibrary(entries: InterestLibraryEntry[]): void {
+    if (!Array.isArray(entries) || entries.length === 0) return;
+    const now = nowIso();
+    const tx = this.raw.transaction(() => {
+      for (const entry of entries) {
+        if (!entry || !entry.id || !entry.topic || !entry.summary || !entry.detail) continue;
+        this.upsertInterestLibraryEntry(entry, now);
+      }
+    });
+    tx();
+  }
+
+  listInterestLibrary(): InterestLibraryEntry[] {
+    return (this.raw.prepare("SELECT * FROM interest_library ORDER BY id ASC").all() as Row[]).map((row) =>
+      this.mapInterestLibrary(row),
+    );
+  }
+
+  getInterestLibraryEntry(id: string): InterestLibraryEntry | null {
+    const clean = String(id ?? "").trim().toLowerCase();
+    if (!clean) return null;
+    const row = this.raw
+      .prepare("SELECT * FROM interest_library WHERE id = ? COLLATE NOCASE OR topic = ? COLLATE NOCASE LIMIT 1")
+      .get(clean, clean) as Row | undefined;
+    return row ? this.mapInterestLibrary(row) : null;
   }
 
   /* --------------------------------- Interests -------------------------------- */
