@@ -37,12 +37,21 @@ export interface WorldContextMenuInfo {
   alder: boolean;
 }
 
+export interface InteriorInteractInfo {
+  buildingId: string;
+  propId: string;
+  propName: string;
+  interactionLabel: string;
+}
+
 export interface WorldSceneExtras {
   joystick?: JoystickVector | null;
   focusRequest?: FocusRequest | null;
   selectedLocationId?: string | null;
   onViewerState?: (state: ViewerState) => void;
   onContextMenu?: (info: WorldContextMenuInfo) => void;
+  /** E pressed on an interior prop: opens the visitor action for that room. */
+  onInteriorInteract?: (info: InteriorInteractInfo) => void;
 }
 
 export type WorldShortcut =
