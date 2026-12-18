@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import Link from "next/link";
 import type { InventoryResponse, NowResponse } from "@alders-hollow/shared";
 import { fetchInventory } from "@/lib/api";
-import { locationShortName } from "@/lib/config";
+import { locationName, locationShortName } from "@/lib/config";
 import { clamp, energyWord, errorMessage, moodWord, phaseLabel } from "@/lib/format";
 import { energyPercent, moodPercent } from "@/lib/percent";
 import { alderStatusLabel, buildHudNeeds, missingSummary, speechVisible } from "@/lib/hud";
@@ -19,6 +19,7 @@ import {
   resolveWorldShortcut,
   type CameraMode,
   type FocusRequest,
+  type InteriorInteractInfo,
   type JoystickVector,
   type ViewerState,
   type WorldContextMenuInfo,
@@ -29,11 +30,13 @@ import { HelpPanel } from "./HelpPanel";
 import { Icon } from "./Icon";
 import { InventoryDrawer } from "./InventoryDrawer";
 import { MiniMap } from "./MiniMap";
+import { Modal } from "./Modal";
 import { ShrineModal } from "./ShrineModal";
 import { TouchJoystick } from "./TouchJoystick";
 import { TownViewport } from "./TownViewport";
 import { EffectBadge } from "./V21Bits";
 import { VendingGiftModal } from "./VendingGiftModal";
+import { VisitorPlaceAction } from "./VisitorPlaceAction";
 import { VoiceLog } from "./VoiceLog";
 import { WorldActionPanel } from "./WorldActionPanel";
 import { WorldContextMenu, type PanelId, type PanelView } from "./WorldContextMenu";
@@ -357,14 +360,6 @@ function ActionCard({
 
 const DESKTOP_HINTS = ["WASD move", "click to look", "E interact", "right-click panels", "C camera", "F fullscreen", "M map"];
 
-const QUICK_ACTIONS: Record<string, { label: string; icon: string }> = {
-  shrine: { label: "Offering Altar", icon: "mail" },
-  vending_contraption: { label: "Gift Item", icon: "vending" },
-  ruins_archive: { label: "His Archive", icon: "book" },
-  archive: { label: "His Archive", icon: "book" },
-  atelier: { label: "Alchemy Atelier", icon: "flask" },
-};
-
 export default function HomeClient() {
   const {
     now,
@@ -403,6 +398,7 @@ export default function HomeClient() {
   const [rightTab, setRightTab] = useState<"help" | "log">("help");
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [giftOpen, setGiftOpen] = useState(false);
+  const [interiorInteract, setInteriorInteract] = useState<InteriorInteractInfo | null>(null);
 
   const [inventory, setInventory] = useState<InventoryResponse | null>(null);
   const [inventoryLoading, setInventoryLoading] = useState(false);
@@ -633,15 +629,6 @@ export default function HomeClient() {
     setPanel("creations");
   }, []);
 
-  const showLogFromLocation = useCallback(() => {
-    setObjectPanelOpen(false);
-    setSelectedLocationId(null);
-    setContextMenu(null);
-    setMapOpen(false);
-    setRightTab("log");
-    setMobileDrawer("log");
-  }, []);
-
   useEffect(() => {
     const onFullscreenChange = () => {
       const active = document.fullscreenElement === shellRef.current;
@@ -664,7 +651,7 @@ export default function HomeClient() {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.repeat) return;
       if (isTypingTarget(event.target)) return;
-      if (shrineOpen || giftOpen) return;
+      if (shrineOpen || giftOpen || interiorInteract) return;
 
       if (event.key === "Escape") {
         if (contextMenu) {
@@ -762,6 +749,7 @@ export default function HomeClient() {
     focusMode,
     giftOpen,
     handleSelectLocation,
+    interiorInteract,
     mapOpen,
     mobileDrawer,
     nearbyLocationId,
@@ -779,7 +767,6 @@ export default function HomeClient() {
   );
   const artifactReloadKey = eventTick + shrineUpdated;
   const panelOpen = panel !== null;
-  const nearbyQuick = nearbyLocationId ? QUICK_ACTIONS[nearbyLocationId] ?? null : null;
   const satchelCount = inventory?.satchel.length ?? 0;
 
   return (
@@ -802,6 +789,15 @@ export default function HomeClient() {
           selectedLocationId={selectedLocationId}
           onViewerState={handleViewerState}
           onContextMenu={handleContextMenu}
+          onInteriorInteract={(info) => {
+            exitImmersive();
+            setObjectPanelOpen(false);
+            setPanel(null);
+            setContextMenu(null);
+            setMobileDrawer(null);
+            setDrawerOpen(false);
+            setInteriorInteract(info);
+          }}
         />
       </div>
       <div
@@ -1155,22 +1151,6 @@ export default function HomeClient() {
                 <span className="truncate">{locationShortName(nearbyLocationId)}</span>
                 <span className="rounded-full border border-current px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em]">E</span>
               </button>
-              {nearbyQuick ? (
-                <button
-                  type="button"
-                  data-testid="world-action-contextual"
-                  onClick={() => {
-                    if (nearbyLocationId === "shrine") openShrine();
-                    else if (nearbyLocationId === "vending_contraption") openGift();
-                    else if (nearbyLocationId === "atelier") openPanel("creations");
-                    else showArtifactsFromLocation();
-                  }}
-                  className="pointer-events-auto inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-white/12 bg-[#080d16]/88 px-3.5 text-xs font-medium text-hollow-parchment/85 shadow-[0_8px_30px_rgba(0,0,0,0.4)] backdrop-blur-md transition hover:border-hollow-lantern/45 hover:text-hollow-lantern focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/60"
-                >
-                  <Icon name={nearbyQuick.icon} className="h-3.5 w-3.5" />
-                  {nearbyQuick.label}
-                </button>
-              ) : null}
             </div>
           ) : null}
 
@@ -1291,7 +1271,10 @@ export default function HomeClient() {
                 onClose={closeObjectPanel}
                 onOpenShrine={openShrine}
                 onShowArtifacts={showArtifactsFromLocation}
-                onShowFeed={showLogFromLocation}
+                onSubmitted={() => {
+                  refreshNow();
+                  refreshFeed();
+                }}
                 onFocusLocation={(locationId) => {
                   requestFocusLocation(locationId);
                   closeObjectPanel();
@@ -1377,6 +1360,23 @@ export default function HomeClient() {
         </div>
       )}
 
+      <Modal
+        open={interiorInteract !== null}
+        onClose={() => setInteriorInteract(null)}
+        title={interiorInteract ? locationName(interiorInteract.buildingId) : "Inside"}
+        eyebrow={interiorInteract ? `Inside · ${interiorInteract.propName}` : "Inside"}
+        maxWidth="max-w-lg"
+      >
+        {interiorInteract ? (
+          <VisitorPlaceAction
+            placeId={interiorInteract.buildingId}
+            onSubmitted={() => {
+              refreshNow();
+              refreshFeed();
+            }}
+          />
+        ) : null}
+      </Modal>
       <ShrineModal open={shrineOpen} onClose={closeShrine} onOffered={handleOffered} />
       <VendingGiftModal
         open={giftOpen}

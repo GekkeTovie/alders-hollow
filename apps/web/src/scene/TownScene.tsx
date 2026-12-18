@@ -89,6 +89,8 @@ export interface TownSceneProps {
   onViewerState?: (state: ViewerState) => void;
   /** Rechtsklik in de wereld: contextmenu voor spelpanelen. */
   onContextMenu?: (info: ContextMenuInfo) => void;
+  /** E op een interieur-prop: open de bezoekersactie voor die kamer. */
+  onInteriorInteract?: (info: { buildingId: string; propId: string; propName: string; interactionLabel: string }) => void;
 }
 
 const TOWN = townLayoutJson as unknown as TownLayout;
@@ -292,6 +294,7 @@ export default function TownScene({
   selectedLocationId = null,
   onViewerState,
   onContextMenu,
+  onInteriorInteract,
 }: TownSceneProps): React.ReactElement {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -301,7 +304,7 @@ export default function TownScene({
   const joystickRef = useRef(joystick);
   const selectedRef = useRef<string | null>(selectedLocationId);
   const focusRequestRef = useRef<FocusRequest | null>(focusRequest);
-  const callbacksRef = useRef({ onSelectLocation, onReady, onCameraModeChange, onViewerState, onContextMenu });
+  const callbacksRef = useRef({ onSelectLocation, onReady, onCameraModeChange, onViewerState, onContextMenu, onInteriorInteract });
   const bubbleWrapRef = useRef<HTMLDivElement | null>(null);
   const thoughtBoxRef = useRef<HTMLDivElement | null>(null);
   const speechBoxRef = useRef<HTMLDivElement | null>(null);
@@ -324,6 +327,7 @@ export default function TownScene({
   callbacksRef.current.onCameraModeChange = onCameraModeChange;
   callbacksRef.current.onViewerState = onViewerState;
   callbacksRef.current.onContextMenu = onContextMenu;
+  callbacksRef.current.onInteriorInteract = onInteriorInteract;
 
   // Wisselen van camerastand zonder de scene opnieuw op te bouwen.
   useEffect(() => {
@@ -650,6 +654,17 @@ export default function TownScene({
       }
       if (typeof document !== "undefined" && document.querySelector('[role="dialog"]')) return;
       if (!activeRoomId || !nearestProp) return;
+      if (callbacksRef.current.onInteriorInteract) {
+        interiorSpeechUntil = 0;
+        if (interiorSpeechRef.current) interiorSpeechRef.current.style.display = "none";
+        callbacksRef.current.onInteriorInteract({
+          buildingId: activeRoomId,
+          propId: nearestProp.prop.id,
+          propName: nearestProp.prop.name ?? nearestProp.prop.name_nl ?? nearestProp.prop.id,
+          interactionLabel: nearestProp.interaction.label,
+        });
+        return;
+      }
       const lines = nearestProp.interaction.reactions_nl ?? [];
       const line = lines.length > 0 ? lines[Math.floor(Math.random() * lines.length)]! : nearestProp.interaction.label;
       interiorSpeechUntil = performance.now() + 4500;

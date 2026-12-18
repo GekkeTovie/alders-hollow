@@ -39,6 +39,7 @@ export function TownViewport({
   selectedLocationId,
   onViewerState,
   onContextMenu,
+  onInteriorInteract,
 }: {
   now: NowResponse | null;
   cameraMode: CameraMode;
@@ -58,6 +59,7 @@ export function TownViewport({
     selectedLocationId: selectedLocationId ?? null,
     onViewerState,
     onContextMenu,
+    onInteriorInteract,
   };
   return <TownScene {...sceneProps} />;
 }
