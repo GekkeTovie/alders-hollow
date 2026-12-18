@@ -275,5 +275,7 @@ describe("revision 3: weather, limits and live state", () => {
     expect(now.thought).toMatch(/^[A-Za-z]/);
     expect(now.thought).not.toMatch(/Het is|Ik trek|De Roost/);
     expect(now.thought.length).toBeGreaterThan(10);
+    expect(now.feeling.words).toMatch(/^[A-Za-z ]+$/);
+    expect(now.feeling.words).not.toMatch(/rustig|oplettend|kalm|helder/i);
   });
 });

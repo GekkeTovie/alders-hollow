@@ -143,7 +143,7 @@ export function describeFeeling(mood: number, energy: number): string {
   return "Quiet and watchful";
 }
 
-const LEGACY_DUTCH_MARKER = /\b(ik|het|een|niet|van|voor|maar|zijn|wordt|naar|ook|nog|wel|geen|mijn|jouw|denkt|voelt|zou|wil|kan|ben|bent|waren|heeft|hebben|dit|deze|die|wat|wie|hoe|waar|waarom|wanneer|weer|mij|hem|haar|ons|onze|jullie|hun|door|over|tot|kon|moet|mag|aan|uit|schets|klankpatch|dagboek|kompas|bezoeker|tekening|gedachte|herinnering|overtuiging|stilte|maan|vijver|hemel|lantaarn|briefje|altaar|toren|ochtend|avond|regen|koud|binnen|onweer|mist|motregen)\b|[à-ÿ]/i;
+const LEGACY_DUTCH_MARKER = /\b(ik|het|een|niet|van|voor|maar|zijn|wordt|naar|ook|nog|wel|geen|mijn|jouw|denkt|voelt|zou|wil|kan|ben|bent|waren|heeft|hebben|dit|deze|die|wat|wie|hoe|waar|waarom|wanneer|weer|mij|hem|haar|ons|onze|jullie|hun|door|over|tot|kon|moet|mag|aan|uit|schets|klankpatch|dagboek|kompas|bezoeker|tekening|gedachte|herinnering|overtuiging|stilte|maan|vijver|hemel|lantaarn|briefje|altaar|toren|ochtend|avond|regen|koud|binnen|onweer|mist|motregen|kalm|rustig|helder|oplettend|nieuwsgierig|tevreden|voldaan|verveeld|gespannen|eenzaam|onrustig|somber|vrolijk|bedachtzaam|wakker|zacht|zwaar|moe|blij)\b|[à-ÿ]/i;
 
 /** True when text still looks like a legacy Dutch thought/speech from before the English prompt. */
 export function isLegacyDutchText(text: string | null | undefined): boolean {
