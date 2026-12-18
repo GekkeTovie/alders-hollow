@@ -1,0 +1,53 @@
+{
+  "desktopHome": {
+    "overflowX": false,
+    "worldClock": 1,
+    "sceneWorldClock": 0,
+    "needsPillBar": 0,
+    "needsCard": 0,
+    "actionCard": 1,
+    "voiceLog": 1,
+    "statusPill": 0,
+    "thoughtBubble": 0,
+    "actionCardThought": false,
+    "actionCardOutLoud": false,
+    "actionCardText": "ALDER IS RESTING\n\nSleeping in The Roost\n\nFirst person\nLeave a note at the altar",
+    "voiceLogText": "LOG · THOUGHTS & STEPS\n\nLOCAL TIME\nDAY 7 · 10:53\nTHOUGHT\n\nHet is ochtend. Ik trek me terug in De Roost.\n\nDAY 7 · 09:00\nACTION\nReed Marsh Edge\nFALLBACK\n\nzone_unlocked\n\nDAY 7 · 08:59\nACTION\nSound Corner (Synth & Piano)\nROUTED PLAN\n\nTravel to Sound Corner (Synth & Piano)\n\nDAY 7 · 08:58\nACTION\nKitchen Garden & Food Corner\nROUTED PLAN\n\nTend the kitchen garden\n\n“The plants drink slowly. I give them time.”\n\nDAY 7 · 08:57\nACTION\nKitchen Garden & Food Corner\nROUTED PLAN\n\nTravel to Kitchen Garden & Food Corner\n\nDAY 7 · 08:56\nACTION\nSound Corner (Synth & Piano)\nFALLBACK\n\nPlay quiet chords on the piano\n\n“This chord lingers just long enough.”\n\nDAY 7 · 08:55\nACTION\nSound Corner (Synth & Piano)\nROUTED PLAN\n\nTravel to Sound Corner (Synth & Piano)\n\nDAY 7 · 08:54\nACTION\nThe Roost\nROUTED PLAN\n\nRead the compass and diary\n\n“The compass points somewhere. Not necessarily forward.”\n\nDAY 7 · 08:53\nACTION\nThe Roost\nROUTED PLAN\n\nTravel to The Roost\n\nDAY 7 · 08:53\nACTION\nSound Corner (Synth & Piano)\nFALLBACK\n\nPatching new sounds on the synth\n\n“Turn the knobs. The tone shifts.”\n\nDAY 7 · 08:51\nACTION\nSound Corner (Synth & Piano)\nROUTED PLAN\n\nTravel to Sound Corner (Synth & Piano)\n\nDAY 7 · 08:51\nACTION\nOld Bridge\nROUTED PLAN\n\nWatch the water from the old bridge\n\n“The stones carry the night without complaint.”\n\nDAY 7 · 08:51\nACTION\nOld Bridge\nROUTED PLAN\n\nTravel to Old Bridge\n\nDAY 7 · 08:51\nACTION\nThe Pond & Waterwheel\nFALLBACK\n\nSitting quietly by the pond and staring\n\n“The water holds the moon without grabbing it.”\n\nDAY 7 · 08:49\nACTION\nThe Pond & Waterwheel\nROUTED PLAN\n\nTravel to The Pond & Waterwheel\n\nDAY 7 · 08:49\nACTION\nOffering Altar\nROUTED PLAN\n\nInspect notes at the Offering Altar\n\n“There is another note near the candles.”\n\nDAY 7 · 08:48\nACTION\nOffering Altar\nROUTED PLAN\n\nTravel to Offering Altar\n\nDAY 7 · 08:48\nACTION\nThe Roost\nFALLBACK\n\nRead the compass and diary\n\n“Let's count how many questions I bring with me.”\n\nDAY 7 · 08:47\nACTION\nThe Roost\nROUTED PLAN\n\nTravel to The Roost\n\nDAY 7 · 08:46\nACTION\nKitchen Garden & Food Corner\nROUTED PLAN\n\nTend the kitchen garden\n\n“The plants drink slowly. I give them time.”"
+  },
+  "desktopStats": {
+    "panel": "stats",
+    "missingHeadings": 1,
+    "text": "ALDER'S HOLLOW\n\nStats & needs\n\nFEELING\n\nMood\n\n26%\n\nheavy\n\nEnergy\n\n100%\n\nwide awake\n\n“Kalm en helder”\n\n7 NEEDS\n\n0% = URGENT · 100% = FULFILLED\nRest\n100% · threshold 30%\nCuriosity\n0% · threshold 30%\nSocial\n2% · threshold 30%\nExpression\n0% · threshold 30%\nQuiet\n28% · threshold 25%\nFood\n17% · threshold 35%\nStimulation\n5% · threshold 35%\n\nWHAT ALDER IS MISSING\n\nAlder needs: Curiosity, Expression, Social, Stimulation, Food.",
+    "overflowX": false
+  },
+  "desktopBehavior": {
+    "panel": "behavior",
+    "text": "ALDER'S HOLLOW\n\nWhat Alder is doing\n\nALDER IS RESTING\n\nSleeping in The Roost\n\nThe Roost",
+    "overflowX": false
+  },
+  "mobileHome": {
+    "overflowX": false,
+    "worldClock": 1,
+    "sceneWorldClock": 0,
+    "needsPillBar": 0,
+    "needsCard": 0,
+    "statusPill": 0,
+    "thoughtBubble": 0
+  },
+  "mobileStats": {
+    "panel": "stats",
+    "missingHeadings": 1,
+    "text": "ALDER'S HOLLOW\n\nStats & needs\n\nFEELING\n\nMood\n\n26%\n\nheavy\n\nEnergy\n\n100%\n\nwide awake\n\n“Kalm en helder”\n\n7 NEEDS\n\n0% = URGENT · 100% = FULFILLED\nRest\n100% · threshold 30%\nCuriosity\n0% · threshold 30%\nSocial\n2% · threshold 30%\nExpression\n0% · threshold 30%\nQuiet\n28% · threshold 25%\nFood\n17% · threshold 35%\nStimulation\n5% · threshold 35%\n\nWHAT ALDER IS MISSING\n\nAlder needs: Curiosity, Expression, Social, Stimulation, Food.",
+    "overflowX": false
+  },
+  "mobileLog": {
+    "panel": "log",
+    "voiceLog": 1,
+    "text": "ALDER'S HOLLOW\n\nLog\nDAY 7 · 10:53\nTHOUGHT\n\nHet is ochtend. Ik trek me terug in De Roost.\n\nDAY 7 · 09:00\nACTION\nReed Marsh Edge\nFALLBACK\n\nzone_unlocked\n\nDAY 7 · 08:59\nACTION\nSound Corner (Synth & Piano)\nROUTED PLAN\n\nTravel to Sound Corner (Synth & Piano)\n\nDAY 7 · 08:58\nACTION\nKitchen Garden & Food Corner\nROUTED PLAN\n\nTend the kitchen garden\n\n“The plants drink slowly. I give them time.”\n\nDAY 7 · 08:57\nACTION\nKitchen Garden & Food Corner\nROUTED PLAN\n\nTravel to Kitchen Garden & Food Corner\n\nDAY 7 · 08:56\nACTION\nSound Corner (Synth & Piano)\nFALLBACK\n\nPlay quiet chords on the piano\n\n“This chord lingers just long enough.”\n\nDAY 7 · 08:55\nACTION\nSound Corner (Synth & Piano)\nROUTED PLAN\n\nTravel to Sound Corner (Synth & Piano)\n\nDAY 7 · 08:54\nACTION\nThe Roost\nROUTED PLAN\n\nRead the compass and diary\n\n“The compass points somewhere. Not necessarily forward.”\n\nDAY 7 · 08:53\nACTION\nThe Roost\nROUTED PLAN\n\nTravel to The Roost\n\nDAY 7 · 08:53\nACTION\nSound Corner (Synth & Piano)\nFALLBACK\n\nPatching new sounds on the synth\n\n“Turn the knobs. The tone shifts.”\n\nDAY 7 · 08:51\nACTION\nSound Corner (Synth & Piano)\nROUTED PLAN\n\nTravel to Sound Corner (Synth & Piano)\n\nDAY 7 · 08:51\nACTION\nOld Bridge\nROUTED PLAN\n\nWatch the water from the old bridge\n\n“The stones carry the night without complaint.”\n\nDAY 7 · 08:51\nACTION\nOld Bridge\nROUTED PLAN\n\nTravel to Old Bridge\n\nDAY 7 · 08:51\nACTION\nThe Pond & Waterwheel\nFALLBACK\n\nSitting quietly by the pond and staring\n\n“The water holds the moon without grabbing it.”\n\nDAY 7 · 08:49\nACTION\nThe Pond & Waterwheel\nROUTED PLAN\n\nTravel to The Pond & Waterwheel\n\nDAY 7 · 08:49\nACTION\nOffering Altar\nROUTED PLAN\n\nInspect notes at the Offering Altar\n\n“There is another note near the candles.”\n\nDAY 7 · 08:48\nACTION\nOffering Altar\nROUTED PLAN\n\nTravel to Offering Altar\n\nDAY 7 · 08:48\nACTION\nThe Roost\nFALLBACK\n\nRead the compass and diary\n\n“Let's count how many questions I bring with me.”\n\nDAY 7 · 08:47\nACTION\nThe Roost\nROUTED PLAN\n\nTravel to The Roost\n\nDAY 7 · 08:46\nACTION\nKitchen Garden & Food Corner\nROUTED PLAN\n\nTend the kitchen garden\n\n“The plants drink slowly. I give them time.”",
+    "overflowX": false
+  },
+  "mobileMenu": {
+    "panel": "menu",
+    "overflowX": false
+  }
+}

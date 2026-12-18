@@ -41,9 +41,7 @@ import {
   WORLD_CAMERA_FOV,
   clampBubblePosition,
   findNearbyLocation,
-  formatWorldClock,
   projectWorldToOverlay,
-  worldPhase,
 } from "./worldMath";
 
 export type { CameraMode };
@@ -165,19 +163,6 @@ function normalizeNow(now: NowResponse | null | undefined, fallbackCompanion: Co
   };
 }
 
-function clockLabel(snap: NowResponse): string {
-  const raw = (snap.world.clock ?? "").trim();
-  if (/^\d{2}:\d{2}$/.test(raw)) return raw;
-  return formatWorldClock(snap.world.minute);
-}
-
-/** Actuele scèneklok (met terugval als `now` nog niet geladen is); ook zonder animatieframe meteen goed. */
-function sceneClockText(now: NowResponse | null | undefined): string {
-  const snap = normalizeNow(now, FALLBACK_COMPANION);
-  const phase = worldPhase(snap.world.minute);
-  return `Day ${snap.world.day} · ${clockLabel(snap)} · ${phase.icon} ${phase.label}`;
-}
-
 /** WebSocket URL for the scene's own lightweight live-event feed. */
 function sceneWsUrl(): string {
   if (typeof window === "undefined") return "";
@@ -209,13 +194,6 @@ const BUBBLE_BASE_STYLE: React.CSSProperties = {
   backdropFilter: "blur(6px)",
   WebkitBackdropFilter: "blur(6px)",
   boxShadow: "0 8px 24px rgba(0, 0, 0, 0.42)",
-};
-
-const THOUGHT_BUBBLE_STYLE: React.CSSProperties = {
-  ...BUBBLE_BASE_STYLE,
-  background: "rgba(8, 13, 22, 0.84)",
-  border: "1px solid rgba(232, 217, 184, 0.22)",
-  fontStyle: "italic",
 };
 
 const SPEECH_BUBBLE_STYLE: React.CSSProperties = {
@@ -258,26 +236,6 @@ const BUBBLE_WRAP_STYLE: React.CSSProperties = {
   maxWidth: "min(280px, calc(100vw - 24px))",
 };
 
-const CLOCK_STYLE: React.CSSProperties = {
-  position: "absolute",
-  top: 76,
-  left: "50%",
-  transform: "translateX(-50%)",
-  zIndex: 25,
-  pointerEvents: "none",
-  padding: "4px 10px",
-  borderRadius: 999,
-  background: "rgba(8, 13, 22, 0.72)",
-  border: "1px solid rgba(255, 255, 255, 0.12)",
-  color: "rgba(246, 236, 215, 0.88)",
-  fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
-  fontSize: 10,
-  letterSpacing: "0.08em",
-  whiteSpace: "nowrap",
-  backdropFilter: "blur(6px)",
-  WebkitBackdropFilter: "blur(6px)",
-};
-
 /**
  * Volledige 3D-scene van Alder's Hollow.
  * Krijgt de live snapshot via props en doet zelf geen API-calls.
@@ -306,11 +264,8 @@ export default function TownScene({
   const focusRequestRef = useRef<FocusRequest | null>(focusRequest);
   const callbacksRef = useRef({ onSelectLocation, onReady, onCameraModeChange, onViewerState, onContextMenu, onInteriorInteract });
   const bubbleWrapRef = useRef<HTMLDivElement | null>(null);
-  const thoughtBoxRef = useRef<HTMLDivElement | null>(null);
   const speechBoxRef = useRef<HTMLDivElement | null>(null);
-  const thoughtTextRef = useRef<HTMLSpanElement | null>(null);
   const speechTextRef = useRef<HTMLSpanElement | null>(null);
-  const clockTextRef = useRef<HTMLSpanElement | null>(null);
   const interiorHudRef = useRef<HTMLDivElement | null>(null);
   const interiorTitleRef = useRef<HTMLSpanElement | null>(null);
   const interiorHintRef = useRef<HTMLSpanElement | null>(null);
@@ -921,9 +876,7 @@ export default function TownScene({
     let firstFrame = true;
     let lastFocusSeq = -1;
     let lastViewerEmit = 0;
-    let lastThought = "\u0000";
     let lastSpeech = "\u0000";
-    let lastClockText = "\u0000";
     let lastBubbleTransform = "";
     const alderVec = new THREE.Vector3(initialSnap.position.x, initialSnap.position.y, initialSnap.position.z);
     const bubbleAnchor = new THREE.Vector3();
@@ -1029,16 +982,10 @@ export default function TownScene({
       camera.updateMatrixWorld();
       applyHover();
 
-      /* Gedachte- en praatbubbel boven Alder's hoofd. */
-      const thought = activeRoomId ? "" : (snap.thought ?? "").trim();
+      /* Praatbubbel boven Alder's hoofd. */
       const expiresAt = snap.speech_expires_at ? Date.parse(snap.speech_expires_at) : NaN;
       const speechExpired = Number.isFinite(expiresAt) && expiresAt <= Date.now();
       const speech = activeRoomId || speechExpired ? "" : (snap.speech ?? "").trim();
-      if (thought !== lastThought) {
-        lastThought = thought;
-        if (thoughtTextRef.current) thoughtTextRef.current.textContent = thought;
-        if (thoughtBoxRef.current) thoughtBoxRef.current.style.display = thought ? "block" : "none";
-      }
       if (speech !== lastSpeech) {
         lastSpeech = speech;
         if (speechTextRef.current) speechTextRef.current.textContent = speech;
@@ -1046,7 +993,7 @@ export default function TownScene({
       }
       const bubbleWrap = bubbleWrapRef.current;
       if (bubbleWrap) {
-        if (thought || speech) {
+        if (speech) {
           bubbleAnchor.set(renderSnap.position.x, renderSnap.position.y + ALDER_BUBBLE_HEIGHT, renderSnap.position.z);
           const projection = projectWorldToOverlay(bubbleAnchor, camera, viewWidth, viewHeight);
           if (projection.visible) {
@@ -1063,13 +1010,6 @@ export default function TownScene({
         } else if (bubbleWrap.style.display !== "none") {
           bubbleWrap.style.display = "none";
         }
-      }
-
-      /* Leesbare wereldklok in de scène (blijft zichtbaar in fullscreen). */
-      const clockText = sceneClockText(nowRef.current);
-      if (clockText !== lastClockText) {
-        lastClockText = clockText;
-        if (clockTextRef.current) clockTextRef.current.textContent = clockText;
       }
 
       /* ~6 Hz stand voor mini-kaart en contextuele actieknop. */
@@ -1208,20 +1148,10 @@ export default function TownScene({
       />
 
       <div ref={bubbleWrapRef} style={BUBBLE_WRAP_STYLE} aria-live="polite" aria-atomic="false">
-        <div ref={thoughtBoxRef} style={{ display: "none", ...THOUGHT_BUBBLE_STYLE }}>
-          <span style={BUBBLE_LABEL_STYLE}>Thought</span>
-          <span ref={thoughtTextRef} data-testid="alder-bubble-thought" />
-        </div>
         <div ref={speechBoxRef} style={{ display: "none", ...SPEECH_BUBBLE_STYLE }}>
           <span style={SPEECH_LABEL_STYLE}>Alder says</span>
           <span ref={speechTextRef} data-testid="alder-bubble-speech" />
         </div>
-      </div>
-
-      <div style={CLOCK_STYLE} aria-label="World clock">
-        <span ref={clockTextRef} data-testid="scene-world-clock">
-          {sceneClockText(now)}
-        </span>
       </div>
 
       <div

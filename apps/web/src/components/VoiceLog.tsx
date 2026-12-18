@@ -49,6 +49,7 @@ export function VoiceLog({
   nowMs,
   className,
   showCurrent = true,
+  hideHeader = false,
 }: {
   now: NowResponse | null;
   feed: FeedItem[];
@@ -56,6 +57,7 @@ export function VoiceLog({
   nowMs?: number;
   className?: string;
   showCurrent?: boolean;
+  hideHeader?: boolean;
 }) {
   const stamp = nowMs ?? Date.now();
   const entries = useMemo<VoiceEntry[]>(() => {
@@ -117,10 +119,12 @@ export function VoiceLog({
 
   return (
     <div className={cn("flex min-h-0 flex-col", className)} data-testid="voice-log">
-      <div className="flex items-center justify-between gap-2 px-1 pb-2">
-        <p className="eyebrow">Log · thoughts &amp; steps</p>
-        <span className="font-mono text-[9px] uppercase tracking-[0.12em] text-white/30">local time</span>
-      </div>
+      {!hideHeader ? (
+        <div className="flex items-center justify-between gap-2 px-1 pb-2">
+          <p className="eyebrow">Log · thoughts &amp; steps</p>
+          <span className="font-mono text-[9px] uppercase tracking-[0.12em] text-white/30">local time</span>
+        </div>
+      ) : null}
       {entries.length === 0 ? (
         <p className="rounded-xl border border-dashed border-white/10 px-3 py-4 text-xs leading-relaxed text-white/45">
           No speech or steps yet. As soon as Alder says or does something, it appears here with time and world day.

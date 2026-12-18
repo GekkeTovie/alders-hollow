@@ -26,21 +26,15 @@ import {
   formatNumber,
   moodWord,
   parseJsonSafe,
-  phaseLabel,
   sourceMeta,
   truncate,
-  worldClockFromMinute,
 } from "@/lib/format";
-import {
-  buildHudNeeds,
-  formatWorldClockLabel,
-  helpStatusLabel,
-  missingSummary,
-  speechVisible,
-} from "@/lib/hud";
+import { buildHudNeeds, helpStatusLabel, missingSummary } from "@/lib/hud";
 import { energyPercent, formatPercent, moodPercent, progressPercent, toPercent } from "@/lib/percent";
+import type { LiveSpeech } from "@/lib/useWorldSocket";
 import { ArtifactGallery } from "./ArtifactGallery";
 import { Badge, EmptyBlock, Meter, cn } from "./Ui";
+import { VoiceLog } from "./VoiceLog";
 import { PANEL_ITEMS, PANEL_TITLES, type PanelId, type PanelView } from "./WorldContextMenu";
 
 const HELP_KIND_LABELS: Record<string, string> = {
@@ -129,7 +123,7 @@ function PanelBlock({ children, className }: { children: ReactNode; className?: 
 
 /* -------------------------------- Behavior -------------------------------- */
 
-function BehaviorPanel({ now, feed, nowMs }: { now: NowResponse | null; feed: FeedItem[]; nowMs: number }) {
+function BehaviorPanel({ now }: { now: NowResponse | null }) {
   if (!now) return <DataState loading={false} error="No world state yet." />;
   const progress =
     now.doing.progress_percent !== null && now.doing.progress_percent !== undefined
@@ -137,23 +131,14 @@ function BehaviorPanel({ now, feed, nowMs }: { now: NowResponse | null; feed: Fe
       : progressPercent(now.doing.progress);
   const doingLabel =
     now.doing.label || (now.doing.action ? actionLabel(now.doing.action) : now.world.sleeping ? "Alder is asleep" : "Alder is thinking");
-  const latestSource = feed[0]?.source ?? null;
-  const source = latestSource ? sourceMeta(latestSource) : null;
-  const speechOk = speechVisible(now.speech, now.speech_expires_at, nowMs);
   const activeHelp = now.help_actions ?? [];
   return (
     <div className="space-y-4">
       <PanelBlock>
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="min-w-0">
-            <SectionTitle>{now.world.sleeping ? "Alder is resting" : "Doing now"}</SectionTitle>
-            <p className="break-words font-display text-lg leading-snug text-hollow-parchment">{doingLabel}</p>
-            <p className="mt-1 text-[11px] text-white/45">
-              {locationName(now.position.location)} · {phaseLabel(now.world.sleeping)} ·{" "}
-              {formatWorldClockLabel(now.world.clock, now.world.day)}
-            </p>
-          </div>
-          {source ? <Badge tone={source.tone}>{source.label}</Badge> : null}
+        <div className="min-w-0">
+          <SectionTitle>{now.world.sleeping ? "Alder is resting" : "Doing now"}</SectionTitle>
+          <p className="break-words font-display text-lg leading-snug text-hollow-parchment">{doingLabel}</p>
+          <p className="mt-1 text-[11px] text-white/45">{locationName(now.position.location)}</p>
         </div>
         {progress !== null ? (
           <div className="mt-3">
@@ -162,20 +147,6 @@ function BehaviorPanel({ now, feed, nowMs }: { now: NowResponse | null; feed: Fe
           </div>
         ) : null}
       </PanelBlock>
-
-      {now.thought ? (
-        <PanelBlock>
-          <SectionTitle>Thought</SectionTitle>
-          <p className="break-words font-display text-[15px] italic leading-relaxed text-hollow-parchment/90">“{now.thought}”</p>
-        </PanelBlock>
-      ) : null}
-
-      {now.speech && speechOk ? (
-        <PanelBlock className="border-hollow-lantern/25 bg-hollow-lantern/[0.06]">
-          <SectionTitle>Out loud</SectionTitle>
-          <p className="break-words font-display italic text-hollow-parchment/90">“{now.speech}”</p>
-        </PanelBlock>
-      ) : null}
 
       {activeHelp.length > 0 ? (
         <PanelBlock>
@@ -193,28 +164,24 @@ function BehaviorPanel({ now, feed, nowMs }: { now: NowResponse | null; feed: Fe
           </ul>
         </PanelBlock>
       ) : null}
-
-      {feed.length > 0 ? (
-        <PanelBlock>
-          <SectionTitle>Latest steps</SectionTitle>
-          <ul className="space-y-2">
-            {feed.slice(0, 6).map((item) => (
-              <li key={item.id} className="border-b border-white/5 pb-2 text-xs last:border-b-0 last:pb-0">
-                <div className="flex flex-wrap items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.1em] text-white/35">
-                  <span>{formatWorldClockLabel(worldClockFromMinute(item.world_minute), item.world_day)}</span>
-                  {item.target_location ? <span>· {locationName(item.target_location)}</span> : null}
-                </div>
-                <p className="mt-0.5 break-words text-white/75">{item.text || actionLabel(item.action_type)}</p>
-                {item.speech ? (
-                  <p className="mt-0.5 break-words font-display text-[12px] italic text-hollow-parchment/65">“{item.speech}”</p>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        </PanelBlock>
-      ) : null}
     </div>
   );
+}
+
+/* ----------------------------------- Log ---------------------------------- */
+
+function LogPanel({
+  now,
+  feed,
+  liveSpeech,
+  nowMs,
+}: {
+  now: NowResponse | null;
+  feed: FeedItem[];
+  liveSpeech: LiveSpeech | null;
+  nowMs: number;
+}) {
+  return <VoiceLog now={now} feed={feed} liveSpeech={liveSpeech} nowMs={nowMs} showCurrent hideHeader />;
 }
 
 /* ---------------------------------- Stats --------------------------------- */
@@ -264,20 +231,9 @@ function StatsPanel({ now }: { now: NowResponse | null }) {
             );
           })}
         </ul>
-        <p className="mt-3 text-[11px] leading-relaxed text-white/50">{missingSummary(now.missing ?? [])}</p>
-      </PanelBlock>
-
-      <PanelBlock>
-        <SectionTitle>World</SectionTitle>
-        <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] text-white/60">
-          <span>
-            Clock: <span className="font-mono text-hollow-parchment/85">{now.world.clock}</span>
-          </span>
-          <span>Day: {now.world.day}</span>
-          <span>Phase: {phaseLabel(now.world.sleeping)}</span>
-          <span>Weather: {now.world.weather || "still"}</span>
-          <span>Pace: {Math.abs(now.world.time_scale - 1) < 0.011 ? "1:1" : `×${now.world.time_scale}`}</span>
-          <span>Place: {locationName(now.position.location)}</span>
+        <div className="mt-3 rounded-xl border border-white/10 bg-white/[0.025] p-2.5">
+          <SectionTitle>What Alder is missing</SectionTitle>
+          <p className="text-[11px] leading-relaxed text-white/50">{missingSummary(now.missing ?? [])}</p>
         </div>
       </PanelBlock>
     </div>
@@ -594,6 +550,7 @@ export function WorldPanels({
   onOpenShrine,
   now,
   feed,
+  liveSpeech = null,
   eventTick = 0,
   nowMs = Date.now(),
 }: {
@@ -603,6 +560,7 @@ export function WorldPanels({
   onOpenShrine?: () => void;
   now: NowResponse | null;
   feed: FeedItem[];
+  liveSpeech?: LiveSpeech | null;
   eventTick?: number;
   nowMs?: number;
 }) {
@@ -700,7 +658,9 @@ export function WorldPanels({
           </div>
           </>
         ) : view === "behavior" ? (
-          <BehaviorPanel now={now} feed={feed} nowMs={nowMs} />
+          <BehaviorPanel now={now} />
+        ) : view === "log" ? (
+          <LogPanel now={now} feed={feed} liveSpeech={liveSpeech} nowMs={nowMs} />
         ) : view === "stats" ? (
           <StatsPanel now={now} />
         ) : view === "interests" ? (
