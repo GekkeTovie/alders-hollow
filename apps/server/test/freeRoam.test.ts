@@ -39,7 +39,7 @@ describe("vrij lopen en zones in WorldEngine", () => {
     const walkTargets = actions.filter((a) => a.action === "walk_to").map((a) => a.target as string);
     const pathfinder = new Pathfinder(config.town);
     const expected = pathfinder.openNodeIds().filter((id) => id !== "roost").sort();
-    expect(walkTargets).toHaveLength(33);
+    expect(walkTargets).toHaveLength(35);
     expect([...walkTargets].sort()).toEqual(expected);
     expect(walkTargets).toEqual(
       expect.arrayContaining(["atelier", "west_meadow", "north_fields", "east_fields", "south_shore", "southwest_turn"]),
@@ -47,12 +47,12 @@ describe("vrij lopen en zones in WorldEngine", () => {
     for (const locked of ["orchard_gate", "clock_yard", "marsh_edge", "ridge_path"]) {
       expect(walkTargets).not.toContain(locked);
     }
-    // Locatieacties van alle 15 open locaties en de globale acties blijven beschikbaar.
+    // Locatieacties van alle 16 open locaties en de globale acties blijven beschikbaar.
     const locationActionIds = actions.filter((a) => a.kind === "location").map((a) => a.action);
     const expectedLocationActions = config.town.locations.flatMap((loc) =>
       loc.actions.filter((a) => !a.requires_pending_offering && !a.requires_companion_flipped).map((a) => a.id),
     );
-    expect(expectedLocationActions).toHaveLength(89);
+    expect(expectedLocationActions).toHaveLength(93);
     expect(locationActionIds.sort()).toEqual([...expectedLocationActions].sort());
     for (const globalId of ["speak_aloud", "stretch_wings", "hum_low", "tidy_pouch", "watch_sky_briefly"]) {
       expect(actions.some((a) => a.action === globalId)).toBe(true);
@@ -127,7 +127,7 @@ describe("vrij lopen en zones in WorldEngine", () => {
     const { engine } = makeEngine();
     const ctx = engine.getDecisionContext("startup");
     expect(ctx.position).toEqual({ x: 0, z: -30 });
-    expect(ctx.reachable_nodes).toHaveLength(34);
+    expect(ctx.reachable_nodes).toHaveLength(36);
     expect(ctx.reachable_nodes).toContain("roost");
     expect(ctx.reachable_nodes).toContain("west_meadow");
     expect(ctx.reachable_nodes).toContain("south_shore");
@@ -151,7 +151,7 @@ describe("vrij lopen en zones in WorldEngine", () => {
       .getAvailableActions()
       .filter((a) => a.action === "walk_to")
       .map((a) => a.target as string);
-    expect(walkTargets).toHaveLength(34);
+    expect(walkTargets).toHaveLength(36);
     expect(walkTargets).toContain("orchard_gate");
     const result = engine.applyDecision(makeDecision([{ action: "walk_to", target: "orchard_gate" }]), MODEL_META);
     expect(result.accepted).toBe(1);

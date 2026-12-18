@@ -138,6 +138,24 @@
         "height": 2.25
       },
       "wall_thickness": 0.35
+    },
+    "smithy": {
+      "location_id": "smithy",
+      "building_id": "smithy",
+      "label_nl": "The Smithy",
+      "footprint": {
+        "minX": 48,
+        "maxX": 58,
+        "minZ": -22.35,
+        "maxZ": -13.35
+      },
+      "door": {
+        "x": 53,
+        "z": -13.35,
+        "width": 1.7,
+        "height": 2.25
+      },
+      "wall_thickness": 0.35
     }
   },
   "obstacles": [

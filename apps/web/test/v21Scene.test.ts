@@ -43,6 +43,7 @@ import archiveJson from "../../server/config/interiors/archive.json";
 import watchtowerJson from "../../server/config/interiors/watchtower.json";
 import soundCornerJson from "../../server/config/interiors/sound_corner.json";
 import museumNewsstandJson from "../../server/config/interiors/museum_newsstand.json";
+import smithyJson from "../../server/config/interiors/smithy.json";
 
 const town = townLayout as unknown as TownLayout;
 const collisionWorld = collisionWorldJson as unknown as ExteriorCollisionConfig;
@@ -309,7 +310,7 @@ describe("v2.1 itemweergave in de scene", () => {
 describe("v2.1 scene-collision, portalen en camera", () => {
   it("bouwt de v2.1 collision met portalen, nav-graaf en canonieke kamers", () => {
     const bundle = getV21Collision();
-    expect(bundle.portals).toHaveLength(7);
+    expect(bundle.portals).toHaveLength(8);
     expect(Object.keys(bundle.interior_rooms).sort()).toEqual(
       [
         "atelier",
@@ -317,6 +318,7 @@ describe("v2.1 scene-collision, portalen en camera", () => {
         "pendulum_chamber",
         "roost",
         "ruins_archive",
+        "smithy",
         "sound_corner",
         "terminal_cafe",
       ].sort(),
@@ -446,8 +448,9 @@ describe("v2.1 scene-collision, portalen en camera", () => {
       watchtowerJson,
       soundCornerJson,
       museumNewsstandJson,
+      smithyJson,
     ].map(parseInteriorRoom);
     expect(rooms.every((room) => room.has_interior)).toBe(true);
-    expect(townLayoutJson.locations.length).toBe(15);
+    expect(townLayoutJson.locations.length).toBe(16);
   });
 });

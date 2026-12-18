@@ -6,6 +6,15 @@ import {
   type AlchemyRecipe,
   type AlchemyQuality,
   resolveAlchemyBrew,
+  resolveSmithAttempt,
+  durabilityFor,
+  repairDurability,
+  qualityScaledStats,
+  smithXpForQuality,
+  equipSlotForKind,
+  enchantSlotsFor,
+  type SmithRecipeDef,
+  type SmithQuality,
   type CraftingStation,
   type EffectModifiers,
   type InventoryItem,
@@ -40,6 +49,8 @@ export interface InventoryEngineOptions {
   now?: () => string;
   /** Daily and stock limits for items Alder creates (from character-core.json). */
   limits?: CraftingLimits;
+  /** Fase 3 smithing recipes from apps/server/config/crafting.json. */
+  recipes?: SmithRecipeDef[];
 }
 
 export type CraftingKind = "brew" | "craft";
@@ -90,6 +101,36 @@ export interface BrewResult {
   duration_minutes: number;
 }
 
+export interface SmithResult {
+  recipe: SmithRecipeDef;
+  success: boolean;
+  item_exists: boolean;
+  downgraded: boolean;
+  failure_kind: "bent_scrap" | "quality_drop" | "lost_materials" | null;
+  output_slug: string | null;
+  byproduct_slug: string | null;
+  quality: SmithQuality;
+  durability: number;
+  max_durability: number;
+  stats: Record<string, number>;
+  enchant_slots: number;
+  name: string;
+  inventory_item: InventoryItem | null;
+  byproduct_item: InventoryItem | null;
+  consumed: string[];
+  refunded: Array<{ slug: string; qty: number }>;
+  xp: number;
+}
+
+export interface RepairResult {
+  item_slug: string;
+  name: string;
+  material_slug: string;
+  durability_before: number;
+  durability_after: number;
+  max_durability: number;
+}
+
 export interface InventorySnapshot {
   satchel: InventoryItem[];
   roost_shelf: InventoryItem[];
@@ -122,6 +163,15 @@ function round2(value: number): number {
 
 function canonicalIngredients(ingredients: string[]): string[] {
   return [...ingredients].sort();
+}
+
+function repairMaterialFor(slug: string, kind: string): string | null {
+  if (slug.startsWith("copper")) return "copper_ingot";
+  if (slug.startsWith("iron")) return "iron_ingot";
+  if (slug.startsWith("bronze")) return "bronze_ingot";
+  if (slug.includes("leather") || kind === "armor") return "leather";
+  if (kind === "tool" || kind === "weapon") return "wood";
+  return null;
 }
 
 function ingredientKey(ingredients: string[]): string {
@@ -305,7 +355,9 @@ export class InventoryEngine {
   /* ------------------------------ catalog ---------------------------------- */
 
   ensureSeedCatalog(day = 1, nowIso?: string): void {
-    if (!this.db || this.seeded) return;
+    if (!this.db) return;
+    this.ensureCraftRecipesTable();
+    if (this.seeded) return;
     const now = this.nowIso(nowIso);
     const createdAt = now;
     const insert = this.db.prepare(
@@ -1112,6 +1164,325 @@ export class InventoryEngine {
          ON CONFLICT(day, source, item_slug) DO UPDATE SET used = used + excluded.used`,
       )
       .run(Math.max(1, Math.floor(day)), source, slug, Math.max(1, Math.floor(qty)));
+  }
+
+  /* ------------------------------- Fase 3: smithing ------------------------------- */
+
+  private smithRecipes(): SmithRecipeDef[] {
+    return (this.options.recipes ?? []).filter((r) => r.enabled !== false);
+  }
+
+  getSmithRecipes(): SmithRecipeDef[] {
+    return this.smithRecipes();
+  }
+
+  getSmithRecipe(slug: string): SmithRecipeDef | null {
+    return this.smithRecipes().find((r) => r.slug === slug) ?? null;
+  }
+
+  smithDuration(slug: string): number | null {
+    const recipe = this.getSmithRecipe(slug);
+    return recipe ? recipe.duration_sec : null;
+  }
+
+  private ensureCraftRecipesTable(): void {
+    if (!this.db) return;
+    const insert = this.db.prepare(
+      `INSERT INTO craft_recipes (slug, kind, output_slug, inputs_json, station, min_level, duration_sec, fuel_slug, blueprint_cost, enabled)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(slug) DO UPDATE SET kind = excluded.kind, output_slug = excluded.output_slug, inputs_json = excluded.inputs_json,
+         station = excluded.station, min_level = excluded.min_level, duration_sec = excluded.duration_sec,
+         fuel_slug = excluded.fuel_slug, blueprint_cost = excluded.blueprint_cost, enabled = excluded.enabled`,
+    );
+    for (const recipe of this.smithRecipes()) {
+      insert.run(
+        recipe.slug,
+        recipe.kind,
+        recipe.output_slug,
+        JSON.stringify(recipe.inputs ?? []),
+        recipe.station,
+        Math.max(1, Math.floor(recipe.min_level)),
+        Math.max(1, Math.floor(recipe.duration_sec)),
+        recipe.fuel_slug ?? null,
+        recipe.blueprint_cost ?? null,
+        recipe.enabled === false ? 0 : 1,
+      );
+    }
+  }
+
+  private addCraftedUnit(input: {
+    slug: string;
+    quality: SmithQuality;
+    durability: number | null;
+    day: number;
+    nowIso: string;
+    sourceNote: string;
+  }): InventoryItem | null {
+    if (!this.db) return null;
+    const now = input.nowIso;
+    const result = this.db
+      .prepare(
+        `INSERT INTO inventory_items
+          (item_slug, quantity, storage_slot, placed_pos_json, source, source_note, acquired_day, updated_at,
+           quality, durability, enchantments_json, equipped_slot)
+         VALUES (?, 1, 'satchel', NULL, 'crafted', ?, ?, ?, ?, ?, '[]', NULL)`,
+      )
+      .run(
+        input.slug,
+        input.sourceNote.slice(0, 240),
+        Math.max(1, Math.floor(input.day)),
+        now,
+        input.quality ?? "common",
+        input.durability ?? null,
+      );
+    this.ensureTrellisJob(input.slug, input.day, now);
+    return this.inventoryRowById(Number(result.lastInsertRowid ?? 0));
+  }
+
+  private maxDurabilityFor(slug: string, quality: SmithQuality): number {
+    const recipe = this.smithRecipes().find((r) => r.output_slug === slug || r.slug === slug);
+    const base = recipe?.max_durability ?? 40;
+    return durabilityFor({ baseMax: base, quality }).max_durability;
+  }
+
+  smithAtForge(input: {
+    recipe_slug: string;
+    day: number;
+    nowIso?: string;
+    seed?: number;
+    level?: number;
+    bonuses?: { successChance?: number; qualityShift?: number };
+  }): SmithResult | null {
+    if (!this.db) return null;
+    const recipe = this.getSmithRecipe(input.recipe_slug);
+    if (!recipe) return null;
+    const level = Math.max(1, Math.min(5, Math.floor(input.level ?? 1)));
+    const now = this.nowIso(input.nowIso);
+    this.ensureSeedCatalog(input.day, now);
+    this.ensureCraftRecipesTable();
+    const inputs = recipe.inputs ?? [];
+    const flattened: string[] = [];
+    for (const entry of inputs) {
+      for (let i = 0; i < Math.max(1, Math.floor(entry.qty)); i += 1) flattened.push(entry.slug);
+    }
+    if (!this.hasIngredients(flattened)) return null;
+    if (this.checkCraftLimit("craft", input.day).limit_code !== null) return null;
+    const catalog = this.getCatalogItem(recipe.output_slug);
+    if (!catalog) return null;
+
+    const outcome = resolveSmithAttempt({
+      recipeSlug: recipe.slug,
+      level,
+      heat: recipe.heat ?? 2,
+      missingSteps: 0,
+      seed: input.seed ?? 1,
+      day: input.day,
+      bonuses: input.bonuses,
+      guaranteed: recipe.guaranteed === true || recipe.kind === "material",
+      baseMaxDurability: recipe.max_durability ?? 40,
+    });
+
+    for (const entry of inputs) {
+      this.removeQuantity(entry.slug, Math.max(1, Math.floor(entry.qty)), "satchel");
+    }
+    const refunded: Array<{ slug: string; qty: number }> = [];
+    if (outcome.failure_kind === "lost_materials") {
+      for (const entry of inputs) {
+        const refund = Math.floor(Math.max(1, Math.floor(entry.qty)) / 2);
+        if (refund <= 0) continue;
+        this.addItem({
+          slug: entry.slug,
+          quantity: refund,
+          storage_slot: "satchel",
+          source: "crafted",
+          source_note: `Recovered from a failed ${recipe.slug}`,
+          day: input.day,
+          nowIso: now,
+          enqueueAsset: false,
+        });
+        refunded.push({ slug: entry.slug, qty: refund });
+      }
+    }
+
+    let item: InventoryItem | null = null;
+    let byproduct: InventoryItem | null = null;
+    if (outcome.item_exists) {
+      item = this.addCraftedUnit({
+        slug: recipe.output_slug,
+        quality: outcome.quality,
+        durability: outcome.durability,
+        day: input.day,
+        nowIso: now,
+        sourceNote: `Forged at the Smithy: ${recipe.slug}`,
+      });
+      if (item) this.incrementCounter(input.day, "craft");
+    } else if (outcome.byproduct_slug) {
+      byproduct = this.addItem({
+        slug: outcome.byproduct_slug,
+        quantity: 1,
+        storage_slot: "satchel",
+        source: "crafted",
+        source_note: outcome.failure_kind === "bent_scrap" ? "A bent piece from the anvil" : "Slag from a failed forge",
+        day: input.day,
+        nowIso: now,
+      });
+      if (byproduct) this.incrementCounter(input.day, "craft");
+    }
+    const stats = qualityScaledStats(catalog.stats ?? {}, outcome.quality);
+    const enchantSlots = enchantSlotsFor({ kind: recipe.kind, quality: outcome.quality });
+    return {
+      recipe,
+      success: outcome.success,
+      item_exists: outcome.item_exists,
+      downgraded: outcome.downgraded,
+      failure_kind: outcome.failure_kind,
+      output_slug: outcome.output_slug ?? (outcome.item_exists ? recipe.output_slug : null),
+      byproduct_slug: outcome.byproduct_slug,
+      quality: outcome.quality,
+      durability: outcome.durability,
+      max_durability: outcome.max_durability,
+      stats,
+      enchant_slots: enchantSlots,
+      name: catalog.name,
+      inventory_item: item,
+      byproduct_item: byproduct,
+      consumed: flattened,
+      refunded,
+      xp: outcome.item_exists ? smithXpForQuality(outcome.quality) : 1,
+    };
+  }
+
+  repairItem(input: { item_slug: string; day: number; nowIso?: string }): RepairResult | null {
+    if (!this.db) return null;
+    const slug = input.item_slug;
+    const recipe = this.smithRecipes().find((r) => r.output_slug === slug || r.slug === slug);
+    if (!recipe) return null;
+    const material = repairMaterialFor(slug, recipe.kind);
+    if (!material) return null;
+    const rows = this.inventoryRowsFor(slug, "satchel");
+    const row = rows.find((r) => r.durability !== null && r.durability !== undefined && num(r.durability) >= 0);
+    if (!row) return null;
+    const quality = (str(row.quality, "common") as SmithQuality) || "common";
+    const max = this.maxDurabilityFor(slug, quality);
+    const current = Math.max(0, Math.floor(num(row.durability, 0)));
+    if (current >= max) return null;
+    if (this.getQuantity(material, "satchel") < 1) return null;
+    const now = this.nowIso(input.nowIso);
+    this.removeQuantity(material, 1, "satchel");
+    const restored = repairDurability(current, max);
+    this.db.prepare("UPDATE inventory_items SET durability = ?, updated_at = ? WHERE id = ?").run(restored, now, Math.floor(num(row.id)));
+    const item = this.getCatalogItem(slug);
+    return {
+      item_slug: slug,
+      name: item?.name ?? slug,
+      material_slug: material,
+      durability_before: current,
+      durability_after: restored,
+      max_durability: max,
+    };
+  }
+
+  private allSatchelRows(): Row[] {
+    if (!this.db) return [];
+    return asRows(this.db.prepare("SELECT * FROM inventory_items WHERE storage_slot = 'satchel' AND quantity > 0 ORDER BY id ASC").all());
+  }
+
+  private rowToInventory(row: Row): InventoryItem | null {
+    const item = this.getCatalogItem(str(row.item_slug));
+    if (!item) return null;
+    return mapInventoryRow(row, item);
+  }
+
+  equipItem(input: { item_slug: string; day: number; nowIso?: string }): InventoryItem | null {
+    if (!this.db) return null;
+    const catalog = this.getCatalogItem(input.item_slug);
+    if (!catalog) return null;
+    const slot = equipSlotForKind(catalog.item_kind);
+    if (!slot) return null;
+    const row = this.allSatchelRows().find(
+      (r) => str(r.item_slug) === input.item_slug && (r.durability === null || r.durability === undefined || num(r.durability) > 0),
+    );
+    if (!row) return null;
+    const now = this.nowIso(input.nowIso);
+    const rowId = Math.floor(num(row.id));
+    this.db.prepare("UPDATE inventory_items SET equipped_slot = NULL, updated_at = ? WHERE storage_slot = 'satchel' AND equipped_slot = ? AND id != ?").run(now, slot, rowId);
+    this.db.prepare("UPDATE inventory_items SET equipped_slot = ?, updated_at = ? WHERE id = ?").run(slot, now, rowId);
+    return this.inventoryRowById(rowId);
+  }
+
+  unequipItem(input: { item_slug?: string; slot?: string; nowIso?: string }): InventoryItem | null {
+    if (!this.db) return null;
+    const now = this.nowIso(input.nowIso);
+    const rows = this.allSatchelRows().filter((r) => typeof r.equipped_slot === "string" && r.equipped_slot);
+    let row = rows.find((r) => (input.item_slug ? str(r.item_slug) === input.item_slug : false));
+    if (!row && input.slot) row = rows.find((r) => str(r.equipped_slot) === input.slot);
+    if (!row) return null;
+    const rowId = Math.floor(num(row.id));
+    this.db.prepare("UPDATE inventory_items SET equipped_slot = NULL, updated_at = ? WHERE id = ?").run(now, rowId);
+    return this.inventoryRowById(rowId);
+  }
+
+  equippedItems(): InventoryItem[] {
+    const out: InventoryItem[] = [];
+    for (const row of this.allSatchelRows()) {
+      if (typeof row.equipped_slot !== "string" || !row.equipped_slot) continue;
+      const item = this.rowToInventory(row);
+      if (item) out.push(item);
+    }
+    return out;
+  }
+
+  equippedStats(): Record<string, number> {
+    const totals: Record<string, number> = {};
+    for (const entry of this.equippedItems()) {
+      if (typeof entry.durability === "number" && entry.durability <= 0) continue;
+      const scaled = qualityScaledStats(entry.item.stats ?? {}, entry.quality ?? "common");
+      for (const [key, value] of Object.entries(scaled)) {
+        if (!Number.isFinite(value)) continue;
+        totals[key] = (totals[key] ?? 0) + value;
+      }
+    }
+    return totals;
+  }
+
+  /** Elke 10 voltooide acties slijt elk uitgerust item 1 duurzaamheidspunt. */
+  wearEquipped(step = 1): InventoryItem[] {
+    if (!this.db) return [];
+    const key = "equip_wear_counter";
+    let counter = 0;
+    try {
+      counter = Math.max(0, Math.floor(Number(this.store.getKv(key) ?? 0)) || 0);
+    } catch {
+      counter = 0;
+    }
+    counter += Math.max(1, Math.floor(step));
+    if (counter < 10) {
+      try {
+        this.store.setKv(key, String(counter));
+      } catch {
+        // unit-test stores zonder kv mogen niet stukgaan
+      }
+      return [];
+    }
+    const wear = Math.floor(counter / 10);
+    try {
+      this.store.setKv(key, String(counter % 10));
+    } catch {
+      // ignore
+    }
+    const changed: InventoryItem[] = [];
+    const now = this.nowIso();
+    for (const row of this.allSatchelRows()) {
+      if (typeof row.equipped_slot !== "string" || !row.equipped_slot) continue;
+      if (row.durability === null || row.durability === undefined) continue;
+      const before = Math.max(0, Math.floor(num(row.durability, 0)));
+      const after = Math.max(0, before - wear);
+      if (after === before) continue;
+      this.db.prepare("UPDATE inventory_items SET durability = ?, updated_at = ? WHERE id = ?").run(after, now, Math.floor(num(row.id)));
+      const item = this.inventoryRowById(Math.floor(num(row.id)));
+      if (item) changed.push(item);
+    }
+    return changed;
   }
 
   /* ------------------------------- TRELLIS ---------------------------------- */

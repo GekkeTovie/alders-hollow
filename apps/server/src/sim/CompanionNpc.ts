@@ -96,14 +96,14 @@ export class CompanionNpc {
 
     const currentMinute = options.worldMinuteNow;
     if (saved && saved.id) {
-      const known = this.locations.has(saved.location);
-      const loc = known ? this.locations.get(saved.location)! : config.town.locations[0]!;
+      const known = this.locations.has(saved.location) || this.nodeById.has(saved.location);
+      const loc = this.locations.get(saved.location) ?? config.town.locations[0]!;
       this.state = {
         id: config.character.companion_npc.id,
         name: config.character.companion_npc.name,
         color: config.character.companion_npc.color,
         mode: saved.mode === "flipped" ? "flipped" : "roaming",
-        location: loc.id,
+        location: known ? saved.location : loc.id,
         position: known
           ? { x: saved.position.x, y: this.groundY(saved.position.x, saved.position.z), z: saved.position.z }
           : { x: loc.position.x, y: this.groundY(loc.position.x, loc.position.z), z: loc.position.z },

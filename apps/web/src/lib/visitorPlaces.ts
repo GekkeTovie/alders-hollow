@@ -255,6 +255,22 @@ export const VISITOR_PLACES: Record<string, VisitorPlaceDef> = {
     doneTitle: "The grove feels less lonely.",
     doneBody: (choice) => `You ${choice.value}. Alder takes the quiet company with him into the night.`,
   },
+  smithy: {
+    placeId: "smithy",
+    kind: "company",
+    verb: "Keep Alder company at the forge",
+    prompt: "The forge glows orange. What will you do while Alder works the anvil?",
+    choicesLabel: "Choose how to help",
+    choices: [
+      { id: "bellows", label: "Work the bellows", blurb: "A steady breath for the coals.", value: "worked the bellows with me at the smithy" },
+      { id: "tongs", label: "Hand over the tongs", blurb: "Pass each tool before it is asked for.", value: "handed over the tongs with me at the smithy" },
+      { id: "quench", label: "Fetch cold water", blurb: "A full trough for hot metal.", value: "fetched quench water with me at the smithy" },
+    ],
+    note: { label: "Add a short note (optional)", placeholder: "e.g. mind the sparks", maxLength: 100 },
+    submitLabel: "Stay by the fire",
+    doneTitle: "The forge feels a little warmer.",
+    doneBody: (choice) => `You ${choice.value}. Alder will remember the help at the anvil.`,
+  },
 };
 
 /** Places that already have a dedicated visitor UI of their own. */

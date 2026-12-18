@@ -266,17 +266,17 @@ describe("Fase 2: zes oogstacties met daglimiet, nachtvenster en professie-xp", 
     const { store, engine } = makeEngine(config, T0);
     runDecision(engine, [{ action: "gather_herbs", target: "kitchen_garden", why: "Gather herbs." }]);
     const gatherLogs = store.listActionLogs().filter((l) => l.action_type === "gather_herbs");
-    const firstLog = gatherLogs.find((l) => Array.isArray((JSON.parse(l.payload_json) as Record<string, unknown>).gathered_items));
+    const firstLog = gatherLogs.find((l) => Array.isArray((JSON.parse(l.payload_json ?? "{}") as Record<string, unknown>).gathered_items));
     expect(firstLog).toBeDefined();
-    const payload = JSON.parse(firstLog!.payload_json) as Record<string, unknown>;
+    const payload = JSON.parse(firstLog!.payload_json ?? "{}") as Record<string, unknown>;
     expect(Array.isArray(payload.gathered_items)).toBe(true);
-    expect((payload.gathered_slugs as string[]) ?? []).toContain("herbal_leaf");
+    expect(((payload.gathered_slugs as string[] | undefined) ?? [])).toContain("herbal_leaf");
     expect(payload.profession).toBe("gathering");
     expect(payload.profession_xp).toBeGreaterThan(0);
     const inv = new InventoryEngine(store, {
       publicWebDir: config.publicWebDir,
       limits: config.craftingLimits,
-      now: () => engine.isoNow(),
+      now: () => new Date(T0).toISOString(),
     });
     const afterFirst = inv.getQuantity("herbal_leaf");
     expect(afterFirst).toBeGreaterThanOrEqual(1);
@@ -286,7 +286,7 @@ describe("Fase 2: zes oogstacties met daglimiet, nachtvenster en professie-xp", 
     runDecision(engine, [{ action: "gather_herbs", target: "kitchen_garden", why: "Gather more herbs." }]);
     runDecision(engine, [{ action: "gather_herbs", target: "kitchen_garden", why: "One more try." }]);
     const logs = store.listActionLogs().filter((l) => l.action_type === "gather_herbs");
-    const blocked = logs.find((l) => (JSON.parse(l.payload_json) as Record<string, unknown>).gather_blocked === "daily_limit");
+    const blocked = logs.find((l) => (JSON.parse(l.payload_json ?? "{}") as Record<string, unknown>).gather_blocked === "daily_limit");
     expect(blocked).toBeDefined();
     expect(inv.getQuantity("herbal_leaf")).toBeLessThanOrEqual(afterFirst + 3);
     store.close();
@@ -297,7 +297,7 @@ describe("Fase 2: zes oogstacties met daglimiet, nachtvenster en professie-xp", 
     const day = makeEngine(config, T0);
     runDecision(day.engine, [{ action: "collect_dew", target: "pond", why: "Too early for dew." }]);
     const dayLog = day.store.listActionLogs().find((l) => l.action_type === "collect_dew")!;
-    const dayPayload = JSON.parse(dayLog.payload_json) as Record<string, unknown>;
+    const dayPayload = JSON.parse(dayLog.payload_json ?? "{}") as Record<string, unknown>;
     expect(dayPayload.gather_blocked).toBe("time_window");
     expect(dayPayload.gathered_items).toBeUndefined();
     day.store.close();
@@ -306,12 +306,12 @@ describe("Fase 2: zes oogstacties met daglimiet, nachtvenster en professie-xp", 
     const night = makeEngine(nightConfig, EVENING);
     runDecision(night.engine, [{ action: "collect_dew", target: "pond", why: "Collect night dew." }]);
     const nightLog = night.store.listActionLogs().find((l) => l.action_type === "collect_dew")!;
-    const nightPayload = JSON.parse(nightLog.payload_json) as Record<string, unknown>;
+    const nightPayload = JSON.parse(nightLog.payload_json ?? "{}") as Record<string, unknown>;
     expect(nightPayload.gathered_slugs).toContain("night_dew");
     const inv = new InventoryEngine(night.store, {
       publicWebDir: nightConfig.publicWebDir,
       limits: nightConfig.craftingLimits,
-      now: () => night.engine.isoNow(),
+      now: () => new Date(EVENING).toISOString(),
     });
     expect(inv.getQuantity("night_dew")).toBeGreaterThanOrEqual(1);
     night.store.close();

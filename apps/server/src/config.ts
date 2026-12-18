@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import dotenv from "dotenv";
-import type { CharacterCore, HelpActionsConfig, NeedsConfig, ProfessionsConfig, TownLayout } from "@alders-hollow/shared";
+import type { CharacterCore, HelpActionsConfig, NeedsConfig, ProfessionsConfig, SmithRecipeDef, TownLayout } from "@alders-hollow/shared";
 import type { CraftingLimits, InterestLibraryEntry, LlmTier } from "./contracts";
 import type { WeatherConfig } from "./sim/WeatherSystem";
 
@@ -47,6 +47,8 @@ export interface AppConfig {
   interestLibrary: InterestLibraryEntry[];
   /** General profession/mastery model (Fase 2): one config for every activity. */
   professions: ProfessionsConfig;
+  /** Fase 3 smithing recipes (crafting.json). */
+  crafting: { version: number; recipes: SmithRecipeDef[] };
   town: TownLayout;
   needs: NeedsConfig;
   help: HelpActionsConfig;
@@ -205,6 +207,10 @@ export function loadConfig(options: { env?: NodeJS.ProcessEnv; rootDir?: string;
   const professions: ProfessionsConfig = fs.existsSync(professionsPath)
     ? readJson<ProfessionsConfig>(professionsPath)
     : { version: 1, professions: [] };
+  const craftingPath = path.join(configDir, "crafting.json");
+  const crafting: { version: number; recipes: SmithRecipeDef[] } = fs.existsSync(craftingPath)
+    ? readJson<{ version: number; recipes: SmithRecipeDef[] }>(craftingPath)
+    : { version: 1, recipes: [] };
   const needs = readJson<NeedsConfig>(path.join(configDir, "needs.json"));
   const help = readJson<HelpActionsConfig>(path.join(configDir, "help-actions.json"));
   const weather = readJson<WeatherConfig>(path.join(configDir, "weather.json"));
@@ -301,6 +307,7 @@ export function loadConfig(options: { env?: NodeJS.ProcessEnv; rootDir?: string;
     interestLibrary,
     town,
     professions,
+    crafting,
     needs,
     help,
     weather,

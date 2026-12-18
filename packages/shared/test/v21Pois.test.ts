@@ -158,3 +158,31 @@ describe("Point of interest footprints", () => {
     expect(Math.abs(mapAspect - worldAspect)).toBeLessThan(0.02);
   });
 });
+
+describe("Smithy POI (Fase 3)", () => {
+  it("has a smithy POI at (53,-12) that is clear of other POIs and far from the night market and atelier", () => {
+    const pois = buildPoiFootprints(town, collision);
+    const smithy = pois.find((poi) => poi.id === "smithy");
+    expect(smithy).toBeDefined();
+    const s = smithy!.shape;
+    expect(s.kind).toBe("rect");
+    if (s.kind === "rect") {
+      expect((s.minX + s.maxX) / 2).toBeCloseTo(53, 1);
+      expect((s.minZ + s.maxZ) / 2).toBeCloseTo(-17.85, 1);
+    }
+    expect(findPoiOverlaps(pois)).toEqual([]);
+    expect(findDoorOverlaps(town, collision, pois)).toEqual([]);
+    const nightMarket = pois.find((poi) => poi.id === "night_market")!;
+    const atelier = pois.find((poi) => poi.id === "atelier")!;
+    const center = (shape: PoiFootprint["shape"]) =>
+      shape.kind === "rect"
+        ? { x: (shape.minX + shape.maxX) / 2, z: (shape.minZ + shape.maxZ) / 2 }
+        : { x: shape.x, z: shape.z };
+    const c = center(s);
+    for (const other of [nightMarket, atelier]) {
+      const o = center(other.shape);
+      expect(Math.hypot(c.x - o.x, c.z - o.z)).toBeGreaterThan(50);
+    }
+    expect(town.locations.find((loc) => loc.id === "smithy")?.zone).toBe("hearth_ring");
+  });
+});

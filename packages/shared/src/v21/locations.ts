@@ -20,6 +20,7 @@ export const CANONICAL_LOCATION_IDS = [
   "vending_contraption",
   "the_edge",
   "mystery_monument",
+  "smithy",
 ] as const;
 
 export type CanonicalLocationId = (typeof CANONICAL_LOCATION_IDS)[number];
@@ -33,6 +34,7 @@ export const CANONICAL_ROOM_IDS = [
   "pendulum_chamber",
   "museum_newsstand",
   "ruins_archive",
+  "smithy",
 ] as const;
 
 export type CanonicalRoomId = (typeof CANONICAL_ROOM_IDS)[number];
@@ -55,6 +57,7 @@ export const CANONICAL_LOCATIONS: readonly CanonicalLocationMeta[] = [
   { id: "pendulum_chamber", name: "The Pendulum Chamber", kind: "enterable", room_id: "pendulum_chamber" },
   { id: "museum_newsstand", name: "Micro-Museum & Newsstand", kind: "enterable", room_id: "museum_newsstand" },
   { id: "ruins_archive", name: "The Ruins / Old Cellar", kind: "enterable", room_id: "ruins_archive" },
+  { id: "smithy", name: "The Smithy", kind: "enterable", room_id: "smithy" },
   { id: "offering_altar", name: "Offering Altar", kind: "outdoor", room_id: null },
   { id: "phone_booth", name: "Phone Booth", kind: "outdoor", room_id: null },
   { id: "pond", name: "The Pond & Waterwheel", kind: "outdoor", room_id: null },
@@ -72,6 +75,7 @@ export const CANONICAL_LOCATION_NAMES: Record<CanonicalLocationId, string> = {
   pendulum_chamber: "The Pendulum Chamber",
   museum_newsstand: "Micro-Museum & Newsstand",
   ruins_archive: "The Ruins / Old Cellar",
+  smithy: "The Smithy",
   offering_altar: "Offering Altar",
   phone_booth: "Phone Booth",
   pond: "The Pond & Waterwheel",
@@ -89,6 +93,7 @@ export const CANONICAL_LOCATION_ROOMS: Record<CanonicalLocationId, CanonicalRoom
   pendulum_chamber: "pendulum_chamber",
   museum_newsstand: "museum_newsstand",
   ruins_archive: "ruins_archive",
+  smithy: "smithy",
   offering_altar: null,
   phone_booth: null,
   pond: null,

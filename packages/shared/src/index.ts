@@ -12,3 +12,4 @@ export * from "./interiors.js";
 export * from "./v21/index.js";
 export * from "./crafting/alchemyRules.js";
 export * from "./crafting/professions.js";
+export * from "./crafting/smithingRules.js";

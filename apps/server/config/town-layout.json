@@ -2152,6 +2152,91 @@
           }
         }
       ]
+    },
+    {
+      "id": "smithy",
+      "name_nl": "The Smithy",
+      "description_nl": "A stone forge with a warm chimney, an anvil yard and a quench trough. Smoke, iron and patient hammer work.",
+      "position": {
+        "x": 53,
+        "y": 0,
+        "z": -12
+      },
+      "prop_style": "stone_forge_with_warm_chimney",
+      "waypoints": [
+        "smithy"
+      ],
+      "lanterns": [
+        {
+          "x": 51.3,
+          "z": -11.5,
+          "height": 2.9
+        },
+        {
+          "x": 54.7,
+          "z": -11.5,
+          "height": 2.8
+        }
+      ],
+      "actions": [
+        {
+          "id": "stoke_forge",
+          "label": "Stoke the forge fire",
+          "duration_sec": 40,
+          "need_deltas": {
+            "expression": 0.08,
+            "quiet": 0.05
+          },
+          "reactions_nl": [
+            "The coals brighten under the bellows.",
+            "Heat rolls out and pushes the damp away.",
+            "A good fire makes the whole yard feel awake."
+          ]
+        },
+        {
+          "id": "polish_anvil",
+          "label": "Polish the anvil",
+          "duration_sec": 30,
+          "need_deltas": {
+            "quiet": 0.07,
+            "expression": 0.04
+          },
+          "reactions_nl": [
+            "The anvil rings softly under the cloth.",
+            "Clean iron, bright face, honest weight.",
+            "Every dent in it tells a story."
+          ]
+        },
+        {
+          "id": "sort_scrap_metal",
+          "label": "Sort scrap metal by the rack",
+          "duration_sec": 35,
+          "need_deltas": {
+            "curiosity": 0.06,
+            "expression": 0.04
+          },
+          "reactions_nl": [
+            "Copper here, iron there, bent bits in a pile.",
+            "A few good pieces were hiding under rust.",
+            "The scrap looks more useful when it is sorted."
+          ]
+        },
+        {
+          "id": "warm_claws_by_forge",
+          "label": "Warm your hands by the forge",
+          "duration_sec": 25,
+          "need_deltas": {
+            "rest": 0.12,
+            "quiet": 0.08
+          },
+          "reactions_nl": [
+            "Warm enough to forget the mist.",
+            "The heat eases the ache in my fingers.",
+            "I stand a moment in the orange glow."
+          ]
+        }
+      ],
+      "zone": "hearth_ring"
     }
   ],
   "waypoints": [
@@ -2430,6 +2515,18 @@
       "kind": "junction",
       "lantern": true,
       "zone": "hearth_ring"
+    },
+    {
+      "id": "forge_yard",
+      "name_nl": "Forge Yard",
+      "position": {
+        "x": 53,
+        "y": 0,
+        "z": -6.5
+      },
+      "kind": "junction",
+      "lantern": true,
+      "zone": "hearth_ring"
     }
   ],
   "global_actions": [
@@ -2648,13 +2745,15 @@
     "north_east_turn": [
       "north_fields",
       "clock_yard",
-      "garden_lane"
+      "east_fields"
     ],
     "east_fields": [
       "terminal",
       "south_shore",
       "clock_yard",
-      "garden_lane"
+      "garden_lane",
+      "forge_yard",
+      "north_east_turn"
     ],
     "south_shore": [
       "lookout",
@@ -2690,12 +2789,20 @@
     ],
     "garden_lane": [
       "kitchen_garden",
-      "north_east_turn",
-      "east_fields"
+      "east_fields",
+      "forge_yard"
     ],
     "ridge_bend": [
       "south_shore",
       "ridge_path"
+    ],
+    "smithy": [
+      "forge_yard"
+    ],
+    "forge_yard": [
+      "smithy",
+      "garden_lane",
+      "east_fields"
     ]
   },
   "zones": [
@@ -3025,6 +3132,30 @@
         "inner": 1.8,
         "outer": 4.2,
         "height": 1.3
+      },
+      {
+        "id": "loc:smithy",
+        "x": 53,
+        "z": -17.85,
+        "inner": 4.9,
+        "outer": 8,
+        "height": 0.55
+      },
+      {
+        "id": "loc:smithy:front",
+        "x": 53,
+        "z": -12,
+        "inner": 2.6,
+        "outer": 4.8,
+        "height": 0.55
+      },
+      {
+        "id": "wp:forge_yard",
+        "x": 53,
+        "z": -6.5,
+        "inner": 2.4,
+        "outer": 5.4,
+        "height": 0.55
       }
     ],
     "steps": [

@@ -50,10 +50,10 @@ describe("Pathfinder", () => {
     expect(pathfinder.getNode("bridge_mid")).toMatchObject({ id: "bridge_mid", isLocation: false, isOpen: true });
     expect(pathfinder.getNode("bridge_mid").name).toBe("Mid-Bridge");
     expect(pathfinder.getNode("old_bridge").isLocation).toBe(true);
-    expect(pathfinder.allNodeIds()).toHaveLength(38);
-    expect(pathfinder.allLocationIds()).toHaveLength(15);
-    expect(pathfinder.openNodeIds()).toHaveLength(34);
-    expect(pathfinder.openLocationIds()).toHaveLength(15);
+    expect(pathfinder.allNodeIds()).toHaveLength(40);
+    expect(pathfinder.allLocationIds()).toHaveLength(16);
+    expect(pathfinder.openNodeIds()).toHaveLength(36);
+    expect(pathfinder.openLocationIds()).toHaveLength(16);
     expect(pathfinder.findPath("roost", "old_bridge")).toContain("bridge_mid");
     // Nieuwe open ringwaypoints zijn bereikbaar.
     expect(pathfinder.findPath("roost", "west_meadow").at(-1)).toBe("west_meadow");

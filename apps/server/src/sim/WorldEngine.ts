@@ -92,6 +92,11 @@ const INVENTORY_ACTIONS = new Set<string>([
   "eat_drink_item",
   "brew_potion",
   "craft_at_station",
+  "smith_item",
+  "repair_item",
+  "equip_item",
+  "unequip_item",
+  "spar",
   "place_item_display",
   "give_item_tik",
   "scavenge_yard",
@@ -104,6 +109,8 @@ const INVENTORY_ACTIONS_ALLOWED_INSIDE = new Set<string>([
   "eat_drink_item",
   "place_item_display",
   "give_item_tik",
+  "equip_item",
+  "unequip_item",
 ]);
 const ACTION_TOAST_ICONS: Record<string, string> = {
   walk_to: "walk",
@@ -112,6 +119,11 @@ const ACTION_TOAST_ICONS: Record<string, string> = {
   eat_drink_item: "cup",
   brew_potion: "flask",
   craft_at_station: "hammer",
+  smith_item: "hammer",
+  repair_item: "hammer",
+  equip_item: "satchel",
+  unequip_item: "satchel",
+  spar: "hammer",
   place_item_display: "shelf",
   give_item_tik: "heart",
   scavenge_yard: "leaf",
@@ -401,6 +413,7 @@ export class WorldEngine implements WorldEnginePort {
       publicWebDir: config.publicWebDir,
       now: () => this.isoNow(),
       limits: config.craftingLimits,
+      recipes: config.crafting?.recipes ?? [],
     });
     this.professions = new ProfessionManager(store, config.professions);
     this.repo = new V21Repository(store);
@@ -464,6 +477,8 @@ export class WorldEngine implements WorldEnginePort {
       if (station === "sound_corner") return firstExisting(["sound_corner"]);
       return firstExisting(["terminal", "terminal_cafe"]);
     }
+    if (action === "smith_item" || action === "repair_item") return firstExisting(["smithy", "atelier"]);
+    if (action === "spar") return firstExisting(["smithy", "atelier"]);
     if (action === "scavenge_yard") return firstExisting(["scrap_yard", "kitchen_garden"]);
     if (action === "use_vending" || action === "shake_vending") {
       return firstExisting(["vending_contraption", "night_market"]);
@@ -512,6 +527,41 @@ export class WorldEngine implements WorldEnginePort {
         duration_sec: 12,
         need_deltas: { expression: 0.06, curiosity: 0.06 },
         reactions_nl: ["Small parts, careful hands.", "Something useful takes shape."],
+      },
+      smith_item: {
+        id: "smith_item",
+        label: "Forge an item at the smithy",
+        duration_sec: 90,
+        need_deltas: { expression: 0.1, quiet: 0.05 },
+        reactions_nl: ["Heat, hammer, quench, temper. The metal obeys.", "A steady rhythm on the anvil.", "Sparks fly and the shape appears."],
+      },
+      repair_item: {
+        id: "repair_item",
+        label: "Repair a forged item",
+        duration_sec: 20,
+        need_deltas: { expression: 0.05, quiet: 0.05 },
+        reactions_nl: ["A little metal and patience brings it back.", "The edge is true again.", "Mended, and ready for work."],
+      },
+      equip_item: {
+        id: "equip_item",
+        label: "Equip an item",
+        duration_sec: 5,
+        need_deltas: { expression: 0.03, quiet: 0.02 },
+        reactions_nl: ["A good fit.", "Ready to use."],
+      },
+      unequip_item: {
+        id: "unequip_item",
+        label: "Unequip an item",
+        duration_sec: 5,
+        need_deltas: { quiet: 0.03, expression: 0.02 },
+        reactions_nl: ["Back in the satchel.", "A rest for the tool."],
+      },
+      spar: {
+        id: "spar",
+        label: "Spar with a practice dummy",
+        duration_sec: 25,
+        need_deltas: { expression: 0.1, rest: -0.03, quiet: 0.03 },
+        reactions_nl: ["A few clean swings in the yard.", "The weapon feels balanced in my grip.", "Training, not fighting."],
       },
       place_item_display: {
         id: "place_item_display",
@@ -581,6 +631,39 @@ export class WorldEngine implements WorldEnginePort {
       if (typeof slot !== "string" || !["roost_shelf", "atelier_bench", "world_placed"].includes(slot)) {
         return "place_item_display requires params.storage_slot (roost_shelf | atelier_bench | world_placed)";
       }
+      return null;
+    }
+    if (action === "smith_item") {
+      const recipeSlug = typeof params.recipe_slug === "string" ? params.recipe_slug.trim() : "";
+      if (!recipeSlug) return "smith_item requires params.recipe_slug";
+      const recipe = this.inventory.getSmithRecipe(recipeSlug);
+      if (!recipe) return `Unknown smithing recipe: ${recipeSlug}`;
+      const level = this.professions.level("smithing");
+      if (level < recipe.min_level) return `${recipe.slug} needs smithing level ${recipe.min_level}`;
+      const needed: string[] = [];
+      for (const entry of recipe.inputs ?? []) {
+        for (let i = 0; i < Math.max(1, Math.floor(entry.qty)); i += 1) needed.push(entry.slug);
+      }
+      if (!this.inventory.hasIngredients(needed)) return "Not enough materials for this recipe";
+      return null;
+    }
+    if (action === "repair_item") {
+      if (!slug) return "repair_item requires params.item_slug";
+      const recipe = this.inventory.getSmithRecipes().find((r) => r.output_slug === slug || r.slug === slug);
+      if (!recipe) return `This item cannot be repaired: ${slug}`;
+      if (this.inventory.getQuantity(slug, "satchel") <= 0) return `Not in the satchel: ${slug}`;
+      return null;
+    }
+    if (action === "equip_item") {
+      if (!slug) return "equip_item requires params.item_slug";
+      const item = this.inventory.getCatalogItem(slug);
+      if (!item) return `Unknown item: ${slug}`;
+      if (!["weapon", "armor", "tool"].includes(item.item_kind ?? "")) return `${item.name} cannot be equipped`;
+      if (this.inventory.getQuantity(slug, "satchel") <= 0) return `Not in the satchel: ${slug}`;
+      return null;
+    }
+    if (action === "unequip_item") {
+      if (!slug) return "unequip_item requires params.item_slug";
       return null;
     }
     if (action === "brew_potion") {
@@ -1002,6 +1085,109 @@ export class WorldEngine implements WorldEnginePort {
         return unused ?? line;
       }
       return isEat ? `Alder takes ${item.name}.` : `Alder uses ${item.name}.`;
+    }
+    if (action === "smith_item") {
+      const recipeSlug = typeof params.recipe_slug === "string" ? params.recipe_slug.trim() : "";
+      const limit = this.inventory.checkCraftLimit("craft", this.day);
+      if (limit.limit_code) {
+        const message = limit.message ?? "I have made enough new things for today.";
+        extras.limit_hit = limit.limit_code;
+        extras.limit_message = message;
+        extras.crafting_limits = limit;
+        this.thought = message;
+        return message;
+      }
+      const level = this.professions.level("smithing");
+      const result = this.inventory.smithAtForge({
+        recipe_slug: recipeSlug,
+        day: this.day,
+        nowIso,
+        seed: stableHash([this.day, Math.round(this.minute * 100), this.ticks, "smith", recipeSlug]),
+        level,
+        bonuses: {
+          qualityShift: this.professions.bonus("smithing", "quality_shift_per_level"),
+          successChance: this.professions.bonus("smithing", "success_chance_per_level") * 0.5,
+        },
+      });
+      if (!result) return "The forge will not take this piece today.";
+      const counts = new Map<string, number>();
+      for (const slug of result.consumed) counts.set(slug, (counts.get(slug) ?? 0) + 1);
+      for (const [slug, quantity] of counts) this.emitInventoryUpdated("consumed", slug, quantity, "satchel", null);
+      extras.smith_success = result.success;
+      extras.smith_item_exists = result.item_exists;
+      extras.smith_downgraded = result.downgraded;
+      extras.smith_failure_kind = result.failure_kind;
+      extras.smith_quality = result.quality;
+      extras.smith_recipe_slug = result.recipe.slug;
+      extras.smith_durability = result.durability;
+      extras.smith_max_durability = result.max_durability;
+      extras.smith_stats = result.stats;
+      extras.smith_enchant_slots = result.enchant_slots;
+      extras.result_item_slug = result.output_slug ?? result.byproduct_slug ?? null;
+      extras.result_item_name = result.name;
+      extras.byproduct_slug = result.byproduct_slug;
+      extras.refunded_materials = result.refunded;
+      extras.profession_xp_override = result.xp;
+      if (result.item_exists && result.output_slug) {
+        this.emitInventoryUpdated("crafted", result.output_slug, 1, "satchel", "crafted");
+        return result.downgraded
+          ? `Forged ${result.name}, but the quality slipped (${result.quality}).`
+          : `Forged ${result.name} (${result.quality}).`;
+      }
+      if (result.byproduct_slug) this.emitInventoryUpdated("crafted", result.byproduct_slug, 1, "satchel", "crafted");
+      return result.failure_kind === "lost_materials"
+        ? "The forge ruins the piece; half the materials are lost."
+        : "The metal bends wrong; a piece of scrap is left.";
+    }
+    if (action === "repair_item") {
+      const slug = this.parseSlug(params.item_slug);
+      if (!slug) return "Which item should I repair?";
+      const repaired = this.inventory.repairItem({ item_slug: slug, day: this.day, nowIso });
+      if (!repaired) return "Repair. It needs a material and a worn item.";
+      this.emitInventoryUpdated("consumed", repaired.material_slug, 1, "satchel", null);
+      this.emitInventoryUpdated("crafted", repaired.item_slug, 1, "satchel", "crafted");
+      extras.repair_item_slug = repaired.item_slug;
+      extras.repair_material_slug = repaired.material_slug;
+      extras.repair_durability_before = repaired.durability_before;
+      extras.repair_durability_after = repaired.durability_after;
+      extras.repair_max_durability = repaired.max_durability;
+      return `Repaired ${repaired.name} to ${repaired.durability_after}/${repaired.max_durability}.`;
+    }
+    if (action === "equip_item") {
+      const slug = this.parseSlug(params.item_slug);
+      if (!slug) return "Which item should I equip?";
+      const equipped = this.inventory.equipItem({ item_slug: slug, day: this.day, nowIso });
+      if (!equipped || !equipped.equipped_slot) return "That item cannot be equipped right now.";
+      extras.equipped_slot = equipped.equipped_slot;
+      extras.equipped_item_slug = equipped.item_slug;
+      extras.equipped_stats = this.inventory.equippedStats();
+      return `Equipped ${equipped.item.name} (${equipped.equipped_slot}).`;
+    }
+    if (action === "unequip_item") {
+      const slug = typeof params.item_slug === "string" ? this.parseSlug(params.item_slug) : null;
+      const slot = typeof params.slot === "string" ? params.slot : undefined;
+      const removed = this.inventory.unequipItem({ item_slug: slug ?? undefined, slot, nowIso });
+      if (!removed) return "Nothing equipped there.";
+      extras.unequipped_item_slug = removed.item_slug;
+      extras.equipped_stats = this.inventory.equippedStats();
+      return `Put ${removed.item.name} back in the satchel.`;
+    }
+    if (action === "spar") {
+      const stats = this.inventory.equippedStats();
+      const equipped = this.inventory.equippedItems();
+      const weapon = equipped.find((i) => i.equipped_slot === "weapon" && (i.durability === null || (i.durability ?? 0) > 0));
+      const armor = equipped.find((i) => i.equipped_slot === "armor" && (i.durability === null || (i.durability ?? 0) > 0));
+      const damage = Math.max(1, Math.round(3 + (stats.damage ?? 0) * 0.5));
+      const protection = Math.max(0, Math.round(stats.protection ?? 0));
+      const harm = Math.max(0, 2 - Math.round(protection * 0.4));
+      extras.spar_damage = damage;
+      extras.spar_protection = protection;
+      extras.spar_harm = harm;
+      extras.spar_weapon_slug = weapon?.item_slug ?? null;
+      extras.spar_armor_slug = armor?.item_slug ?? null;
+      return damage > 4
+        ? `A strong swing with ${weapon?.item.name ?? "bare claws"}; the dummy rocks back.`
+        : "A few practice swings at the dummy.";
     }
     if (action === "brew_potion") {
       const rawIngredients = Array.isArray(params.ingredients) ? params.ingredients : [];
@@ -2603,9 +2789,16 @@ export class WorldEngine implements WorldEnginePort {
 
   private beginAction(move: PlannedMove, def: ActionDef, locationId: string): void {
     const startedAtMs = this.simNowMs;
+    let baseDuration = def.duration_sec;
+    if (move.action === "smith_item") {
+      const recipeSlug = typeof move.params?.recipe_slug === "string" ? move.params.recipe_slug : "";
+      baseDuration = this.inventory.smithDuration(recipeSlug) ?? baseDuration;
+    } else if (move.action === "repair_item") {
+      baseDuration = 20;
+    }
     const durationSec = move.paced
-      ? Math.min(PACE_MAX_DURATION_SEC, Math.max(PACE_MIN_DURATION_SEC, def.duration_sec * PACE_DURATION_SCALE))
-      : Math.max(1, def.duration_sec);
+      ? Math.min(PACE_MAX_DURATION_SEC, Math.max(PACE_MIN_DURATION_SEC, baseDuration * PACE_DURATION_SCALE))
+      : Math.max(1, baseDuration);
     const endsAtMs = startedAtMs + Math.max(1, durationSec) * 1000;
     const node = this.pathfinder.getNode(locationId);
     this.location = locationId;
@@ -2683,6 +2876,8 @@ export class WorldEngine implements WorldEnginePort {
     }
     const profession = yields.profession ?? "gathering";
     const extraChance = this.professions.bonus(profession, "extra_yield_chance_per_level");
+    const toolBonus = Math.max(0, Math.floor(this.inventory.equippedStats().tool_bonus ?? 0));
+    if (candidates.length > 0 && toolBonus > 0) candidates[0]!.qty += toolBonus;
     if (candidates.length > 0 && extraChance > 0) {
       const roll = stableHash([this.day, Math.round(this.minute * 100), this.ticks, move.action, "extra"]) / 4294967296;
       if (roll < extraChance) candidates[0]!.qty += 1;
@@ -2713,6 +2908,10 @@ export class WorldEngine implements WorldEnginePort {
 
   private professionActionKey(move: PlannedMove): string {
     const params = move.params ?? {};
+    if (move.action === "smith_item") {
+      const recipe = typeof params.recipe_slug === "string" ? params.recipe_slug : "";
+      return `smith_item:${recipe}`;
+    }
     if (move.action === "brew_potion" || move.action === "craft_at_station") {
       const ingredients = Array.isArray(params.ingredients)
         ? params.ingredients.filter((x): x is string => typeof x === "string").slice().sort()
@@ -2740,8 +2939,9 @@ export class WorldEngine implements WorldEnginePort {
     const yieldsProfession = def?.yields?.profession;
     const profession = yieldsProfession ?? this.professions.professionForAction(actionId);
     if (!profession) return;
-    const success = extras.brew_success === false ? false : true;
-    const result = this.professions.addXp(profession, this.professions.configFor(profession)?.xp_per_success ?? 1, {
+    const success = extras.brew_success === false || extras.smith_success === false ? false : true;
+    const override = typeof extras.profession_xp_override === "number" ? extras.profession_xp_override : null;
+    const result = this.professions.addXp(profession, override ?? (this.professions.configFor(profession)?.xp_per_success ?? 1), {
       day: this.day,
       actionKey: this.professionActionKey(move),
       newDiscovery: extras.newly_discovered === true,
@@ -2960,6 +3160,8 @@ export class WorldEngine implements WorldEnginePort {
     }
     if (!move.help) {
       this.awardProfessionXp(move, def, extras);
+      const worn = this.inventory.wearEquipped(1);
+      if (worn.length > 0) extras.worn_items = worn.map((w) => ({ slug: w.item_slug, durability: w.durability }));
     }
     if (this.repo.available && canonicalLocationId(actionLocation) === "the_edge") {
       extras.boundary_curiosity = this.repo.addBoundaryCuriosity(1);

@@ -442,6 +442,7 @@ export function createTownWorld(town: TownLayout, levels = town.palette.dither_c
       "retro_crt_booth_with_green_glow",
       "archive_bookshelf_cabinet",
       "wooden_watchtower",
+      "stone_forge_with_warm_chimney",
     ].includes(loc.prop_style);
     const hitRadius = isInteriorBuilding ? 7.2 : 4.2;
     const isTall = loc.prop_style === "wooden_watchtower";

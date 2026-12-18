@@ -1015,4 +1015,5 @@ export const PROP_OFFSET_Z: Record<string, number> = {
   archive_bookshelf_cabinet: -5.85,
   wooden_watchtower: -5.35,
   dark_grove_gate: -2.2,
+  stone_forge_with_warm_chimney: -5.85,
 };

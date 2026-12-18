@@ -399,6 +399,28 @@ const buildMuseumNewsstand: LocationBuilder = (ctx: WorldCtx) => {
   return g;
 };
 
+const buildSmithy: LocationBuilder = (ctx) => {
+  const g = new THREE.Group();
+  const stone = ctx.lam("#4A4440");
+  const stoneDark = ctx.lam("#2F2B2A");
+  const wood = ctx.lam("#5A4030");
+  const metal = ctx.lam("#6E6258");
+  addBox(g, 4.4, 2.6, 3.4, stone, 0, 1.3, -0.6);
+  addBox(g, 4.6, 0.25, 3.6, stoneDark, 0, 2.72, -0.6);
+  addBox(g, 1.1, 2.8, 1.1, stoneDark, 1.25, 4.0, -1.2);
+  addBox(g, 1.4, 0.22, 1.4, stone, 1.25, 5.45, -1.2);
+  addBox(g, 1.5, 2.0, 0.18, ctx.lam("#141218"), 0, 1.0, 1.14);
+  addBox(g, 1.9, 0.24, 0.34, wood, 0, 2.2, 1.16);
+  addBox(g, 0.7, 0.35, 0.42, metal, -2.7, 0.55, 1.6);
+  addBox(g, 0.95, 0.18, 0.55, metal, -2.7, 0.82, 1.6);
+  addBox(g, 0.5, 0.45, 0.5, wood, -2.7, 0.22, 1.6);
+  addBox(g, 0.26, 0.9, 0.26, wood, 2.7, 0.45, 1.65);
+  addBox(g, 0.6, 0.14, 0.24, metal, 2.7, 0.96, 1.65);
+  ctx.addGlow(g, ctx.palette.lantern_glow, 2.3, 1.25, 1.35, 0.55, 0.6, 1.2);
+  ctx.addGlow(g, "#FF7A2E", 2.0, -0.2, 1.3, 0.4, 2.2, 1.1);
+  return g;
+};
+
 export const EXTRA_BUILDERS: Record<string, LocationBuilder> = {
   micro_museum_and_newsstand: buildMuseumNewsstand,
   night_market_stall_with_canopy: buildNightMarket,
@@ -408,4 +430,5 @@ export const EXTRA_BUILDERS: Record<string, LocationBuilder> = {
   wooden_watchtower: buildWatchtower,
   dark_grove_gate: buildDarkGroveGate,
   reflective_dark_pond_with_reeds: buildPondBank,
+  stone_forge_with_warm_chimney: buildSmithy,
 };

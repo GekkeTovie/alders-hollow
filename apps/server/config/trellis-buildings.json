@@ -205,6 +205,19 @@
       "target_slug": "scenery_dark_grove_gate",
       "prompt": "Low-poly stylized dark grove stone and root gate with moss, gnarled branches and two tiny warm lanterns, matte hand-painted dusk palette.",
       "notes": "Keep the walkable opening; the gate is scenery around the path."
+    },
+    {
+      "id": "smithy",
+      "location_id": "smithy",
+      "category": "interior_building",
+      "priority": "P1",
+      "interior": true,
+      "width_m": 10,
+      "depth_m": 9,
+      "height_m": 6.5,
+      "target_slug": "building_smithy",
+      "prompt": "Low-poly stylized stone smithy with a warm glowing forge chimney, timber roof beams, an anvil yard and a lantern by the south door, matte hand-painted dusk palette, warm copper and orange accents.",
+      "notes": "Fase 3 smidse; keep south door on z=-11.35, the 10x9 room interior and the chimney silhouette."
     }
   ],
   "planned_buildings": []

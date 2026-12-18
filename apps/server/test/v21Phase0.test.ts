@@ -56,7 +56,7 @@ const columnNames = (db: AppDatabase, table: string): string[] =>
 
 describe("v2.1 Phase 0 contracts", () => {
   it("exports the canonical English location/room IDs, palette and nocturnal schedule", () => {
-    expect(CANONICAL_LOCATION_IDS).toHaveLength(14);
+    expect(CANONICAL_LOCATION_IDS).toHaveLength(15);
     expect(CANONICAL_LOCATION_IDS).toContain("mystery_monument");
     expect(CANONICAL_LOCATION_IDS).toContain("vending_contraption");
     expect(CANONICAL_ROOM_IDS).toEqual([
@@ -67,6 +67,7 @@ describe("v2.1 Phase 0 contracts", () => {
       "pendulum_chamber",
       "museum_newsstand",
       "ruins_archive",
+      "smithy",
     ]);
     expect(V21_PALETTE_HEXES).toEqual(["#0E131F", "#0E0B08", "#FFB84C", "#C1762F", "#38BDF8", "#A78BFA"]);
     expect(V21_SYNAPSE_ENCODING.engine).toMatchObject({ line_style: "solid", icon: "gear", color: "#FFB84C" });
