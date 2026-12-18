@@ -202,3 +202,7 @@
 ## 2026-12-18 Fase 2 ambachten (oogst en alchemie)
 - Nieuwe `InventorySource`-waarden zoals `gathered` botsen met de bestaande SQLite CHECK-constraint op `inventory_items.source`; additieve migraties herbouwen die constraint niet. Gebruik voor nieuwe bronnen een bestaande toegestane waarde plus `source_note` (hier `scavenged` + `Gathered: ...`), of herschrijf de tabel pas als de CHECK echt mee moet groeien.
 - In WorldEngine-tests: `AppDatabase` heeft geen `actionLogs`-array; gebruik `store.listActionLogs()` (nieuwste eerst) en maak per engine-scenario een eigen config/DB, anders erft de tweede engine de bewaarde wereldtijd van de eerste.
+
+## 2026-12-18 Fase 3 smederij (nieuw gebouw en live-merge)
+- Een nieuw POI-gebouw moet aan drie bestaande poorten voldoen: de buitenfootprint is exact gecentreerd op `location.position.x` met `maxZ = location.z - 1.35` (interiors.test), bestaande waypoint-edges mogen de footprint niet kruisen (world-graph `buildingCrossedByEdge`), en elke prop moet met echte navgrid-paden bereikbaar zijn (niet alleen `isFreePoint`: houd minstens ~0,7 m loopgat tussen props). Verplaats liever een prop of reroute één edge dan de footprint te verschuiven.
+- Draai de volledige server-vitest-suite alleen: parallel met de web-suite of andere zware taken geeft soms een Vitest `Timeout calling "onTaskUpdate"`-fout terwijl alle 44 bestanden slagen; de exitstatus is dan toch 1. Even opnieuw solo draaien geeft een schone exit 0.
