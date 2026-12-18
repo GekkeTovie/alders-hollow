@@ -176,3 +176,9 @@
 - **Trigger:** tests in een eigen git-worktree falen op promptinhoud of config terwijl de worktree-code en `character-core.json` wel kloppen.
 - **Les:** testhelpers die `ROOT_DIR` hardcoden naar `C:/Users/TovieIT/Projects/alders-hollow` lezen de main-checkout in plaats van de worktree. Leid de projectroot af van `import.meta.url` (diepte afhankelijk van `test/` of `test/helpers/`), en controleer na een merge met main opnieuw de gedeelde shared-config en testverwachtingen.
 - **Bewijs/referentie:** `apps/server/test/helpers/brainTestUtils.ts`, `makerProtocol.test.ts`, `retrieval.test.ts`; na dynamische root gaven de volledige server- en websuite groen (288 + 125 tests) en werd de promptbudget-test weer positief.
+
+## 2026-12-18 — Alder's Hollow: beloopbare trapringen naast een collider
+
+- **Trigger:** je maakt een trap of platform beloopbaar via een hoogtefunctie, maar de bovenste tree ligt tegen een bestaande ronde collider (zoals het altaar) en de speler komt er niet op.
+- **Les:** teken de trap eerst vanuit de colliderrand: de speler stopt op `collider.radius + playerRadius` van het middelpunt, dus een tree moet over een band van minstens ~0,25 m voorbij dat stoppunt lopen. Test het oplopen met echte `moveCircle`-stappen en controleer de bereikte hoogte, niet alleen de hoogtefunctie op losse punten.
+- **Bewijs/referentie:** commit `d37a900`; bij de altaartrap stopte de speler op z=3,34 terwijl de bovenste ring (r=1,84) daar net voorbij lag; na verbreden naar r=3,10/2,58/2,12 kwam de test in `apps/web/test/terrainTraversal.test.ts` op de bovenste tree (3,47 m).
