@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import type { ComponentProps } from "react";
 import type { NowResponse } from "@alders-hollow/shared";
 import type { CameraMode, WorldSceneExtras } from "@/lib/worldControls";
+import type { QualityLevel } from "@/lib/quality";
 
 export type { CameraMode, FocusRequest, JoystickVector, ViewerState, WorldContextMenuInfo } from "@/lib/worldControls";
 
@@ -30,6 +31,7 @@ export function SceneAtmosphere({ label }: { label: string }) {
 
 export function TownViewport({
   now,
+  quality,
   cameraMode,
   onCameraModeChange,
   onSelectLocation,
@@ -42,6 +44,7 @@ export function TownViewport({
   onInteriorInteract,
 }: {
   now: NowResponse | null;
+  quality?: QualityLevel;
   cameraMode: CameraMode;
   onCameraModeChange: (mode: CameraMode) => void;
   onSelectLocation: (locationId: string) => void;
@@ -50,6 +53,7 @@ export function TownViewport({
   if (!now) return <SceneAtmosphere label="The Hollow is waking…" />;
   const sceneProps: TownSceneRuntimeProps = {
     now,
+    quality,
     cameraMode,
     onCameraModeChange,
     onSelectLocation,

@@ -111,6 +111,15 @@ export const OfferingInputSchema = z
 
 export type OfferingInput = z.infer<typeof OfferingInputSchema>;
 
+export type WeatherKind =
+  | "clear"
+  | "partly_cloudy"
+  | "overcast"
+  | "mist"
+  | "drizzle"
+  | "rain"
+  | "thunderstorm";
+
 export interface NowResponse extends ApiEnvelope {
   doing: {
     action: string | null;
@@ -135,6 +144,11 @@ export interface NowResponse extends ApiEnvelope {
     clock: string;
     phase: "active" | "sleep";
     weather: string;
+    weather_kind?: WeatherKind;
+    weather_prev?: WeatherKind | null;
+    /** 0 = mostly the previous weather type, 1 = fully the current type. */
+    weather_blend?: number;
+    temperature_c?: number;
     sleeping: boolean;
     time_scale: number;
   };

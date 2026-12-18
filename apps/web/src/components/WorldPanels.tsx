@@ -14,6 +14,12 @@ import type {
 import { fetchFacts, fetchMemories, fetchMind, fetchWho } from "@/lib/api";
 import { actionLabel, character, locationName } from "@/lib/config";
 import {
+  QUALITY_LABELS,
+  QUALITY_OPTIONS,
+  type QualityLevel,
+  type QualityPreference,
+} from "@/lib/quality";
+import {
   INTEREST_STAGE_LABELS,
   INTEREST_STAGE_TONES,
   MEMORY_KIND_LABELS,
@@ -553,6 +559,9 @@ export function WorldPanels({
   liveSpeech = null,
   eventTick = 0,
   nowMs = Date.now(),
+  qualityPreference = "auto",
+  quality,
+  onQualityChange,
 }: {
   view: PanelView | null;
   onSelect: (view: PanelView) => void;
@@ -563,6 +572,9 @@ export function WorldPanels({
   liveSpeech?: LiveSpeech | null;
   eventTick?: number;
   nowMs?: number;
+  qualityPreference?: QualityPreference;
+  quality?: QualityLevel;
+  onQualityChange?: (preference: QualityPreference) => void;
 }) {
   if (!view) return null;
   const isMenu = view === "menu";
@@ -656,6 +668,36 @@ export function WorldPanels({
               ))}
             </div>
           </div>
+          {onQualityChange ? (
+            <div className="mt-4 border-t border-white/10 pt-3" data-testid="quality-control">
+              <p className="eyebrow">Graphics quality</p>
+              <div className="mt-2 grid grid-cols-4 gap-1.5">
+                {QUALITY_OPTIONS.map((option) => {
+                  const active = qualityPreference === option;
+                  return (
+                    <button
+                      key={option}
+                      type="button"
+                      data-testid={`quality-option-${option}`}
+                      aria-pressed={active}
+                      onClick={() => onQualityChange(option)}
+                      className={cn(
+                        "min-h-[44px] rounded-xl border px-2 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/50",
+                        active
+                          ? "border-hollow-lantern/60 bg-hollow-lantern/20 text-hollow-lantern"
+                          : "border-white/10 bg-white/[0.025] text-white/65 hover:border-hollow-lantern/40 hover:text-hollow-parchment",
+                      )}
+                    >
+                      {QUALITY_LABELS[option]}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="mt-2 text-[10px] leading-relaxed text-white/45">
+                Active: {quality ?? "auto"}. Shadows, bloom, reflections and particles scale with this.
+              </p>
+            </div>
+          ) : null}
           </>
         ) : view === "behavior" ? (
           <BehaviorPanel now={now} />

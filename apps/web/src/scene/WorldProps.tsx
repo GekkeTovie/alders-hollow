@@ -86,6 +86,12 @@ interface RippleEntry {
   maxScale: number;
 }
 
+export interface WindEntry {
+  mesh: THREE.InstancedMesh;
+  base: Float32Array;
+  sway: number;
+}
+
 export interface WorldCtx {
   levels: number;
   palette: TownPalette;
@@ -96,6 +102,7 @@ export interface WorldCtx {
   glowEntries: GlowEntry[];
   flames: FlameEntry[];
   ripples: RippleEntry[];
+  windEntries: WindEntry[];
   lam(color: THREE.ColorRepresentation, extra?: THREE.MeshLambertMaterialParameters): THREE.MeshLambertMaterial;
   std(
     color: THREE.ColorRepresentation,
@@ -146,6 +153,7 @@ export function createCtx(palette: TownPalette, levels: number, glowTex: THREE.C
   const glowEntries: GlowEntry[] = [];
   const flames: FlameEntry[] = [];
   const ripples: RippleEntry[] = [];
+  const windEntries: WindEntry[] = [];
 
   const ctx: WorldCtx = {
     levels,
@@ -157,6 +165,7 @@ export function createCtx(palette: TownPalette, levels: number, glowTex: THREE.C
     glowEntries,
     flames,
     ripples,
+    windEntries,
     lam(color, extra = {}) {
       const key = stableKey(color, extra);
       const cached = lamMap.get(key);
@@ -833,6 +842,10 @@ const buildPond: LocationBuilder = (ctx) => {
   cattails.count = ci;
   cattails.instanceMatrix.needsUpdate = true;
   g.add(reeds, cattails);
+  ctx.windEntries.push(
+    { mesh: reeds, base: Float32Array.from(reeds.instanceMatrix.array as Float32Array), sway: 0.045 },
+    { mesh: cattails, base: Float32Array.from(cattails.instanceMatrix.array as Float32Array), sway: 0.06 },
+  );
 
   // Waterlelies.
   for (const [lx, lz, ls] of [

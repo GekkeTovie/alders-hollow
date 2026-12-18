@@ -354,6 +354,31 @@ export function useWorldSocket(): WorldSocketState {
         return;
       }
       if (event.type === "world_tick") {
+        const tick = toRecord(event.data);
+        const weather = toRecord(tick?.weather);
+        if (weather) {
+          const nextWeather = str(weather.weather);
+          const kind = str(weather.weather_kind);
+          const prevRaw = weather.weather_prev;
+          const prevKind = prevRaw === null ? null : str(prevRaw) || null;
+          const blend = typeof weather.weather_blend === "number" ? weather.weather_blend : undefined;
+          const temperature = typeof weather.temperature_c === "number" ? weather.temperature_c : undefined;
+          setNow((previous) =>
+            previous
+              ? {
+                  ...previous,
+                  world: {
+                    ...previous.world,
+                    ...(nextWeather ? { weather: nextWeather } : {}),
+                    ...(kind ? { weather_kind: kind as typeof previous.world.weather_kind } : {}),
+                    ...(prevRaw !== undefined ? { weather_prev: prevKind as typeof previous.world.weather_prev } : {}),
+                    ...(blend !== undefined ? { weather_blend: blend } : {}),
+                    ...(temperature !== undefined ? { temperature_c: temperature } : {}),
+                  },
+                }
+              : previous,
+          );
+        }
         const stamp = Date.now();
         if (stamp - lastTickFetch > 5000) {
           lastTickFetch = stamp;

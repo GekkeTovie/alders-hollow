@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "seed": 20261218,
+  "transition_minutes": 35,
+  "night_colder_c": 4,
+  "night_start_minute": 1200,
+  "night_end_minute": 360,
+  "types": [
+    {
+      "kind": "clear",
+      "label": "clear",
+      "mood_modifier": 0.06,
+      "min_hours": 4,
+      "max_hours": 7,
+      "weight": 3,
+      "temperature_c": 12
+    },
+    {
+      "kind": "partly_cloudy",
+      "label": "partly cloudy",
+      "mood_modifier": 0.04,
+      "min_hours": 4,
+      "max_hours": 6,
+      "weight": 3,
+      "temperature_c": 11
+    },
+    {
+      "kind": "overcast",
+      "label": "overcast",
+      "mood_modifier": -0.02,
+      "min_hours": 4,
+      "max_hours": 7,
+      "weight": 2,
+      "temperature_c": 9
+    },
+    {
+      "kind": "mist",
+      "label": "mist",
+      "mood_modifier": 0.0,
+      "min_hours": 3,
+      "max_hours": 5,
+      "weight": 2,
+      "temperature_c": 7
+    },
+    {
+      "kind": "drizzle",
+      "label": "drizzle",
+      "mood_modifier": -0.045,
+      "min_hours": 3,
+      "max_hours": 5,
+      "weight": 2,
+      "temperature_c": 8
+    },
+    {
+      "kind": "rain",
+      "label": "rain",
+      "mood_modifier": -0.08,
+      "min_hours": 3,
+      "max_hours": 6,
+      "weight": 2,
+      "temperature_c": 6
+    },
+    {
+      "kind": "thunderstorm",
+      "label": "thunderstorm",
+      "mood_modifier": -0.13,
+      "min_hours": 2,
+      "max_hours": 4,
+      "weight": 1,
+      "temperature_c": 5
+    }
+  ]
+}

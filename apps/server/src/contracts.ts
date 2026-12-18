@@ -16,6 +16,7 @@ import type {
   WantChannel,
   WantRequestType,
   WantStatus,
+  WeatherKind,
   ActionLogRecord,
   ArtifactKind,
   ArtifactRecord,
@@ -519,6 +520,10 @@ export interface DecisionContext {
   clock: string;
   sleeping: boolean;
   weather: string;
+  weather_kind?: WeatherKind;
+  weather_prev?: WeatherKind | null;
+  weather_blend?: number;
+  temperature_c?: number;
   location: string;
   nearby: string[];
   needs: Needs;

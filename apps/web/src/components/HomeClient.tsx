@@ -8,6 +8,13 @@ import { locationName, locationShortName } from "@/lib/config";
 import { clamp, errorMessage } from "@/lib/format";
 import { useNowMs } from "@/lib/hooks";
 import { useWorldSocket } from "@/lib/useWorldSocket";
+import {
+  readQualityPreference,
+  resolveQuality,
+  writeQualityPreference,
+  type QualityLevel,
+  type QualityPreference,
+} from "@/lib/quality";
 import { effectRemainingMs, formatRemaining } from "@/lib/v21Ui";
 import {
   cameraModeForShortcut,
@@ -270,6 +277,8 @@ export default function HomeClient() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [giftOpen, setGiftOpen] = useState(false);
   const [interiorInteract, setInteriorInteract] = useState<InteriorInteractInfo | null>(null);
+  const [qualityPreference, setQualityPreference] = useState<QualityPreference>("auto");
+  const [quality, setQuality] = useState<QualityLevel>("high");
 
   const [inventory, setInventory] = useState<InventoryResponse | null>(null);
   const [inventoryLoading, setInventoryLoading] = useState(false);
@@ -279,6 +288,18 @@ export default function HomeClient() {
   const lastViewerPushRef = useRef(-1);
   const lastJoystickPushRef = useRef(0);
   const isImmersive = isFullscreen || focusMode;
+
+  useEffect(() => {
+    const stored = readQualityPreference();
+    setQualityPreference(stored);
+    setQuality(resolveQuality(stored));
+  }, []);
+
+  const handleQualityChange = useCallback((next: QualityPreference) => {
+    setQualityPreference(next);
+    writeQualityPreference(next);
+    setQuality(resolveQuality(next));
+  }, []);
 
   const loadInventory = useCallback(async () => {
     setInventoryLoading(true);
@@ -640,6 +661,7 @@ export default function HomeClient() {
       <div className="absolute inset-0">
         <TownViewport
           now={now}
+          quality={quality}
           cameraMode={cameraMode}
           onCameraModeChange={setCameraMode}
           onSelectLocation={handleSelectLocation}
@@ -1058,6 +1080,9 @@ export default function HomeClient() {
             liveSpeech={liveSpeech}
             eventTick={artifactReloadKey}
             nowMs={nowMs}
+            qualityPreference={qualityPreference}
+            quality={quality}
+            onQualityChange={handleQualityChange}
           />
 
           {chromeHidden ? (

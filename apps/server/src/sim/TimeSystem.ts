@@ -1,4 +1,7 @@
 import type { CharacterCore } from "@alders-hollow/shared";
+import { WeatherSystem, type WeatherConfig, type WeatherState } from "./WeatherSystem";
+
+export type { WeatherConfig, WeatherState } from "./WeatherSystem";
 
 export interface ClockState {
   day: number;
@@ -144,11 +147,6 @@ export function rhythmStateForMinute(rhythm: CharacterCore["rhythm"], minute: nu
   };
 }
 
-export interface WeatherState {
-  label: string;
-  modifier: number;
-}
-
 export interface ZonedClock {
   year: number;
   month: number;
@@ -163,13 +161,6 @@ export interface ZonedClock {
 }
 
 export const DEFAULT_TIMEZONE = "Europe/Amsterdam";
-
-const WEATHER_TABLE: readonly WeatherState[] = [
-  { label: "helder", modifier: 0.04 },
-  { label: "mist", modifier: -0.015 },
-  { label: "motregen", modifier: -0.035 },
-  { label: "stil", modifier: 0.02 },
-];
 
 function pad2(value: number): string {
   return String(Math.max(0, Math.floor(value))).padStart(2, "0");
@@ -261,9 +252,11 @@ export function daysBetweenDateKeys(a: string, b: string): number {
 /** Deterministische wereldklok met nachtritme uit character-core.json. */
 export class TimeSystem {
   readonly rhythm: CharacterCore["rhythm"];
+  private readonly weather: WeatherSystem;
 
-  constructor(rhythm: CharacterCore["rhythm"]) {
+  constructor(rhythm: CharacterCore["rhythm"], weather?: WeatherConfig) {
     this.rhythm = rhythm;
+    this.weather = new WeatherSystem(weather);
   }
 
   get timeZone(): string {
@@ -320,11 +313,7 @@ export class TimeSystem {
   }
 
   weatherFor(day: number, minute: number): WeatherState {
-    const block = Math.floor(normalizeMinute(minute) / 180);
-    const raw = Math.sin((day * 131 + block * 17 + 7) * 12.9898) * 43758.5453;
-    const fraction = raw - Math.floor(raw);
-    const index = Math.min(WEATHER_TABLE.length - 1, Math.floor(fraction * WEATHER_TABLE.length));
-    return WEATHER_TABLE[index] ?? WEATHER_TABLE[0]!;
+    return this.weather.weatherFor(day, minute);
   }
 
   clockLabel(minute: number): string {
