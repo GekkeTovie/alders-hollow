@@ -1,0 +1,123 @@
+{
+  "base": "http://127.0.0.1:3100",
+  "shots": [
+    {
+      "name": "desktop-home",
+      "width": 1440,
+      "overflowX": false,
+      "scrollW": 1440,
+      "innerW": 1440,
+      "title": "Alder's Hollow"
+    },
+    {
+      "name": "desktop-map",
+      "width": 1440,
+      "overflowX": false,
+      "scrollW": 1440,
+      "innerW": 1440,
+      "title": "Alder's Hollow"
+    },
+    {
+      "name": "desktop-panel-stats",
+      "width": 1440,
+      "overflowX": false,
+      "scrollW": 1440,
+      "innerW": 1440,
+      "title": "Alder's Hollow"
+    },
+    {
+      "name": "desktop-panel-behavior",
+      "width": 1440,
+      "overflowX": false,
+      "scrollW": 1440,
+      "innerW": 1440,
+      "title": "Alder's Hollow"
+    },
+    {
+      "name": "desktop-panel-facts",
+      "width": 1440,
+      "overflowX": false,
+      "scrollW": 1440,
+      "innerW": 1440,
+      "title": "Alder's Hollow"
+    },
+    {
+      "name": "desktop-panel-facts-technical",
+      "width": 1440,
+      "overflowX": false,
+      "scrollW": 1440,
+      "innerW": 1440,
+      "title": "Alder's Hollow"
+    },
+    {
+      "name": "context-menu-keyboard",
+      "focusBefore": "Follow Alder",
+      "focusAfter": "What Alder is doing",
+      "focusUp": "Follow Alder"
+    },
+    {
+      "name": "desktop-context-menu",
+      "width": 1440,
+      "overflowX": false,
+      "scrollW": 1440,
+      "innerW": 1440,
+      "title": "Alder's Hollow"
+    },
+    {
+      "name": "desktop-bounties",
+      "width": 1440,
+      "overflowX": false,
+      "scrollW": 1440,
+      "innerW": 1440,
+      "title": "Alder's Hollow"
+    },
+    {
+      "name": "desktop-parchment-preview",
+      "width": 1440,
+      "overflowX": false,
+      "scrollW": 1440,
+      "innerW": 1440,
+      "title": "Alder's Hollow"
+    },
+    {
+      "name": "mobile-home",
+      "width": 390,
+      "overflowX": false,
+      "scrollW": 390,
+      "innerW": 390,
+      "title": "Alder's Hollow"
+    },
+    {
+      "name": "mobile-map",
+      "width": 390,
+      "overflowX": false,
+      "scrollW": 390,
+      "innerW": 390,
+      "title": "Alder's Hollow"
+    },
+    {
+      "name": "mobile-panel-facts",
+      "width": 390,
+      "overflowX": false,
+      "scrollW": 390,
+      "innerW": 390,
+      "title": "Alder's Hollow"
+    },
+    {
+      "name": "mobile-parchment-preview",
+      "width": 390,
+      "overflowX": false,
+      "scrollW": 390,
+      "innerW": 390,
+      "title": "Alder's Hollow"
+    },
+    {
+      "name": "mobile-bounties",
+      "width": 390,
+      "overflowX": false,
+      "scrollW": 390,
+      "innerW": 390,
+      "title": "Alder's Hollow"
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import type { WorldContextMenuInfo } from "@/lib/worldControls";
 import { locationName } from "@/lib/config";
 import { cn } from "./Ui";
@@ -99,6 +99,30 @@ export function WorldContextMenu({
     };
   }, [onClose]);
 
+  useEffect(() => {
+    const first = menuRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]');
+    first?.focus();
+  }, []);
+
+  const onMenuKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    const items = Array.from(menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? []);
+    if (items.length === 0) return;
+    const current = items.indexOf(document.activeElement as HTMLButtonElement);
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      items[(current + 1 + items.length) % items.length].focus();
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      items[(current - 1 + items.length) % items.length].focus();
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      items[0].focus();
+    } else if (event.key === "End") {
+      event.preventDefault();
+      items[items.length - 1].focus();
+    }
+  };
+
   const pick = (panel: PanelId) => {
     onClose();
     onSelectPanel(panel);
@@ -110,6 +134,7 @@ export function WorldContextMenu({
       role="menu"
       data-testid="world-context-menu"
       aria-label="World menu"
+      onKeyDown={onMenuKeyDown}
       className="pointer-events-auto fixed z-[80] max-h-[calc(100dvh-1rem)] w-[244px] overflow-y-auto rounded-2xl border border-white/12 bg-[#0b111c]/95 p-1.5 shadow-[0_22px_60px_rgba(0,0,0,0.55)] backdrop-blur-md"
       style={{ left: pos.left, top: pos.top, maxHeight: `calc(100dvh - ${pos.top}px - 8px)` }}
     >

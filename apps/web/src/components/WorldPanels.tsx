@@ -141,7 +141,6 @@ function BehaviorPanel({ now, feed, nowMs }: { now: NowResponse | null; feed: Fe
   const source = latestSource ? sourceMeta(latestSource) : null;
   const speechOk = speechVisible(now.speech, now.speech_expires_at, nowMs);
   const activeHelp = now.help_actions ?? [];
-  const missing = now.missing ?? [];
   return (
     <div className="space-y-4">
       <PanelBlock>
@@ -194,20 +193,6 @@ function BehaviorPanel({ now, feed, nowMs }: { now: NowResponse | null; feed: Fe
           </ul>
         </PanelBlock>
       ) : null}
-
-      <PanelBlock>
-        <SectionTitle>What Alder is missing</SectionTitle>
-        <p className="text-xs leading-relaxed text-white/65">{missingSummary(missing)}</p>
-        {missing.length > 0 ? (
-          <ul className="mt-2 space-y-1">
-            {missing.map((item) => (
-              <li key={item.key} className="text-[11px] leading-relaxed text-white/55">
-                <span className="text-hollow-parchment/80">{item.label}</span> ({item.percent}%) — “{item.speech}”
-              </li>
-            ))}
-          </ul>
-        ) : null}
-      </PanelBlock>
 
       {feed.length > 0 ? (
         <PanelBlock>
@@ -530,59 +515,72 @@ function FactsPanel({ active }: { active: boolean }) {
         </p>
       </PanelBlock>
       <PanelBlock>
-        <SectionTitle>Tokens today</SectionTitle>
-        <p className="text-xs text-white/65">
-          {formatNumber(data.tokens_today.prompt)} prompt · {formatNumber(data.tokens_today.completion)} response ·{" "}
-          <span className="text-hollow-parchment/85">{formatNumber(data.tokens_today.total)} total</span>
-        </p>
-      </PanelBlock>
-      <PanelBlock>
-        <SectionTitle>Decision sources (24 h)</SectionTitle>
-        {data.decision_sources_24h.length === 0 ? (
-          <p className="text-xs text-white/45">No decisions recorded yet.</p>
-        ) : (
-          <ul className="space-y-1">
-            {data.decision_sources_24h.map((row) => (
-              <li key={row.source} className="flex items-center justify-between gap-2 text-xs text-white/65">
-                <span>{sourceMeta(row.source).label}</span>
-                <span className="font-mono text-white/45">{row.count}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </PanelBlock>
-      <PanelBlock>
-        <SectionTitle>Brain</SectionTitle>
-        <div className="grid gap-1 text-xs text-white/60">
-          <span>
-            LLM: {data.llm.enabled ? "on" : "off"} {data.llm.circuit_open ? "· circuit open" : ""}
-          </span>
-          <span>
-            Small model: <span className="font-mono text-[11px] text-hollow-parchment/80">{data.llm.small_model}</span>
-          </span>
-          <span>
-            Big model: <span className="font-mono text-[11px] text-hollow-parchment/80">{data.llm.big_model}</span>
-          </span>
-          <span>
-            Endpoint: {data.llm.endpoint_host} · timeout {data.llm.timeout_ms} ms
-          </span>
-          <span>
-            Last latency: {data.llm.last_latency_ms !== null ? `${data.llm.last_latency_ms} ms` : "—"} · fallbacks today:{" "}
-            {data.llm.fallbacks_today}
-          </span>
-          <span>Last success: {formatDateTime(data.llm.last_success_at)}</span>
-        </div>
-      </PanelBlock>
-      <PanelBlock>
         <SectionTitle>World</SectionTitle>
         <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-white/60">
-          <span>Ticks: {formatNumber(data.world.ticks)}</span>
-          <span>Uptime: {formatDuration(data.world.uptime_seconds)}</span>
           <span>Memories: {data.world.memories_active}</span>
           <span>Creations: {data.world.artifacts_total}</span>
           <span>Notes: {data.world.offerings_total}</span>
         </div>
       </PanelBlock>
+      <details data-testid="facts-technical" className="group rounded-2xl border border-white/10 bg-white/[0.02] px-3.5 py-3">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-[0.14em] text-white/45 transition hover:text-hollow-parchment focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/50">
+          Technical
+          <span aria-hidden="true" className="text-white/35 transition group-open:rotate-180">▾</span>
+        </summary>
+        <div className="mt-3 space-y-4">
+          <div>
+            <SectionTitle>Tokens today</SectionTitle>
+            <p className="text-xs text-white/65">
+              {formatNumber(data.tokens_today.prompt)} prompt · {formatNumber(data.tokens_today.completion)} response ·{" "}
+              <span className="text-hollow-parchment/85">{formatNumber(data.tokens_today.total)} total</span>
+            </p>
+          </div>
+          <div>
+            <SectionTitle>Decision sources (24 h)</SectionTitle>
+            {data.decision_sources_24h.length === 0 ? (
+              <p className="text-xs text-white/45">No decisions recorded yet.</p>
+            ) : (
+              <ul className="space-y-1">
+                {data.decision_sources_24h.map((row) => (
+                  <li key={row.source} className="flex items-center justify-between gap-2 text-xs text-white/65">
+                    <span>{sourceMeta(row.source).label}</span>
+                    <span className="font-mono text-white/45">{row.count}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          <div>
+            <SectionTitle>Brain</SectionTitle>
+            <div className="grid gap-1 text-xs text-white/60">
+              <span>
+                LLM: {data.llm.enabled ? "on" : "off"} {data.llm.circuit_open ? "· circuit open" : ""}
+              </span>
+              <span>
+                Small model: <span className="font-mono text-[11px] text-hollow-parchment/80">{data.llm.small_model}</span>
+              </span>
+              <span>
+                Big model: <span className="font-mono text-[11px] text-hollow-parchment/80">{data.llm.big_model}</span>
+              </span>
+              <span>
+                Endpoint: {data.llm.endpoint_host} · timeout {data.llm.timeout_ms} ms
+              </span>
+              <span>
+                Last latency: {data.llm.last_latency_ms !== null ? `${data.llm.last_latency_ms} ms` : "—"} · fallbacks today:{" "}
+                {data.llm.fallbacks_today}
+              </span>
+              <span>Last success: {formatDateTime(data.llm.last_success_at)}</span>
+            </div>
+          </div>
+          <div>
+            <SectionTitle>World</SectionTitle>
+            <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-white/60">
+              <span>Ticks: {formatNumber(data.world.ticks)}</span>
+              <span>Uptime: {formatDuration(data.world.uptime_seconds)}</span>
+            </div>
+          </div>
+        </div>
+      </details>
     </div>
   );
 }
