@@ -267,6 +267,8 @@ const ACTION_GESTURE: Record<string, AlderGesture> = {
 const LOCATION_GESTURE: Record<string, AlderGesture> = {
   atelier: "stir", archive: "read", sound_corner: "play", shrine: "offer",
   night_market: "market", kitchen_garden: "market", terminal: "write",
+  terminal_cafe: "write", ruins_archive: "read", ruins: "read", pendulum_chamber: "read",
+  watchtower: "read", roost: "read", museum_newsstand: "read",
 };
 
 const SIT_ACTIONS = new Set([
@@ -904,7 +906,9 @@ export function createAlderMesh(character: CharacterCore, levels = 6): AlderRig 
     walkBlend = damp(walkBlend, moving ? 1 : 0, 8, safeDt);
 
     const sleeping = Boolean(now?.world?.sleeping);
-    const action = now?.doing?.action ?? null;
+    // interact_with_prop is de generieke engine-actie; interaction_action is de echte
+    // prop-actie (play_piano, stir_cauldron, sit_at_piano) voor de juiste pose.
+    const action = now?.doing?.interaction_action ?? now?.doing?.action ?? null;
     const location = now?.doing?.location ?? now?.position?.location ?? null;
     const thinking = !sleeping && !action;
     const needs = now?.needs;

@@ -393,6 +393,32 @@
         2.2
       ],
       "rotation_y": 0.7
+    },
+    {
+      "id": "candles_reading_table",
+      "asset": "extra_candles",
+      "position": [
+        2.4,
+        0,
+        3.35
+      ],
+      "rotation_y": 0.15
+    },
+    {
+      "id": "crate_cellar",
+      "asset": "crate",
+      "position": [
+        -4,
+        0,
+        -3.5
+      ],
+      "rotation_y": -0.3,
+      "collider": {
+        "type": "box",
+        "width": 0.75,
+        "depth": 0.75,
+        "height": 0.8
+      }
     }
   ]
 }

@@ -830,6 +830,10 @@ export class WorldEngine implements WorldEnginePort {
         location_id: canonicalLocationId(this.location),
         room_id: roomId,
         action: this.currentAction,
+        interaction_action:
+          this.active && typeof this.active.move.params?.interaction === "string"
+            ? this.active.move.params.interaction
+            : null,
         moving: Boolean(this.walking || this.interiorWalk),
         interior: this.interior
           ? {
@@ -2702,7 +2706,9 @@ export class WorldEngine implements WorldEnginePort {
     const node = this.pathfinder.getNode(locationId);
     this.location = locationId;
     if (this.pathfinder.hasLocation(locationId)) this.lastLocation = locationId;
-    this.position = { ...node.position };
+    // Interieur-acties (enter_building, interact_with_prop) houden Alder op zijn
+    // echte positie (de deur of de prop); alleen stadsacties zetten hem op de locatieknoop.
+    if (!this.interiors.isInteriorAction(move.action)) this.position = { ...node.position };
     this.active = { move, startedAtMs, endsAtMs };
     this.currentAction = move.action;
     this.actionStartedAtMs = startedAtMs;
@@ -2968,6 +2974,7 @@ export class WorldEngine implements WorldEnginePort {
             x: round3(entry.x),
             z: round3(entry.z),
           };
+          this.alderYaw = Math.PI;
           const roomId = canonicalRoomId(desc.room.building_id);
           if (roomId) {
             this.repo.setAgentRoom(roomId);
@@ -2991,6 +2998,7 @@ export class WorldEngine implements WorldEnginePort {
           this.lastLocation = desc.room.location_id;
           const outside = this.movement.nearestFreePoint(null, desc.room.outside_door.x, desc.room.outside_door.z);
           this.position = { x: round3(outside.x), y: desc.room.outside_door.y ?? 0, z: round3(outside.z) };
+          this.alderYaw = 0;
           this.repo.setAgentRoom(null);
           this.lastSavedRoom = null;
           const roomId = canonicalRoomId(desc.room.building_id);
@@ -3135,6 +3143,12 @@ export class WorldEngine implements WorldEnginePort {
         this.continueFocus();
         return;
       }
+    }
+    // Deur oversteken is een overgang, geen werkactie: geen idle-pauze ertussen,
+    // zodat een enter gevolgd door een prop-actie direct doorloopt.
+    if (move.action === "enter_building" || move.action === "exit_building") {
+      this.continueAfterWork();
+      return;
     }
     const tempoAction =
       move.action === "interact_with_prop" && typeof move.params?.interaction === "string"
@@ -3437,6 +3451,13 @@ export class WorldEngine implements WorldEnginePort {
         if (!this.pathfinder.isLocationOpen(room.location_id)) return false;
         return this.beginWalk(move, room.location_id, move, true);
       }
+      // Loop eerst over straat naar de buitendeur en stap dan pas naar binnen.
+      const doorPoint = { x: room.outside_door.x, z: room.outside_door.z };
+      const atDoor = Math.hypot(this.position.x - doorPoint.x, this.position.z - doorPoint.z) <= 0.6;
+      if (!atDoor) {
+        return this.beginWalkToPoint(move, room.location_id, doorPoint, move, true, false);
+      }
+      this.alderYaw = Math.PI;
       this.beginAction(move, this.interiors.enterDef(room), this.location);
       return true;
     }
@@ -3451,16 +3472,22 @@ export class WorldEngine implements WorldEnginePort {
     if (!prop) return false;
     if (this.interior && this.interior.building_id !== building) return false;
     if (!this.interior) {
-      if (this.location !== room.location_id) {
-        if (!this.pathfinder.isLocationOpen(room.location_id)) return false;
-        return this.beginWalk(move, room.location_id, move, true);
-      }
-      this.interior = {
-        building_id: building,
-        prop_id: null,
-        x: room.entry_point.x,
-        z: room.entry_point.z,
+      // Niet teleporteren: dezelfde route als enter_building (straat -> deur -> enter-actie),
+      // en daarna pakt de queue deze prop-actie weer op.
+      const enterMove: PlannedMove = {
+        action: "enter_building",
+        target: building,
+        params: {},
+        why: move.why,
+        speech: null,
+        source: move.source,
+        meta: move.meta,
       };
+      this.queue.unshift(move);
+      if (this.dispatchInteriorMove(enterMove)) return true;
+      const queuedIndex = this.queue.indexOf(move);
+      if (queuedIndex >= 0) this.queue.splice(queuedIndex, 1);
+      return false;
     }
 
     const ix = prop.interact_point[0];
@@ -3475,6 +3502,7 @@ export class WorldEngine implements WorldEnginePort {
       return this.startInteriorWalk(move, room, { x: ix, z: iz }, move);
     }
     if (!desc.interaction) return false;
+    this.alderYaw = Math.atan2(prop.position[0] - this.interior.x, prop.position[2] - this.interior.z);
     const nextParams = {
       ...move.params,
       building_id: building,
@@ -4320,6 +4348,12 @@ export class WorldEngine implements WorldEnginePort {
         progress,
         progress_percent: progress === null ? null : Math.round(progress * 100),
         mode: this.sleeping ? "sleep" : this.pause ? "pause" : "action",
+        interaction_action:
+          this.interior && this.active && typeof this.active.move.params?.interaction === "string"
+            ? this.active.move.params.interaction
+            : null,
+        room_id: this.interior ? canonicalRoomId(this.interior.building_id) : null,
+        prop_id: this.interior?.prop_id ?? null,
         pace: this.tempoState.profile,
         micro: this.pause
           ? { id: this.pause.micro.id, label: this.pause.micro.label, rest: this.pause.isRest }

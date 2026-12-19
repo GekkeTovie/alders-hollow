@@ -138,6 +138,12 @@ export interface NowResponse extends ApiEnvelope {
     pace?: string;
     /** Idlemicrogedrag tijdens een pauze. */
     micro?: { id: string; label: string; rest: boolean } | null;
+    /** Echte interactie-actie tijdens interact_with_prop (bijv. play_piano) voor de animatie. */
+    interaction_action?: string | null;
+    /** Kamer waarin Alder is, of null buiten. */
+    room_id?: string | null;
+    /** Actieve interieurprop tijdens interactie of wandeling. */
+    prop_id?: string | null;
   };
   /** Compacte tempostatus voor de UI en API. */
   tempo?: {

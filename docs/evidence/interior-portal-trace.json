@@ -1,0 +1,561 @@
+{
+  "generated_at": "2026-12-19T12:31:34.154Z",
+  "scenario": "Alder loopt van de Roost naar de Sound Corner, door de deur, naar de piano, speelt en gaat naar buiten",
+  "building": "sound_corner",
+  "entry_walk_outside_reached_door": true,
+  "entered_tick": 55,
+  "interior_walk_start": {
+    "x": 0,
+    "z": 3.4
+  },
+  "interaction_action_tick": 60,
+  "interaction_action": "play_piano",
+  "interaction_position": {
+    "x": -2.6,
+    "z": -2.5
+  },
+  "piano_interact_point": {
+    "x": -2.6,
+    "z": -2.5
+  },
+  "exited_tick": 165,
+  "after_exit_position": {
+    "x": -27.5,
+    "z": 14.6
+  },
+  "outside_door": {
+    "x": -27.5,
+    "z": 14.6
+  },
+  "steps": [
+    {
+      "tick": 0,
+      "phase": "outside",
+      "x": 0,
+      "z": -30,
+      "toDoor": 52.397,
+      "action": "walk_to",
+      "interaction": null,
+      "room": null,
+      "label": "On the way to Sound Corner (Synth & Piano)"
+    },
+    {
+      "tick": 2,
+      "phase": "outside",
+      "x": -0.481,
+      "z": -26.557,
+      "toDoor": 49.233,
+      "action": "walk_to",
+      "interaction": null,
+      "room": null,
+      "label": "On the way to Sound Corner (Synth & Piano)"
+    },
+    {
+      "tick": 4,
+      "phase": "outside",
+      "x": -1.011,
+      "z": -22.317,
+      "toDoor": 45.437,
+      "action": "walk_to",
+      "interaction": null,
+      "room": null,
+      "label": "On the way to Sound Corner (Synth & Piano)"
+    },
+    {
+      "tick": 6,
+      "phase": "outside",
+      "x": -1.541,
+      "z": -18.077,
+      "toDoor": 41.733,
+      "action": "walk_to",
+      "interaction": null,
+      "room": null,
+      "label": "On the way to Sound Corner (Synth & Piano)"
+    },
+    {
+      "tick": 8,
+      "phase": "outside",
+      "x": -2.071,
+      "z": -13.837,
+      "toDoor": 38.148,
+      "action": "walk_to",
+      "interaction": null,
+      "room": null,
+      "label": "On the way to Sound Corner (Synth & Piano)"
+    },
+    {
+      "tick": 10,
+      "phase": "outside",
+      "x": -2.601,
+      "z": -9.597,
+      "toDoor": 34.72,
+      "action": "walk_to",
+      "interaction": null,
+      "room": null,
+      "label": "On the way to Sound Corner (Synth & Piano)"
+    },
+    {
+      "tick": 12,
+      "phase": "outside",
+      "x": -3.132,
+      "z": -5.357,
+      "toDoor": 31.497,
+      "action": "walk_to",
+      "interaction": null,
+      "room": null,
+      "label": "On the way to Sound Corner (Synth & Piano)"
+    },
+    {
+      "tick": 14,
+      "phase": "outside",
+      "x": -3.663,
+      "z": -1.117,
+      "toDoor": 28.552,
+      "action": "walk_to",
+      "interaction": null,
+      "room": null,
+      "label": "On the way to Sound Corner (Synth & Piano)"
+    },
+    {
+      "tick": 16,
+      "phase": "outside",
+      "x": -4.194,
+      "z": 3.123,
+      "toDoor": 25.979,
+      "action": "walk_to",
+      "interaction": null,
+      "room": null,
+      "label": "On the way to Sound Corner (Synth & Piano)"
+    },
+    {
+      "tick": 18,
+      "phase": "outside",
+      "x": -4.725,
+      "z": 7.363,
+      "toDoor": 23.897,
+      "action": "walk_to",
+      "interaction": null,
+      "room": null,
+      "label": "On the way to Sound Corner (Synth & Piano)"
+    },
+    {
+      "tick": 20,
+      "phase": "outside",
+      "x": -5.257,
+      "z": 11.603,
+      "toDoor": 22.444,
+      "action": "walk_to",
+      "interaction": null,
+      "room": null,
+      "label": "On the way to Sound Corner (Synth & Piano)"
+    },
+    {
+      "tick": 22,
+      "phase": "outside",
+      "x": -5.788,
+      "z": 15.843,
+      "toDoor": 21.748,
+      "action": "walk_to",
+      "interaction": null,
+      "room": null,
+      "label": "On the way to Sound Corner (Synth & Piano)"
+    },
+    {
+      "tick": 24,
+      "phase": "outside",
+      "x": -6.319,
+      "z": 20.083,
+      "toDoor": 21.879,
+      "action": "walk_to",
+      "interaction": null,
+      "room": null,
+      "label": "On the way to Sound Corner (Synth & Piano)"
+    },
+    {
+      "tick": 26,
+      "phase": "outside",
+      "x": -6.85,
+      "z": 24.323,
+      "toDoor": 22.825,
+      "action": "walk_to",
+      "interaction": null,
+      "room": null,
+      "label": "On the way to Sound Corner (Synth & Piano)"
+    },
+    {
+      "tick": 28,
+      "phase": "outside",
+      "x": -7.381,
+      "z": 28.563,
+      "toDoor": 24.49,
+      "action": "walk_to",
+      "interaction": null,
+      "room": null,
+      "label": "On the way to Sound Corner (Synth & Piano)"
+    },
+    {
+      "tick": 30,
+      "phase": "outside",
+      "x": -7.912,
+      "z": 32.803,
+      "toDoor": 26.74,
+      "action": "walk_to",
+      "interaction": null,
+      "room": null,
+      "label": "On the way to Sound Corner (Synth & Piano)"
+    },
+    {
+      "tick": 32,
+      "phase": "outside",
+      "x": -8.442,
+      "z": 37.043,
+      "toDoor": 29.443,
+      "action": "walk_to",
+      "interaction": null,
+      "room": null,
+      "label": "On the way to Sound Corner (Synth & Piano)"
+    },
+    {
+      "tick": 34,
+      "phase": "outside",
+      "x": -9.451,
+      "z": 37.876,
+      "toDoor": 29.454,
+      "action": "walk_to",
+      "interaction": null,
+      "room": null,
+      "label": "On the way to Sound Corner (Synth & Piano)"
+    },
+    {
+      "tick": 36,
+      "phase": "outside",
+      "x": -12.247,
+      "z": 34.643,
+      "toDoor": 25.187,
+      "action": "walk_to",
+      "interaction": null,
+      "room": null,
+      "label": "On the way to Sound Corner (Synth & Piano)"
+    },
+    {
+      "tick": 38,
+      "phase": "outside",
+      "x": -12.567,
+      "z": 32.421,
+      "toDoor": 23.25,
+      "action": "walk_to",
+      "interaction": null,
+      "room": null,
+      "label": "On the way to Sound Corner (Synth & Piano)"
+    },
+    {
+      "tick": 40,
+      "phase": "outside",
+      "x": -15.313,
+      "z": 29.145,
+      "toDoor": 18.976,
+      "action": "walk_to",
+      "interaction": null,
+      "room": null,
+      "label": "On the way to Sound Corner (Synth & Piano)"
+    },
+    {
+      "tick": 42,
+      "phase": "outside",
+      "x": -18.059,
+      "z": 25.869,
+      "toDoor": 14.701,
+      "action": "walk_to",
+      "interaction": null,
+      "room": null,
+      "label": "On the way to Sound Corner (Synth & Piano)"
+    },
+    {
+      "tick": 44,
+      "phase": "outside",
+      "x": -20.805,
+      "z": 22.593,
+      "toDoor": 10.426,
+      "action": "walk_to",
+      "interaction": null,
+      "room": null,
+      "label": "On the way to Sound Corner (Synth & Piano)"
+    },
+    {
+      "tick": 46,
+      "phase": "outside",
+      "x": -23.55,
+      "z": 19.316,
+      "toDoor": 6.152,
+      "action": "walk_to",
+      "interaction": null,
+      "room": null,
+      "label": "On the way to Sound Corner (Synth & Piano)"
+    },
+    {
+      "tick": 48,
+      "phase": "outside",
+      "x": -26.295,
+      "z": 16.039,
+      "toDoor": 1.877,
+      "action": "walk_to",
+      "interaction": null,
+      "room": null,
+      "label": "On the way to Sound Corner (Synth & Piano)"
+    },
+    {
+      "tick": 50,
+      "phase": "outside",
+      "x": -27.5,
+      "z": 15,
+      "toDoor": 0.4,
+      "action": "enter_building",
+      "interaction": null,
+      "room": null,
+      "label": "Step inside Sound Corner"
+    },
+    {
+      "tick": 52,
+      "phase": "outside",
+      "x": -27.5,
+      "z": 15,
+      "toDoor": 0.4,
+      "action": "enter_building",
+      "interaction": null,
+      "room": null,
+      "label": "Step inside Sound Corner"
+    },
+    {
+      "tick": 54,
+      "phase": "outside",
+      "x": -27.5,
+      "z": 15,
+      "toDoor": 0.4,
+      "action": "enter_building",
+      "interaction": null,
+      "room": null,
+      "label": "Step inside Sound Corner"
+    },
+    {
+      "tick": 55,
+      "phase": "inside",
+      "x": 0,
+      "z": 3.4,
+      "toDoor": 29.693,
+      "action": "interact_with_prop",
+      "interaction": null,
+      "room": "sound_corner",
+      "label": "Inside Sound Corner"
+    },
+    {
+      "tick": 56,
+      "phase": "inside",
+      "x": -0.88,
+      "z": 2.336,
+      "toDoor": 29.309,
+      "action": "interact_with_prop",
+      "interaction": null,
+      "room": "sound_corner",
+      "label": "Inside Sound Corner"
+    },
+    {
+      "tick": 58,
+      "phase": "inside",
+      "x": -1.738,
+      "z": -0.58,
+      "toDoor": 29.902,
+      "action": "interact_with_prop",
+      "interaction": null,
+      "room": "sound_corner",
+      "label": "Inside Sound Corner"
+    },
+    {
+      "tick": 60,
+      "phase": "inside",
+      "x": -2.6,
+      "z": -2.5,
+      "toDoor": 30.206,
+      "action": "interact_with_prop",
+      "interaction": "play_piano",
+      "room": "sound_corner",
+      "label": "Play quiet chords on the piano"
+    },
+    {
+      "tick": 61,
+      "phase": "inside",
+      "x": -2.6,
+      "z": -2.5,
+      "toDoor": 30.206,
+      "action": "interact_with_prop",
+      "interaction": "play_piano",
+      "room": "sound_corner",
+      "label": "Play quiet chords on the piano"
+    },
+    {
+      "tick": 62,
+      "phase": "inside",
+      "x": -2.6,
+      "z": -2.5,
+      "toDoor": 30.206,
+      "action": "interact_with_prop",
+      "interaction": "play_piano",
+      "room": "sound_corner",
+      "label": "Play quiet chords on the piano"
+    },
+    {
+      "tick": 63,
+      "phase": "inside",
+      "x": -2.6,
+      "z": -2.5,
+      "toDoor": 30.206,
+      "action": "interact_with_prop",
+      "interaction": "play_piano",
+      "room": "sound_corner",
+      "label": "Play quiet chords on the piano"
+    }
+  ],
+  "transitions": [
+    {
+      "type": "interior_transition",
+      "data": {
+        "building_id": "sound_corner",
+        "location_id": "sound_corner",
+        "room_id": "sound_corner",
+        "direction": "inside",
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 3.4
+        }
+      }
+    },
+    {
+      "type": "interior_transition",
+      "data": {
+        "building_id": "sound_corner",
+        "location_id": "sound_corner",
+        "room_id": "sound_corner",
+        "direction": "outside",
+        "position": {
+          "x": -27.5,
+          "y": 0,
+          "z": 14.6
+        }
+      }
+    }
+  ],
+  "action_logs": [
+    {
+      "action": "exit_building",
+      "target": "sound_corner",
+      "payload": "{\"outcome\":{\"mood_before\":0.5756763587166773,\"energy_before\":0.6687919999999872,\"mood_after\":0.5756763587166773,\"energy_after\":0.6687919999999872},\"needs_before\":{\"rest\":0.8343959999999936,\"curiosity\":0.5356963593399933,\"social\":0.689597359340004,\"expression\":0.9382970000000045,\"quiet\":0.9921979999999969,\"food\":0.6908976406599971,\"stimulation\":0.5395973593400041},\"needs_after\":{\"rest\":0.8343959999999936,\"curiosity\":0.5356963593399933,\"social\":0.689597359340004,\"expression\":0.9382970000000045,\"quiet\":0.9921979999999969,\"food\":0.6908976406599971,\"stimulation\":0.5395973593400041},\"interior_building\":\"sound_corner\"}"
+    },
+    {
+      "action": "interact_with_prop",
+      "target": "sound_corner",
+      "payload": "{\"outcome\":{\"mood_before\":0.35477466142099745,\"energy_before\":0.6746199999999896,\"mood_after\":0.5857746614209973,\"energy_after\":0.6746199999999896},\"needs_before\":{\"rest\":0.8373099999999948,\"curiosity\":0.5383675211499945,\"social\":0.6915400211500032,\"expression\":0.6404825000000036,\"quiet\":0.7936549999999974,\"food\":0.6925974788499977,\"stimulation\":0.5415400211500033},\"needs_after\":{\"rest\":0.8373099999999948,\"curiosity\":0.5383675211499945,\"social\":0.6915400211500032,\"expression\":0.9404825000000037,\"quiet\":0.9936549999999975,\"food\":0.6925974788499977,\"stimulation\":0.5415400211500033},\"interior_building\":\"sound_corner\",\"prop_id\":\"sound_piano\",\"interaction\":\"play_piano\"}"
+    },
+    {
+      "action": "enter_building",
+      "target": "sound_corner",
+      "payload": "{\"outcome\":{\"mood_before\":0.3661674546529987,\"energy_before\":0.6896599999999957,\"mood_after\":0.3661674546529987,\"energy_after\":0.6896599999999957},\"needs_before\":{\"rest\":0.8448299999999979,\"curiosity\":0.5452608419499978,\"social\":0.6965533419500013,\"expression\":0.6461225000000015,\"quiet\":0.797414999999999,\"food\":0.696984158049999,\"stimulation\":0.5465533419500014},\"needs_after\":{\"rest\":0.8448299999999979,\"curiosity\":0.5452608419499978,\"social\":0.6965533419500013,\"expression\":0.6461225000000015,\"quiet\":0.797414999999999,\"food\":0.696984158049999,\"stimulation\":0.5465533419500014},\"interior_building\":\"sound_corner\"}"
+    }
+  ],
+  "collision": {
+    "rooms": [
+      {
+        "building": "archive",
+        "wallsClosed": true,
+        "doorOpen": true,
+        "propsBlock": true,
+        "interactPointsFree": true
+      },
+      {
+        "building": "atelier",
+        "wallsClosed": true,
+        "doorOpen": true,
+        "propsBlock": true,
+        "interactPointsFree": true
+      },
+      {
+        "building": "museum_newsstand",
+        "wallsClosed": true,
+        "doorOpen": true,
+        "propsBlock": true,
+        "interactPointsFree": true
+      },
+      {
+        "building": "roost",
+        "wallsClosed": true,
+        "doorOpen": true,
+        "propsBlock": true,
+        "interactPointsFree": true
+      },
+      {
+        "building": "sound_corner",
+        "wallsClosed": true,
+        "doorOpen": true,
+        "propsBlock": true,
+        "interactPointsFree": true
+      },
+      {
+        "building": "terminal",
+        "wallsClosed": true,
+        "doorOpen": true,
+        "propsBlock": true,
+        "interactPointsFree": true
+      },
+      {
+        "building": "watchtower",
+        "wallsClosed": true,
+        "doorOpen": true,
+        "propsBlock": true,
+        "interactPointsFree": true
+      }
+    ]
+  },
+  "exterior": [
+    {
+      "building": "archive",
+      "spawnFree": true,
+      "doorOpen": true,
+      "wallClosed": true
+    },
+    {
+      "building": "atelier",
+      "spawnFree": true,
+      "doorOpen": true,
+      "wallClosed": true
+    },
+    {
+      "building": "museum_newsstand",
+      "spawnFree": true,
+      "doorOpen": true,
+      "wallClosed": true
+    },
+    {
+      "building": "roost",
+      "spawnFree": true,
+      "doorOpen": true,
+      "wallClosed": true
+    },
+    {
+      "building": "sound_corner",
+      "spawnFree": true,
+      "doorOpen": true,
+      "wallClosed": true
+    },
+    {
+      "building": "terminal",
+      "spawnFree": true,
+      "doorOpen": true,
+      "wallClosed": true
+    },
+    {
+      "building": "watchtower",
+      "spawnFree": true,
+      "doorOpen": true,
+      "wallClosed": true
+    }
+  ]
+}

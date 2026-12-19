@@ -7,6 +7,13 @@ export interface ActorPoint {
   y: number;
   z: number;
   yaw: number;
+  /** Kamer-ID als de acteur binnen is, anders null. */
+  roomId?: string | null;
+  /** Gebouw-ID van het interieur waarin de acteur is. */
+  buildingId?: string | null;
+  /** Actie voor animatie (bijv. play_piano tijdens een prop-interactie). */
+  action?: string | null;
+  moving?: boolean;
 }
 
 export interface ActorPositionsPayload {
@@ -16,6 +23,9 @@ export interface ActorPositionsPayload {
     yaw?: unknown;
     room_id?: unknown;
     interior?: unknown;
+    action?: unknown;
+    interaction_action?: unknown;
+    moving?: unknown;
   } | null;
   tik?: {
     position?: { x?: unknown; y?: unknown; z?: unknown };
@@ -43,7 +53,18 @@ function shortestAngle(target: number, current: number): number {
 }
 
 function readActor(
-  raw: { position?: { x?: unknown; y?: unknown; z?: unknown }; yaw?: unknown } | null | undefined,
+  raw:
+    | {
+        position?: { x?: unknown; y?: unknown; z?: unknown };
+        yaw?: unknown;
+        room_id?: unknown;
+        interior?: unknown;
+        action?: unknown;
+        interaction_action?: unknown;
+        moving?: unknown;
+      }
+    | null
+    | undefined,
   previous: ActorPoint | null,
 ): ActorPoint | null {
   if (!raw || !raw.position) return previous;
@@ -51,7 +72,36 @@ function readActor(
   const y = num(raw.position.y, previous?.y ?? 0);
   const z = num(raw.position.z, previous?.z ?? 0);
   const yaw = num(raw.yaw, previous?.yaw ?? 0);
-  return { x, y, z, yaw };
+  const interior =
+    raw.interior && typeof raw.interior === "object"
+      ? (raw.interior as { building_id?: unknown; room_id?: unknown })
+      : null;
+  const roomId =
+    typeof raw.room_id === "string" && raw.room_id.trim()
+      ? raw.room_id.trim()
+      : typeof interior?.room_id === "string"
+        ? interior.room_id
+        : null;
+  const buildingId =
+    typeof interior?.building_id === "string" && interior.building_id.trim()
+      ? interior.building_id.trim()
+      : null;
+  const action =
+    typeof raw.interaction_action === "string" && raw.interaction_action.trim()
+      ? raw.interaction_action.trim()
+      : typeof raw.action === "string" && raw.action.trim()
+        ? raw.action.trim()
+        : null;
+  return {
+    x,
+    y,
+    z,
+    yaw,
+    roomId,
+    buildingId,
+    action,
+    moving: raw.moving === true,
+  };
 }
 
 /** Houdt de laatste serverdoelen bij en geeft per frame een vloeiende positie. */

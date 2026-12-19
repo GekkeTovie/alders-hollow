@@ -4,6 +4,7 @@ import {
   V21_CAMERA_EYE_HEIGHT,
   V21_STEP_OVER_HEIGHT,
   clampToWorldBounds,
+  isCircleFree,
   isWalkable,
   moveCircleV21,
   portalTriggerRadius,
@@ -164,16 +165,49 @@ export class TownCameraController {
     );
   }
 
-  /** Stap een kamer binnen: eerste persoon op het entreepunt, kamer-colliders actief. */
+  /** Eerste collider-vrije plek rond (x,z), zodat niemand in een muur of prop spawnt. */
+  private nearestFreeSpot(
+    x: number,
+    z: number,
+    colliders: Collider2D[],
+    radius: number,
+    checkTerrain: boolean,
+  ): { x: number; z: number } {
+    const fits = (px: number, pz: number): boolean => {
+      if (checkTerrain) {
+        const bounded = clampToWorldBounds(this.bounds, px, pz, 0.9);
+        if (Math.abs(bounded.x - px) > 1e-6 || Math.abs(bounded.z - pz) > 1e-6) return false;
+        if (this.water && this.bridges && !isWalkable({ bounds: this.bounds, water: this.water, bridges: this.bridges }, px, pz)) {
+          return false;
+        }
+      }
+      return isCircleFree(colliders, px, pz, radius);
+    };
+    if (fits(x, z)) return { x, z };
+    for (let ring = 1; ring <= 24; ring += 1) {
+      const r = ring * 0.2;
+      const steps = ring <= 6 ? 12 : 24;
+      for (let i = 0; i < steps; i += 1) {
+        const angle = (i / steps) * Math.PI * 2;
+        const px = x + Math.cos(angle) * r;
+        const pz = z + Math.sin(angle) * r;
+        if (fits(px, pz)) return { x: px, z: pz };
+      }
+    }
+    return { x, z };
+  }
+
+  /** Stap een kamer binnen: eerste persoon op een vrije plek bij het entreepunt, kamer-colliders actief. */
   enterInterior(buildingId: string): boolean {
     const room = this.rooms?.[buildingId];
     if (!room) return false;
+    const entry = this.nearestFreeSpot(room.entry.x, room.entry.z, room.colliders, PLAYER_RADIUS, false);
     this.mode = "first";
     this.activeInterior = buildingId;
     this.activePortalId = this.findPortal(buildingId)?.id ?? null;
     this.exitArmed = false;
     this.doorArmed = false;
-    this.firstPos.set(room.entry.x, 0, room.entry.z);
+    this.firstPos.set(entry.x, 0, entry.z);
     this.firstYaw = 0;
     this.firstPitch = 0.02;
     this.applyFirstCamera(0);
@@ -181,7 +215,38 @@ export class TownCameraController {
     return true;
   }
 
-  /** Ga weer naar buiten via de deur en zet de speler op het buitenpunt. */
+  /** Stap via een portaal naar binnen (voor de deur-prompt of E-toets). */
+  enterPortal(portalId: string): boolean {
+    const portal =
+      this.portals.find((item) => item.id === portalId || item.building_id === portalId) ?? null;
+    if (!portal) return false;
+    const buildingId = this.rooms?.[portal.building_id]
+      ? portal.building_id
+      : this.rooms?.[portal.room_id]
+        ? portal.room_id
+        : null;
+    if (!buildingId) return false;
+    return this.enterInterior(buildingId);
+  }
+
+  /** Dichtstbijzijnde buitendeur binnen loopafstand (voor de "Enter ..."-prompt). */
+  getNearbyPortal(maxDistance = 4.2): DoorwayPortal | null {
+    if (this.activeInterior || this.portals.length === 0) return null;
+    let best: DoorwayPortal | null = null;
+    let bestDist = maxDistance;
+    for (const portal of this.portals) {
+      const hasRoom = Boolean(this.rooms?.[portal.building_id] ?? this.rooms?.[portal.room_id]);
+      if (!hasRoom) continue;
+      const dist = Math.hypot(this.firstPos.x - portal.exterior.x, this.firstPos.z - portal.exterior.z);
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = portal;
+      }
+    }
+    return best;
+  }
+
+  /** Ga weer naar buiten via de deur en zet de speler op een vrije plek bij het buitenpunt. */
   exitInterior(): void {
     if (!this.activeInterior) return;
     const room = this.rooms?.[this.activeInterior];
@@ -191,11 +256,13 @@ export class TownCameraController {
     this.exitArmed = false;
     this.doorArmed = false;
     if (portal) {
-      this.firstPos.set(portal.exterior.x, 0, portal.exterior.z);
+      const outside = this.nearestFreeSpot(portal.exterior.x, portal.exterior.z, this.colliders, PLAYER_RADIUS, true);
+      this.firstPos.set(outside.x, 0, outside.z);
       this.firstYaw = Math.PI;
       this.firstPitch = 0.02;
     } else if (room) {
-      this.firstPos.set(room.outside.x, 0, room.outside.z);
+      const outside = this.nearestFreeSpot(room.outside.x, room.outside.z, this.colliders, PLAYER_RADIUS, true);
+      this.firstPos.set(outside.x, 0, outside.z);
       this.firstYaw = Math.PI;
       this.firstPitch = 0.02;
     }

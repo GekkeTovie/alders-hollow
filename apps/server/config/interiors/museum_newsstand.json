@@ -76,9 +76,21 @@
       "name": "Curiosity display case",
       "name_nl": "Curiosity display case",
       "model": "assets/models/interiors/museum_newsstand/museum_display_case.glb",
-      "position": [0, 0, -3.8],
-      "rotation": [0, 0, 0],
-      "scale": [1, 1, 1],
+      "position": [
+        0,
+        0,
+        -3.8
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
       "collider": {
         "type": "box",
         "width": 2.4,
@@ -86,7 +98,11 @@
         "height": 1.25,
         "padding": 0.05
       },
-      "interact_point": [0, 0, -2.9],
+      "interact_point": [
+        0,
+        0,
+        -2.9
+      ],
       "placeholder": "table",
       "interactions": [
         {
@@ -126,9 +142,21 @@
       "name": "Wooden newsstand rack",
       "name_nl": "Wooden newsstand rack",
       "model": "assets/models/interiors/museum_newsstand/museum_newsstand_rack.glb",
-      "position": [-4.15, 0, -1.4],
-      "rotation": [0, 0, 0],
-      "scale": [1, 1, 1],
+      "position": [
+        -4.15,
+        0,
+        -1.4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
       "collider": {
         "type": "box",
         "width": 1.05,
@@ -136,7 +164,11 @@
         "height": 1.85,
         "padding": 0.05
       },
-      "interact_point": [-3.2, 0, -1.4],
+      "interact_point": [
+        -3.2,
+        0,
+        -1.4
+      ],
       "placeholder": "bookshelf",
       "interactions": [
         {
@@ -176,9 +208,21 @@
       "name": "Reading desk with brass lamp",
       "name_nl": "Reading desk with brass lamp",
       "model": "assets/models/interiors/museum_newsstand/museum_reading_desk.glb",
-      "position": [3.3, 0, -3.6],
-      "rotation": [0, 0, 0],
-      "scale": [1, 1, 1],
+      "position": [
+        3.3,
+        0,
+        -3.6
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
       "collider": {
         "type": "box",
         "width": 2,
@@ -186,7 +230,11 @@
         "height": 0.95,
         "padding": 0.05
       },
-      "interact_point": [2.6, 0, -2.6],
+      "interact_point": [
+        2.6,
+        0,
+        -2.6
+      ],
       "placeholder": "desk",
       "interactions": [
         {
@@ -226,9 +274,21 @@
       "name": "Glass fossil cabinet",
       "name_nl": "Glass fossil cabinet",
       "model": "assets/models/interiors/museum_newsstand/museum_fossil_cabinet.glb",
-      "position": [4.2, 0, 0.5],
-      "rotation": [0, 0, 0],
-      "scale": [1, 1, 1],
+      "position": [
+        4.2,
+        0,
+        0.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
       "collider": {
         "type": "box",
         "width": 1,
@@ -236,7 +296,11 @@
         "height": 2.1,
         "padding": 0.05
       },
-      "interact_point": [3.25, 0, 0.5],
+      "interact_point": [
+        3.25,
+        0,
+        0.5
+      ],
       "placeholder": "archive_shelf",
       "interactions": [
         {
@@ -261,9 +325,21 @@
       "name": "Low magazine table",
       "name_nl": "Low magazine table",
       "model": "assets/models/interiors/museum_newsstand/museum_magazine_table.glb",
-      "position": [-3.7, 0, 1.8],
-      "rotation": [0, 0, 0],
-      "scale": [1, 1, 1],
+      "position": [
+        -3.7,
+        0,
+        1.8
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
       "collider": {
         "type": "box",
         "width": 1.6,
@@ -271,7 +347,11 @@
         "height": 0.65,
         "padding": 0.05
       },
-      "interact_point": [-3.2, 0, 0.85],
+      "interact_point": [
+        -3.2,
+        0,
+        0.85
+      ],
       "placeholder": "table",
       "interactions": [
         {
@@ -296,16 +376,32 @@
       "name": "Postcard stand",
       "name_nl": "Postcard stand",
       "model": "assets/models/interiors/museum_newsstand/museum_postcard_stand.glb",
-      "position": [4.2, 0, 3.6],
-      "rotation": [0, -0.3, 0],
-      "scale": [1, 1, 1],
+      "position": [
+        4.2,
+        0,
+        3.6
+      ],
+      "rotation": [
+        0,
+        -0.3,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
       "collider": {
         "type": "cylinder",
         "radius": 0.4,
         "height": 1.5,
         "padding": 0.04
       },
-      "interact_point": [3.4, 0, 3.0],
+      "interact_point": [
+        3.4,
+        0,
+        3
+      ],
       "placeholder": "plant",
       "interactions": [
         {
@@ -324,6 +420,29 @@
           ]
         }
       ]
+    }
+  ],
+  "decor": [
+    {
+      "id": "candles_display",
+      "asset": "extra_candles",
+      "position": [
+        -1.6,
+        0,
+        1.4
+      ],
+      "rotation_y": 0.2
+    },
+    {
+      "id": "ivy_corner",
+      "asset": "ivy",
+      "position": [
+        -4.4,
+        0,
+        -3.7
+      ],
+      "rotation_y": 0.4,
+      "scale": 0.9
     }
   ]
 }

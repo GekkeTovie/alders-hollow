@@ -309,6 +309,289 @@ export function createPropPlaceholder(prop: InteriorPropDef): THREE.Group {
   return group;
 }
 
+/* --------------------------- Rijke interieurafwerking -------------------------- */
+
+interface RoomDetailArgs {
+  wallHeight: number;
+  width: number;
+  depth: number;
+  bounds: InteriorRoomDef["room_bounds"];
+  door: { x: number; z: number; width: number; height?: number };
+  gapHalf: number;
+  wallT: number;
+  ambience: NonNullable<InteriorRoomDef["ambience"]>;
+}
+
+/**
+ * Voegt materiaalvariatie en detail toe aan een kale kamer: houten vloerplanken,
+ * lambrisering met stijl en rail, kroonlijst, plafondbalken, hoge ramen,
+ * wandlampen, een open deurblad en thema-details per gebouw. Alleen visueel;
+ * de botsingen blijven exact uit buildRoomColliders komen.
+ */
+function addRoomDetails(group: THREE.Group, room: InteriorRoomDef, args: RoomDetailArgs): void {
+  const { wallHeight, width, depth, bounds, door, gapHalf, wallT, ambience } = args;
+  const cx = (bounds.minX + bounds.maxX) / 2;
+  const cz = (bounds.minZ + bounds.maxZ) / 2;
+  const accent = ambience.light_color ?? SCENE_PALETTE.amber;
+  const rawFloor = new THREE.Color(ambience.floor_color);
+  const rawWall = new THREE.Color(ambience.wall_color);
+  const rawTrim = new THREE.Color(ambience.trim_color ?? SCENE_PALETTE.copper);
+  const hex = (c: THREE.Color): string => `#${c.getHexString()}`;
+
+  const floorA = material(hex(rawFloor.clone().offsetHSL(0, 0.03, 0.045)), { rough: 0.78 });
+  const floorB = material(hex(rawFloor.clone().offsetHSL(0, 0.01, -0.035)), { rough: 0.82 });
+  const floorSeam = material(hex(rawFloor.clone().offsetHSL(0, 0, -0.09)), { rough: 0.9 });
+  const wainscot = material(hex(rawTrim.clone().offsetHSL(0, 0.02, -0.05)), { rough: 0.72 });
+  const wainscotDark = material(hex(rawTrim.clone().offsetHSL(0, 0.01, -0.14)), { rough: 0.78 });
+  const rail = material(hex(rawTrim.clone().offsetHSL(0, 0.04, 0.06)), { rough: 0.6 });
+  const wallLight = material(hex(rawWall.clone().offsetHSL(0, 0.01, 0.06)), { rough: 0.94 });
+  const wallDark = material(hex(rawWall.clone().offsetHSL(0, 0, -0.05)), { rough: 0.95 });
+  const beamMat = material(hex(rawTrim.clone().offsetHSL(0, 0.01, -0.18)), { rough: 0.85 });
+  const glowMat = material(accent, { emissive: accent, emissiveIntensity: 0.9, rough: 0.4 });
+  const glassNight = material("#93A9CC", { rough: 0.25, emissive: "#5A6F96", emissiveIntensity: 0.55 });
+  const paperMat = material("#D9CBA8", { rough: 0.9 });
+  const inkMat = material("#2B2622", { rough: 0.9 });
+
+  /* Vloerplanken: langs de kamer, om en om lichter/donkerder met smalle voegen. */
+  const plankCount = Math.max(6, Math.round(width / 0.72));
+  const plankWidth = width / plankCount;
+  for (let i = 0; i < plankCount; i += 1) {
+    const px = bounds.minX + plankWidth * (i + 0.5);
+    addBox(group, plankWidth - 0.02, 0.03, depth, i % 2 === 0 ? floorA : floorB, px, 0.006, cz);
+    addBox(group, 0.018, 0.032, depth, floorSeam, bounds.minX + plankWidth * i, 0.007, cz);
+  }
+  addBox(group, width, 0.035, 0.05, floorSeam, cx, 0.008, bounds.minZ + 0.04);
+  addBox(group, width, 0.035, 0.05, floorSeam, cx, 0.008, bounds.maxZ - 0.04);
+
+  /* Lambrisering + stijlwerk op noord, west en oost. */
+  const wainscotH = 1.02;
+  const dadoY = wainscotH + 0.04;
+  const innerNorth = bounds.minZ + 0.025;
+  const innerWest = bounds.minX + 0.025;
+  const innerEast = bounds.maxX - 0.025;
+  addBox(group, width, wainscotH, 0.05, wainscot, cx, wainscotH / 2, innerNorth);
+  addBox(group, 0.05, wainscotH, depth, wainscot, innerWest, wainscotH / 2, cz);
+  addBox(group, 0.05, wainscotH, depth, wainscot, innerEast, wainscotH / 2, cz);
+  const bayCount = Math.max(4, Math.round(width / 1.1));
+  for (let i = 0; i <= bayCount; i += 1) {
+    const px = bounds.minX + (width * i) / bayCount;
+    addBox(group, 0.075, wainscotH, 0.065, wainscotDark, px, wainscotH / 2, innerNorth);
+  }
+  const sideBays = Math.max(4, Math.round(depth / 1.1));
+  for (let i = 0; i <= sideBays; i += 1) {
+    const pz = bounds.minZ + (depth * i) / sideBays;
+    addBox(group, 0.065, wainscotH, 0.075, wainscotDark, innerWest, wainscotH / 2, pz);
+    addBox(group, 0.065, wainscotH, 0.075, wainscotDark, innerEast, wainscotH / 2, pz);
+  }
+  addBox(group, width, 0.09, 0.09, rail, cx, dadoY, innerNorth + 0.01);
+  addBox(group, 0.09, 0.09, depth, rail, innerWest + 0.01, dadoY, cz);
+  addBox(group, 0.09, 0.09, depth, rail, innerEast - 0.01, dadoY, cz);
+  addBox(group, width, 0.14, 0.07, wainscotDark, cx, 0.09, innerNorth + 0.005);
+  addBox(group, 0.07, 0.14, depth, wainscotDark, innerWest + 0.005, 0.09, cz);
+  addBox(group, 0.07, 0.14, depth, wainscotDark, innerEast - 0.005, 0.09, cz);
+  addBox(group, width, 0.12, 0.12, rail, cx, wallHeight - 0.1, innerNorth + 0.02);
+  addBox(group, 0.12, 0.12, depth, rail, innerWest + 0.02, wallHeight - 0.1, cz);
+  addBox(group, 0.12, 0.12, depth, rail, innerEast - 0.02, wallHeight - 0.1, cz);
+
+  /* Bovenwand: afwisselende panelen voor materiaalvariatie. */
+  const upperH = wallHeight - wainscotH - 0.3;
+  const upperY = wainscotH + 0.12 + upperH / 2;
+  const panelW = Math.max(1.4, width / 6);
+  for (let i = 0; i < 6; i += 1) {
+    const px = bounds.minX + panelW * (i + 0.5);
+    addBox(group, panelW - 0.12, upperH, 0.035, i % 2 === 0 ? wallLight : wallDark, px, upperY, innerNorth + 0.012);
+  }
+  const panelD = Math.max(1.4, depth / 5);
+  for (let i = 0; i < 5; i += 1) {
+    const pz = bounds.minZ + panelD * (i + 0.5);
+    addBox(group, 0.035, upperH, panelD - 0.12, i % 2 === 0 ? wallLight : wallDark, innerWest + 0.012, upperY, pz);
+    addBox(group, 0.035, upperH, panelD - 0.12, i % 2 === 0 ? wallDark : wallLight, innerEast - 0.012, upperY, pz);
+  }
+
+  /* Zuidwand naast de deur: lambrisering, rail en plint. */
+  const southInner = bounds.maxZ - 0.025;
+  const leftW = Math.max(0, door.x - gapHalf - bounds.minX);
+  const rightW = Math.max(0, bounds.maxX - (door.x + gapHalf));
+  for (const side of [-1, 1]) {
+    const segW = side < 0 ? leftW : rightW;
+    if (segW <= 0.08) continue;
+    const segX = side < 0 ? bounds.minX + leftW / 2 : bounds.maxX - rightW / 2;
+    addBox(group, segW, wainscotH, 0.05, wainscot, segX, wainscotH / 2, southInner);
+    addBox(group, segW, 0.09, 0.09, rail, segX, dadoY, southInner - 0.01);
+    addBox(group, segW, 0.14, 0.07, wainscotDark, segX, 0.09, southInner - 0.005);
+    addBox(group, segW, 0.12, 0.12, rail, segX, wallHeight - 0.1, southInner - 0.02);
+    const bays = Math.max(2, Math.round(segW / 1.05));
+    for (let i = 0; i <= bays; i += 1) {
+      const px = side < 0 ? bounds.minX + (leftW * i) / bays : door.x + gapHalf + (rightW * i) / bays;
+      addBox(group, 0.075, wainscotH, 0.065, wainscotDark, px, wainscotH / 2, southInner);
+    }
+  }
+
+  /* Plafondbalken en -lijst. */
+  const beamCount = Math.max(4, Math.round(depth / 1.25));
+  for (let i = 0; i <= beamCount; i += 1) {
+    const pz = bounds.minZ + (depth * i) / beamCount;
+    addBox(group, width, 0.16, 0.16, beamMat, cx, wallHeight - 0.08, pz);
+  }
+  addBox(group, 0.14, 0.16, depth, beamMat, bounds.minX + 0.07, wallHeight - 0.08, cz);
+  addBox(group, 0.14, 0.16, depth, beamMat, bounds.maxX - 0.07, wallHeight - 0.08, cz);
+
+  /* Hoge ramen op de west- en oostwand met kozijn en roeden. */
+  for (const side of [-1, 1]) {
+    const wallX = side < 0 ? bounds.minX + 0.02 : bounds.maxX - 0.02;
+    for (const winZ of [-depth * 0.22, depth * 0.18]) {
+      const wy = Math.min(wallHeight - 0.55, 2.38);
+      addBox(group, 0.09, 1.0, 1.55, beamMat, wallX, wy, winZ);
+      addBox(group, 0.1, 0.78, 1.3, glassNight, wallX - side * 0.012, wy, winZ);
+      addBox(group, 0.12, 0.06, 1.32, beamMat, wallX - side * 0.03, wy, winZ);
+      addBox(group, 0.12, 0.8, 0.06, beamMat, wallX - side * 0.03, wy, winZ);
+      addBox(group, 0.16, 0.08, 1.7, rail, wallX - side * 0.05, wy - 0.54, winZ);
+    }
+  }
+
+  /* Wandlampen (sconces) op de korte en lange wanden. */
+  const sconces: Array<[number, number, "x" | "z"]> = [
+    [cx, innerNorth + 0.06, "x"],
+    [innerWest + 0.06, cz, "z"],
+    [innerEast - 0.06, cz, "z"],
+  ];
+  for (const [sx, sz, axis] of sconces) {
+    const y = 2.02;
+    if (axis === "x") addBox(group, 0.14, 0.22, 0.08, rail, sx, y, sz);
+    else addBox(group, 0.08, 0.22, 0.14, rail, sx, y, sz);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), glowMat);
+    bulb.position.set(axis === "x" ? sx : sx + (sx < cx ? 0.07 : -0.07), y + 0.02, axis === "x" ? sz + 0.06 : sz);
+    group.add(bulb);
+    if (axis === "x") addBox(group, 0.2, 0.05, 0.12, beamMat, sx, y + 0.16, sz);
+    else addBox(group, 0.12, 0.05, 0.2, beamMat, sx, y + 0.16, sz);
+  }
+
+  /* Open deurblad, tegen de binnenmuur aan de linkerkant. */
+  const doorLeafW = Math.min(1.25, gapHalf * 1.45);
+  const leafH = (door.height ?? 2.25) - 0.16;
+  const leaf = new THREE.Group();
+  leaf.position.set(door.x - gapHalf + 0.04, leafH / 2 + 0.04, bounds.maxZ - 0.16);
+  leaf.rotation.y = -0.32;
+  addBox(leaf, 0.09, leafH, doorLeafW, wainscot, 0, 0, -doorLeafW / 2);
+  addBox(leaf, 0.11, 0.16, doorLeafW, wainscotDark, 0, leafH / 2 - 0.12, -doorLeafW / 2);
+  addBox(leaf, 0.11, 0.16, doorLeafW, wainscotDark, 0, -leafH / 2 + 0.12, -doorLeafW / 2);
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), material(SCENE_PALETTE.copper));
+  knob.position.set(0.09, 0, -doorLeafW + 0.16);
+  leaf.add(knob);
+  group.add(leaf);
+
+  /* Hangende lampenkappen rond de bestaande lichtpunten. */
+  for (const def of room.lights ?? []) {
+    addCylinder(group, 0.02, 0.02, Math.max(0.1, wallHeight - def.y - 0.2), beamMat, def.x, wallHeight - 0.16, def.z, 6);
+    addCylinder(group, 0.2, 0.34, 0.22, rail, def.x, def.y + 0.14, def.z, 10);
+  }
+
+  /* Themadetails per gebouw (geen nieuwe botsingen, alleen sfeer). */
+  const building = room.building_id;
+  if (building === "roost") {
+    for (let i = 0; i < 3; i += 1) {
+      const fx = cx - 1.4 + i * 1.4;
+      addBox(group, 0.72, 0.52, 0.06, rail, fx, 1.86, innerNorth + 0.04);
+      addBox(group, 0.56, 0.36, 0.03, i % 2 === 0 ? paperMat : glowMat, fx, 1.86, innerNorth + 0.075);
+    }
+    addBox(group, 0.16, 0.06, 2.0, rail, innerWest + 0.08, 1.62, -2.6);
+    for (let i = 0; i < 6; i += 1) {
+      addBox(group, 0.1, 0.3 + (i % 3) * 0.05, 0.24, i % 2 === 0 ? wainscot : paperMat, innerWest + 0.13, 1.8, -3.4 + i * 0.3);
+    }
+  } else if (building === "atelier") {
+    for (let i = 0; i < 5; i += 1) {
+      const hx = -3.6 + i * 1.5;
+      addCylinder(group, 0.02, 0.02, 0.42, inkMat, hx, wallHeight - 0.38, -2.2, 6);
+      addCylinder(group, 0.14, 0.04, 0.36, material(i % 2 === 0 ? "#5E7F4A" : "#8A7A3C"), hx, wallHeight - 0.68, -2.2, 7);
+    }
+    addBox(group, 0.16, 0.06, 2.4, rail, innerEast - 0.1, 1.72, 1.2);
+    for (let i = 0; i < 5; i += 1) {
+      addCylinder(group, 0.07, 0.09, 0.24, i % 2 === 0 ? material("#6FA8A0", { rough: 0.3 }) : glassNight, innerEast - 0.16, 1.88, 0.2 + i * 0.46, 8);
+    }
+    addBox(group, 0.06, 1.1, 1.7, inkMat, innerEast - 0.05, 1.78, -2.9);
+    for (let i = 0; i < 4; i += 1) {
+      addBox(group, 0.02, 0.04, 1.1 - i * 0.14, paperMat, innerEast - 0.085, 2.1 - i * 0.2, -2.7 + (i % 2) * 0.2);
+    }
+  } else if (building === "terminal") {
+    for (let i = 0; i < 3; i += 1) {
+      addBox(group, width - 0.4, 0.07, 0.08, beamMat, cx, wallHeight - 0.36 - i * 0.07, innerNorth + 0.07);
+      addBox(group, 0.08, 0.07, depth - 0.4, beamMat, innerEast - 0.07, wallHeight - 0.36 - i * 0.07, cz);
+    }
+    addBox(group, 0.08, 0.9, 1.35, beamMat, innerWest + 0.06, 1.95, -1.9);
+    addBox(group, 0.05, 0.72, 1.14, material(SCENE_PALETTE.cyan, { emissive: SCENE_PALETTE.cyan, emissiveIntensity: 0.65 }), innerWest + 0.1, 1.95, -1.9);
+    for (let i = 0; i < 7; i += 1) {
+      addBox(group, 0.02, 0.14, 0.14, i % 2 === 0 ? paperMat : glowMat, innerEast - 0.055, 1.7 + (i % 3) * 0.2, -2.4 + i * 0.22);
+    }
+  } else if (building === "archive") {
+    for (const px of [-3.3, 3.3]) addBox(group, 0.34, wallHeight - 0.2, 0.2, material("#5B5650"), px, wallHeight / 2, innerNorth + 0.06);
+    for (const px of [bounds.minX + 0.6, bounds.maxX - 0.6]) addBox(group, 0.24, wallHeight - 0.2, 0.24, material("#5B5650"), px, wallHeight / 2, innerNorth + 0.04);
+    for (const side of [-1, 1]) {
+      const segW = Math.min(1.8, (side < 0 ? leftW : rightW) - 0.4);
+      if (segW < 0.5) continue;
+      const sx = side < 0 ? bounds.minX + leftW / 2 : bounds.maxX - rightW / 2;
+      addBox(group, segW, 0.08, 0.3, beamMat, sx, 1.62, southInner + 0.02);
+      addBox(group, segW, 0.08, 0.3, beamMat, sx, 2.02, southInner + 0.02);
+      for (let i = 0; i < 5; i += 1) {
+        addBox(group, 0.16, 0.3, 0.24, i % 2 === 0 ? wainscot : paperMat, sx - segW / 2 + 0.25 + i * ((segW - 0.4) / 4), 1.82, southInner + 0.05);
+      }
+    }
+    const map = addBox(group, 0.04, 0.95, 1.5, paperMat, innerWest + 0.05, 2.05, 1.9);
+    map.rotation.z = 0.02;
+    for (let i = 0; i < 4; i += 1) addBox(group, 0.02, 0.03, 0.9 - i * 0.12, inkMat, innerWest + 0.08, 2.3 - i * 0.18, 1.9);
+  } else if (building === "watchtower") {
+    for (const pz of [-2.2, 0.2]) {
+      addBox(group, 0.05, 1.1, 1.0, paperMat, innerWest + 0.05, 2.05, pz);
+      addBox(group, 0.06, 0.06, 1.12, beamMat, innerWest + 0.07, 2.62, pz);
+      addBox(group, 0.06, 0.06, 1.12, beamMat, innerWest + 0.07, 1.48, pz);
+      for (let i = 0; i < 5; i += 1) {
+        const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.04, 0), glowMat);
+        star.position.set(innerWest + 0.09, 1.75 + (i % 3) * 0.28, pz - 0.32 + i * 0.16);
+        group.add(star);
+      }
+    }
+    for (let i = 0; i < 9; i += 1) {
+      const fx = bounds.minX + 0.6 + i * ((width - 1.2) / 8);
+      const pennant = addBox(group, 0.22, 0.26, 0.03, i % 2 === 0 ? glowMat : wainscot, fx, wallHeight - 0.44 - Math.sin((i / 8) * Math.PI) * 0.16, innerNorth + 0.06);
+      pennant.rotation.z = Math.PI / 4;
+    }
+    addBox(group, 0.06, 0.06, depth - 0.8, rail, innerEast - 0.1, 1.0, cz);
+  } else if (building === "sound_corner") {
+    const foam = material("#3A3542", { rough: 0.98 });
+    for (const side of [-1, 1]) {
+      const wallX = side < 0 ? innerWest + 0.05 : innerEast - 0.05;
+      for (let row = 0; row < 4; row += 1) {
+        for (let col = 0; col < 5; col += 1) {
+          addBox(group, 0.1, 0.4, 0.4, foam, wallX, 1.35 + row * 0.44, 1.4 + col * 0.46);
+        }
+      }
+    }
+    for (let i = 0; i < 8; i += 1) {
+      const colors = ["#C1762F", "#7C3E3E", "#3E5470", "#5C8F86"];
+      addBox(group, 0.06, 0.06, 0.62, beamMat, innerNorth + 0.06, 2.72, -2.5 + i * 0.7);
+      addBox(group, 0.58, 0.58, 0.03, material(colors[i % colors.length]!), -3.8 + i * 1.08, 1.72, innerNorth + 0.05);
+    }
+  } else if (building === "museum_newsstand") {
+    const marble = material("#8E8A83", { rough: 0.45 });
+    addBox(group, width, 0.1, 0.09, marble, cx, 1.1, innerNorth + 0.04);
+    addBox(group, 0.09, 0.1, depth, marble, innerWest + 0.04, 1.1, cz);
+    for (let i = 0; i < 4; i += 1) {
+      const fx = -3.6 + i * 2.4;
+      addBox(group, 1.05, 0.78, 0.06, rail, fx, 2.1, innerNorth + 0.04);
+      addBox(group, 0.84, 0.56, 0.03, i % 2 === 0 ? paperMat : glowMat, fx, 2.14, innerNorth + 0.075);
+      addBox(group, 0.42, 0.08, 0.04, material(SCENE_PALETTE.copper), fx, 1.62, innerNorth + 0.08);
+    }
+    for (const side of [-1, 1]) {
+      const segW = Math.min(2.2, (side < 0 ? leftW : rightW) - 0.2);
+      if (segW < 0.6) continue;
+      const startX = side < 0 ? bounds.minX + (leftW - segW) / 2 : door.x + gapHalf + (rightW - segW) / 2;
+      for (let i = 0; i < 7; i += 1) {
+        addBox(group, segW / 7 - 0.03, 0.26, 0.24, i % 2 === 0 ? material("#B5533C") : paperMat, startX + (segW / 7) * (i + 0.5), wallHeight - 0.3, southInner - 0.06);
+      }
+    }
+  }
+  void wallT;
+}
+
 export function createInteriorRoom(room: InteriorRoomDef): InteriorRig {
   const group = new THREE.Group();
   group.name = `interior:${room.building_id}`;
@@ -362,6 +645,18 @@ export function createInteriorRoom(room: InteriorRoomDef): InteriorRig {
   addBox(group, 0.14, lintelBottom + 0.05, wallT + 0.08, trimMat, door.x - gapHalf - 0.07, lintelBottom / 2, southZ);
   addBox(group, 0.14, lintelBottom + 0.05, wallT + 0.08, trimMat, door.x + gapHalf + 0.07, lintelBottom / 2, southZ);
   addBox(group, gapHalf * 2 + 0.28, 0.08, 0.4, trimMat, door.x, lintelBottom + 0.07, southZ);
+
+  // Rijke afwerking: planken, lambrisering, balken, ramen, lampen en thema-details.
+  addRoomDetails(group, room, {
+    wallHeight,
+    width,
+    depth,
+    bounds,
+    door: { x: door.x, z: door.z, width: door.width, height: door.height },
+    gapHalf,
+    wallT,
+    ambience,
+  });
 
   // Licht.
   const lights: THREE.PointLight[] = [];
