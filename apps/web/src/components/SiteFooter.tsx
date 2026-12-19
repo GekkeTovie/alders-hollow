@@ -34,7 +34,7 @@ export function SiteFooter() {
               <Link
                 key={item.href}
                 href={item.href}
-                className="inline-flex min-h-[44px] items-center rounded-md px-2 text-[13px] transition hover:text-hollow-lantern focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/70"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md px-2 text-[13px] transition hover:text-hollow-lantern focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/70"
               >
                 {item.label}
               </Link>
