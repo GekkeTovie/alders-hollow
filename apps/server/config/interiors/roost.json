@@ -398,5 +398,48 @@
         }
       ]
     }
+  ],
+  "decor": [
+    {
+      "id": "crate_corner",
+      "asset": "crate",
+      "position": [
+        -4,
+        0,
+        -2.6
+      ],
+      "rotation_y": 0.35,
+      "collider": {
+        "type": "box",
+        "width": 0.75,
+        "depth": 0.75,
+        "height": 0.8
+      }
+    },
+    {
+      "id": "barrel_corner",
+      "asset": "barrel",
+      "position": [
+        -4,
+        0,
+        -1.4
+      ],
+      "rotation_y": -0.2,
+      "collider": {
+        "type": "cylinder",
+        "radius": 0.38,
+        "height": 1
+      }
+    },
+    {
+      "id": "candles_floor",
+      "asset": "extra_candles",
+      "position": [
+        -3.4,
+        0,
+        3.2
+      ],
+      "rotation_y": 0.1
+    }
   ]
 }

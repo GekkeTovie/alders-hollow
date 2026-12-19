@@ -51,7 +51,8 @@ import { createPostFX } from "./weather/PostFX";
 import { resolveWeatherVisual, type WeatherVisual } from "./weather/weatherVisual";
 import { applyItemAssetReadyEvent, itemAssetRegistry } from "./ItemAssets";
 import { createItemDisplay, type DisplayItemInput } from "./ItemDisplay";
-import { V21_PORTALS, getV21Collision, roomDisplayName, v21PortalForBuilding } from "./roomsV21";
+import { V21_PORTALS, getV21Collision, roomDisplayName, v21PortalForBuilding, v21RoomForBuilding } from "./roomsV21";
+import { createDoorMarkers } from "./DoorVisuals";
 import { SCENE_PALETTE } from "./V21Palette";
 import {
   ALDER_BUBBLE_HEIGHT,
@@ -291,6 +292,8 @@ export default function TownScene({
   const interiorTitleRef = useRef<HTMLSpanElement | null>(null);
   const interiorHintRef = useRef<HTMLSpanElement | null>(null);
   const interiorSpeechRef = useRef<HTMLSpanElement | null>(null);
+  const doorHudRef = useRef<HTMLDivElement | null>(null);
+  const doorHintRef = useRef<HTMLSpanElement | null>(null);
   const [webglError, setWebglError] = useState<string | null>(null);
 
   nowRef.current = now;
@@ -642,6 +645,7 @@ export default function TownScene({
     let lastHintText = "\u0000";
     let lastTitleText = "\u0000";
     let lastInteriorSpeech = "\u0000";
+    let lastDoorHint = "\u0000";
 
     const getRig = (buildingId: string): InteriorRig | null => {
       const existing = interiorRigs.get(buildingId);
@@ -660,6 +664,7 @@ export default function TownScene({
       world.group.visible = false;
       alder.group.visible = false;
       tik.group.visible = false;
+      doorMarkers.group.visible = false;
       itemDisplay.setInteriorContext(buildingId, room);
       if (exteriorDebug) exteriorDebug.visible = false;
       interiorRig = getRig(buildingId);
@@ -699,6 +704,7 @@ export default function TownScene({
       world.group.visible = true;
       alder.group.visible = true;
       tik.group.visible = true;
+      doorMarkers.group.visible = true;
       if (exteriorDebug) exteriorDebug.visible = true;
       if (interiorRig) interiorRig.group.visible = false;
       if (interiorDebug) {
@@ -722,7 +728,13 @@ export default function TownScene({
         if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target.isContentEditable) return;
       }
       if (typeof document !== "undefined" && document.querySelector('[role="dialog"]')) return;
-      if (!activeRoomId || !nearestProp) return;
+      if (!activeRoomId) {
+        // Bij de deur: E stapelt naar binnen via het portaal.
+        const portal = controllerRef.current?.getNearbyPortal(4.2) ?? null;
+        if (portal) controllerRef.current?.enterPortal(portal.id);
+        return;
+      }
+      if (!nearestProp) return;
       if (callbacksRef.current.onInteriorInteract) {
         interiorSpeechUntil = 0;
         if (interiorSpeechRef.current) interiorSpeechRef.current.style.display = "none";
@@ -745,6 +757,9 @@ export default function TownScene({
       void lastInteriorSpeech;
     };
     window.addEventListener("keydown", onInteriorKeyDown);
+
+    const doorMarkers = createDoorMarkers(V21_PORTALS, INTERIORS_BY_BUILDING);
+    scene.add(doorMarkers.group);
 
     const controller = new TownCameraController(camera, canvas, {
       bounds: TOWN.bounds,
@@ -1073,6 +1088,23 @@ export default function TownScene({
                 : baseCompanion,
           }
         : snap;
+      const alderFromSample = actorSample?.alder ?? null;
+      const alderBuildingId = alderFromSample
+        ? (alderFromSample.buildingId ?? null)
+        : snap.interior
+          ? (v21RoomForBuilding(snap.interior.building_id)?.building_id ?? snap.interior.building_id)
+          : null;
+      const alderInActiveRoom =
+        Boolean(activeRoomId) &&
+        Boolean(alderBuildingId) &&
+        (alderBuildingId === activeRoomId || v21RoomForBuilding(alderBuildingId)?.building_id === activeRoomId);
+      if (activeRoomId) {
+        alder.group.visible = alderInActiveRoom;
+        tik.group.visible = false;
+      } else {
+        alder.group.visible = !alderBuildingId;
+        tik.group.visible = true;
+      }
       const sky = computeSky(PALETTE, snap.world.minute);
       const weatherStateKey = `${snap.world.weather_kind ?? ""}|${snap.world.weather_prev ?? ""}|${Math.round((snap.world.weather_blend ?? 1) * 200)}|${snap.world.temperature_c ?? ""}|${Math.round(snap.world.minute * 10)}`;
       if (weatherStateKey !== weatherKey) {
@@ -1163,7 +1195,7 @@ export default function TownScene({
           }
         }
         nearestProp = best;
-        const titleText = roomDisplayName(room);
+        const titleText = alderInActiveRoom ? `${roomDisplayName(room)} · Alder is here` : roomDisplayName(room);
         if (titleText !== lastTitleText && interiorTitleRef.current) {
           lastTitleText = titleText;
           interiorTitleRef.current.textContent = titleText;
@@ -1221,8 +1253,21 @@ export default function TownScene({
         }
       }
 
+      // Binnen krijgt Alder de echte interactie-actie (piano, atelierbank, zitten) mee voor de animatie.
+      const alderAction = actorSample?.alder?.action ?? (snap.doing.interaction_action ?? snap.doing.action);
+      const alderNow =
+        alderAction && alderAction !== renderSnap.doing.action
+          ? {
+              ...renderSnap,
+              doing: {
+                ...renderSnap.doing,
+                action: alderAction,
+                location: activeRoomId ?? renderSnap.doing.location,
+              },
+            }
+          : renderSnap;
       world.update(dt, elapsed, snap.world.minute, camera.position, weather.wind);
-      alder.update(renderSnap, dt, elapsed, actorSample?.alder?.yaw);
+      alder.update(alderNow, dt, elapsed, actorSample?.alder?.yaw);
       tik.update(renderSnap.companion ?? FALLBACK_COMPANION, dt, elapsed, actorSample?.tik?.yaw);
       itemDisplay.setAlderPosition(alderVec);
       itemDisplay.update(dt, elapsed);
@@ -1237,12 +1282,27 @@ export default function TownScene({
       reflections.group.visible = !activeRoomId;
       controller.update(dt, alderVec);
       camera.updateMatrixWorld();
+      doorMarkers.group.visible = !activeRoomId;
+      doorMarkers.update(elapsed, alderBuildingId);
+      const nearbyPortal =
+        !activeRoomId && controller.getMode() === "first" ? controller.getNearbyPortal(4.2) : null;
+      let doorHint = "";
+      if (nearbyPortal) {
+        const doorRoom = INTERIORS_BY_BUILDING[nearbyPortal.building_id] ?? v21RoomForBuilding(nearbyPortal.room_id);
+        const doorLabel = doorRoom ? roomDisplayName(doorRoom) : nearbyPortal.building_id;
+        doorHint = `Enter ${doorLabel} — walk in or press E`;
+      }
+      if (doorHint !== lastDoorHint) {
+        lastDoorHint = doorHint;
+        if (doorHintRef.current) doorHintRef.current.textContent = doorHint;
+        if (doorHudRef.current) doorHudRef.current.style.display = doorHint ? "block" : "none";
+      }
       applyHover();
 
       /* Praatbubbel boven Alder's hoofd. */
       const expiresAt = snap.speech_expires_at ? Date.parse(snap.speech_expires_at) : NaN;
       const speechExpired = Number.isFinite(expiresAt) && expiresAt <= Date.now();
-      const speech = activeRoomId || speechExpired ? "" : (snap.speech ?? "").trim();
+      const speech = speechExpired || !alder.group.visible ? "" : (snap.speech ?? "").trim();
       if (speech !== lastSpeech) {
         lastSpeech = speech;
         if (speechTextRef.current) speechTextRef.current.textContent = speech;
@@ -1348,6 +1408,8 @@ export default function TownScene({
         rig.dispose();
       }
       interiorRigs.clear();
+      scene.remove(doorMarkers.group);
+      doorMarkers.dispose();
       resizeObserver.disconnect();
       window.removeEventListener("resize", resize);
       canvas.removeEventListener("pointerleave", onCanvasPointerLeave);
@@ -1469,6 +1531,36 @@ export default function TownScene({
             lineHeight: 1.4,
           }}
         />
+      </div>
+
+      <div
+        ref={doorHudRef}
+        data-testid="door-prompt"
+        aria-live="polite"
+        style={{
+          display: "none",
+          position: "absolute",
+          left: "50%",
+          bottom: 150,
+          transform: "translateX(-50%)",
+          zIndex: 26,
+          maxWidth: "min(420px, calc(100vw - 32px))",
+          padding: "9px 16px",
+          borderRadius: 999,
+          background: "rgba(18, 13, 9, 0.86)",
+          border: "1px solid rgba(255, 184, 76, 0.55)",
+          boxShadow: "0 8px 26px rgba(0, 0, 0, 0.45), 0 0 20px rgba(255, 184, 76, 0.14)",
+          color: "#FFF3DC",
+          textAlign: "center",
+          fontFamily: "Georgia, 'Times New Roman', serif",
+          fontSize: 14,
+          letterSpacing: "0.01em",
+          pointerEvents: "none",
+          backdropFilter: "blur(6px)",
+          WebkitBackdropFilter: "blur(6px)",
+        }}
+      >
+        <span ref={doorHintRef} />
       </div>
 
       {webglError ? (

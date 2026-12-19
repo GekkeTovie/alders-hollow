@@ -366,5 +366,49 @@
         }
       ]
     }
+  ],
+  "decor": [
+    {
+      "id": "barrel_lookout",
+      "asset": "barrel",
+      "position": [
+        -2.8,
+        0,
+        1.1
+      ],
+      "rotation_y": 0.3,
+      "collider": {
+        "type": "cylinder",
+        "radius": 0.38,
+        "height": 1
+      }
+    },
+    {
+      "id": "crate_lookout",
+      "asset": "crate",
+      "position": [
+        -2.8,
+        0,
+        3
+      ],
+      "rotation_y": -0.25,
+      "collider": {
+        "type": "box",
+        "width": 0.75,
+        "depth": 0.75,
+        "height": 0.8
+      }
+    },
+    {
+      "id": "ivy_beam",
+      "asset": "ivy",
+      "position": [
+        -3.4,
+        0,
+        1.2
+      ],
+      "rotation_y": 0.5,
+      "scale": 0.9
+    }
   ]
 }
