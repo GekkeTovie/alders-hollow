@@ -176,3 +176,22 @@
 - **Trigger:** tests in een eigen git-worktree falen op promptinhoud of config terwijl de worktree-code en `character-core.json` wel kloppen.
 - **Les:** testhelpers die `ROOT_DIR` hardcoden naar `C:/Users/TovieIT/Projects/alders-hollow` lezen de main-checkout in plaats van de worktree. Leid de projectroot af van `import.meta.url` (diepte afhankelijk van `test/` of `test/helpers/`), en controleer na een merge met main opnieuw de gedeelde shared-config en testverwachtingen.
 - **Bewijs/referentie:** `apps/server/test/helpers/brainTestUtils.ts`, `makerProtocol.test.ts`, `retrieval.test.ts`; na dynamische root gaven de volledige server- en websuite groen (288 + 125 tests) en werd de promptbudget-test weer positief.
+
+
+## 2026-12-18 — Alder's Hollow: TRELLIS-batch in ComfyUI en zombie-prompts
+
+- **Trigger:** een TRELLIS.2-batch in ComfyUI herlaadt bij elke prompt alle modellen (5+ min per gebouw), of de queue blijft op één `running`-prompt staan terwijl het log `Failed to validate prompt` herhaalt.
+- **Les:** houd de batch in één schone ComfyUI-sessie zonder tussentijdse `/free` en met `keep_models_loaded`; na de herstart van 14:21 bleef de pipeline in het geheugen en deden building_watchtower en building_museum_newsstand er 98–187 s over in plaats van 12–14 min. Valideer runner-parameters tegen de node-lijsten: `Trellis2ReconstructMeshWithQuad.resolution` accepteert alleen [128, 256, 512, 1024, 2048]; met 384 faalden alle prompts en bleven ongeldige prompts als zombie in `queue_running` hangen (`/interrupt` en `/queue clear` hielpen niet). Alleen een harde herstart van ComfyUI (`Stop-Process` + `D:/trellis2/bin/start-server.cmd`, ~6 min) maakte de queue weer bruikbaar.
+- **Bewijs/referentie:** `D:/alder-assets/tools/run_d2_twophase.py` (reconstruct_resolution=512, texture_steps=3); `D:/alder-assets/logs/d2_twophase.log` (14:19 MESH-FAILED resolution 384; 14:50 building_watchtower 98s; 15:05 building_museum_newsstand 187s); `D:/trellis2/logs/comfyui.log`.
+
+## 2026-12-18 — Alder's Hollow: nieuwe public-assets op de VPS en next start
+
+- **Trigger:** na het syncen van nieuwe GLB's/previews in `apps/web/public/assets/...` naar `/home/tovieit/sites/alders-hollow` geeft `https://alder.tovie.it.com/...` nog 404, terwijl `manifest.json` (ook uit public) al 200 met de nieuwe entries geeft.
+- **Les:** `next start` onthoudt de bestandslijst van `public/` bij het starten. Herstart na het syncen altijd beide user-services: `systemctl --user restart alders-hollow-server alders-hollow-web` (met `XDG_RUNTIME_DIR=/run/user/$(id -u)`), en controleer daarna een paar nieuwe asset-URL's live met HTTP 200. Zonder web-herstart lijkt de deploy klaar maar zijn nieuwe bestanden 404.
+- **Bewijs/referentie:** 18-12-2026 interieurs/landmarks-deploy (commit 5742ae3): `archive_globe.glb` en `landmark_shrine.glb` gaven 404 op 127.0.0.1:3030 tot de web-herstart, daarna 200; de volledige live-check van 101 URL's (42 interieurs + 7 gebouwen + 4 landmarks + previews + manifest + health) gaf daarna 0 fouten.
+
+## 2026-12-19 — Alder's Hollow: llama-server uit zolang Merlijn de pc gebruikt
+
+- **Trigger:** een lokaal GPU-model (llama-server, poort 8080, ~9 GB VRAM) laat de pc hangen tijdens gamen of pc-gebruik, of er moet een "bezig"-watcher komen die het model stopt en na idle weer start.
+- **Les:** herken bezet met de game_watcher-heuristiek (game-mappen, bekende exe's, volledig scherm buiten een allowlist van dagelijkse apps én launchers zoals RiotClientServices, Battle.net, EA Desktop en Rockstar) plus `GetLastInputInfo` voor recente muis/toetsenbordactiviteit; maak de watcher de enige eigenaar van starten (verplaats de Startup-launcher van het model) en stop eerst het proces en meet daarna pas VRAM, anders blijft de GPU seconden bezet terwijl een game wacht. Test met een gekopieerde exe in `...\Temp\...\steamapps\common\FakeGame\` en een idle-bestand-hook.
+- **Bewijs/referentie:** `D:/inkling-llama/tools/llama_busy_watcher.py`, Scheduled Task `AldersHollow-LlamaBusyWatcher`; `D:/inkling-llama/logs/llama-busy-watcher.log`: 16:11:46 idle (122 s) → 16:12:04 model klaar → 16:12:43 weer bezig → 16:12:56 gestopt (VRAM 8966 → 0 MB, kaart 14991 → 5975 MB); FakeGame-test 15:54:42 → 15:54:53; VPS 11435 faalde tijdens bezet en gaf daarna weer antwoord.

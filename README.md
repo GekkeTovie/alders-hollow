@@ -4,9 +4,9 @@ Alder's Hollow is een eigen, 24/7 draaiende autonome 3D AI-simulatie, geïnspire
 
 Sinds de uitbreiding van 17 december 2026 is de home een **first-person game-shell**: je loopt zelf op ooghoogte bij Alder rond, gedachten en uitspraken staan boven zijn hoofd en in een log, en panelen voor gedrag, stats, interesses, tekeningen & creaties, herinneringen, overtuigingen, karakterblad en feiten openen vanuit de wereld. De wereld is 200 × 145 met 14 locaties en thematische sfeerlichten, Alder heeft zeven behoeften (inclusief **Voeding** en **Prikkels**) en Merlijn kan hem met zes **hulpacties** echt helpen. De wereldklok loopt gelijk met de lokale tijd (**Europe/Amsterdam**): bij 11:55 is het in de wereld 11:55. Alleen `/admin` toont nog de volledige ruwe data. Zie [docs/HELP-EN-WERELD.md](docs/HELP-EN-WERELD.md) en [docs/UITBREIDING-PLAN.md](docs/UITBREIDING-PLAN.md).
 
-De simulatie draait deterministisch op 1 Hz. Een lokaal LLM op de desktop-GPU van Merlijn (Inkling-2-Mini SQ-10 via Strata, OpenAI-compatibel, bereikbaar via een reverse SSH-tunnel) wordt alleen event-driven aangeroepen voor keuzes, creatieve expressie en slaapconsolidatie. Als de desktop niet bereikbaar is of te langzaam antwoordt, neemt een deterministische autopilot het over zonder de simulatie te stoppen.
+De simulatie draait deterministisch op 1 Hz. Een lokaal LLM op de desktop-GPU van Merlijn (Inkling-2-Mini als GGUF IQ2_XXS via llama.cpp, OpenAI-compatibel, bereikbaar via een reverse SSH-tunnel) wordt alleen event-driven aangeroepen voor keuzes, creatieve expressie en slaapconsolidatie. Als de desktop niet bereikbaar is of te langzaam antwoordt, neemt een deterministische autopilot het over zonder de simulatie te stoppen.
 
-> **Live-status (17 december 2026):** de app draait 24/7 op de VPS `tovie.it.com` (host `tovieserver`, gebruiker `tovieit`) achter Caddy op **<https://alder.tovie.it.com>**. Server: `127.0.0.1:8787`, web: `127.0.0.1:3030`, SQLite in `/home/tovieit/sites/alders-hollow/data/alders-hollow.db`, dagelijkse backuptimer om 04:15. Het domein `alder.tovie.it.com` wijst naar `185.228.82.238`; Caddy heeft een eigen siteblok en een geldig Let's Encrypt-certificaat, en `WEB_ORIGIN=https://alder.tovie.it.com`. De oude nip.io-naam stuurt door naar het nieuwe domein. `alder.socialrejects.xyz` is vervallen. De AI draait op de desktop-GPU als **Inkling-2-Mini SQ-10** via Strata 0.2.33; de VPS bereikt het model via de reverse SSH-tunnel (`127.0.0.1:11435` → desktop `127.0.0.1:8080`). Live Alder-beslissingen komen binnen als bron `small_model`; `/facts` toont de bronverdeling, fallbackteller en circuit breaker. De wereldklok staat op 1:1 (24 uur per dag). Lokaal getest zijn build, tests, backup/restore en de Windows start/stop/status-scripts; Docker Compose en de systemd-installatie op een Pi/Linux-machine zijn voorbereid maar niet uitgevoerd. De VPS draait via user-systemd-services met linger; zie [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) en [docs/MODEL-KEUZE.md](docs/MODEL-KEUZE.md).
+> **Live-status (18 december 2026):** de app draait 24/7 op de VPS `tovie.it.com` (host `tovieserver`, gebruiker `tovieit`) achter Caddy op **<https://alder.tovie.it.com>**. Server: `127.0.0.1:8787`, web: `127.0.0.1:3030`, SQLite in `/home/tovieit/sites/alders-hollow/data/alders-hollow.db`, dagelijkse backuptimer om 04:15. Het domein `alder.tovie.it.com` wijst naar `185.228.82.238`; Caddy heeft een eigen siteblok en een geldig Let's Encrypt-certificaat, en `WEB_ORIGIN=https://alder.tovie.it.com`. De oude nip.io-naam stuurt door naar het nieuwe domein. `alder.socialrejects.xyz` is vervallen. De AI draait op de desktop-GPU als **Inkling-2-Mini (GGUF IQ2_XXS)** via **llama.cpp** (ROCm, build b13369) op `127.0.0.1:8080`; de VPS bereikt het model via de reverse SSH-tunnel (`127.0.0.1:11435` → desktop `127.0.0.1:8080`). De desktop start model, tunnel, ComfyUI en de TRELLIS-item-forge worker automatisch bij aanmelding via launchers in de Startup-map. Live Alder-beslissingen komen binnen als bron `small_model`; `/facts` toont de bronverdeling, fallbackteller en circuit breaker. De wereldklok staat op 1:1 (24 uur per dag). Lokaal getest zijn build, tests, backup/restore en de Windows start/stop/status-scripts; Docker Compose en de systemd-installatie op een Pi/Linux-machine zijn voorbereid maar niet uitgevoerd. De VPS draait via user-systemd-services met linger; zie [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) en [docs/MODEL-KEUZE.md](docs/MODEL-KEUZE.md).
 
 ## Architectuur
 
@@ -71,7 +71,7 @@ alders-hollow/
 
 - **Node.js 22 of hoger** en **pnpm 10** (`npm install -g pnpm@10`).
 - **Git**.
-- Optioneel: lokaal OpenAI-compatibel model. In productie: **Inkling-2-Mini SQ-10** via Strata 0.2.33 op de desktop-GPU (RX 7900 XT), bereikbaar op `http://127.0.0.1:11435/v1` via reverse SSH-tunnel (zie [docs/MODEL-KEUZE.md](docs/MODEL-KEUZE.md)).
+- Optioneel: lokaal OpenAI-compatibel model. In productie: **Inkling-2-Mini (GGUF IQ2_XXS)** via **llama.cpp** op de desktop-GPU (RX 7900 XT), bereikbaar op `http://127.0.0.1:11435/v1` via reverse SSH-tunnel (zie [docs/MODEL-KEUZE.md](docs/MODEL-KEUZE.md)).
 - Optioneel: Docker + Docker Compose voor containerdeploy.
 - Linux/Pi: bouwtools (`python3`, `make`, `g++`) als er geen voorgebouwde `better-sqlite3`-binary voor de architectuur is. Op Windows wordt de prebuilt binary gebruikt.
 
@@ -121,29 +121,28 @@ Belangrijkste instellingen:
 | `BACKUP_DIR`, `BACKUP_RETENTION_DAYS` | Backuplocatie en retentie | `./backups`, `14` |
 | `TICK_MS` | Simulatietick | `1000` |
 
-### Lokaal model op de desktop-GPU (Strata + tunnel)
+### Lokaal model op de desktop-GPU (llama.cpp + tunnel)
 
-Het productiemodel draait op de desktop-GPU (AMD Radeon RX 7900 XT, 20 GB) als **Inkling-2-Mini SQ-10** via **Strata 0.2.33** (engine 0.1.83, Windows HIP/RDNA3) op `127.0.0.1:8080`. Het model (10,5 GB) staat op `D:\AI\strata\models\inkling-2-mini`; de VPS bereikt het endpoint via een reverse SSH-tunnel op `127.0.0.1:11435` en gebruikt `inkling-2-mini-sq-10` met `LLM_REASONING_EFFORT=none`. De server gebruikt `POST /chat/completions` (OpenAI-compatibel). Volledige onderbouwing, waarom Qwen4-35B-A3B is afgewezen, het gemeten VRAM-budget naast TRELLIS.2, opruimbeleid en testresultaten staan in [docs/MODEL-KEUZE.md](docs/MODEL-KEUZE.md).
+Het productiemodel draait op de desktop-GPU (AMD Radeon RX 7900 XT, 20 GB) als **Inkling-2-Mini, GGUF IQ2_XXS** via **llama.cpp** (mainline build b13369, ROCm/HIP) op `127.0.0.1:8080`, alias `inkling-2-mini-sq-10`. Het model (8,49 GB) staat op `D:\inkling-llama\models\Inkling-2-Mini-UD-IQ2_XXS.gguf`, de engine op `D:\inkling-llama\engine\llama-b13369`. De VPS bereikt het endpoint via een reverse SSH-tunnel op `127.0.0.1:11435`. De server gebruikt `POST /chat/completions` (OpenAI-compatibel). Volledige onderbouwing, meetcijfers per variant, waarom Qwen4-35B-A3B en Strata zijn afgewezen en het opruimbeleid staan in [docs/MODEL-KEUZE.md](docs/MODEL-KEUZE.md).
 
-1. Start op de desktop het model (eenmalig downloaden naar `D:\AI\strata`; preset "Alder Desktop"):
-   ```powershell
-   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\start-alder-model.ps1
-   # of, met de opgeslagen preset:
-   strata launch --preset "Alder Desktop"
-   ```
-2. Start de tunnel-watchdog op de desktop (automatisch herstarten bij wegvallen):
-   ```powershell
-   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\desktop-tunnel.ps1
-   ```
-   Opstarten bij aanmelding regelt `scripts\install-desktop-tunnel-autostart.ps1` (Startup-launcher `AldersHollowTunnel.vbs`). Het **model** start na een reboot nog niet automatisch; start het met stap 1.
-3. Test lokaal en vanaf de VPS:
-   ```bash
-   curl -sS http://127.0.0.1:8080/health            # op de desktop
-   curl -sS http://127.0.0.1:8080/v1/models         # id: inkling-2-mini-sq-10
-   ssh tovie.it.com 'curl -sS http://127.0.0.1:11435/v1/models'   # via de tunnel
-   ```
-4. Zet in de VPS-`.env` `LLM_SMALL_BASE_URL=http://127.0.0.1:11435/v1`, `LLM_SMALL_MODEL=inkling-2-mini-sq-10`, `LLM_SMALL_TIMEOUT_MS=60000` en `LLM_REASONING_EFFORT=none`; laat `LLM_BIG_*` en `LLM_CREATIVE_*` leeg zodat ze hetzelfde lokale model erven. Gebruik [`scripts/desktop-model-hygiene.ps1`](scripts/desktop-model-hygiene.ps1) (dry-run) om te zien of oude modelbestanden nog op D: staan; met `-Apply` worden oude Alder-modellen verwijderd (Qwen4 is al opgeruimd: 63,19 GB vrijgemaakt op D:).
-5. Herstart de server na wijziging van `.env`. Zonder bereikbaar model (desktop uit, tunnel weg of TRELLIS.2 bezet de kaart) blijft de simulatie draaien via deterministic fallback; `/facts` toont het aantal fallbacks, de circuit breaker-status en de decision-source-verdeling. TRELLIS.2 en Alder passen samen op de 20 GB-kaart (gemeten ~19,5 GB tijdens een TRELLIS.2-piek), maar het is krap: houd TRELLIS.2 op 512/1024 en laat Alder na 5 min inactiviteit uitladen (`idle-unload=300`).
+- **Denken uit en compacte JSON:** `D:\inkling-llama\templates\inkling-json.jinja` opent het antwoordblok direct en vraagt om één compact JSON-object op één regel. Daarnaast blokkeert de server met `--logit-bias` de denk-token (200008) en 25 tokens met een nieuwe regel. Resultaat: 0 denktokens, 0 nieuwe regels in het antwoord en geldige JSON binnen 300–350 tokens.
+- **VPS-`.env`:** `LLM_ENABLED=true`, `LLM_SMALL_BASE_URL=http://127.0.0.1:11435/v1`, `LLM_SMALL_MODEL=inkling-2-mini-sq-10`, `LLM_SMALL_API_KEY=`, `LLM_SMALL_TIMEOUT_MS=60000`, `LLM_MAX_TOKENS=350`, `LLM_TEMPERATURE=0.8`, `LLM_REASONING_EFFORT=none`; `LLM_BIG_*` en `LLM_CREATIVE_*` blijven leeg en erven hetzelfde model.
+- **Start, stop en autostart (desktop):**
+  ```powershell
+  powershell -NoProfile -ExecutionPolicy Bypass -File scripts\start-alder-model.ps1                  # start en wacht op /health
+  powershell -NoProfile -ExecutionPolicy Bypass -File scripts\start-alder-model.ps1 -Stop            # stopt llama-server
+  powershell -NoProfile -ExecutionPolicy Bypass -File scripts\start-alder-model.ps1 -InstallAutostart # al gedaan: AldersHollowModel.vbs
+  ```
+- **Tunnel:** `scripts\desktop-tunnel.ps1` (watchdog; herstart ssh bij wegvallen) met Startup-launcher `AldersHollowTunnel.vbs`.
+- **TRELLIS.2 en item-forge worker:** ComfyUI (`127.0.0.1:8188`) en de worker (`D:\trellis2\venv\Scripts\python.exe scripts\trellis\item-forge-worker.py --poll 5`) starten automatisch bij aanmelding via `scripts\trellis\install-item-forge-autostart.ps1` (Startup-launchers `TrellisComfyUI.vbs` en `AldersHollowItemForge.vbs`). De worker-cmd heeft een watchdog en logt naar `%LOCALAPPDATA%\AldersHollow\item-forge-worker.log`. De game-watcher (`D:\trellis2\tools\game_watcher.py`) stopt ComfyUI als een game start en laat llama-server staan.
+- **VRAM naast TRELLIS.2:** het geladen model gebruikt ~10,3 GB van de 20,5 GB kaart (proces ~8,8 GB). Tijdens de eerste TRELLIS-job was het adaptergebruik 15,55–16,07 GB tijdens het SDXL-laden, 17,36 GB tijdens de SDXL-generatie en 19,32–19,46 GB tijdens de TRELLIS-3D-fase (llama-server 8,79 GB, ComfyUI 5,28–9,52 GB) → ±1,0 GB vrij; Alder antwoordde tijdens de 3D-fase in 5,2 s. De 3D-job was bij afronden nog bezig. Meetcijfers en alternatieven (IQ1_S voor meer marge) staan in [docs/MODEL-KEUZE.md](docs/MODEL-KEUZE.md). Bij een zware TRELLIS.2-run kan Alder tijdelijk uit met `scripts\start-alder-model.ps1 -Stop`.
+- **Testen:**
+  ```bash
+  curl -sS http://127.0.0.1:8080/health            # op de desktop: {"status":"ok"}
+  curl -sS http://127.0.0.1:8080/v1/models         # id: inkling-2-mini-sq-10
+  ssh tovie.it.com 'curl -sS http://127.0.0.1:11435/v1/models'   # via de tunnel
+  ```
+- **Schijf:** engine, model en templates staan op D: (`D:\inkling-llama`), niet op C:. De SQ-10-gewichten (10,47 GB) en Strata-presets zijn verwijderd; de Strata Terminal-app staat nog klein op C: en wordt niet meer gebruikt.
 
 > De Pi (`aipi`, Ollama) is offline en is niet langer de standaard voor Alder. De oude Pi-discovery (`scripts/pi-discovery.py`) staat alleen nog voor archief in de repo; geheimen horen nooit in git. NIM kan optioneel als externe terugval voor `LLM_CREATIVE_*` worden ingesteld, maar de voorkeur is het lokale model op de desktop-GPU.
 
@@ -156,9 +155,11 @@ Het productiemodel draait op de desktop-GPU (AMD Radeon RX 7900 XT, 20 GB) als *
 | `pnpm -r typecheck` | TypeScript strict check voor alle packages |
 | `pnpm simulate:10d` | Versnelde simulatie van 10 in-world dagen (klok 12× versneld, LLM uit, fallback/autopilot) en samenvatting |
 | `pnpm pi:health` | Echte healthcheck + latency naar het geconfigureerde LLM-endpoint |
-| `scripts/start-alder-model.ps1` | Start Inkling-2-Mini SQ-10 via Strata (preset "Alder Desktop") met VRAM-reservering voor TRELLIS.2 (desktop) |
+| `scripts/start-alder-model.ps1` | Start Inkling-2-Mini via llama.cpp op poort 8080 en wacht op `/health`; `-Stop` stopt het model, `-InstallAutostart`/`-RemoveAutostart` beheert de Startup-launcher |
+| `scripts/trellis/start-item-forge-worker.cmd` | Watchdog voor de TRELLIS-item-forge worker (`--poll 5`; log in `%LOCALAPPDATA%\AldersHollow\item-forge-worker.log`) |
+| `scripts/trellis/install-item-forge-autostart.ps1` | Zet (of verwijdert met `-Remove`) de Startup-launchers voor de item-forge worker en ComfyUI |
 | `scripts/desktop-tunnel.ps1` | Houdt de reverse SSH-tunnel VPS `127.0.0.1:11435` → desktop `127.0.0.1:8080` open (watchdog) |
-| `scripts/desktop-model-hygiene.ps1` | Toont (of ruimt met `-Apply` op) oude Alder-modelbestanden zoals Qwen4 op D: en bewaakt dat modellen niet op C: staan |
+| `scripts/desktop-model-hygiene.ps1` | Toont (of ruimt met `-Apply` op) oude Qwen4/Strata-resten op D: en bewaakt dat modellen niet op C: staan; het actieve model staat in `D:\inkling-llama` |
 | `scripts/start-local.ps1`, `stop-local.ps1`, `status-local.ps1` | Lokaal starten/stoppen/status op Windows (PID's + logs in `logs\`) |
 | `node scripts/backup-sqlite.mjs` | Online SQLite-backup + `integrity_check` + retentie |
 | `node scripts/restore-sqlite.mjs <backup> --yes` | Veilig herstellen (stop eerst de server; huidige DB wordt apart bewaard) |
@@ -242,7 +243,7 @@ Zonder `--yes` weigert het restore-script een bestaande database te overschrijve
 ## Beveiliging
 
 - Geen sleutels, wachtwoorden of echte `.env`-bestanden in git; alleen `.env.example`. De frontend bevat geen LLM-configuratie.
-- De browser praat nooit direct met het LLM-endpoint (desktop/Strata of Pi); alleen de server doet dat.
+- De browser praat nooit direct met het LLM-endpoint (desktop of Pi); alleen de server doet dat.
 - Standaard binden server en web aan `127.0.0.1`; publiceer ze alleen via een reverse proxy met HTTPS.
 - `POST /api/v1/shrine/offerings` valideert strikt met Zod, beperkt de bodygrootte tot 32 kB en rate-limit per IP (5 per minuut, 20 per dag). `POST /api/v1/help/actions` heeft eigen Zod-validatie per soort, idempotency keys, cooldowns (30–120 s), een wachtrijlimiet van 5 en rate limit per IP (30 per minuut, 300 per dag); de effecten worden eenmalig toegepast.
 - CORS en WebSocket `/ws/world` accepteren alleen browser-origins uit `WEB_ORIGIN` (plus lokale localhost-origins); een vreemde Origin krijgt bij WebSocket `403`. Niet-browserclients zonder Origin (curl, SSE) blijven werken.

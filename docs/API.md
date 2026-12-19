@@ -206,8 +206,8 @@ Header: `Cache-Control: public, max-age=300`.
   "llm": {
     "enabled": true,
     "endpoint_host": "127.0.0.1:11435",
-    "small_model": "<model-ID uit Strata>",
-    "big_model": "<model-ID uit Strata>",
+    "small_model": "<model-ID, bijv. inkling-2-mini-sq-10>",
+    "big_model": "<model-ID, bijv. inkling-2-mini-sq-10>",
     "timeout_ms": 35000,
     "circuit_open": false,
     "last_latency_ms": 1840,

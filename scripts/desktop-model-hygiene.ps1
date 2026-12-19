@@ -8,7 +8,8 @@
     - D:\AI\strata\models\qwen4-35b-a3b (geteste maar afgewezen Qwen4-35B-A3B Compact + PLE Q4 + tussenbestanden)
     - D:\AI\qwen4-35b-a3b\models (oude llama.cpp UD-IQ4_XS + mmproj)
     - D:\AI\qwen4-35b-a3b\strata\packs, models en engine* (oude eigen Strata-proef)
-  Het actieve model (Inkling-2-Mini SQ-10) staat op D:\AI\strata en blijft staan.
+  Het actieve model staat nu in D:\inkling-llama (llama.cpp, GGUF) en blijft staan;
+  dit script is alleen nog voor oude Qwen4/Strata-resten.
   Grote modelbestanden horen niet op C:; het script waarschuwt als er zulke bestanden
   in de Strata-installatie op C: staan.
 

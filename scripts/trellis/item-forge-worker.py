@@ -196,6 +196,15 @@ def complete_job(
 # --------------------------------------------------------------- ComfyUI guards
 
 
+def comfy_reachable(comfy_url: str) -> bool:
+    """True when ComfyUI answers. Claim no job while it is down (stuck claim risk)."""
+    try:
+        http_json("GET", f"{comfy_url.rstrip('/')}/system_stats", timeout=5)
+        return True
+    except Exception:
+        return False
+
+
 def wait_for_comfy_idle(comfy_url: str, timeout: float) -> None:
     """Wait until ComfyUI has no running prompt so the active batch is untouched."""
     base = comfy_url.rstrip("/")
@@ -579,6 +588,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument("--poll", type=float, default=5.0, help="seconds between idle polls")
     parser.add_argument("--comfy-timeout", type=float, default=7200.0, help="max seconds to wait for ComfyUI idle")
+    parser.add_argument(
+        "--pause-file",
+        default=os.environ.get("ALDER_ITEM_FORGE_PAUSE_FILE", ""),
+        help="while this file exists, claim no new job (ComfyUI presence pause)",
+    )
     parser.add_argument("--once", action="store_true", help="fetch and process at most one job, then exit")
     parser.add_argument("--max-jobs", type=int, default=0, help="stop after N jobs (0 = unlimited)")
     parser.add_argument("--mock", action="store_true", help="skip ComfyUI and upload a synthetic GLB/PNG")
@@ -607,8 +621,26 @@ def main(argv: list[str] | None = None) -> int:
     log(f"worker {args.worker_id} -> {args.api_base} ({'mock' if args.mock else 'TRELLIS pipeline'})")
     pipeline_holder: dict[str, Any] = {}
     processed = 0
+    pause_logged = False
+    comfy_logged = False
     try:
         while not stop["flag"]:
+            if args.pause_file and os.path.exists(args.pause_file):
+                # ComfyUI draait alleen als Merlijn afwezig is: claim geen nieuw werk.
+                if not pause_logged:
+                    log("ComfyUI alleen bij afwezigheid (pauze-vlag); wacht met nieuw werk")
+                    pause_logged = True
+                time.sleep(max(0.5, min(5.0, args.poll)))
+                continue
+            pause_logged = False
+            if not args.mock and not comfy_reachable(args.comfy):
+                # Eerst ComfyUI bereikbaar, dan pas claimen; anders hangt de job geclaimd vast.
+                if not comfy_logged:
+                    log("ComfyUI niet bereikbaar; wacht met nieuw werk (nog geen job claimen)")
+                    comfy_logged = True
+                time.sleep(max(0.5, min(5.0, args.poll)))
+                continue
+            comfy_logged = False
             try:
                 job = fetch_next_job(args.api_base, args.token, args.worker_id)
             except FatalWorkerError:
