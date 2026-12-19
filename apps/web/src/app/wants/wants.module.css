@@ -1,0 +1,169 @@
+/* Wants page — the Maker's workbench. Field-atlas styling scoped to /wants. */
+
+.sheet {
+  position: relative;
+  border: 1px solid var(--atlas-line);
+  border-radius: 12px;
+  background:
+    repeating-linear-gradient(0deg, rgba(232, 217, 184, 0.022) 0 1px, transparent 1px 28px),
+    linear-gradient(165deg, rgba(24, 21, 17, 0.94), rgba(13, 15, 20, 0.96));
+  box-shadow:
+    inset 0 1px 0 rgba(244, 233, 208, 0.05),
+    0 18px 44px rgba(0, 0, 0, 0.34);
+}
+
+.plate {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--atlas-line);
+  border-radius: 12px;
+  background:
+    linear-gradient(rgba(232, 217, 184, 0.055) 1px, transparent 1px) 0 0 / 22px 22px,
+    linear-gradient(90deg, rgba(232, 217, 184, 0.055) 1px, transparent 1px) 0 0 / 22px 22px,
+    radial-gradient(ellipse at 30% 15%, rgba(193, 118, 47, 0.16), transparent 60%),
+    #0d0f14;
+}
+
+.plate::after {
+  content: "";
+  position: absolute;
+  inset: 7px;
+  border: 1px solid rgba(232, 217, 184, 0.09);
+  border-radius: 7px;
+  pointer-events: none;
+}
+
+.slip {
+  border: 1px solid rgba(232, 217, 184, 0.2);
+  border-radius: 8px;
+  background:
+    linear-gradient(170deg, rgba(244, 233, 208, 0.075), rgba(244, 233, 208, 0.025)),
+    #111318;
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.4);
+}
+
+.ledger {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.ledger > * {
+  min-width: 0;
+  padding: 1rem 1.1rem;
+  border-top: 1px solid var(--atlas-line);
+}
+
+.ledger > *:nth-child(odd) {
+  border-right: 1px solid var(--atlas-line);
+}
+
+.ledger > *:nth-child(-n + 2) {
+  border-top: 0;
+}
+
+@media (min-width: 720px) {
+  .ledger {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .ledger > * {
+    border-top: 0;
+    border-right: 1px solid var(--atlas-line);
+  }
+  .ledger > *:last-child {
+    border-right: 0;
+  }
+}
+
+.statusRail {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+}
+
+.fields {
+  display: grid;
+  gap: 0;
+}
+
+.fields > * {
+  min-width: 0;
+  padding: 0.9rem 0;
+  border-top: 1px dashed rgba(232, 217, 184, 0.16);
+}
+
+.fields > *:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+@media (min-width: 760px) {
+  .fields {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.25rem;
+  }
+  .fields > * {
+    border-top: 0;
+    padding: 0;
+    border-left: 1px solid rgba(232, 217, 184, 0.14);
+    padding-left: 1.1rem;
+  }
+  .fields > *:first-child {
+    border-left: 0;
+    padding-left: 0;
+  }
+}
+
+.flowStep {
+  position: relative;
+  min-width: 0;
+}
+
+.flowStep + .flowStep {
+  margin-top: 0.9rem;
+  padding-top: 0.9rem;
+  border-top: 1px dashed rgba(232, 217, 184, 0.16);
+}
+
+.stepIndex {
+  display: inline-flex;
+  width: 1.75rem;
+  height: 1.75rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(255, 184, 76, 0.45);
+  border-radius: 999px;
+  color: var(--atlas-amber);
+  font-family: ui-monospace, SFMono-Regular, monospace;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.textarea {
+  width: 100%;
+  min-height: 84px;
+  resize: vertical;
+  border: 1px solid rgba(232, 217, 184, 0.2);
+  border-radius: 8px;
+  background: #0b0d12;
+  padding: 0.65rem 0.85rem;
+  color: var(--atlas-parchment);
+  font-size: 13px;
+  line-height: 1.55;
+  outline: none;
+}
+
+.textarea:focus {
+  border-color: rgba(255, 184, 76, 0.7);
+  box-shadow: 0 0 0 3px rgba(255, 184, 76, 0.16);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plate *,
+  .sheet * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

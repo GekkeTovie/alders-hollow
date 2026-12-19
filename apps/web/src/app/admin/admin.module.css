@@ -1,0 +1,36 @@
+.skeleton {
+  border-radius: 10px;
+  background: linear-gradient(
+    90deg,
+    rgba(232, 217, 184, 0.06) 25%,
+    rgba(232, 217, 184, 0.15) 37%,
+    rgba(232, 217, 184, 0.06) 63%
+  );
+  background-size: 400% 100%;
+  animation: adminShimmer 1.5s ease infinite;
+}
+
+@keyframes adminShimmer {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: 0 0;
+  }
+}
+
+.searchInput::placeholder {
+  color: rgba(232, 217, 184, 0.42);
+}
+
+.noScrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 184, 76, 0.35) transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+    background: rgba(232, 217, 184, 0.09);
+  }
+}

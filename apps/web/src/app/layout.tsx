@@ -25,13 +25,13 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#070b13",
+  themeColor: "#0E0B08",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
-      <body className="flex min-h-screen flex-col bg-[#070b13] font-body text-hollow-parchment antialiased">
+      <body className="flex min-h-screen flex-col font-body text-hollow-parchment antialiased">
         <SiteHeader />
         <main className="min-w-0 flex-1">{children}</main>
         <SiteFooter />

@@ -1,0 +1,433 @@
+/* Map page — the surveyor's plate. Field-atlas styling scoped to /map. */
+
+.sheet {
+  position: relative;
+  border: 1px solid var(--atlas-line);
+  border-radius: 12px;
+  background:
+    repeating-linear-gradient(0deg, rgba(232, 217, 184, 0.022) 0 1px, transparent 1px 28px),
+    linear-gradient(165deg, rgba(24, 21, 17, 0.94), rgba(13, 15, 20, 0.96));
+  box-shadow:
+    inset 0 1px 0 rgba(244, 233, 208, 0.05),
+    0 18px 44px rgba(0, 0, 0, 0.34);
+}
+
+.plate {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--atlas-line);
+  border-radius: 12px;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(193, 118, 47, 0.12), transparent 62%),
+    #0b0d12;
+  box-shadow:
+    inset 0 1px 0 rgba(244, 233, 208, 0.05),
+    0 22px 50px rgba(0, 0, 0, 0.4);
+}
+
+.plate::after {
+  content: "";
+  position: absolute;
+  inset: 7px;
+  border: 1px solid rgba(232, 217, 184, 0.1);
+  border-radius: 7px;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.plateHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid var(--atlas-line);
+}
+
+.plateLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: ui-monospace, SFMono-Regular, monospace;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--atlas-amber);
+}
+
+.plateMeta {
+  font-size: 11px;
+  color: rgba(232, 217, 184, 0.62);
+}
+
+.scrollArea {
+  position: relative;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+}
+
+.stage {
+  position: relative;
+  width: 100%;
+  min-width: 720px;
+  line-height: 0;
+}
+
+@media (min-width: 1024px) {
+  .stage {
+    min-width: 0;
+  }
+}
+
+.mapImage {
+  display: block;
+  width: 100%;
+  height: auto;
+  user-select: none;
+  pointer-events: none;
+}
+
+/* Inner map surface that markers sit on, exactly matching the image box. */
+.markerLayer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+}
+
+.marker {
+  position: absolute;
+  display: flex;
+  width: 44px;
+  height: 44px;
+  align-items: center;
+  justify-content: center;
+  transform: translate(-50%, -50%);
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  line-height: 1;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.marker:focus-visible {
+  outline: none;
+}
+
+.marker:focus-visible .markerInner {
+  box-shadow:
+    0 0 0 3px #0b0d12,
+    0 0 0 5px var(--atlas-amber);
+}
+
+.markerInner {
+  display: flex;
+  width: 26px;
+  height: 26px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(232, 217, 184, 0.6);
+  border-radius: 999px;
+  background: rgba(14, 11, 8, 0.9);
+  color: var(--atlas-parchment);
+  font-family: ui-monospace, SFMono-Regular, monospace;
+  font-size: 10px;
+  font-weight: 700;
+  box-shadow: 0 0 0 2px rgba(11, 13, 18, 0.85);
+  transition:
+    transform 0.16s ease,
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease;
+}
+
+.markerInterior .markerInner {
+  border-radius: 5px;
+  border-color: rgba(255, 184, 76, 0.85);
+  background: rgba(48, 33, 15, 0.94);
+  color: var(--atlas-amber);
+  transform: rotate(45deg);
+}
+
+.markerInterior .markerNum {
+  transform: rotate(-45deg);
+}
+
+.marker:hover .markerInner {
+  transform: scale(1.12);
+  border-color: var(--atlas-amber);
+  color: #fff3d6;
+}
+
+.markerInterior:hover .markerInner {
+  transform: rotate(45deg) scale(1.12);
+}
+
+.markerSelected .markerInner {
+  border-color: #fff3d6;
+  background: var(--atlas-amber);
+  color: #17130f;
+  box-shadow:
+    0 0 0 2px #0b0d12,
+    0 0 0 5px rgba(255, 184, 76, 0.55);
+  transform: scale(1.16);
+}
+
+.markerInterior.markerSelected .markerInner {
+  transform: rotate(45deg) scale(1.16);
+}
+
+.markerDim {
+  opacity: 0.45;
+}
+
+.markerDim:hover {
+  opacity: 1;
+}
+
+.legendRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.1rem;
+  padding: 0.75rem 1rem;
+  border-top: 1px solid var(--atlas-line);
+  font-size: 12px;
+  color: rgba(232, 217, 184, 0.76);
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.legendDot {
+  display: inline-flex;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(232, 217, 184, 0.6);
+  border-radius: 999px;
+  background: rgba(14, 11, 8, 0.9);
+  font-family: ui-monospace, SFMono-Regular, monospace;
+  font-size: 8px;
+  font-weight: 700;
+  color: var(--atlas-parchment);
+}
+
+.legendDiamond {
+  border-radius: 3px;
+  border-color: rgba(255, 184, 76, 0.85);
+  background: rgba(48, 33, 15, 0.94);
+  color: var(--atlas-amber);
+  transform: rotate(45deg);
+}
+
+.legendDiamond > span {
+  transform: rotate(-45deg);
+}
+
+.panHint {
+  padding: 0.6rem 1rem 0.85rem;
+  border-top: 1px dashed rgba(232, 217, 184, 0.14);
+  font-size: 11px;
+  color: rgba(232, 217, 184, 0.6);
+}
+
+@media (min-width: 1024px) {
+  .panHint {
+    display: none;
+  }
+}
+
+.chipRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.chip {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 0.4rem;
+  border: 1px solid rgba(232, 217, 184, 0.2);
+  border-radius: 999px;
+  background: rgba(232, 217, 184, 0.035);
+  padding: 0.4rem 0.9rem;
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(232, 217, 184, 0.78);
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.chip:hover {
+  border-color: rgba(255, 184, 76, 0.5);
+  color: var(--atlas-parchment);
+}
+
+.chipActive {
+  border-color: rgba(255, 184, 76, 0.65);
+  background: rgba(255, 184, 76, 0.14);
+  color: #ffd79b;
+}
+
+.indexList {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.indexItem {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.65rem;
+  width: 100%;
+  min-height: 48px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  padding: 0.45rem 0.6rem;
+  text-align: left;
+  color: inherit;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.indexItem:hover {
+  border-color: rgba(232, 217, 184, 0.18);
+  background: rgba(232, 217, 184, 0.035);
+}
+
+.indexItemActive {
+  border-color: rgba(255, 184, 76, 0.45);
+  background: rgba(255, 184, 76, 0.08);
+}
+
+.indexNum {
+  display: inline-flex;
+  width: 26px;
+  height: 26px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(232, 217, 184, 0.36);
+  border-radius: 999px;
+  font-family: ui-monospace, SFMono-Regular, monospace;
+  font-size: 10px;
+  font-weight: 700;
+  color: rgba(232, 217, 184, 0.82);
+}
+
+.indexNumInterior {
+  border-radius: 5px;
+  border-color: rgba(255, 184, 76, 0.7);
+  color: var(--atlas-amber);
+}
+
+.indexName {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--atlas-parchment);
+}
+
+.indexSub {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  line-height: 1.35;
+  color: rgba(232, 217, 184, 0.6);
+}
+
+.indexTag {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid rgba(255, 184, 76, 0.4);
+  border-radius: 999px;
+  padding: 0.15rem 0.5rem;
+  font-family: ui-monospace, SFMono-Regular, monospace;
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--atlas-amber);
+  white-space: nowrap;
+}
+
+.detailKv {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-top: 1px solid var(--atlas-line);
+  border-bottom: 1px solid var(--atlas-line);
+}
+
+.detailKv > div {
+  min-width: 0;
+  padding: 0.7rem 0.85rem;
+}
+
+.detailKv > div:nth-child(odd) {
+  border-right: 1px solid var(--atlas-line);
+}
+
+.detailKv > div:nth-child(n + 3) {
+  border-top: 1px solid var(--atlas-line);
+}
+
+.detailKv dt {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgba(232, 217, 184, 0.58);
+}
+
+.detailKv dd {
+  margin: 0.2rem 0 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--atlas-parchment);
+  overflow-wrap: anywhere;
+}
+
+.skeleton {
+  border-radius: 8px;
+  background: linear-gradient(
+    100deg,
+    rgba(232, 217, 184, 0.06) 20%,
+    rgba(232, 217, 184, 0.14) 40%,
+    rgba(232, 217, 184, 0.06) 60%
+  );
+  background-size: 220% 100%;
+  animation: mapShimmer 1.6s linear infinite;
+}
+
+@keyframes mapShimmer {
+  from {
+    background-position: 120% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+  .markerInner,
+  .chip,
+  .indexItem {
+    transition: none !important;
+  }
+}

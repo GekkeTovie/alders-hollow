@@ -2,14 +2,29 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ==========================================================================
+   Alder's Hollow — field atlas (sessie A, 2026-12-19)
+   Etched anatomical plates + alchemist's workbench: obsidian ink, parchment,
+   amber and copper. Cyaan/violet zijn gereserveerd voor semantiek in het Brein.
+   ========================================================================== */
+
 @layer base {
   :root {
     color-scheme: dark;
+    --atlas-ink: #0e0b08;
+    --atlas-night: #0e131f;
+    --atlas-parchment: #f4e9d0;
+    --atlas-parchment-soft: #e8d9b8;
+    --atlas-amber: #ffb84c;
+    --atlas-copper: #c1762f;
+    --atlas-line: rgba(232, 217, 184, 0.16);
+    --atlas-line-strong: rgba(232, 217, 184, 0.28);
+    --atlas-muted: rgba(232, 217, 184, 0.64);
   }
 
   html {
     scroll-behavior: smooth;
-    background-color: #070b13;
+    background-color: #0b0907;
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
   }
@@ -17,12 +32,13 @@
   body {
     min-height: 100vh;
     min-height: 100dvh;
-    background-color: #070b13;
+    background-color: #0b0907;
     background-image:
-      radial-gradient(ellipse 80% 50% at 50% -12%, rgba(43, 36, 56, 0.62), transparent 62%),
-      radial-gradient(ellipse 55% 40% at 88% 12%, rgba(255, 184, 76, 0.055), transparent 60%);
+      radial-gradient(ellipse 90% 55% at 50% -18%, rgba(193, 118, 47, 0.14), transparent 64%),
+      radial-gradient(ellipse 60% 42% at 92% 8%, rgba(255, 184, 76, 0.05), transparent 62%),
+      linear-gradient(180deg, rgba(14, 11, 8, 0.4), rgba(8, 12, 18, 0.85));
     background-attachment: fixed;
-    color: #e8d9b8;
+    color: var(--atlas-parchment-soft);
     overflow-x: hidden;
     overscroll-behavior: none;
   }
@@ -33,33 +49,55 @@
   }
 
   :focus-visible {
-    outline-color: rgba(255, 184, 76, 0.6);
+    outline: 2px solid rgba(255, 184, 76, 0.72);
+    outline-offset: 2px;
   }
 }
 
 @layer components {
   .eyebrow {
-    @apply text-[10px] font-semibold uppercase tracking-[0.24em] text-hollow-lantern;
+    @apply font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-hollow-lantern;
   }
 
-  .panel {
-    @apply rounded-2xl border border-white/10 bg-[#0c131f]/80 shadow-[0_18px_50px_rgba(0,0,0,0.28)] backdrop-blur-md;
+  /* Eén primaire kaartstijl: een geëtste plaat, geen glasachtig dashboard. */
+  .panel,
+  .hollow-card {
+    position: relative;
+    border: 1px solid var(--atlas-line);
+    border-radius: 12px;
+    background:
+      linear-gradient(165deg, rgba(24, 21, 17, 0.94), rgba(13, 15, 20, 0.96)),
+      #0e0b08;
+    box-shadow:
+      inset 0 1px 0 rgba(244, 233, 208, 0.05),
+      0 18px 44px rgba(0, 0, 0, 0.34);
+  }
+
+  .panel::before,
+  .hollow-card::before {
+    content: "";
+    position: absolute;
+    inset: 4px;
+    border: 1px solid rgba(232, 217, 184, 0.055);
+    border-radius: 8px;
+    pointer-events: none;
   }
 
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-full bg-hollow-lantern px-4 py-2.5 text-sm font-semibold text-hollow-ink shadow-[0_8px_30px_rgba(255,184,76,0.2)] transition hover:bg-[#ffc76f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0E131F] disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-hollow-lantern px-4 py-2.5 text-sm font-semibold text-hollow-ink transition hover:bg-[#ffc76f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/80 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0E0B08] disabled:cursor-not-allowed disabled:opacity-50;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 6px 18px rgba(0, 0, 0, 0.3);
   }
 
   .btn-ghost {
-    @apply inline-flex items-center justify-center gap-2 rounded-full border border-white/15 bg-white/[0.03] px-4 py-2.5 text-sm font-medium text-hollow-parchment transition hover:border-hollow-lantern/45 hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/50 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-[rgba(232,217,184,0.24)] bg-[rgba(232,217,184,0.04)] px-4 py-2.5 text-sm font-medium text-hollow-parchment transition hover:border-hollow-lantern/55 hover:bg-[rgba(232,217,184,0.08)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/70 disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   .field {
-    @apply w-full rounded-xl border border-white/10 bg-[#070b12]/85 px-3.5 py-2.5 text-sm text-hollow-parchment outline-none transition placeholder:text-white/25 focus:border-hollow-lantern/65 focus:ring-2 focus:ring-hollow-lantern/15;
+    @apply min-h-[44px] w-full rounded-lg border border-[rgba(232,217,184,0.2)] bg-[#0b0d12] px-3.5 py-2.5 text-sm text-hollow-parchment outline-none transition placeholder:text-[rgba(232,217,184,0.38)] focus:border-hollow-lantern/70 focus:ring-2 focus:ring-hollow-lantern/20;
   }
 
   .field-label {
-    @apply mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.18em] text-white/50;
+    @apply mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.14em] text-[rgba(232,217,184,0.66)];
   }
 }
 
@@ -199,7 +237,7 @@
 /* Dunne, donkere scrollbalken passend bij de nacht. */
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
+  scrollbar-color: rgba(232, 217, 184, 0.2) transparent;
 }
 
 *::-webkit-scrollbar {
@@ -208,7 +246,7 @@
 }
 
 *::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(232, 217, 184, 0.2);
   border-radius: 999px;
 }
 
@@ -218,13 +256,13 @@
 
 /* ---------- Field-atlas motion for the non-first-person pages ---------- */
 @keyframes hollow-rise {
-  from { opacity: 0; transform: translateY(10px); }
+  from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
 @keyframes hollow-float {
   0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-6px); }
+  50% { transform: translateY(-4px); }
 }
 
 @keyframes hollow-drift {
@@ -239,7 +277,7 @@
 
 @keyframes hollow-breathe {
   0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.018); }
+  50% { transform: scale(1.012); }
 }
 
 @keyframes hollow-scan {
@@ -283,15 +321,35 @@
   to { stroke-dashoffset: 0; }
 }
 
-.hollow-reveal { animation: hollow-rise 0.55s cubic-bezier(0.22, 1, 0.36, 1) both; }
-.hollow-reveal-delay-1 { animation-delay: 0.08s; }
-.hollow-reveal-delay-2 { animation-delay: 0.16s; }
-.hollow-reveal-delay-3 { animation-delay: 0.24s; }
-.hollow-float { animation: hollow-float 5.5s ease-in-out infinite; }
+@keyframes hollow-trace {
+  to { stroke-dashoffset: -48; }
+}
+
+@keyframes atlas-route-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes atlas-skeleton {
+  0% { opacity: 0.42; }
+  50% { opacity: 0.92; }
+  100% { opacity: 0.42; }
+}
+
+@keyframes atlas-ink {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.hollow-reveal { animation: hollow-rise 0.4s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.hollow-reveal-delay-1 { animation-delay: 0.06s; }
+.hollow-reveal-delay-2 { animation-delay: 0.12s; }
+.hollow-reveal-delay-3 { animation-delay: 0.18s; }
+.hollow-float { animation: hollow-float 6s ease-in-out infinite; }
 .hollow-drift { animation: hollow-drift 9s ease-in-out infinite; }
 .hollow-breathe { animation: hollow-breathe 5.2s ease-in-out infinite; transform-origin: 380px 300px; }
 .hollow-scan { animation: hollow-scan 6.5s linear infinite; }
-.hollow-spin-slow { animation: hollow-spin-slow 18s linear infinite; transform-origin: center; }
+.hollow-spin-slow { animation: hollow-spin-slow 24s linear infinite; transform-origin: center; }
 .hollow-signal { animation: hollow-signal 2.6s ease-in-out infinite; }
 .hollow-blink { animation: hollow-blink 1.8s ease-in-out infinite; }
 .hollow-draw { stroke-dasharray: 240; animation: hollow-draw 1.8s ease-out both; }
@@ -300,16 +358,43 @@
 .brain-pulse-ring { transform-box: fill-box; transform-origin: center; animation: hollow-pulse-ring 2.4s ease-out infinite; }
 .hollow-bar { transform-box: fill-box; transform-origin: bottom; animation: hollow-bar 0.7s cubic-bezier(0.22, 1, 0.36, 1) both; }
 .hollow-shimmer { animation: hollow-shimmer 2.8s ease-in-out infinite; }
+
+.route-enter {
+  animation: atlas-route-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 .hollow-grid {
   background-image:
-    linear-gradient(rgba(232, 217, 184, 0.045) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(232, 217, 184, 0.045) 1px, transparent 1px);
+    linear-gradient(rgba(232, 217, 184, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(232, 217, 184, 0.05) 1px, transparent 1px);
   background-size: 34px 34px;
 }
-.hollow-card {
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: linear-gradient(160deg, rgba(18, 26, 40, 0.9), rgba(9, 14, 23, 0.92));
-  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.32);
+
+/* Fijne geëtste arcering voor platen en lege staten. */
+.atlas-hatch {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(232, 217, 184, 0.045) 0,
+    rgba(232, 217, 184, 0.045) 1px,
+    transparent 1px,
+    transparent 7px
+  );
+}
+
+.atlas-rule {
+  border-color: var(--atlas-line);
+}
+
+/* Skeleton in de vorm van de inhoud. */
+.atlas-skeleton {
+  border-radius: 6px;
+  background: linear-gradient(90deg, rgba(232, 217, 184, 0.075), rgba(232, 217, 184, 0.14), rgba(232, 217, 184, 0.075));
+  background-size: 200% 100%;
+  animation: atlas-skeleton 1.6s ease-in-out infinite;
+}
+
+.atlas-ink-in {
+  animation: atlas-ink 0.45s ease-out both;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -320,5 +405,10 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+  .route-enter,
+  .hollow-reveal,
+  .atlas-skeleton {
+    animation: none !important;
   }
 }

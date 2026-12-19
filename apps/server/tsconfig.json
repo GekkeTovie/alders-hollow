@@ -5,6 +5,5 @@
     "rootDir": ".",
     "types": ["node"]
   },
-  "include": ["src/**/*.ts", "test/**/*.ts"],
-  "exclude": ["src/scripts/focusTrace.ts", "src/library/LearningLibrary.ts"]
+  "include": ["src/**/*.ts", "test/**/*.ts"]
 }

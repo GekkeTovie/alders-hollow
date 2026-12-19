@@ -24,7 +24,7 @@ export function Badge({
     <span
       title={title}
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] leading-none",
+        "inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.1em] leading-none",
         toneClasses[tone],
         className,
       )}
@@ -44,12 +44,7 @@ export function Panel({
   as?: "div" | "section" | "article" | "aside";
 }) {
   return (
-    <Tag
-      className={cn(
-        "rounded-2xl border border-white/10 bg-[#0c131f]/80 shadow-[0_18px_50px_rgba(0,0,0,0.28)] backdrop-blur-md",
-        className,
-      )}
-    >
+    <Tag className={cn("panel", className)}>
       {children}
     </Tag>
   );
@@ -67,25 +62,23 @@ export function PageHeader({
   meta?: string;
 }) {
   return (
-    <header className="relative overflow-hidden border-b border-white/10 pb-10 pt-10 sm:pb-14 sm:pt-14">
-      <div
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(255,184,76,0.10),transparent_55%),radial-gradient(ellipse_at_80%_20%,rgba(43,36,56,0.65),transparent_60%)]"
-        aria-hidden="true"
-      />
+    <header className="relative overflow-hidden border-b border-[rgba(232,217,184,0.16)] pb-9 pt-8 sm:pb-12 sm:pt-12">
+      <div className="pointer-events-none absolute inset-0 hollow-grid opacity-30" aria-hidden="true" />
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[rgba(255,184,76,0.5)] to-transparent" aria-hidden="true" />
       <div className={cn(CONTAINER, "relative")}>
-        <div className="flex flex-col gap-8 md:flex-row md:items-end md:justify-between">
+        <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
           <div className="max-w-3xl">
-            <p className="eyebrow mb-4 flex items-center gap-2.5">
-              <span className="inline-block h-1.5 w-1.5 rounded-full bg-hollow-lantern" aria-hidden="true" />
+            <p className="eyebrow mb-3 flex items-center gap-3">
+              <span className="inline-block h-px w-6 bg-hollow-lantern/70" aria-hidden="true" />
               {eyebrow}
             </p>
-            <h1 className="text-balance font-display text-4xl leading-[1.05] tracking-[-0.02em] text-hollow-parchment sm:text-5xl lg:text-6xl">
+            <h1 className="text-balance font-display text-4xl leading-[1.06] tracking-[-0.015em] text-hollow-parchment sm:text-5xl lg:text-[3.25rem]">
               {title}
             </h1>
-            {lead ? <p className="mt-5 max-w-2xl text-base leading-relaxed text-white/60 sm:text-lg">{lead}</p> : null}
+            {lead ? <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-[rgba(232,217,184,0.72)] sm:text-base">{lead}</p> : null}
           </div>
           {meta ? (
-            <p className="shrink-0 font-mono text-[10px] uppercase tracking-[0.2em] text-white/35 md:text-right">{meta}</p>
+            <p className="shrink-0 font-mono text-[11px] uppercase tracking-[0.12em] text-[rgba(232,217,184,0.58)] md:text-right">{meta}</p>
           ) : null}
         </div>
       </div>
@@ -105,11 +98,11 @@ export function SectionHeading({
   action?: ReactNode;
 }) {
   return (
-    <div className="mb-5 flex flex-wrap items-end justify-between gap-3 border-b border-white/10 pb-3">
-      <div className="flex min-w-0 items-baseline gap-3">
-        {index ? <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-hollow-lantern">{index}</span> : null}
-        <h2 className="font-display text-2xl leading-tight text-hollow-parchment sm:text-[1.7rem]">{title}</h2>
-        {note ? <span className="hidden font-mono text-[10px] uppercase tracking-[0.16em] text-white/35 sm:inline">{note}</span> : null}
+    <div className="mb-5 flex flex-wrap items-end justify-between gap-3 border-b border-[rgba(232,217,184,0.18)] pb-3">
+      <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+        {index ? <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-hollow-lantern">{index}</span> : null}
+        <h2 className="font-display text-2xl leading-tight text-hollow-parchment sm:text-[1.65rem]">{title}</h2>
+        {note ? <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-[rgba(232,217,184,0.56)]">{note}</span> : null}
       </div>
       {action ? <div className="shrink-0">{action}</div> : null}
     </div>
@@ -136,7 +129,7 @@ export function Meter({
           : "bg-hollow-lantern";
   return (
     <div
-      className={cn("h-1.5 w-full overflow-hidden rounded-full bg-white/10", className)}
+      className={cn("h-1.5 w-full overflow-hidden rounded-full bg-[rgba(232,217,184,0.12)]", className)}
       role="progressbar"
       aria-valuemin={0}
       aria-valuemax={100}
@@ -159,22 +152,40 @@ export function StatCard({
   hint?: string;
 }) {
   return (
-    <div className="rounded-2xl border border-white/10 bg-white/[0.025] p-4 sm:p-5" title={hint}>
-      <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-white/40">{label}</p>
-      <p className="mt-2 break-words font-display text-2xl leading-none tabular-nums text-hollow-parchment sm:text-4xl">{value}</p>
-      {sub ? <div className="mt-2.5 text-xs leading-relaxed text-white/50">{sub}</div> : null}
+    <div
+      className="relative min-w-0 rounded-xl border border-[rgba(232,217,184,0.16)] bg-[linear-gradient(170deg,rgba(24,21,17,0.9),rgba(13,15,20,0.94))] p-4 sm:p-5"
+      title={hint}
+    >
+      <span className="absolute left-4 top-0 h-px w-8 bg-hollow-lantern/70" aria-hidden="true" />
+      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[rgba(232,217,184,0.62)]">{label}</p>
+      <p className="mt-2 break-words font-display text-2xl leading-none tabular-nums text-hollow-parchment sm:text-[2.1rem]">{value}</p>
+      {sub ? <div className="mt-2.5 text-xs leading-relaxed text-[rgba(232,217,184,0.66)]">{sub}</div> : null}
     </div>
   );
 }
 
+/** Skeleton in de vorm van de inhoud: kop, plaat en een rij kaarten. */
 export function LoadingBlock({ label = "Reading the Hollow…" }: { label?: string }) {
   return (
     <div
-      className="flex min-h-[220px] flex-col items-center justify-center gap-4 rounded-2xl border border-white/10 bg-white/[0.02] px-6 py-12 text-center"
+      className="panel min-h-[260px] px-4 py-8 sm:px-6"
       role="status"
+      aria-live="polite"
+      aria-busy="true"
+      data-testid="loading-skeleton"
     >
-      <span className="h-7 w-7 animate-spin rounded-full border-2 border-hollow-lantern/25 border-t-hollow-lantern" aria-hidden="true" />
-      <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-white/45">{label}</p>
+      <div className="mx-auto max-w-3xl space-y-4">
+        <div className="atlas-skeleton h-3 w-28" />
+        <div className="atlas-skeleton h-8 w-2/3 max-w-md" />
+        <div className="atlas-skeleton h-3 w-full max-w-xl" />
+        <div className="atlas-skeleton h-3 w-4/5 max-w-lg" />
+        <div className="grid gap-3 pt-3 sm:grid-cols-3">
+          <div className="atlas-skeleton h-24" />
+          <div className="atlas-skeleton h-24" />
+          <div className="atlas-skeleton h-24" />
+        </div>
+        <p className="pt-1 text-center font-mono text-[11px] uppercase tracking-[0.12em] text-[rgba(232,217,184,0.6)]">{label}</p>
+      </div>
     </div>
   );
 }
@@ -182,10 +193,14 @@ export function LoadingBlock({ label = "Reading the Hollow…" }: { label?: stri
 export function ErrorBlock({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
     <div
-      className="flex min-h-[200px] flex-col items-center justify-center gap-4 rounded-2xl border border-rose-300/20 bg-rose-300/[0.04] px-6 py-10 text-center"
+      className="panel flex min-h-[200px] flex-col items-center justify-center gap-4 px-6 py-10 text-center"
       role="alert"
+      style={{ borderColor: "rgba(255,184,76,0.38)" }}
     >
-      <p className="max-w-md text-sm leading-relaxed text-rose-100/85">{message}</p>
+      <span className="flex h-10 w-10 items-center justify-center rounded-full border border-hollow-lantern/50 font-display text-xl text-hollow-lantern" aria-hidden="true">
+        !
+      </span>
+      <p className="max-w-md text-sm leading-relaxed text-hollow-parchment/90">{message}</p>
       {onRetry ? (
         <button type="button" onClick={onRetry} className="btn-ghost">
           Try again
@@ -197,9 +212,12 @@ export function ErrorBlock({ message, onRetry }: { message: string; onRetry?: ()
 
 export function EmptyBlock({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <div className="flex min-h-[140px] flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-white/10 bg-white/[0.015] px-6 py-8 text-center">
-      <p className="font-display text-xl text-white/70">{title}</p>
-      {children ? <p className="max-w-md text-sm leading-relaxed text-white/45">{children}</p> : null}
+    <div className="atlas-hatch flex min-h-[150px] flex-col items-center justify-center gap-2.5 rounded-xl border border-dashed border-[rgba(232,217,184,0.24)] bg-[rgba(232,217,184,0.02)] px-6 py-8 text-center">
+      <span className="flex h-9 w-9 items-center justify-center rounded-full border border-[rgba(232,217,184,0.28)] font-display text-lg text-hollow-lantern" aria-hidden="true">
+        ◇
+      </span>
+      <p className="font-display text-xl text-hollow-parchment/90">{title}</p>
+      {children ? <p className="max-w-md text-sm leading-relaxed text-[rgba(232,217,184,0.68)]">{children}</p> : null}
     </div>
   );
 }

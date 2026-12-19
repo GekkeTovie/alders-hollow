@@ -246,6 +246,7 @@ export function WorldContextMenu({
       <p className="px-2.5 pb-1 pt-1 text-[10px] text-white/40">Pages</p>
       <div className="grid grid-cols-2 gap-1">
         {[
+          { href: "/map", label: "Map" },
           { href: "/brain", label: "Brain MRI" },
           { href: "/memories", label: "Memories" },
           { href: "/wants", label: "Wants" },

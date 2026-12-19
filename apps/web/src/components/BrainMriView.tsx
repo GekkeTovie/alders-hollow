@@ -39,9 +39,8 @@ import { energyPercent, moodPercent, toPercent } from "@/lib/percent";
 import type { BrainMriState } from "@/lib/useBrainMri";
 import { Icon } from "./Icon";
 import { PatternLine } from "./V21Bits";
-import { HollowBrainGraph } from "./HollowBrainGraph";
-import { ObservatoryHero } from "./PageVisuals";
-import { EmptyBlock, ErrorBlock, LoadingBlock, Meter, Panel, SectionHeading, cn } from "./Ui";
+import { BrainAtlas } from "./BrainAtlas";
+import { EmptyBlock, Meter, Panel, SectionHeading, cn } from "./Ui";
 
 const TRANSPORT_META: Record<BrainMriState["transport"], { label: string; color: string; icon: string }> = {
   websocket: { label: "Live WebSocket", color: "#38BDF8", icon: "spark" },
@@ -332,7 +331,7 @@ function MriRing({ data }: { data: BrainMriResponse }) {
             <Icon name={calloutUi.icon} className="h-3.5 w-3.5 shrink-0" />
             <span className="break-words">{callout.badge}</span>
           </span>
-          <span className="inline-flex shrink-0 items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.1em] text-white/40">
+          <span className="inline-flex shrink-0 items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-white/60">
             <PatternLine pattern={calloutUi.lineStyle} color={calloutColor} width={18} />
             {callout.station ? callout.station : ringStageLabel(activeStage)}
           </span>
@@ -377,7 +376,7 @@ function VitalMeters({ data }: { data: BrainMriResponse }) {
   const pressure = toPercent(data.mind_fullness.working_context_pressure);
   return (
     <Panel className="p-4">
-      <p className="eyebrow">Vital signs</p>
+      <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-hollow-parchment/60">Vital signs</p>
       <div className="mt-2.5 space-y-3">
         <VitalRow icon="sun" label="Energy" percent={energy} tone="amber" hint="0% drained · 50% neutral · 100% wide awake" />
         <VitalRow icon="heart" label="Mood" percent={mood} tone="teal" hint="0% heavy · 50% neutral · 100% cheerful" />
@@ -389,7 +388,7 @@ function VitalMeters({ data }: { data: BrainMriResponse }) {
             <Icon name="brain" className="h-3.5 w-3.5 text-hollow-lantern" />
             How full his mind is
           </span>
-          <span className="font-mono text-[10px] text-white/45">
+          <span className="font-mono text-[10px] text-white/60">
             {data.mind_fullness.slots_used}/{data.mind_fullness.slots_total} slots
           </span>
         </div>
@@ -401,7 +400,7 @@ function VitalMeters({ data }: { data: BrainMriResponse }) {
               <Icon name="alert" className="h-3 w-3 text-hollow-lantern/70" />
               Working context pressure
             </span>
-            <span className="font-mono text-[10px] text-white/45">{pressure}%</span>
+            <span className="font-mono text-[10px] text-white/60">{pressure}%</span>
           </div>
           <Meter value={pressure / 100} tone="parchment" />
         </div>
@@ -415,7 +414,7 @@ function MriLegend() {
   const nodeKinds: Array<keyof typeof MRI_NODE_ENCODING> = ["ai", "engine", "core", "town"];
   return (
     <Panel className="p-4">
-      <p className="eyebrow">Legend · synapses</p>
+      <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-hollow-parchment/60">Legend · synapses</p>
       <ul className="mt-2.5 space-y-2.5">
         {modes.map((mode) => {
           const item = SYNAPSE_UI[mode];
@@ -435,7 +434,7 @@ function MriLegend() {
                   {item.label}
                   <PatternLine pattern={item.lineStyle} color={item.color} width={34} />
                 </span>
-                <span className="mt-0.5 block text-[10px] leading-relaxed text-white/45">
+                <span className="mt-0.5 block text-[10px] leading-relaxed text-white/60">
                   {mode === "engine"
                     ? "Deterministic code, no LLM call. Solid amber line + gear."
                     : mode === "ai"
@@ -447,7 +446,7 @@ function MriLegend() {
           );
         })}
       </ul>
-      <p className="mt-3 border-t border-white/10 pt-2 font-mono text-[9px] uppercase tracking-[0.14em] text-white/35">Node shapes</p>
+      <p className="mt-3 border-t border-white/10 pt-2 font-mono text-[10px] uppercase tracking-[0.14em] text-white/55">Node shapes</p>
       <ul className="mt-2 grid grid-cols-2 gap-1.5">
         {nodeKinds.map((kind) => {
           const enc = MRI_NODE_ENCODING[kind];
@@ -468,8 +467,8 @@ function StageList({ active, source }: { active: number; source: SynapseMode }) 
   return (
     <Panel className="p-4">
       <div className="flex items-center justify-between gap-2">
-        <p className="eyebrow">Execution ring</p>
-        <span className="font-mono text-[9px] uppercase tracking-[0.12em] text-white/35">Step {active} / 10</span>
+        <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-hollow-parchment/60">Execution ring</p>
+        <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-white/55">Step {active} / 10</span>
       </div>
       <ol className="mt-2 grid gap-1 sm:grid-cols-2">
         {MRI_RING_STAGES.map((label, index) => {
@@ -480,12 +479,12 @@ function StageList({ active, source }: { active: number; source: SynapseMode }) 
               key={label}
               className={cn(
                 "flex items-center gap-2 rounded-lg border px-2 py-1.5 text-[10px] leading-snug",
-                isActive ? "bg-white/[0.05] text-hollow-parchment" : "border-transparent text-white/45",
+                isActive ? "bg-white/[0.05] text-hollow-parchment" : "border-transparent text-white/60",
               )}
               style={isActive ? { borderColor: `${ui.color}66` } : undefined}
             >
               <span
-                className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border font-mono text-[9px]"
+                className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border font-mono text-[10px]"
                 style={
                   isActive
                     ? { borderColor: ui.color, backgroundColor: ui.color, color: "#0E0B08" }
@@ -527,18 +526,18 @@ function CharacterSheetPanels({ data }: { data: BrainMriResponse }) {
       <Panel className="min-w-0 p-4 sm:p-5">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <p className="eyebrow">Character sheet · locked</p>
+            <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-hollow-parchment/60">Character sheet · locked</p>
             <h3 className="mt-1 font-display text-xl text-hollow-parchment">Who he is</h3>
           </div>
-          <Icon name="lock" className="h-5 w-5 shrink-0 text-white/35" title="Locked seed traits" />
+          <Icon name="lock" className="h-5 w-5 shrink-0 text-white/55" title="Locked seed traits" />
         </div>
         {sheet.locked.length === 0 ? (
-          <p className="mt-3 text-xs text-white/45">No locked traits published yet.</p>
+          <p className="mt-3 text-xs text-white/60">No locked traits published yet.</p>
         ) : (
           <div className="mt-3 space-y-3">
             {[...lockedGroups.entries()].map(([section, traits]) => (
               <div key={section}>
-                <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-hollow-lantern/70">
+                <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-hollow-lantern/70">
                   {SECTION_TITLES[section] ?? section}
                 </p>
                 <ul className="mt-1 space-y-1">
@@ -558,13 +557,13 @@ function CharacterSheetPanels({ data }: { data: BrainMriResponse }) {
       <Panel className="min-w-0 p-4 sm:p-5">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <p className="eyebrow">Character sheet · adaptive</p>
+            <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-hollow-parchment/60">Character sheet · adaptive</p>
             <h3 className="mt-1 font-display text-xl text-hollow-parchment">What he learned about himself</h3>
           </div>
           <Icon name="spark" className="h-5 w-5 shrink-0 text-cyan-300/70" title="Self-added traits" />
         </div>
         {sheet.adaptive.length === 0 ? (
-          <p className="mt-3 rounded-xl border border-dashed border-white/10 px-3 py-4 text-xs leading-relaxed text-white/45">
+          <p className="mt-3 rounded-xl border border-dashed border-white/10 px-3 py-4 text-xs leading-relaxed text-white/60">
             No self-added traits yet. Alder can propose one after enough sleep cycles.
           </p>
         ) : (
@@ -580,7 +579,7 @@ function CharacterSheetPanels({ data }: { data: BrainMriResponse }) {
                     <p className="min-w-0 flex-1 break-words text-[12px] leading-relaxed text-hollow-parchment/85">{trait.text}</p>
                     <span
                       className={cn(
-                        "inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.08em]",
+                        "inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em]",
                         trait.active
                           ? "border-cyan-300/40 bg-cyan-300/10 text-cyan-100"
                           : "border-white/15 bg-white/[0.04] text-white/50",
@@ -590,7 +589,7 @@ function CharacterSheetPanels({ data }: { data: BrainMriResponse }) {
                       {trait.active ? "Active" : "Archived"}
                     </span>
                   </div>
-                  <p className="mt-1.5 font-mono text-[9px] uppercase tracking-[0.08em] text-white/35">
+                  <p className="mt-1.5 font-mono text-[10px] uppercase tracking-[0.08em] text-white/55">
                     Origin day {trait.origin_day ?? "—"} · evidence {trait.evidence_cycles} cycles · last confirmed day{" "}
                     {trait.last_confirmed_day ?? "—"}
                   </p>
@@ -600,7 +599,7 @@ function CharacterSheetPanels({ data }: { data: BrainMriResponse }) {
                         <Icon name="alert" className="h-3 w-3 text-violet-300/80" />
                         Pruning decay ({trait.cycles_unconfirmed} unconfirmed cycles)
                       </span>
-                      <span className="font-mono text-[10px] text-white/45">{decayPercent}%</span>
+                      <span className="font-mono text-[10px] text-white/60">{decayPercent}%</span>
                     </div>
                     <Meter value={trait.pruning_decay} tone={decayPercent >= 80 ? "rose" : "amber"} />
                   </div>
@@ -691,7 +690,7 @@ export function MemoryPartitionsPanel({
                 </span>
                 <div className="min-w-0">
                   <p className="text-[13px] font-semibold text-hollow-parchment">{ui.label}</p>
-                  <p className="mt-0.5 font-mono text-[9px] uppercase tracking-[0.12em] text-white/35">
+                  <p className="mt-0.5 font-mono text-[10px] uppercase tracking-[0.12em] text-white/55">
                     {partition.used}/{partition.limit} slots · {partition.memories.length} shown
                   </p>
                 </div>
@@ -723,7 +722,7 @@ export function MemoryPartitionsPanel({
             />
 
             {partition.memories.length === 0 ? (
-              <p className="mt-3 rounded-xl border border-dashed border-white/10 px-3 py-4 text-center text-[11px] text-white/40">
+              <p className="mt-3 rounded-xl border border-dashed border-white/10 px-3 py-4 text-center text-[11px] text-white/60">
                 This partition is empty.
               </p>
             ) : (
@@ -731,7 +730,7 @@ export function MemoryPartitionsPanel({
                 {partition.memories.map((memory) => (
                   <li key={memory.id} className="rounded-xl border border-white/10 bg-white/[0.02] p-2.5">
                     <p className="break-words text-[12px] leading-relaxed text-hollow-parchment/85">{memory.text}</p>
-                    <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[9px] uppercase tracking-[0.06em] text-white/35">
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[10px] uppercase tracking-[0.06em] text-white/55">
                       <span className="inline-flex items-center gap-1">
                         <Icon name="star" className="h-3 w-3 text-hollow-lantern/70" />
                         Strength {formatPercent(memory.strength, 0)}
@@ -759,13 +758,13 @@ export function MemoryPartitionsPanel({
 function EvictionsPanel({ data }: { data: BrainMriResponse }) {
   return (
     <Panel className="min-w-0 p-4 sm:p-5">
-      <p className="eyebrow">Forgetting</p>
+      <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-hollow-parchment/60">Forgetting</p>
       <h3 className="mt-1 font-display text-xl text-hollow-parchment">Eviction log</h3>
-      <p className="mt-1 text-[11px] leading-relaxed text-white/45">
+      <p className="mt-1 text-[11px] leading-relaxed text-white/60">
         When a partition is full, the lowest-scoring memory is pruned. Every eviction is logged here.
       </p>
       {data.evictions.length === 0 ? (
-        <p className="mt-3 rounded-xl border border-dashed border-white/10 px-3 py-4 text-center text-[11px] text-white/45">
+        <p className="mt-3 rounded-xl border border-dashed border-white/10 px-3 py-4 text-center text-[11px] text-white/60">
           No memories have been evicted yet.
         </p>
       ) : (
@@ -779,12 +778,12 @@ function EvictionsPanel({ data }: { data: BrainMriResponse }) {
                     <Icon name={ui.symbol} className="h-3.5 w-3.5" />
                     {ui.label}
                   </span>
-                  <span className="font-mono text-[9px] text-white/35">
+                  <span className="font-mono text-[10px] text-white/55">
                     Day {eviction.world_day} · score {eviction.final_score.toFixed(2)}
                   </span>
                 </div>
                 <p className="mt-1.5 break-words text-[12px] leading-relaxed text-hollow-parchment/75">“{eviction.evicted_text}”</p>
-                <p className="mt-1 font-mono text-[9px] text-white/30">
+                <p className="mt-1 font-mono text-[10px] text-white/50">
                   {eviction.replaced_by_memory_id ? `Replaced by memory #${eviction.replaced_by_memory_id} · ` : ""}
                   {formatClockTime(eviction.evicted_at)}
                 </p>
@@ -809,13 +808,13 @@ const STATUS_COLORS: Record<string, string> = {
 function ThreadsPanel({ data }: { data: BrainMriResponse }) {
   return (
     <Panel className="min-w-0 p-4 sm:p-5">
-      <p className="eyebrow">Still on his mind</p>
+      <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-hollow-parchment/60">Still on his mind</p>
       <h3 className="mt-1 font-display text-xl text-hollow-parchment">Open threads &amp; promises</h3>
 
       <div className="mt-3">
-        <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-white/35">Threads · {data.open_threads.length}</p>
+        <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-white/55">Threads · {data.open_threads.length}</p>
         {data.open_threads.length === 0 ? (
-          <p className="mt-1.5 text-[11px] text-white/45">No open threads. Alder is not stuck on anything right now.</p>
+          <p className="mt-1.5 text-[11px] text-white/60">No open threads. Alder is not stuck on anything right now.</p>
         ) : (
           <ul className="mt-1.5 space-y-2">
             {data.open_threads.map((thread) => {
@@ -825,7 +824,7 @@ function ThreadsPanel({ data }: { data: BrainMriResponse }) {
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <p className="min-w-0 break-words text-[12px] font-medium text-hollow-parchment/90">{thread.title}</p>
                     <span
-                      className="inline-flex shrink-0 items-center gap-1 rounded-full border px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.08em]"
+                      className="inline-flex shrink-0 items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em]"
                       style={{ borderColor: `${color}55`, color }}
                     >
                       <Icon name="ring" className="h-2.5 w-2.5" />
@@ -835,7 +834,7 @@ function ThreadsPanel({ data }: { data: BrainMriResponse }) {
                   {thread.summary ? (
                     <p className="mt-1 break-words text-[11px] leading-relaxed text-white/55">{thread.summary}</p>
                   ) : null}
-                  <p className="mt-1 font-mono text-[9px] uppercase tracking-[0.08em] text-white/30">
+                  <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.08em] text-white/50">
                     {thread.kind.replace(/_/g, " ")} · priority {thread.priority} · day {thread.created_day}
                   </p>
                 </li>
@@ -846,9 +845,9 @@ function ThreadsPanel({ data }: { data: BrainMriResponse }) {
       </div>
 
       <div className="mt-4 border-t border-white/10 pt-3">
-        <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-white/35">Promises to visitors · {data.promises.length}</p>
+        <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-white/55">Promises to visitors · {data.promises.length}</p>
         {data.promises.length === 0 ? (
-          <p className="mt-1.5 text-[11px] text-white/45">No promises made. When Alder promises a visitor something, it is kept here.</p>
+          <p className="mt-1.5 text-[11px] text-white/60">No promises made. When Alder promises a visitor something, it is kept here.</p>
         ) : (
           <ul className="mt-1.5 space-y-2">
             {data.promises.map((promise) => {
@@ -860,14 +859,14 @@ function ThreadsPanel({ data }: { data: BrainMriResponse }) {
                       <span className="font-medium text-cyan-100/85">{promise.visitor_name}</span> — {promise.promise_text}
                     </p>
                     <span
-                      className="inline-flex shrink-0 items-center gap-1 rounded-full border px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.08em]"
+                      className="inline-flex shrink-0 items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em]"
                       style={{ borderColor: `${color}55`, color }}
                     >
                       <Icon name="heart" className="h-2.5 w-2.5" />
                       {promise.status}
                     </span>
                   </div>
-                  <p className="mt-1 font-mono text-[9px] uppercase tracking-[0.08em] text-white/30">
+                  <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.08em] text-white/50">
                     Recalled {promise.recalled_count}× · {formatClockTime(promise.created_at)}
                   </p>
                 </li>
@@ -881,112 +880,115 @@ function ThreadsPanel({ data }: { data: BrainMriResponse }) {
 }
 
 function SectionLabel({ children }: { children: ReactNode }) {
-  return <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-white/35">{children}</span>;
+  return <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-white/55">{children}</span>;
 }
 
-function BrainHeroCard() {
+function BrainSkeleton() {
   return (
-    <div className="hollow-card relative overflow-hidden rounded-2xl p-4 sm:p-5">
-      <div className="pointer-events-none absolute inset-0 hollow-grid opacity-30" aria-hidden="true" />
-      <div className="relative flex items-center gap-4">
-        <svg viewBox="0 0 120 120" className="h-24 w-24 shrink-0 sm:h-28 sm:w-28" aria-hidden="true">
-          <circle cx="60" cy="60" r="52" fill="none" stroke="rgba(232,217,184,0.12)" strokeDasharray="3 5" className="hollow-spin-slow" />
-          <circle cx="60" cy="60" r="40" fill="none" stroke="rgba(255,184,76,0.25)" strokeWidth="1" />
-          <circle cx="60" cy="60" r="28" fill="none" stroke="#FFB84C" strokeWidth="1.4" className="brain-pulse-ring" />
-          <circle cx="60" cy="60" r="18" fill="rgba(255,184,76,0.16)" stroke="#FFB84C" strokeWidth="1.6" />
-          <path d="M60 49 C 55 42 45 45 45 54 C 45 62 60 70 60 70 C 60 70 75 62 75 54 C 75 45 65 42 60 49 Z" fill="#FFB84C" className="hollow-signal" />
-          {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((index) => {
-            const angle = -Math.PI / 2 + (index / 10) * Math.PI * 2;
-            return (
-              <circle
-                key={index}
-                cx={60 + Math.cos(angle) * 40}
-                cy={60 + Math.sin(angle) * 40}
-                r={index === 0 ? 3.4 : 2}
-                fill={index === 0 ? "#FFB84C" : "rgba(232,217,184,0.35)"}
-              />
-            );
-          })}
-        </svg>
-        <div className="min-w-0 flex-1">
-          <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-white/35">Owl brain · live map</p>
-          <p className="mt-1 font-display text-2xl leading-tight text-hollow-parchment">12 nodes, one mind</p>
-          <p className="mt-1.5 text-[12px] leading-relaxed text-white/50">
-            Engine nodes in amber, AI calls in cyan, the town in violet. Every synapse is double-encoded.
-          </p>
-          <div className="mt-3 flex flex-wrap gap-1.5 font-mono text-[9px] uppercase tracking-[0.1em]">
-            <span className="rounded-full border border-hollow-lantern/35 bg-hollow-lantern/10 px-2 py-0.5 text-hollow-lantern">10-stage ring</span>
-            <span className="rounded-full border border-cyan-300/30 bg-cyan-300/10 px-2 py-0.5 text-cyan-100">local LLM</span>
-            <span className="rounded-full border border-violet-300/30 bg-violet-300/10 px-2 py-0.5 text-violet-100">no cloud</span>
-          </div>
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]" aria-busy="true" aria-label="Reading Alder's mind">
+      <Panel className="min-w-0 p-4">
+        <div className="mx-auto max-w-[620px] animate-pulse motion-reduce:animate-none">
+          <svg viewBox="0 0 760 680" className="h-auto w-full" aria-hidden="true">
+            <circle cx="380" cy="320" r="282" fill="none" stroke="rgba(232,217,184,0.12)" strokeWidth="2" strokeDasharray="6 8" />
+            <path
+              d="M 380 70 C 344 64 300 72 264 92 C 222 114 186 154 174 204 C 162 252 170 306 190 348 C 210 390 248 420 298 438 C 326 448 354 452 380 452 C 406 452 434 448 462 438 C 512 420 550 390 570 348 C 590 306 598 252 586 204 C 574 154 538 114 496 92 C 460 72 416 64 380 70 Z"
+              fill="rgba(232,217,184,0.05)"
+              stroke="rgba(232,217,184,0.22)"
+              strokeWidth="1.5"
+              strokeDasharray="7 6"
+            />
+            <circle cx="380" cy="296" r="44" fill="none" stroke="rgba(255,184,76,0.25)" strokeWidth="1.2" />
+            <path d="M 380 460 C 380 490 380 512 380 530" stroke="rgba(232,217,184,0.2)" strokeWidth="10" strokeLinecap="round" />
+          </svg>
+          <p className="mt-2 text-center text-[12px] text-white/60">Inking the anatomical plate…</p>
         </div>
+      </Panel>
+      <div className="space-y-4">
+        {[0, 1, 2].map((i) => (
+          <Panel key={i} className="p-4">
+            <div className="animate-pulse motion-reduce:animate-none space-y-2.5">
+              <div className="h-3 w-1/3 rounded-full bg-white/10" />
+              <div className="h-2 w-full rounded-full bg-white/10" />
+              <div className="h-2 w-4/5 rounded-full bg-white/10" />
+            </div>
+          </Panel>
+        ))}
       </div>
     </div>
   );
 }
 
-/** Full live brain MRI board: ring, callout, vitals, character sheet, memory and logs. */
+/** Full live brain MRI board: atlas plate, ring, callout, vitals, character sheet, memory and logs. */
 export function BrainMriBoard({ state }: { state: BrainMriState }) {
   const { data, liveMode, transport, error, lastUpdated, refresh } = state;
   const transportMeta = TRANSPORT_META[transport];
 
   return (
     <div className="min-w-0 space-y-4" data-testid="brain-mri-board">
-      <ObservatoryHero
-        eyebrow="Live MRI · Owl brain"
-        title="Inside Alder's mind"
-        lead="The ten-stage execution ring, his feelings core, and the synapses between his engine (no AI) and his local LLM calls. Every signal is double-encoded: color, shape and line pattern."
-        visual={<BrainHeroCard />}
-        meta={
-          <>
-            <span
-              className="inline-flex items-center gap-1.5 rounded-full border bg-white/[0.03] px-2.5 py-1 font-semibold uppercase tracking-[0.1em]"
-              style={{ borderColor: `${transportMeta.color}55`, color: transportMeta.color }}
-              data-testid="brain-transport"
-            >
-              <Icon name={transportMeta.icon} className={cn("h-3.5 w-3.5", transport === "connecting" && "animate-pulse")} />
-              {transportMeta.label}
-            </span>
-            <button
-              type="button"
-              onClick={refresh}
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.03] px-3 text-[11px] text-white/65 transition hover:border-hollow-lantern/45 hover:text-hollow-lantern focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/50"
-            >
-              <Icon name="refresh" className="h-3.5 w-3.5" />
-              Refresh
-            </button>
-            <span>Updated {lastUpdated ? formatClockTime(new Date(lastUpdated).toISOString()) : "—"}</span>
-            <span aria-hidden="true">·</span>
-            <span>{liveMode ? `Signal: ${synapseUi(liveMode).label}` : "Waiting for live signal"}</span>
-          </>
-        }
-      />
+      <header className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+        <div className="min-w-0">
+          <h1 className="font-display text-3xl leading-tight text-hollow-parchment sm:text-4xl">Inside Alder&apos;s mind</h1>
+          <p className="mt-1.5 max-w-2xl text-[13px] leading-relaxed text-white/65">
+            An anatomical plate of his owl brain: the ten-stage execution ring around it, every node projected on the slice, and the
+            synapses between his own engine (amber, no AI) and his local LLM calls (cyan). Every signal carries color, shape and line
+            pattern.
+          </p>
+        </div>
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <span
+            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border bg-white/[0.03] px-3 text-[11px] font-semibold uppercase tracking-[0.08em]"
+            style={{ borderColor: `${transportMeta.color}55`, color: transportMeta.color }}
+            data-testid="brain-transport"
+          >
+            <Icon name={transportMeta.icon} className={cn("h-3.5 w-3.5", transport === "connecting" && "animate-pulse")} />
+            {transportMeta.label}
+          </span>
+          <button
+            type="button"
+            onClick={refresh}
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.03] px-4 text-[12px] text-hollow-parchment/85 transition hover:border-hollow-lantern/45 hover:text-hollow-lantern focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/50"
+          >
+            <Icon name="refresh" className="h-3.5 w-3.5" />
+            Refresh
+          </button>
+          <span className="w-full text-[11px] text-white/60 lg:w-auto lg:max-w-[190px] lg:text-right">
+            Updated {lastUpdated ? formatClockTime(new Date(lastUpdated).toISOString()) : "—"}
+            {liveMode ? ` · Signal: ${synapseUi(liveMode).label}` : " · Waiting for live signal"}
+          </span>
+        </div>
+      </header>
 
       {error ? (
-        <p role="alert" className="rounded-xl border border-violet-300/25 bg-violet-300/[0.06] px-3 py-2 text-[11px] text-violet-100/85">
+        <p role="alert" className="rounded-xl border border-hollow-lantern/35 bg-hollow-lantern/[0.07] px-3.5 py-2.5 text-[12px] text-hollow-parchment/90">
           Live signal interrupted: {error}
         </p>
       ) : null}
 
       {!data ? (
         error ? (
-          <ErrorBlock message={`Alder's mind could not be read. ${error}`} onRetry={refresh} />
+          <Panel className="p-5">
+            <h2 className="font-display text-xl text-hollow-parchment">The brain plate could not be read</h2>
+            <p className="mt-1.5 max-w-xl text-[13px] leading-relaxed text-white/65">
+              Alder&apos;s mind is still running; this page only lost its live connection. {error}
+            </p>
+            <button
+              type="button"
+              onClick={refresh}
+              className="mt-3 inline-flex min-h-[44px] items-center gap-2 rounded-full border border-hollow-lantern/50 bg-hollow-lantern/10 px-4 text-[12px] font-semibold text-hollow-lantern transition hover:bg-hollow-lantern/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/60"
+            >
+              <Icon name="refresh" className="h-4 w-4" />
+              Try again
+            </button>
+          </Panel>
         ) : (
-          <LoadingBlock label="Reading Alder's mind…" />
+          <BrainSkeleton />
         )
       ) : (
         <>
           <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
-            <Panel className="min-w-0 p-3 sm:p-4">
-              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <SectionLabel>Owl brain · live graph</SectionLabel>
-                <span className="inline-flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.1em] text-white/40">
-                  <Icon name="ring" className="h-3 w-3 text-hollow-lantern/70" />
-                  Stage {clampStage(data.ring_stage)}: {ringStageLabel(data.ring_stage)}
-                </span>
-              </div>
-              <HollowBrainGraph data={data} />
-            </Panel>
+            <div className="min-w-0">
+              <BrainAtlas data={data} />
+            </div>
 
             <div className="min-w-0 space-y-4">
               <VitalMeters data={data} />
@@ -1002,12 +1004,12 @@ export function BrainMriBoard({ state }: { state: BrainMriState }) {
               title="Memory partitions"
               note="30-day recall strips · oldest → today"
               action={
-                <Link href="/memories" className="text-xs text-hollow-lantern underline decoration-hollow-lantern/40 underline-offset-2 transition hover:text-[#ffc76f]">
+                <Link href="/memories" className="inline-flex min-h-[44px] items-center text-[13px] text-hollow-lantern underline decoration-hollow-lantern/40 underline-offset-2 transition hover:text-[#ffc76f]">
                   All memories
                 </Link>
               }
             />
-            <p className="text-[11px] leading-relaxed text-white/45">
+            <p className="text-[12px] leading-relaxed text-white/60">
               Each bar is one day. Taller bars mean that memory was recalled more; a dot marks two or more recalls.
             </p>
             <MemoryPartitionsPanel partitions={data.memory_partitions} />
