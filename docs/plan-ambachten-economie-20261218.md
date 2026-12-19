@@ -4,6 +4,8 @@ Datum: 18 december 2026
 Auteur: GekkeTovie
 Status: plan- en onderzoeksdossier. In deze ronde is niets gebouwd en niets aan de live site veranderd.
 
+> **Let op (19 december 2026):** dit is een gedateerd plan-snapshot. De wereldklok loopt inmiddels 3× (8 echte uren per werelddag, `day_length_sec: 28800`, slaap 09:00–16:00 wereldtijd) en is niet gelijk aan Europe/Amsterdam; `/brain`, `/memories`, `/wants`, `/bounties`, `/admin` en `/developers` zijn weer actieve pagina's en alleen `/facts` redirect naar `/`. Zie `README.md` en `BLUEPRINT.md` voor de actuele stand.
+
 ## 0. Werkwijze en samenvatting
 
 Dit dossier is geschreven met vier skills:

@@ -1,4 +1,5 @@
 export * from "./types.js";
+export * from "./drawing.js";
 export * from "./actions.js";
 export * from "./api-schemas.js";
 export * from "./needs.js";

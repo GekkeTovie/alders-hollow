@@ -10,8 +10,8 @@ De server draait standaard op `http://127.0.0.1:8787`. De browser praat via Next
 - **Bodylimiet:** 32 kB. `Content-Type: application/json` voor POST.
 - **Rate limit POST:** briefjes 5 per minuut en 20 per dag per IP; hulpacties 30 per minuut en 300 per dag per IP (plus per-soort cooldown en een wachtrijlimiet van 5). Bij overschrijding: `429 RATE_LIMITED` met `Retry-After` (seconden).
 - **Herstartmodus:** als het brein start op of herstart, geven alle `/api/v1/*`-routes behalve `/api/v1/health` tijdelijk `503 BRAIN_RESTARTING` met `Retry-After: 2`. Als Alder slaapt is dat géén 503: `/now` geeft dan `world.sleeping: true`.
-- **Schrijfacties:** `POST /api/v1/shrine/offerings` en `POST /api/v1/help/actions`. Alle andere routes zijn read-only.
-- **Tijd:** wereldtijd is `world.day` (vanaf 1) en `world.minute` (0–1440, 1080 = 18:00). `clock` is `UU:MM` in **Europe/Amsterdam** (de echte lokale tijd van Merlijn, DST-bewust): bij 11:55 is het in de wereld 11:55. Beide tijdsschalen staan op 1,0 (`day_length_sec: 86400`): één werelddag duurt 24 echte uren. Alder wordt rond 15:00 wakker, wordt in de schemering en nacht actiever en slaapt van 08:00 tot 15:00; overdag is `world.sleeping` dus `true` en blijven hulpacties in de wachtrij staan.
+- **Schrijfacties:** `POST /api/v1/shrine/offerings`, `POST /api/v1/shrine/offerings/:id/like`, `POST /api/v1/help/actions`, `POST /api/v1/bounties/:id/submit`, `POST /api/v1/admin/wants/:id`, `POST /api/v1/vending/gift`, `POST /api/v1/economy/sell`, `POST /api/v1/economy/buy` en de TRELLIS-jobroutes (`POST /api/v1/trellis/jobs/:id/complete`). De GET-routes zijn read-only.
+- **Tijd:** wereldtijd is `world.day` (vanaf 1) en `world.minute` (0–1440, 1080 = 18:00). `clock` is `UU:MM` in wereldtijd, niet de klok in Europe/Amsterdam. De wereldklok loopt **3×** (`day_length_sec: 28800`, `world.time_scale: 3`): één werelddag duurt 8 echte uren en één wereldminuut 20 echte seconden. `active_time_scale` (4,7) en `sleep_time_scale` (30) schalen alleen de behoefte-daling per echte seconde. De klok hervat na een herstart op de bewaarde dag en minuut. Alder wordt rond 16:00 (wereldtijd) wakker, wordt in de schemering en nacht actiever en slaapt van 09:00 tot 16:00; tijdens slaap is `world.sleeping` dus `true` en blijven hulpacties in de wachtrij staan.
 
 ## Endpoints
 
@@ -64,7 +64,7 @@ Huidige toestand van Alder. Antwoord header: `Cache-Control: public, max-age=15`
   ],
   "world": {
     "day": 3, "minute": 655, "clock": "10:55", "phase": "active",
-    "weather": "mist", "sleeping": false, "time_scale": 1
+    "weather": "mist", "sleeping": false, "time_scale": 3
   },
   "position": { "x": -10, "y": 0, "z": -4, "location": "atelier" },
   "companion": {
@@ -206,8 +206,8 @@ Header: `Cache-Control: public, max-age=300`.
   "llm": {
     "enabled": true,
     "endpoint_host": "127.0.0.1:11435",
-    "small_model": "<model-ID uit Strata>",
-    "big_model": "<model-ID uit Strata>",
+    "small_model": "<model-ID, bijv. inkling-2-mini-sq-10>",
+    "big_model": "<model-ID, bijv. inkling-2-mini-sq-10>",
     "timeout_ms": 35000,
     "circuit_open": false,
     "last_latency_ms": 1840,
@@ -417,6 +417,30 @@ Status van één hulpactie, inclusief de eenmalig toegepaste effecten en de geko
 
 Onbekende id → `404 NOT_FOUND`; lege/ongeldige id → `400 VALIDATION_ERROR`.
 
+## Overige endpoints
+
+Naast de hierboven uitgewerkte routes kent de server deze actieve endpoints (zie `apps/server/src/api/app.ts` en `apps/server/src/api/v21Routes.ts`):
+
+| Methode | Pad | Inhoud |
+|---|---|---|
+| GET | `/api/v1/learning` | Zelf toegevoegde regels en leerhistorie |
+| GET | `/api/v1/maker/requests` | Maker-verzoeken (wants) voor Alder |
+| GET | `/api/v1/brain/mri` | Live MRI-snapshot: ringen, knopen, vitals, geheugenpartities, verdringingslog |
+| GET | `/api/v1/wants` | Wants met status, notitie en open slots |
+| POST | `/api/v1/admin/wants/:id` | Maker beslist: grant of decline (`status`, `maker_note`) |
+| GET | `/api/v1/bounty-board` | Bounties zoals ze op het bord in de wereld staan |
+| GET | `/api/v1/bounties` | Bounties met goedgekeurde inzendingen en reacties |
+| POST | `/api/v1/bounties/:id/submit` | Inzending toevoegen (`visitor_name`, `image_url`, `caption`) |
+| GET | `/api/v1/world/space` | Actuele wereldruimte en zones |
+| GET | `/api/v1/world/layout` | Locaties, colliders en posities |
+| GET | `/api/v1/inventory` | Buidel, plank, atelierbank en werelditems |
+| GET | `/api/v1/crafting` | Recepten per ambacht en daglimieten |
+| GET | `/api/v1/economy` | Ember-saldo, laatste 50 mutaties en dagtotalen |
+| POST | `/api/v1/economy/sell`, `/api/v1/economy/buy` | Verkopen en kopen op de nachtmarkt |
+| POST | `/api/v1/vending/gift` | Item aan Alder geven via de automaat |
+| GET | `/api/v1/trellis/jobs`, `/api/v1/trellis/jobs/next` | TRELLIS-item-forge wachtrij |
+| POST | `/api/v1/trellis/jobs/:id/complete` | Item-forge levert GLB en preview (bodylimiet 64 MB) |
+
 ## Realtime
 
 ### WebSocket `/ws/world`
@@ -481,9 +505,9 @@ curl -fsS -N "$BASE/api/v1/stream"      # SSE; Ctrl+C om te stoppen
 
 Er zijn **geen nieuwe endpoints** en geen wijzigingen aan de request/response-contracten van `/now`, `/state`, `/help/actions` of de realtime-kanalen. De tweede uitbreiding is intern:
 
-- `/api/v1/now` (en alias `/state`) blijft de bron voor de klok (`world.clock`, `Europe/Amsterdam`), `world.sleeping`, `phase`, de zeven needs met `need_meta` en `missing`, `help_actions` en `doing.progress_percent`.
+- `/api/v1/now` (en alias `/state`) blijft de bron voor de wereldklok (`world.clock`, wereldtijd op 3× tempo), `world.sleeping`, `phase`, de zeven needs met `need_meta` en `missing`, `help_actions` en `doing.progress_percent`.
 - De wereldconfig (`town-layout.json`) bevat nu 200 × 145 bounds, 19 waypoints, 44 paden en 5 zones. Afgesloten zones leveren geen acties of `walk_to`-doelen; de engine weigert ze met `Afgesloten zone: <id>`.
-- In de derde uitbreiding verandert het publieke API-contract niet. Het ritmeverschil (wakker rond 15:00, actiever in de nacht) komt uit `config` en `world.sleeping`; de prompt bevat intern `ritme` met fase/activiteit. De vijf interieurdeuren gebruiken dezelfde buiten-/binnenmaten in de configuratie, maar er komt geen nieuw interieur-endpoint.
+- In de derde uitbreiding verandert het publieke API-contract niet. Het ritmeverschil (wakker rond 16:00, actiever in de nacht, slaap 09:00–16:00 wereldtijd) komt uit `config` en `world.sleeping`; de prompt bevat intern `ritme` met fase/activiteit. De vijf interieurdeuren gebruiken dezelfde buiten-/binnenmaten in de configuratie, maar er komt geen nieuw interieur-endpoint.
 - Het brein gebruikt intern `lookup` (max 3 refs) in het beslisschema; dit is geen publiek API-veld. Retrieval loopt via de lokale SQLite FTS5-index `knowledge_fts` (migratie `20261217_retrieval_fts.sql`, automatisch en idempotent). Er komen geen extra services of poorten bij.
 
 ## Configuratie en beveiliging

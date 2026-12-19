@@ -127,14 +127,14 @@ export function VoiceLog({
   return (
     <div className={cn("flex min-h-0 flex-col", className)} data-testid="voice-log">
       {!hideHeader ? (
-        <div className="flex items-center justify-between gap-2 px-1 pb-2">
-          <p className="eyebrow">Log · thoughts &amp; steps</p>
-          <span className="font-mono text-[9px] uppercase tracking-[0.12em] text-white/30">local time</span>
+        <div className="flex items-baseline justify-between gap-2 px-1 pb-2">
+          <h2 className="font-display text-[17px] leading-none text-hollow-parchment">Log</h2>
+          <span className="text-[11px] text-white/40">World time</span>
         </div>
       ) : null}
       {entries.length === 0 ? (
         <p className="rounded-xl border border-dashed border-white/10 px-3 py-4 text-xs leading-relaxed text-white/45">
-          No speech or steps yet. As soon as Alder says or does something, it appears here with time and world day.
+          No speech or steps yet. As soon as Alder says or does something, it appears here with world time and day.
         </p>
       ) : (
         <ol className="min-h-0 flex-1 space-y-1.5 overflow-y-auto overscroll-contain pr-1">
@@ -144,19 +144,19 @@ export function VoiceLog({
               <li
                 key={entry.key}
                 className={cn(
-                  "rounded-xl border px-2.5 py-2 text-xs leading-relaxed",
+                  "rounded-[13px] border px-2.5 py-2 text-xs leading-relaxed",
                   entry.kind === "speech"
                     ? "border-hollow-lantern/25 bg-hollow-lantern/[0.07]"
-                    : "border-white/10 bg-white/[0.025]",
+                    : "border-white/[0.07] bg-white/[0.02]",
                 )}
               >
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-white/45">
+                  <span className="font-mono text-[10px] tabular-nums text-white/45">
                     {formatWorldClockLabel(entry.clock, entry.day)}
                   </span>
                   <span
                     className={cn(
-                      "rounded-full border px-1.5 py-0.5 font-mono text-[8px] uppercase tracking-[0.1em]",
+                      "rounded-full border px-1.5 py-0.5 text-[9px] leading-none",
                       KIND_TONES[entry.kind],
                     )}
                   >
@@ -172,7 +172,7 @@ export function VoiceLog({
                     </span>
                   ) : null}
                   {source ? (
-                    <span className="ml-auto font-mono text-[8px] uppercase tracking-[0.1em] text-white/25">{source.label}</span>
+                    <span className="ml-auto text-[9px] text-white/25">{source.label}</span>
                   ) : null}
                 </div>
                 <p className="mt-1 break-words text-white/80">

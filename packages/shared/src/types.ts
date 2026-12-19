@@ -599,14 +599,14 @@ export interface PersistedAgentState {
   updated_at: string;
 }
 
-/** Procedurele tekening: veilig als React-SVG te renderen. */
+/** Procedurele of op het tekenbord geplande tekening: veilig als React-SVG te renderen. */
 export type DrawingShape =
-  | { kind: "circle"; cx: number; cy: number; r: number; fill?: string; stroke?: string; strokeWidth?: number; opacity?: number }
-  | { kind: "rect"; x: number; y: number; width: number; height: number; fill?: string; stroke?: string; strokeWidth?: number; opacity?: number; rotate?: number }
-  | { kind: "line"; x1: number; y1: number; x2: number; y2: number; stroke: string; strokeWidth?: number; opacity?: number }
-  | { kind: "polygon"; points: string; fill?: string; stroke?: string; strokeWidth?: number; opacity?: number }
-  | { kind: "path"; d: string; fill?: string; stroke?: string; strokeWidth?: number; opacity?: number }
-  | { kind: "text"; x: number; y: number; text: string; fill?: string; size?: number; opacity?: number };
+  | { kind: "circle"; cx: number; cy: number; r: number; fill?: string; stroke?: string; strokeWidth?: number; opacity?: number; brush?: DrawingBrush }
+  | { kind: "rect"; x: number; y: number; width: number; height: number; fill?: string; stroke?: string; strokeWidth?: number; opacity?: number; rotate?: number; brush?: DrawingBrush }
+  | { kind: "line"; x1: number; y1: number; x2: number; y2: number; stroke: string; strokeWidth?: number; opacity?: number; brush?: DrawingBrush }
+  | { kind: "polygon"; points: string; fill?: string; stroke?: string; strokeWidth?: number; opacity?: number; brush?: DrawingBrush }
+  | { kind: "path"; d: string; fill?: string; stroke?: string; strokeWidth?: number; opacity?: number; brush?: DrawingBrush }
+  | { kind: "text"; x: number; y: number; text: string; fill?: string; size?: number; opacity?: number; brush?: DrawingBrush };
 
 export interface DrawingContent {
   v: 1;
@@ -617,7 +617,17 @@ export interface DrawingContent {
   motif: string;
   seed: number;
   shapes: DrawingShape[];
+  /** Brushes Alder used, in order of first use. */
+  brushes?: DrawingBrush[];
+  /** Palette colours Alder used (palette keys or hex values). */
+  palette?: string[];
+  /** Composition variant, for anti-repetition. */
+  style?: string;
+  /** Where the composition came from. Legacy drawings have no value. */
+  planner?: "small_model" | "fallback";
 }
+
+export type DrawingBrush = "pencil" | "ink" | "brush" | "charcoal" | "eraser";
 
 export interface CodeContent {
   v: 1;

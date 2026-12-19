@@ -13,8 +13,8 @@ export function SiteFooter() {
         <div>
           <p className="font-display text-lg text-hollow-parchment">Alder&apos;s Hollow</p>
           <p className="mt-1.5 max-w-xl text-xs leading-relaxed text-white/45">
-            A quiet world at the edge of the internet. The simulation runs at 1 Hz; the brain lives locally and the browser
-            only sees the Hollow.
+            A quiet world at the edge of the internet. The simulation runs at 1 Hz on the server; the browser only sees the
+            Hollow.
           </p>
         </div>
         <div className="flex flex-col gap-2 text-xs text-white/45 md:items-end">

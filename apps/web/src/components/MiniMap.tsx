@@ -158,14 +158,14 @@ export function MiniMap({
   return (
     <div
       data-testid="world-minimap"
-      className="panel pointer-events-auto w-full rounded-2xl p-3"
+      className="world-card pointer-events-auto w-full rounded-[20px] p-3"
       role="region"
       aria-label="Mini-map of Alder's Hollow"
     >
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
-          <p className="eyebrow">Map</p>
-          <p className="truncate text-[11px] text-white/50">{cameraModeLabel(cameraMode)}</p>
+          <h2 className="font-display text-[17px] leading-none text-hollow-parchment">Map</h2>
+          <p className="mt-1 truncate text-[11px] text-white/50">{cameraModeLabel(cameraMode)}</p>
         </div>
         {onClose ? (
           <button
@@ -283,7 +283,7 @@ export function MiniMap({
         </g>
       </svg>
 
-      <div className="mt-1.5 flex items-center justify-between gap-2 font-mono text-[8px] uppercase tracking-[0.1em] text-white/35">
+      <div className="mt-1.5 flex items-center justify-between gap-2 text-[10px] text-white/40">
         <span className="inline-flex items-center gap-1">
           <span className="h-1.5 w-1.5 rounded-full bg-hollow-lantern" aria-hidden="true" /> Alder
         </span>

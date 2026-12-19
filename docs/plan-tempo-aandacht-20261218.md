@@ -1,5 +1,7 @@
 # Tempo, aandacht en leerlijn voor Alder (18 december 2026)
 
+> **Let op (19 december 2026):** dit is een gedateerd plan-snapshot. De wereldklok loopt inmiddels 3× (8 echte uren per werelddag, `day_length_sec: 28800`, slaap 09:00–16:00 wereldtijd) en is niet gelijk aan Europe/Amsterdam; `/brain`, `/memories`, `/wants`, `/bounties`, `/admin` en `/developers` zijn weer actieve pagina's en alleen `/facts` redirect naar `/`. Zie `README.md` en `BLUEPRINT.md` voor de actuele stand.
+
 ## Doel
 
 Alder werkt langzamer, krijgt echte pauzes en rust, en kiest één ding tegelijk.

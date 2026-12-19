@@ -10,7 +10,7 @@ export type { CameraMode, FocusRequest, JoystickVector, ViewerState, WorldContex
 
 const TownScene = dynamic(() => import("@/scene/TownScene"), {
   ssr: false,
-  loading: () => <SceneAtmosphere label="De Hollow scherpt zich…" />,
+  loading: () => <SceneAtmosphere label="The Hollow is taking shape…" />,
 });
 
 type TownSceneRuntimeProps = ComponentProps<typeof TownScene> & WorldSceneExtras;
@@ -23,7 +23,7 @@ export function SceneAtmosphere({ label }: { label: string }) {
       <div className="absolute left-1/2 top-[58%] h-40 w-40 -translate-x-1/2 -translate-y-1/2 rounded-full bg-hollow-lantern/10 blur-3xl" />
       <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-[#060a11] to-transparent" />
       <div className="absolute inset-0 flex items-center justify-center">
-        <p className="font-mono text-[10px] uppercase tracking-[0.26em] text-white/35">{label}</p>
+        <p className="font-display text-lg text-hollow-parchment/60">{label}</p>
       </div>
     </div>
   );

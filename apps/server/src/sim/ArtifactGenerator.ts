@@ -1,11 +1,14 @@
+import { DrawingPlanSchema, drawingStyleFor } from "@alders-hollow/shared";
 import type {
   CodeContent,
+  DrawingBrush,
   DrawingContent,
   DrawingShape,
   MusicPatchContent,
   MusicPatchNote,
   TownPalette,
 } from "@alders-hollow/shared";
+import { buildDrawingFromPlan } from "./DrawingOps";
 import { hashSeed, SeededRng } from "./rng";
 
 export type CreativeArtifactKind = "drawing" | "code" | "music_patch";
@@ -50,6 +53,10 @@ export const MOTIF_POOL: readonly string[] = [
   "de klank van een synth",
   "een geleende maatbeker",
   "het pad naar de markt",
+  "a hinged rune that opens like a door",
+  "a lantern sigil with a moth at its centre",
+  "a rune tablet propped against a stone",
+  "a spiral ward for quiet sleep",
 ];
 
 export const CODE_IDEA_POOL: readonly string[] = [
@@ -99,6 +106,9 @@ const TEMPLATE_POOL = [
   "shrine",
   "tik",
   "sound",
+  "door",
+  "rune_sheet",
+  "lantern",
   "abstract",
 ] as const;
 
@@ -139,6 +149,8 @@ export function pickMotif(seed: number, args: ArtifactGenerationArgs): string {
 
   const clue = `${args.thought ?? ""} ${args.speech ?? ""}`.toLowerCase();
   const clueChoices: [RegExp, string][] = [
+    [/(deur|door|hinged|scharnier|poort|gate|rune)/, "a hinged rune that opens like a door"],
+    [/(lantaarn|lantern|vuurvlieg|moth)/, "a lantern sigil with a moth at its centre"],
     [/(vijver|water|pond|plas|riet)/, "de maan boven de vijver"],
     [/(brug)/, "de oude stenen brug"],
     [/(markt|kraam|stall)/, "de nachtmarkt met lantaarns"],
@@ -153,7 +165,13 @@ export function pickMotif(seed: number, args: ArtifactGenerationArgs): string {
     [/(klank|piano|synth|toon)/, "de klank van een synth"],
   ];
   for (const [pattern, motif] of clueChoices) {
-    if (pattern.test(clue) && !isAvoided(motif, avoid)) return motif;
+    if (pattern.test(clue)) {
+      if (!isAvoided(motif, avoid)) return motif;
+      // The clue's motif was used recently: vary with another subject from the same family.
+      const family = MOTIF_POOL.filter((m) => pattern.test(m));
+      const freshFamily = family.filter((m) => !isAvoided(m, avoid));
+      if (freshFamily.length > 0) return new SeededRng(seed ^ 0x5a11).pick(freshFamily);
+    }
   }
 
   const fresh = MOTIF_POOL.filter((m) => !isAvoided(m, avoid));
@@ -161,29 +179,35 @@ export function pickMotif(seed: number, args: ArtifactGenerationArgs): string {
   return new SeededRng(seed ^ 0x51f15e).pick(pool);
 }
 
-function chooseTemplate(motif: string, thought: string | undefined, seed: number): DrawingTemplate {
+/** Deterministic motif -> subject matching. The seed never replaces the subject. */
+export function chooseTemplate(motif: string, thought?: string): DrawingTemplate {
   const text = `${motif} ${thought ?? ""}`.toLowerCase();
-  if (/(brug|vijver|water|riet|plas)/.test(text)) return "pond_bridge";
-  if (/(markt|kraam|stall|lantaarnpaal)/.test(text)) return "market";
-  if (/(moestuin|groente|voedsel|brood|oogst|tuin|maatbeker)/.test(text)) return "garden";
-  if (/(archief|boek|papier|patroon|bibliotheek|terminal|floppy|code|toetsenbord|scherm)/.test(text)) return "archive";
-  if (/(bosje|bos|grove|bomen|struik)/.test(text)) return "grove";
-  if (/(toren|uitkijk|horizon|rand van de wereld)/.test(text)) return "tower";
-  if (/(maan|sterren|nachtlucht|sterrenhemel)/.test(text)) return "moon_sky";
-  if (/(altaar|briefje|kaars|shrine|offer)/.test(text)) return "shrine";
-  if (/(tik|kever|sleutel|veer|opwind)/.test(text)) return "tik";
-  if (/(piano|klank|synth|toon|muziek|melodie)/.test(text)) return "sound";
-  if (/(uil|alder|puntmuts|schets)/.test(text)) return "owl";
-  if (/(kompas|ring|alchemie|koper)/.test(text)) return "abstract";
-  return new SeededRng(seed ^ 0x7e4a11).pick(TEMPLATE_POOL);
+  // A hinged rune / door must become a door with the rune on it.
+  if (/(deur|door|poort|gate|hinged|scharnier|drempel|deuropening|portaal|portal)/.test(text)) return "door";
+  if (/(rune|runen|glyph|inscript|tablet|rol|sheet|perkament|parchment|steen met tekens)/.test(text)) return "rune_sheet";
+  if (/(lantaarn|lantern|vuurvlieg|firefly|mot\b|moth|kaarsvlam)/.test(text)) return "lantern";
+  if (/(brug|bridge|vijver|pond|water|riet|reed|plas)/.test(text)) return "pond_bridge";
+  if (/(markt|market|kraam|stall|stalletje|lantaarnpaal)/.test(text)) return "market";
+  if (/(moestuin|groente|voedsel|brood|oogst|tuin|maatbeker|garden|harvest|bread|vegetable)/.test(text)) return "garden";
+  if (/(archief|archive|boek|book|papier|paper|patroon|pattern|bibliotheek|library|terminal|floppy|code|toetsenbord|keyboard|scherm|screen|boekenkast|bookshelf)/.test(text)) return "archive";
+  if (/(bosje|bos|grove|bomen|struik|forest|wood|trees|bush)/.test(text)) return "grove";
+  if (/(toren|tower|uitkijk|lookout|horizon|rand van de wereld|edge of the world)/.test(text)) return "tower";
+  if (/(maan|moon|sterren|stars|nachtlucht|sterrenhemel|night sky)/.test(text)) return "moon_sky";
+  if (/(altaar|altar|briefje|note|kaars|candle|shrine|offer|offering)/.test(text)) return "shrine";
+  if (/(tik|kever|beetle|sleutel|key|veer|feather|opwind|wind-up)/.test(text)) return "tik";
+  if (/(piano|klank|sound|synth|toon|tone|muziek|music|melodie|melody)/.test(text)) return "sound";
+  if (/(uil|owl|alder|puntmuts|schets|sketch)/.test(text)) return "owl";
+  if (/(kompas|compass|ring|alchemie|alchemy|koper|copper)/.test(text)) return "abstract";
+  // Unknown motif: a motif-driven abstract study, never a random unrelated scene.
+  return "abstract";
 }
 
-function circle(cx: number, cy: number, r: number, fill?: string, stroke?: string, strokeWidth?: number, opacity?: number): DrawingShape {
-  return { kind: "circle", cx, cy, r, fill, stroke, strokeWidth, opacity };
+function circle(cx: number, cy: number, r: number, fill?: string, stroke?: string, strokeWidth?: number, opacity?: number, brush: DrawingBrush = "ink"): DrawingShape {
+  return { kind: "circle", cx, cy, r, fill, stroke, strokeWidth, opacity, brush };
 }
 
-function line(x1: number, y1: number, x2: number, y2: number, stroke: string, strokeWidth = 1.5, opacity = 0.7): DrawingShape {
-  return { kind: "line", x1, y1, x2, y2, stroke, strokeWidth, opacity };
+function line(x1: number, y1: number, x2: number, y2: number, stroke: string, strokeWidth = 1.5, opacity = 0.7, brush: DrawingBrush = "ink"): DrawingShape {
+  return { kind: "line", x1, y1, x2, y2, stroke, strokeWidth, opacity, brush };
 }
 
 function rect(
@@ -192,17 +216,17 @@ function rect(
   width: number,
   height: number,
   fill?: string,
-  extra: { stroke?: string; strokeWidth?: number; opacity?: number; rotate?: number } = {},
+  extra: { stroke?: string; strokeWidth?: number; opacity?: number; rotate?: number; brush?: DrawingBrush } = {},
 ): DrawingShape {
-  return { kind: "rect", x, y, width, height, fill, ...extra };
+  return { kind: "rect", x, y, width, height, fill, brush: "brush", ...extra };
 }
 
 function polygon(
   points: string,
   fill?: string,
-  extra: { stroke?: string; strokeWidth?: number; opacity?: number } = {},
+  extra: { stroke?: string; strokeWidth?: number; opacity?: number; brush?: DrawingBrush } = {},
 ): DrawingShape {
-  return { kind: "polygon", points, fill, ...extra };
+  return { kind: "polygon", points, fill, brush: "ink", ...extra };
 }
 
 function pathShape(
@@ -211,8 +235,9 @@ function pathShape(
   strokeWidth = 1.5,
   opacity = 0.7,
   fill = "none",
+  brush: DrawingBrush = "ink",
 ): DrawingShape {
-  return { kind: "path", d, fill, stroke, strokeWidth, opacity };
+  return { kind: "path", d, fill, stroke, strokeWidth, opacity, brush };
 }
 
 /** Procedurele alchemie-tekening: deterministisch, gevarieerd per motief en seed. */
@@ -226,6 +251,7 @@ export function generateDrawingContent(args: ArtifactGenerationArgs): DrawingCon
   const dusk = palette.dusk_sky;
   const parchment = "#E8D9B8";
   const copper = "#D49B54";
+  const brass = "#D49B54";
   const dark = "#17130F";
   const brown = "#4A3B32";
   const hat = "#2C2E43";
@@ -235,7 +261,14 @@ export function generateDrawingContent(args: ArtifactGenerationArgs): DrawingCon
   const stone = "#3D434C";
 
   const motif = pickMotif(seed, args);
-  const template = chooseTemplate(motif, args.thought, seed);
+  const planParam = args.params?.drawing_plan;
+  if (planParam && typeof planParam === "object") {
+    const parsedPlan = DrawingPlanSchema.safeParse(planParam);
+    if (parsedPlan.success) {
+      return buildDrawingFromPlan(parsedPlan.data, { motif, seed, palette });
+    }
+  }
+  const template = chooseTemplate(motif, args.thought);
   const background = rng.chance(0.32) ? dusk : night;
   const shapes: DrawingShape[] = [];
 
@@ -310,7 +343,172 @@ export function generateDrawingContent(args: ArtifactGenerationArgs): DrawingCon
     shapes.push(line(cx + 18 * s, cy + 70 * s, cx + 24 * s, cy + 92 * s, copper, 2.4, 0.85));
   };
 
+  const addRuneGlyph = (cx: number, cy: number, size: number, color: string, width = 3, opacity = 0.95) => {
+    const s = size;
+    shapes.push(pathShape(`M ${cx} ${cy - s} L ${cx} ${cy + s}`, color, width, opacity, "none", "ink"));
+    shapes.push(pathShape(`M ${cx - s * 0.72} ${cy - s * 0.42} L ${cx - s * 0.16} ${cy} L ${cx - s * 0.72} ${cy + s * 0.42}`, color, width, opacity, "none", "ink"));
+    shapes.push(pathShape(`M ${cx + s * 0.72} ${cy - s * 0.42} L ${cx + s * 0.16} ${cy} L ${cx + s * 0.72} ${cy + s * 0.42}`, color, width, opacity, "none", "ink"));
+    shapes.push(circle(cx, cy - s * 1.12, Math.max(2, s * 0.1), color, undefined, undefined, opacity, "ink"));
+  };
+
+  /** A real door with a hinged leaf and a rune carved into the wood. */
+  const addDoor = () => {
+    const w = 124;
+    const h = 388;
+    const x = 258 + rng.range(-18, 18);
+    const y = 122 + rng.range(-8, 8);
+    const hingeRight = rng.chance(0.5);
+    const open = rng.chance(0.55);
+    addStars(16 + (seed % 6));
+    if (rng.chance(0.6)) addMoon(rng.range(500, 580), rng.range(70, 120), rng.range(26, 38));
+    // Soft lantern glow behind the doorway and a dark threshold floor.
+    shapes.push(circle(x + w / 2, y + h / 2, 238, undefined, glow, 1.4, 0.16));
+    shapes.push(rect(0, 512, 640, 128, dark, { opacity: 0.94, brush: "brush" }));
+    shapes.push(rect(0, 506, 640, 12, stone, { opacity: 0.9, brush: "brush" }));
+    // Stone portal frame with rounded arch.
+    shapes.push(circle(x + w / 2, y, w / 2 + 34, stone, dark, 2.4, 0.98, "brush"));
+    shapes.push(rect(x - 34, y, w + 68, h + 6, stone, { stroke: dark, strokeWidth: 2.4, opacity: 0.98, brush: "brush" }));
+    for (let i = 0; i < 5; i += 1) {
+      const by = y + 46 + i * 72;
+      shapes.push(line(x - 34, by, x, by, dark, 1.4, 0.45, "charcoal"));
+      shapes.push(line(x + w, by + 24, x + w + 34, by + 24, dark, 1.4, 0.45, "charcoal"));
+    }
+    // Warm gap when the hinged door stands ajar.
+    const leafW = open ? w * 0.56 : w;
+    const leafX = hingeRight ? x + w - leafW : x;
+    if (open) {
+      shapes.push(rect(hingeRight ? x : x + leafW, y + 6, w - leafW, h - 14, glow, { opacity: 0.92, brush: "brush" }));
+      shapes.push(rect(hingeRight ? x + 10 : x + leafW + 10, y + 20, w - leafW - 20, h - 42, "#FFE2A8", { opacity: 0.55, brush: "brush" }));
+    }
+    // Wooden leaf, planks and iron hinges.
+    shapes.push(circle(leafX + leafW / 2, y + 6, leafW / 2, brown, copper, 3.4, 0.98, "brush"));
+    shapes.push(rect(leafX, y + 6, leafW, h - 10, brown, { stroke: copper, strokeWidth: 3.4, opacity: 0.98, brush: "brush" }));
+    for (let i = 1; i < 4; i += 1) {
+      const px = leafX + (leafW * i) / 4;
+      shapes.push(line(px, y + 14, px, y + h - 12, dark, 1.6, 0.42, "charcoal"));
+    }
+    const hingeEdge = hingeRight ? leafX + leafW : leafX;
+    const strapDir = hingeRight ? -1 : 1;
+    shapes.push(rect(hingeRight ? leafX + leafW - 44 : leafX - 10, y + 74, 54, 15, dark, { stroke: copper, strokeWidth: 1.8, opacity: 0.95, brush: "ink" }));
+    shapes.push(rect(hingeRight ? leafX + leafW - 44 : leafX - 10, y + 292, 54, 15, dark, { stroke: copper, strokeWidth: 1.8, opacity: 0.95, brush: "ink" }));
+    shapes.push(circle(hingeEdge + strapDir * 6, y + 82, 5, copper, dark, 1.2, 0.96, "ink"));
+    shapes.push(circle(hingeEdge + strapDir * 6, y + 300, 5, copper, dark, 1.2, 0.96, "ink"));
+    // Carved rune panel: the motif's rune sits large and glowing on the leaf.
+    const runeX = leafX + leafW / 2;
+    shapes.push(rect(runeX - 38, y + 96, 76, 118, dark, { stroke: copper, strokeWidth: 2.2, opacity: 0.85, brush: "ink" }));
+    shapes.push(circle(runeX, y + 155, 54, undefined, glow, 1.2, 0.35, "ink"));
+    addRuneGlyph(runeX, y + 152, 40, glow, 5.5, 0.98);
+    addRuneGlyph(runeX, y + 266, 22, copper, 3.4, 0.92);
+    // Brass handle on the opening side.
+    const knobX = hingeRight ? leafX + 18 : leafX + leafW - 18;
+    shapes.push(circle(knobX, y + 236, 9, copper, dark, 1.6, 0.98, "ink"));
+    shapes.push(circle(knobX - 2, y + 233, 3, glow, undefined, undefined, 0.8, "ink"));
+    // Stone steps at the threshold, sketched with charcoal and ink.
+    shapes.push(rect(x - 34, y + h + 6, w + 68, 16, stone, { stroke: dark, strokeWidth: 1.8, opacity: 0.98, brush: "brush" }));
+    shapes.push(rect(x - 58, y + h + 22, w + 116, 18, stone, { stroke: dark, strokeWidth: 1.8, opacity: 0.94, brush: "brush" }));
+    shapes.push(rect(x - 82, y + h + 40, w + 164, 16, "#2E333A", { opacity: 0.9, brush: "brush" }));
+    for (let i = 0; i < 7; i += 1) {
+      const gx = rng.range(70, 570);
+      shapes.push(pathShape(`M ${gx} 540 Q ${gx + 8} 520 ${gx + 2} 492`, green, 2, 0.55, "none", "pencil"));
+    }
+  };
+
+  /** A parchment rune sheet with a large glyph and rows of smaller runes. */
+  const addRuneSheet = () => {
+    addStars(18 + (seed % 6));
+    if (rng.chance(0.6)) addMoon(520 + rng.range(-30, 30), 92 + rng.range(-18, 18), rng.range(28, 40));
+    const x = 150 + rng.range(-12, 12);
+    const y = 96 + rng.range(-8, 8);
+    const w = 340;
+    const h = 430;
+    shapes.push(rect(x + 10, y + 12, w, h, dark, { opacity: 0.5, rotate: 2, brush: "charcoal" }));
+    shapes.push(rect(x, y, w, h, parchment, { stroke: copper, strokeWidth: 3, opacity: 0.97, brush: "brush" }));
+    shapes.push(rect(x + 14, y + 14, w - 28, h - 28, undefined, { stroke: brown, strokeWidth: 1.4, opacity: 0.5, brush: "pencil" }));
+    // Rolled scroll ends.
+    shapes.push(rect(x - 18, y - 10, 22, h + 20, "#CBB98F", { stroke: brown, strokeWidth: 1.6, opacity: 0.96, brush: "brush" }));
+    shapes.push(rect(x + w - 4, y - 10, 22, h + 20, "#CBB98F", { stroke: brown, strokeWidth: 1.6, opacity: 0.96, brush: "brush" }));
+    // Large main rune with a copper ring and glowing ink.
+    const rx = x + w / 2;
+    const ry = y + 138;
+    shapes.push(circle(rx, ry, 82, undefined, copper, 2, 0.55, "ink"));
+    shapes.push(circle(rx, ry, 72, undefined, glow, 1.2, 0.35, "ink"));
+    addRuneGlyph(rx, ry, 54, "#8A2E1E", 7, 0.98);
+    addRuneGlyph(rx, ry, 54, glow, 2.4, 0.8);
+    // Rows of smaller rune glyphs, like a sheet of runes.
+    for (let row = 0; row < 3; row += 1) {
+      const gy = y + 262 + row * 48;
+      shapes.push(line(x + 38, gy + 24, x + w - 38, gy + 24, brown, 1.2, 0.4, "pencil"));
+      for (let col = 0; col < 4; col += 1) {
+        addRuneGlyph(x + 68 + col * 68, gy, 15, dark, 2.8, 0.9);
+      }
+    }
+    // Small notes and a quill resting across the bottom right.
+    shapes.push(pathShape(`M ${x + 22} ${y + h - 34} Q ${x + 90} ${y + h - 46} ${x + 158} ${y + h - 34}`, ink, 1.6, 0.55, "none", "pencil"));
+    shapes.push(pathShape(`M ${x + 24} ${y + h - 22} Q ${x + 84} ${y + h - 32} ${x + 132} ${y + h - 22}`, ink, 1.4, 0.45, "none", "pencil"));
+    shapes.push(pathShape(`M ${x + w - 92} ${y + h + 12} Q ${x + w - 54} ${y + h - 58} ${x + w + 6} ${y + h - 86} Q ${x + w - 26} ${y + h - 34} ${x + w - 92} ${y + h + 12} Z`, parchment, 1.8, 0.9, "#D8C7A2", "pencil"));
+    shapes.push(line(x + w - 92, y + h + 12, x + w + 2, y + h - 84, copper, 1.4, 0.7, "pencil"));
+    // Wooden table edge below the sheet.
+    shapes.push(rect(0, 554, 640, 86, brown, { opacity: 0.9, brush: "brush" }));
+    shapes.push(line(0, 554, 640, 554, copper, 2, 0.55, "ink"));
+  };
+
+  /** A brass lantern on a branch with a moth circling its light. */
+  const addLantern = () => {
+    addStars(20 + (seed % 6));
+    if (rng.chance(0.5)) addMoon(500 + rng.range(-40, 40), 104 + rng.range(-20, 20), rng.range(30, 42));
+    const cx = 306 + rng.range(-16, 16);
+    const cy = 326 + rng.range(-12, 12);
+    // Branch and hook.
+    shapes.push(pathShape("M 420 70 Q 380 150 372 232", brown, 5, 0.95, "none", "charcoal"));
+    shapes.push(pathShape("M 372 232 Q 368 262 344 244", copper, 4, 0.95, "none", "ink"));
+    // Light beam and halo.
+    shapes.push(polygon(`${cx - 30},${cy - 20} ${cx + 30},${cy - 20} ${cx + 150},620 ${cx - 150},620`, glow, { opacity: 0.13, brush: "brush" }));
+    shapes.push(circle(cx, cy, 148, undefined, glow, 1.4, 0.22, "ink"));
+    shapes.push(circle(cx, cy, 92, glow, undefined, undefined, 0.2, "brush"));
+    // Top ring and cap.
+    shapes.push(circle(cx, cy - 132, 22, undefined, copper, 5, 0.95, "ink"));
+    shapes.push(polygon(`${cx - 54},${cy - 86} ${cx + 54},${cy - 86} ${cx + 34},${cy - 112} ${cx - 34},${cy - 112}`, copper, { stroke: dark, strokeWidth: 2, opacity: 0.98, brush: "brush" }));
+    // Glass body with warm flame.
+    shapes.push(rect(cx - 48, cy - 86, 96, 148, "#FFE2A8", { stroke: brass, strokeWidth: 3, opacity: 0.92, brush: "brush" }));
+    shapes.push(pathShape(`M ${cx} ${cy - 34} Q ${cx - 30} ${cy + 10} ${cx} ${cy + 44} Q ${cx + 30} ${cy + 10} ${cx} ${cy - 34} Z`, glow, 2, 0.98, "#FFD27A", "brush"));
+    shapes.push(pathShape(`M ${cx} ${cy - 8} Q ${cx - 12} ${cy + 16} ${cx} ${cy + 34} Q ${cx + 12} ${cy + 16} ${cx} ${cy - 8} Z`, "#FFF3D2", 1, 0.95, "#FFF3D2", "brush"));
+    shapes.push(line(cx - 22, cy - 62, cx - 18, cy + 46, "#FFF3D2", 2.4, 0.7, "pencil"));
+    // Bars, base and brass details.
+    shapes.push(line(cx, cy - 86, cx, cy + 62, dark, 2, 0.35, "charcoal"));
+    shapes.push(rect(cx - 58, cy + 62, 116, 16, copper, { stroke: dark, strokeWidth: 2, opacity: 0.98, brush: "brush" }));
+    shapes.push(rect(cx - 44, cy + 78, 88, 12, brass, { stroke: dark, strokeWidth: 1.8, opacity: 0.98, brush: "brush" }));
+    shapes.push(circle(cx, cy + 96, 7, copper, dark, 1.4, 0.98, "ink"));
+    // Moth with spread wings near the glow.
+    const mx = cx + 112 + rng.range(-16, 16);
+    const my = cy - 36 + rng.range(-18, 18);
+    shapes.push(polygon(`${mx},${my} ${mx - 46},${my - 26} ${mx - 32},${my + 10}`, parchment, { stroke: copper, strokeWidth: 1.6, opacity: 0.95, brush: "ink" }));
+    shapes.push(polygon(`${mx},${my} ${mx + 46},${my - 26} ${mx + 32},${my + 10}`, parchment, { stroke: copper, strokeWidth: 1.6, opacity: 0.95, brush: "ink" }));
+    shapes.push(polygon(`${mx},${my + 2} ${mx - 30},${my + 28} ${mx - 8},${my + 20}`, copper, { opacity: 0.9, brush: "ink" }));
+    shapes.push(polygon(`${mx},${my + 2} ${mx + 30},${my + 28} ${mx + 8},${my + 20}`, copper, { opacity: 0.9, brush: "ink" }));
+    shapes.push(circle(mx, my, 4, dark, undefined, undefined, 0.95, "ink"));
+    shapes.push(line(mx - 4, my - 3, mx - 14, my - 18, dark, 1.4, 0.8, "pencil"));
+    shapes.push(line(mx + 4, my - 3, mx + 14, my - 18, dark, 1.4, 0.8, "pencil"));
+    // Dark ground and a few grass strokes.
+    shapes.push(rect(0, 560, 640, 80, dark, { opacity: 0.92, brush: "brush" }));
+    for (let i = 0; i < 6; i += 1) {
+      const gx = rng.range(60, 580);
+      shapes.push(pathShape(`M ${gx} 562 Q ${gx + 8} 538 ${gx + 2} 512`, green, 2, 0.5, "none", "pencil"));
+    }
+  };
+
   switch (template) {
+    case "door": {
+      addDoor();
+      break;
+    }
+    case "rune_sheet": {
+      addRuneSheet();
+      break;
+    }
+    case "lantern": {
+      addLantern();
+      break;
+    }
     case "owl": {
       addStars(18 + (seed % 8));
       if (rng.chance(0.5)) addMoon(rng.range(430, 560), rng.range(90, 160), rng.range(34, 52));
@@ -672,6 +870,19 @@ export function generateDrawingContent(args: ArtifactGenerationArgs): DrawingCon
     shapes.push(circle(60 + i * 16, 36, 2, i === 0 ? glow : ink, undefined, undefined, 0.55));
   }
 
+  const usedBrushes: DrawingBrush[] = [];
+  const usedColors = new Set<string>();
+  for (const shape of shapes) {
+    const brush = shape.brush ?? (shape.kind === "text" ? "ink" : "brush");
+    if (!usedBrushes.includes(brush)) usedBrushes.push(brush);
+    const fill = "fill" in shape ? shape.fill : undefined;
+    const stroke = "stroke" in shape ? shape.stroke : undefined;
+    for (const value of [fill, stroke]) {
+      if (value && value !== "none") usedColors.add(value);
+    }
+  }
+  const style = drawingStyleFor(seed ^ hashSeed(template), seed % 4);
+
   return {
     v: 1,
     type: "drawing",
@@ -681,6 +892,10 @@ export function generateDrawingContent(args: ArtifactGenerationArgs): DrawingCon
     motif,
     seed,
     shapes,
+    brushes: usedBrushes,
+    palette: [...usedColors].slice(0, 12),
+    style,
+    planner: "fallback",
   };
 }
 

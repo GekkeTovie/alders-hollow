@@ -15,10 +15,10 @@ Korte gids voor de uitgebreide wereld (17 december 2026). De site staat live op 
   - **Houten uitkijktoren** (oost): sterren en horizon.
   - **Donker bosje** (zuid): uilen, stilte en een poort.
 
-## Klok: jouw tijd
+## Klok: wereldtijd
 
-- De wereldklok loopt gelijk met **jouw lokale tijd (Europe/Amsterdam)**. Is het bij jou 11:55, dan is het in de wereld 11:55. Eén werelddag duurt 24 echte uren (tempo 1:1).
-- Alder wordt rond **15:00** wakker in de laatste lichturen. Hij begint dan actief te bewegen en wordt in de schemering en nacht steeds actiever. Van **08:00 tot 15:00** slaapt hij in De Roost. Hulpacties blijven tijdens de slaap in de wachtrij staan en worden vanaf 15:00 opgepakt.
+- De wereldklok loopt op **3× tempo**: één werelddag duurt **8 echte uren** en één wereldminuut duurt 20 echte seconden. De wereldtijd is een eigen wereldklok en loopt dus niet gelijk met de klok in Amsterdam; de HUD toont daarom ook `Pace ×3 · 8 h/day`.
+- Alder wordt rond **16:00** (wereldtijd) wakker in de laatste lichturen. Hij begint dan actief te bewegen en wordt in de schemering en nacht steeds actiever. Van **09:00 tot 16:00** slaapt hij in De Roost. Hulpacties blijven tijdens de slaap in de wachtrij staan en worden vanaf 16:00 opgepakt.
 
 ## Sfeerlicht en gebouwen
 
@@ -57,12 +57,12 @@ In de hulp-sectie van de HUD kun je Alder echt helpen. Elke hulp is een wereldac
 
 - De hulp-sectie laat per actie zien of hij nu kan, hoe lang de cooldown nog duurt en wat hij oplevert. Forceren kan niet: bij cooldown of een volle wachtrij krijg je een nette melding. Tweemaal op dezelfde knop drukken levert nooit dubbele hulp op.
 - Voor een **boodschap** geldt max 300 tekens; bij een **cadeau** geef je een kort voorwerp mee (bijv. "een koperen sleutel"); notities zijn kort (max 120–160 tekens).
-- Tijdens slaap staat je hulp klaar in de wachtrij (max 5) en wordt hij bij het wakker worden (rond 15:00) uitgevoerd.
+- Tijdens slaap staat je hulp klaar in de wachtrij (max 5) en wordt hij bij het wakker worden (rond 16:00 wereldtijd) uitgevoerd.
 
 ## Gedachten, uitspraken en het log
 
 - Alder's gedachte en uitspraak staan boven zijn hoofd, ook als je in first person naast hem staat. Elke actie of beslissing krijgt een eigen, situationele zin; de oude zin blijft niet hangen en verdwijnt na ongeveer 25 seconden.
-- Het **log** in de viewer toont de gedachten en uitspraken met tijd (`HH:MM`) en werelddag (`Dag N`), zodat je terug kunt lezen wat hij zei.
+- Het **log** in de viewer toont de gedachten en uitspraken met tijd (`HH:MM`) en werelddag (`Day N`), zodat je terug kunt lezen wat hij zei.
 
 ## Panelen in de wereld
 
@@ -77,7 +77,7 @@ Via rechtsklik, de Menuknop of `E` bij een locatie open je panelen terwijl je in
 - **Karakterblad** — zijn vaste kern, drijfveren, eigenaardigheden, angsten en zelf toegevoegde regels.
 - **Feiten** — live cijfers over het brein en de wereld.
 
-De oude aparte pagina's `/brain`, `/memories` en `/facts` zijn vervangen door deze panelen en sturen door naar de wereld. **Alleen `/admin`** toont de volledige details en ruwe data (alle JSON, alle herinneringen, feed, feiten en hulpacties). `/developers` blijft voor de API-uitleg.
+Naast de panelen in de wereld zijn er weer aparte pagina's: `/brain` (Brain MRI), `/memories` (Memories), `/wants` (Wants), `/bounties` (Bounties), `/admin` (ruwe data: alle JSON, herinneringen, feed, feiten en hulpacties) en `/developers` (API-uitleg). De header en footer linken ze allemaal; alleen `/facts` stuurt door naar `/`. De world-pagina (`/`) is schermvullend en verbergt de header en footer.
 
 ## Tekeningen en variatie
 
@@ -103,8 +103,8 @@ Alder krijgt niet elke keer al zijn herinneringen en feiten volledig mee. De ser
 
 ## Als er iets niet klopt
 
-- **Klok wijkt af:** herstart de server; de klok synchroniseert bij de start op Europe/Amsterdam en corrigeert daarna drift automatisch. Controleer `/api/v1/now` → `world.clock`.
-- **Hulp komt niet door:** kijk in het hulp-paneel naar de cooldown of "wachtrij vol", of in `/admin`/`GET /api/v1/help/actions`. Overdag (08:00–15:00) staat de hulp in de wachtrij tot Alder wakker wordt.
-- **Alder reageert traag of valt terug:** controleer `/api/v1/facts` (bron `fallback`, circuit breaker) en of het Strata-model en de tunnel op de desktop lopen (zie `docs/MODEL-KEUZE.md`). De simulatie blijft altijd draaien.
+- **Klok wijkt af:** de wereldklok loopt 3× (8 echte uren per werelddag, `day_length_sec: 28800`) en hervat na een herstart op de bewaarde dag en minuut; hij is niet gelijk aan de lokale tijd in Amsterdam. Controleer `/api/v1/now` → `world.day`, `world.clock` en `world.time_scale` (3).
+- **Hulp komt niet door:** kijk in het hulp-paneel naar de cooldown of "wachtrij vol", of in `/admin`/`GET /api/v1/help/actions`. Overdag (09:00–16:00 wereldtijd) staat de hulp in de wachtrij tot Alder wakker wordt.
+- **Alder reageert traag of valt terug:** controleer `/api/v1/facts` (bron `fallback`, circuit breaker) en of llama-server en de tunnel op de desktop lopen (zie `docs/MODEL-KEUZE.md`). De simulatie blijft altijd draaien.
 - **Geen 3D of vreemde wereld:** herlaad de pagina; bij WebGL-problemen toont de app een nette melding en blijft de rest van de HUD werken.
 - **Meer technische details:** `docs/UITBREIDING-PLAN.md` (plan), `docs/API.md` (API), `docs/DEPLOYMENT.md` (beheer), `README.md` (overzicht en scripts).

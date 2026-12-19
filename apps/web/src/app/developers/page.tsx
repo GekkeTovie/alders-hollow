@@ -17,7 +17,7 @@ interface EndpointDoc {
 
 const ENDPOINTS: EndpointDoc[] = [
   { method: "GET", path: "/api/v1/health", summary: "Health", detail: "Quick status check: ok, readiness and whether the brain is reachable." },
-  { method: "GET", path: "/api/v1/now", summary: "Current state", detail: "What Alder is doing, thinking, feeling and needs: seven needs (0 = urgent, 1 = fulfilled) with need_meta, missing, help_actions, speech with speech_expires_at, position, world clock (local time Europe/Amsterdam), Tik and waiting notes. Cache: 15 seconds." },
+  { method: "GET", path: "/api/v1/now", summary: "Current state", detail: "What Alder is doing, thinking, feeling and needs: seven needs (0 = urgent, 1 = fulfilled) with need_meta, missing, help_actions, speech with speech_expires_at, position, world clock (runs 3×: one world day is 8 real hours), Tik and waiting notes. Cache: 15 seconds." },
   { method: "GET", path: "/api/v1/state", summary: "Alias of now", detail: "Same NowResponse as /api/v1/now, but without cache (no-store). Useful for dashboards and the admin view." },
   { method: "GET", path: "/api/v1/feed?limit=20", summary: "Chronicle", detail: "Latest actions with text, reason (why), source, world day and world minute. limit: 1–100." },
   { method: "GET", path: "/api/v1/mind", summary: "Brain", detail: "Thought, waiting room, beliefs, compass, interests, causal model, self-added rules and recent notes." },
@@ -34,11 +34,14 @@ const ENDPOINTS: EndpointDoc[] = [
   { method: "GET", path: "/api/v1/help/actions/:id", summary: "Visitor action status", detail: "One help action with status (queued, active, completed, expired, cancelled), applied effects and the linked visitor task or project progress." },
   { method: "GET", path: "/api/v1/brain/mri", summary: "Live brain MRI", detail: "Live MRI snapshot: ten ring stages, twelve nodes, encoded synapses, vitals (including how full his mind is), memory partitions with 30-day recall strips, eviction log, threads and promises." },
   { method: "GET", path: "/api/v1/inventory", summary: "Inventory & grimoire", detail: "Satchel, roost shelf, atelier bench and world-placed items, alchemy recipes, active effects and studio photos, each with source and asset status." },
-  { method: "GET", path: "/api/v1/crafting & /api/v1/economy", summary: "Crafting & Ember economy", detail: "Recipes per craft (Alchemy, Smithing, Runecrafting), profession progress and daily yield limits, plus the Ember balance, latest 50 ledger rows, day totals and Echo night-market sales limit and purse. POST /api/v1/economy/sell and /buy are authenticated trades at the night market." },
-  { method: "GET", path: "/api/v1/wants", summary: "Maker wants", detail: "Maker requests from Alder with status, note and open slots. PATCH /api/v1/admin/wants/:id grants or declines a request." },
-  { method: "GET", path: "/api/v1/bounties", summary: "Visitor bounties", detail: "Open and closed bounties with approved submissions and reactions. POST /api/v1/bounties/:id/submissions adds an entry." },
+  { method: "GET", path: "/api/v1/crafting", summary: "Crafting", detail: "Recipes per craft (Alchemy, Smithing, Runecrafting), profession progress and daily yield limits." },
+  { method: "GET", path: "/api/v1/economy", summary: "Ember economy", detail: "The Ember balance, latest 50 ledger rows, day totals and Echo night-market sales limit and purse. POST /api/v1/economy/sell and /buy trade with Echo while the night market is open (worker token)." },
+  { method: "GET", path: "/api/v1/world/layout", summary: "World layout", detail: "Locations, collision rooms, obstacles, decor and props used by the 3D world, with their coordinates." },
+  { method: "GET", path: "/api/v1/wants", summary: "Maker wants", detail: "Maker requests from Alder with status, note and open slots. POST /api/v1/admin/wants/:id grants or declines a request." },
+  { method: "GET", path: "/api/v1/bounties", summary: "Visitor bounties", detail: "Open and closed bounties with approved submissions and reactions. POST /api/v1/bounties/:id/submit adds an entry." },
+  { method: "GET", path: "/api/v1/maker/requests", summary: "Maker requests", detail: "The Maker request cards Alder pinned at the Bounty Board, with their status and Maker note." },
   { method: "POST", path: "/api/v1/vending/gift", summary: "Vending gift", detail: "Gift an inventory item to Alder through the vending contraption. Returns the response and any guaranteed drop." },
-  { method: "WS", path: "/ws/world", summary: "Live world", detail: "WebSocket that sends a hello snapshot on connect, then state ticks and events (including brain_mri_tick, inventory_tick and item_asset_ready). Fallback: SSE or polling." },
+  { method: "WS", path: "/ws/world", summary: "Live world", detail: "WebSocket that sends a hello snapshot on connect, then state ticks and events (including brain_mri_tick, inventory_updated and item_asset_ready). Fallback: SSE or polling." },
   { method: "SSE", path: "/api/v1/stream", summary: "Live stream", detail: "Server-Sent Events with the same events as the WebSocket, plus a heartbeat." },
 ];
 
@@ -51,12 +54,14 @@ const EVENTS = [
   "speech",
   "offering",
   "help",
+  "help_completed",
   "sleep",
   "artifact",
   "companion",
   "brain_mri_tick",
-  "inventory_tick",
+  "inventory_updated",
   "item_asset_ready",
+  "action_toast",
 ];
 
 const METHOD_TONES: Record<string, Tone> = {
@@ -369,7 +374,7 @@ export default function DevelopersPage() {
             <p className="eyebrow">Architecture</p>
             <h2 className="mt-2 font-display text-2xl text-hollow-parchment">Two worlds, one border</h2>
             <ol className="mt-3 space-y-2 text-sm leading-relaxed text-white/55">
-              <li><span className="font-mono text-[10px] text-hollow-lantern/75">01</span> 1 Hz world engine — local time, seven needs, waypoints &amp; bridge, Tik and visitor actions.</li>
+              <li><span className="font-mono text-[10px] text-hollow-lantern/75">01</span> 1 Hz world engine — a world clock at 3× pace (8 real hours per world day), seven needs, waypoints &amp; bridge, Tik and visitor actions.</li>
               <li><span className="font-mono text-[10px] text-hollow-lantern/75">02</span> Event-driven brain — one LLM call at a time, timeout with fallback; speech and help replies use the same small model.</li>
               <li><span className="font-mono text-[10px] text-hollow-lantern/75">03</span> Fastify + SQLite WAL — API, help queue, WebSocket/SSE, telemetry, brain MRI, inventory and effects.</li>
               <li><span className="font-mono text-[10px] text-hollow-lantern/75">04</span> Next.js + Three.js — first-person world, game UI, live MRI and admin page.</li>

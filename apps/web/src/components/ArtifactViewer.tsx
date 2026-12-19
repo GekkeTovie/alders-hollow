@@ -9,6 +9,7 @@ import type {
   MusicPatchContent,
 } from "@alders-hollow/shared";
 import { clamp, parseJsonSafe } from "@/lib/format";
+import DrawingPad from "./DrawingPad";
 
 /* ------------------------------ Drawing (SVG) ------------------------------ */
 
@@ -414,6 +415,14 @@ function parseArtifact(artifact: ArtifactRecord): ViewModel {
           motif: typeof parsed.motif === "string" ? parsed.motif : "untitled",
           seed: n(parsed.seed, 0),
           shapes,
+          brushes: Array.isArray(parsed.brushes)
+            ? (parsed.brushes.filter((value): value is string => typeof value === "string") as DrawingContent["brushes"])
+            : undefined,
+          palette: Array.isArray(parsed.palette)
+            ? parsed.palette.filter((value): value is string => typeof value === "string").slice(0, 12)
+            : undefined,
+          style: typeof parsed.style === "string" ? parsed.style : undefined,
+          planner: parsed.planner === "small_model" || parsed.planner === "fallback" ? parsed.planner : undefined,
         },
       };
     }
@@ -472,16 +481,7 @@ export function ArtifactViewer({ artifact }: { artifact: ArtifactRecord }) {
   const model = useMemo(() => parseArtifact(artifact), [artifact]);
 
   if (model.kind === "drawing") {
-    return (
-      <div className="space-y-3">
-        <div className="overflow-hidden rounded-xl border border-white/10 bg-[#080c14] p-2 shadow-inner sm:p-3">
-          <DrawingSvg data={model.data} className="rounded-lg" />
-        </div>
-        <p className="text-center font-mono text-[10px] uppercase tracking-[0.18em] text-white/35">
-          motif: {model.data.motif} · seed {model.data.seed}
-        </p>
-      </div>
-    );
+    return <DrawingPad data={model.data} />;
   }
 
   if (model.kind === "code") return <CodeArtifactView data={model.data} />;

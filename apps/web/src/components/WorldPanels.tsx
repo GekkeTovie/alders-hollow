@@ -475,7 +475,7 @@ function FactsPanel({ active }: { active: boolean }) {
         </SectionTitle>
         <p className="text-xs leading-relaxed text-white/60">
           {character.world_name} runs deterministically every second; the brain only chooses steps when something changes.
-          The world clock runs 1:1 in Amsterdam time (Europe/Amsterdam).
+          The world clock runs at 3× pace: 8 real hours per world day. Alder wakes at 16:00 and sleeps in The Roost from 09:00 to 16:00 world time.
         </p>
       </PanelBlock>
       <PanelBlock>
@@ -821,6 +821,9 @@ export function WorldPanels({
                 { href: "/wants", label: "Wants" },
                 { href: "/brain", label: "Brain MRI" },
                 { href: "/memories", label: "Memories" },
+                { href: "/bounties", label: "Bounties" },
+                { href: "/admin", label: "Admin" },
+                { href: "/developers", label: "Developers" },
               ].map((link) => (
                 <Link
                   key={link.href}

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import type { WorldContextMenuInfo } from "@/lib/worldControls";
 import { locationName } from "@/lib/config";
@@ -241,6 +242,29 @@ export function WorldContextMenu({
           Gift to Alder
         </button>
       ) : null}
+      <div className="my-1 h-px bg-white/10" />
+      <p className="px-2.5 pb-1 pt-1 text-[10px] text-white/40">Pages</p>
+      <div className="grid grid-cols-2 gap-1">
+        {[
+          { href: "/brain", label: "Brain MRI" },
+          { href: "/memories", label: "Memories" },
+          { href: "/wants", label: "Wants" },
+          { href: "/bounties", label: "Bounties" },
+          { href: "/admin", label: "Admin" },
+          { href: "/developers", label: "Developers" },
+        ].map((page) => (
+          <Link
+            key={page.href}
+            href={page.href}
+            role="menuitem"
+            data-testid={`world-menu-page-${page.href.slice(1)}`}
+            onClick={onClose}
+            className="flex min-h-[40px] items-center justify-center rounded-xl border border-white/10 px-2 text-center text-[11px] text-hollow-parchment/75 transition hover:border-hollow-lantern/40 hover:text-hollow-lantern focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/50"
+          >
+            {page.label}
+          </Link>
+        ))}
+      </div>
     </div>
   );
 }

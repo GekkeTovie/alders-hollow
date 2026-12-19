@@ -58,6 +58,126 @@ function addCylinder(
   return mesh;
 }
 
+interface SignLine {
+  text: string;
+  y: number;
+  size: number;
+  color?: string;
+  bold?: boolean;
+  font?: string;
+  align?: CanvasTextAlign;
+  x?: number;
+}
+
+interface SignStyle {
+  bg: string;
+  border?: string;
+  accent?: string;
+  width?: number;
+  height?: number;
+  emissive?: string;
+  pattern?: "disc" | "envelope" | "none";
+}
+
+/** Tekent een uithangbord, prijslijst of poster als CanvasTexture (alleen in de browser). */
+function makeSignTexture(style: SignStyle, lines: SignLine[]): THREE.CanvasTexture | null {
+  if (typeof document === "undefined") return null;
+  const canvas = document.createElement("canvas");
+  canvas.width = style.width ?? 512;
+  canvas.height = style.height ?? 256;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  const w = canvas.width;
+  const h = canvas.height;
+  ctx.fillStyle = style.bg;
+  ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = style.accent ?? "#FFB84C";
+  ctx.lineWidth = Math.max(5, w * 0.018);
+  ctx.strokeRect(ctx.lineWidth / 2, ctx.lineWidth / 2, w - ctx.lineWidth, h - ctx.lineWidth);
+  ctx.fillStyle = style.accent ?? "#FFB84C";
+  ctx.fillRect(w * 0.08, h * 0.07, w * 0.84, Math.max(2, h * 0.012));
+  ctx.fillRect(w * 0.08, h * 0.91, w * 0.84, Math.max(2, h * 0.012));
+  if (style.pattern === "disc") {
+    ctx.beginPath();
+    ctx.arc(w * 0.82, h * 0.3, w * 0.075, 0, Math.PI * 2);
+    ctx.fillStyle = style.accent ?? "#FFF3DC";
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(w * 0.82, h * 0.3, w * 0.03, 0, Math.PI * 2);
+    ctx.fillStyle = style.bg;
+    ctx.fill();
+    ctx.fillRect(w * 0.78, h * 0.22, w * 0.08, h * 0.025);
+  } else if (style.pattern === "envelope") {
+    ctx.strokeStyle = style.accent ?? "#FFF3DC";
+    ctx.lineWidth = Math.max(4, w * 0.012);
+    ctx.strokeRect(w * 0.76, h * 0.2, w * 0.15, h * 0.11);
+    ctx.beginPath();
+    ctx.moveTo(w * 0.76, h * 0.2);
+    ctx.lineTo(w * 0.835, h * 0.27);
+    ctx.lineTo(w * 0.91, h * 0.2);
+    ctx.stroke();
+  }
+  ctx.textBaseline = "middle";
+  for (const line of lines) {
+    const weight = line.bold === false ? "" : "bold ";
+    const family = line.font ?? "Georgia, serif";
+    let fontSize = line.size;
+    ctx.font = `${weight}${fontSize}px ${family}`;
+    const maxWidth = w * 0.84;
+    const measured = ctx.measureText(line.text).width;
+    if (measured > maxWidth) {
+      fontSize = Math.max(8, (fontSize * maxWidth) / measured);
+      ctx.font = `${weight}${fontSize}px ${family}`;
+    }
+    ctx.fillStyle = line.color ?? "#FFF3DC";
+    ctx.textAlign = line.align ?? "center";
+    ctx.fillText(line.text, (line.x ?? 0.5) * w, line.y * h);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  return texture;
+}
+
+/** Wandbord met lijst; lokale +Z is de kijkrichting de kamer in. */
+function addWallSign(
+  parent: THREE.Object3D,
+  width: number,
+  height: number,
+  style: SignStyle,
+  lines: SignLine[],
+  x: number,
+  y: number,
+  z: number,
+  rotationY = 0,
+  frameColor: string = SCENE_PALETTE.copper,
+): THREE.Group {
+  const group = new THREE.Group();
+  group.position.set(x, y, z);
+  group.rotation.y = rotationY;
+  parent.add(group);
+  const frame = material(frameColor, { rough: 0.65 });
+  addBox(group, width + 0.14, 0.09, 0.07, frame, 0, height / 2 + 0.02, 0);
+  addBox(group, width + 0.14, 0.09, 0.07, frame, 0, -height / 2 - 0.02, 0);
+  addBox(group, 0.09, height + 0.13, 0.07, frame, -width / 2 - 0.02, 0, 0);
+  addBox(group, 0.09, height + 0.13, 0.07, frame, width / 2 + 0.02, 0, 0);
+  const canvasWidth = style.width ?? (width / height > 2.5 ? 1024 : 512);
+  const canvasHeight = style.height ?? Math.max(128, Math.round((canvasWidth * height) / width));
+  const texture = makeSignTexture({ ...style, width: canvasWidth, height: canvasHeight }, lines);
+  const mat = new THREE.MeshStandardMaterial({
+    ...(texture ? { map: texture } : {}),
+    color: texture ? "#FFFFFF" : style.bg,
+    roughness: 0.78,
+    emissive: new THREE.Color(style.emissive ?? style.accent ?? "#FFB84C"),
+    ...(style.emissive && texture ? { emissiveMap: texture } : {}),
+    emissiveIntensity: style.emissive ? 0.75 : 0.18,
+  });
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(width, height), mat);
+  face.position.z = 0.04;
+  group.add(face);
+  return group;
+}
+
 /** Eenvoudige placeholder per prop-type; afmetingen komen uit de collider. */
 export function createPropPlaceholder(prop: InteriorPropDef): THREE.Group {
   const group = new THREE.Group();
@@ -518,14 +638,240 @@ function addRoomDetails(group: THREE.Group, room: InteriorRoomDef, args: RoomDet
       addBox(group, 0.02, 0.04, 1.1 - i * 0.14, paperMat, innerEast - 0.085, 2.1 - i * 0.2, -2.7 + (i % 2) * 0.2);
     }
   } else if (building === "terminal") {
-    for (let i = 0; i < 3; i += 1) {
-      addBox(group, width - 0.4, 0.07, 0.08, beamMat, cx, wallHeight - 0.36 - i * 0.07, innerNorth + 0.07);
-      addBox(group, 0.08, 0.07, depth - 0.4, beamMat, innerEast - 0.07, wallHeight - 0.36 - i * 0.07, cz);
+    const tWood = material("#6B4A2F", { rough: 0.78 });
+    const tWoodDark = material("#3A2A1E", { rough: 0.85 });
+    const tWoodLight = material("#9A6B3F", { rough: 0.72 });
+    const tTeal = material("#2F4C45", { rough: 0.7 });
+    const tTealPaint = material("#486C60", { rough: 0.75 });
+    const tCream = material("#E3D7B8", { rough: 0.9 });
+    const tBrass = material("#C1762F", { rough: 0.42 });
+    const tMetal = material("#3E4047", { rough: 0.5 });
+    const tCase = material("#333A3D", { rough: 0.6 });
+    const tScreen = material("#5CE28D", { emissive: "#5CE28D", emissiveIntensity: 1.8, rough: 0.35 });
+    const tScreenLine = material("#D8FFE4", { emissive: "#5CE28D", emissiveIntensity: 1.3, rough: 0.4 });
+    const tClothTeal = material("#3E6E68", { rough: 0.92 });
+    const tClothRust = material("#7C4A3A", { rough: 0.92 });
+    const tCable = material("#1C1D20", { rough: 0.8 });
+
+    /* Vloerkleed van de ingang naar de terminalrij. */
+    addBox(group, 4.9, 0.022, 4.1, material("#6B3A32", { rough: 0.96 }), 0, 0.038, 0.55);
+    addBox(group, 4.56, 0.012, 3.76, tTeal, 0, 0.052, 0.55);
+    for (let i = 0; i < 5; i += 1) {
+      addBox(group, 0.56, 0.01, 3.76, i % 2 === 0 ? tTealPaint : material("#27413D", { rough: 0.96 }), -1.72 + i * 0.86, 0.058, 0.55);
     }
-    addBox(group, 0.08, 0.9, 1.35, beamMat, innerWest + 0.06, 1.95, -1.9);
-    addBox(group, 0.05, 0.72, 1.14, material(SCENE_PALETTE.cyan, { emissive: SCENE_PALETTE.cyan, emissiveIntensity: 0.65 }), innerWest + 0.1, 1.95, -1.9);
-    for (let i = 0; i < 7; i += 1) {
-      addBox(group, 0.02, 0.14, 0.14, i % 2 === 0 ? paperMat : glowMat, innerEast - 0.055, 1.7 + (i % 3) * 0.2, -2.4 + i * 0.22);
+    for (const side of [-1, 1]) {
+      addBox(group, 4.9, 0.016, 0.1, tBrass, 0, 0.058, 0.55 + side * 1.93);
+      addBox(group, 0.1, 0.016, 4.1, tBrass, side * 2.4, 0.058, 0.55);
+    }
+    for (let i = 0; i < 3; i += 1) {
+      const d = addBox(group, 0.62, 0.014, 0.62, i === 1 ? tCream : material("#D08A4A", { rough: 0.9 }), -1.72 + i * 1.72, 0.066, 0.55);
+      d.rotation.y = Math.PI / 4;
+    }
+
+    /* Uithangbord, posters en prijslijst. */
+    addWallSign(
+      group, 4.6, 0.58,
+      { bg: "#14211F", accent: "#5CE28D", emissive: "#5CE28D" },
+      [
+        { text: "THE OLD TERMINAL", y: 0.38, size: 64, color: "#FFF3DC", font: "Georgia, serif" },
+        { text: "INTERNET CAFE · OPEN LATE", y: 0.78, size: 25, color: "#5CE28D", font: "ui-monospace, monospace" },
+      ],
+      cx, 2.66, innerNorth + 0.12, 0, "#8A5A32",
+    );
+    addWallSign(
+      group, 0.92, 1.05,
+      { bg: "#B56A34", accent: "#FFF3DC", pattern: "disc" },
+      [
+        { text: "FLOPPY", y: 0.26, size: 44, color: "#FFF3DC" },
+        { text: "DISKS", y: 0.44, size: 44, color: "#FFF3DC" },
+        { text: "3 c EACH", y: 0.72, size: 26, color: "#2A211C", font: "ui-monospace, monospace" },
+        { text: "NEW 3.5\" STOCK", y: 0.86, size: 16, color: "#2A211C", font: "ui-monospace, monospace" },
+      ],
+      -3.72, 2.12, innerNorth + 0.12, 0, "#6B4A2F",
+    );
+    addWallSign(
+      group, 0.92, 1.05,
+      { bg: "#2E5A73", accent: "#FFF3DC", pattern: "envelope" },
+      [
+        { text: "SEND AN", y: 0.28, size: 40, color: "#FFF3DC" },
+        { text: "E-MAIL", y: 0.46, size: 40, color: "#FFF3DC" },
+        { text: "IN MINUTES", y: 0.7, size: 24, color: "#FFD082", font: "ui-monospace, monospace" },
+        { text: "ASK AT THE COUNTER", y: 0.85, size: 14, color: "#E3D7B8", font: "ui-monospace, monospace" },
+      ],
+      3.72, 2.12, innerNorth + 0.12, 0, "#6B4A2F",
+    );
+    addWallSign(
+      group, 0.9, 1.05,
+      { bg: "#3E6E68", accent: "#FFF3DC", pattern: "disc" },
+      [
+        { text: "STAY", y: 0.3, size: 46, color: "#FFF3DC" },
+        { text: "ONLINE", y: 0.5, size: 46, color: "#FFF3DC" },
+        { text: "OPEN LATE", y: 0.76, size: 24, color: "#FFD082", font: "ui-monospace, monospace" },
+        { text: "TEA · MODEMS · FLOPPIES", y: 0.89, size: 13, color: "#E3D7B8", font: "ui-monospace, monospace" },
+      ],
+      -2.25, 2.12, southInner - 0.09, Math.PI, "#6B4A2F",
+    );
+    addWallSign(
+      group, 0.9, 1.05,
+      { bg: "#7C4A3A", accent: "#FFF3DC" },
+      [
+        { text: "TYPING", y: 0.28, size: 42, color: "#FFF3DC" },
+        { text: "LESSONS", y: 0.46, size: 42, color: "#FFF3DC" },
+        { text: "ALL AGES", y: 0.72, size: 24, color: "#FFD082", font: "ui-monospace, monospace" },
+        { text: "ASK INSIDE", y: 0.86, size: 16, color: "#E3D7B8", font: "ui-monospace, monospace" },
+      ],
+      -3.75, 2.12, southInner - 0.09, Math.PI, "#6B4A2F",
+    );
+    addWallSign(
+      group, 2.55, 1.08,
+      { bg: "#1B2624", accent: "#FFB84C", width: 768, height: 340 },
+      [
+        { text: "PRICE LIST", y: 0.17, size: 46, color: "#FFD082", font: "Georgia, serif" },
+        { text: "TERMINAL TIME · 15 MIN ... 2 c", y: 0.4, size: 25, color: "#E3D7B8", align: "left", x: 0.08, font: "ui-monospace, monospace" },
+        { text: "TEA OR COFFEE ... 1 c", y: 0.56, size: 25, color: "#E3D7B8", align: "left", x: 0.08, font: "ui-monospace, monospace" },
+        { text: "FLOPPY DISK ... 3 c", y: 0.72, size: 25, color: "#E3D7B8", align: "left", x: 0.08, font: "ui-monospace, monospace" },
+        { text: "E-MAIL & PRINT ... 2 c", y: 0.88, size: 25, color: "#E3D7B8", align: "left", x: 0.08, font: "ui-monospace, monospace" },
+      ],
+      3.05, 2.12, southInner - 0.09, Math.PI, "#6B4A2F",
+    );
+
+    /* Twee extra terminalzuilen naast de hoofdbalie, met bureaus, CRT's en stoelen. */
+    const buildStation = (sx: number, tint: string, chairMat: THREE.Material, chairYaw: number): void => {
+      const sz = -3.78;
+      addBox(group, 1.92, 0.08, 0.86, tWoodLight, sx, 0.94, sz);
+      addBox(group, 0.12, 0.86, 0.74, tWoodDark, sx - 0.86, 0.45, sz);
+      addBox(group, 0.12, 0.86, 0.74, tWoodDark, sx + 0.86, 0.45, sz);
+      addBox(group, 1.68, 0.44, 0.06, tWood, sx, 0.68, sz + 0.37);
+      addBox(group, 0.6, 0.7, 0.62, tTealPaint, sx + 0.48, 0.37, sz - 0.04);
+      addBox(group, 0.04, 0.3, 0.4, material("#1A1C1E", { rough: 0.8 }), sx + 0.48, 0.37, sz + 0.29);
+      addBox(group, 0.64, 0.1, 0.46, tWoodDark, sx, 0.99, sz - 0.08);
+      addBox(group, 0.86, 0.54, 0.6, tCase, sx, 1.3, sz - 0.12);
+      addBox(group, 0.7, 0.42, 0.04, material("#0F1513", { rough: 0.4 }), sx, 1.34, sz + 0.2);
+      addBox(group, 0.62, 0.35, 0.02, tScreen, sx, 1.34, sz + 0.225);
+      for (let i = 0; i < 5; i += 1) {
+        addBox(group, 0.32 + (i % 3) * 0.08, 0.024, 0.012, tScreenLine, sx - 0.08, 1.46 - i * 0.055, sz + 0.238);
+      }
+      addBox(group, 0.58, 0.045, 0.2, tCream, sx, 0.995, sz + 0.22);
+      for (let r = 0; r < 2; r += 1) {
+        addBox(group, 0.48, 0.006, 0.14, material("#B7AB8C", { rough: 0.9 }), sx, 1.022, sz + 0.18 + r * 0.07);
+      }
+      addBox(group, 0.09, 0.035, 0.14, material("#C7B998", { rough: 0.7 }), sx + 0.38, 0.99, sz + 0.24);
+      addBox(group, 0.34, 0.018, 0.38, tCream, sx - 0.68, 0.985, sz + 0.16);
+      addBox(group, 0.2, 0.024, 0.22, material(tint, { rough: 0.7 }), sx - 0.68, 1.008, sz + 0.16);
+      addCylinder(group, 0.06, 0.055, 0.12, tCream, sx - 0.42, 1.04, sz + 0.18, 10);
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(sx + 0.48, 0.2, sz - 0.4),
+        new THREE.Vector3(sx + 0.48, 0.06, sz - 0.75),
+        new THREE.Vector3(sx + 0.3, 0.05, sz - 1.05),
+      ]);
+      group.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 10, 0.02, 5, false), tCable));
+      const chair = new THREE.Group();
+      chair.position.set(sx + 0.05, 0, sz + 1.42);
+      chair.rotation.y = chairYaw;
+      group.add(chair);
+      addBox(chair, 0.52, 0.09, 0.5, chairMat, 0, 0.47, 0);
+      addBox(chair, 0.48, 0.48, 0.08, chairMat, 0, 0.74, 0.26);
+      addBox(chair, 0.38, 0.32, 0.05, chairMat, 0, 0.76, 0.31);
+      addCylinder(chair, 0.045, 0.045, 0.34, tMetal, 0, 0.26, 0, 8);
+      for (let i = 0; i < 5; i += 1) {
+        const a = (i / 5) * Math.PI * 2;
+        const leg = addBox(chair, 0.36, 0.045, 0.055, tMetal, Math.cos(a) * 0.17, 0.08, Math.sin(a) * 0.17);
+        leg.rotation.y = -a;
+        addBox(chair, 0.06, 0.06, 0.06, tMetal, Math.cos(a) * 0.34, 0.04, Math.sin(a) * 0.34);
+      }
+    };
+    buildStation(-3.25, "#4E8C8A", tClothTeal, 0.08);
+    buildStation(3.25, "#B5533C", tClothRust, -0.1);
+
+    /* Kabelbundels langs de plint en onder de bureaus. */
+    const addCable = (pts: Array<[number, number, number]>, cableMat: THREE.Material = tCable, radius = 0.022): void => {
+      const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(p[0], p[1], p[2])));
+      group.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 26, radius, 5, false), cableMat));
+    };
+    addCable([
+      [-3.25, 0.06, -4.28], [-1.6, 0.06, -4.29], [0, 0.06, -4.29], [1.8, 0.06, -4.29],
+      [4.2, 0.06, -4.15], [4.28, 0.06, -2.2], [4.28, 0.06, -0.2], [4.35, 0.06, 1.0], [4.35, 0.06, 2.9],
+    ]);
+    addCable([[0.2, 0.06, -4.28], [-0.4, 0.05, -3.0], [-0.2, 0.045, -1.3], [-1.6, 0.05, 0.8], [-2.3, 0.06, 2.6]]);
+    addCable([[3.25, 0.06, -4.28], [3.7, 0.06, -3.0], [3.8, 0.06, -1.2], [3.8, 0.06, 0.2]], material("#2B5A52", { rough: 0.8 }));
+  } else if (building === "smithy") {
+    const stoneBlock = material("#4B4E4A", { rough: 0.96 });
+    const stoneBlockDark = material("#343736", { rough: 0.97 });
+    const stoneBlockLight = material("#63665E", { rough: 0.94 });
+    const soot = material("#131212", { rough: 1 });
+    const sIron = material("#2E3035", { rough: 0.55 });
+    const sEmber = material("#FF8A3C", { emissive: "#FF6A1A", emissiveIntensity: 1.6, rough: 0.5 });
+    const stoneMats = [stoneBlock, stoneBlockDark, stoneBlockLight];
+
+    /* Stenen plint langs de wanden in plaats van panelen. */
+    for (let row = 0; row < 2; row += 1) {
+      const y = 0.36 + row * 0.42;
+      const n = 13;
+      for (let i = 0; i < n; i += 1) {
+        const w = (width - 0.1) / n - 0.035;
+        addBox(group, w, 0.38, 0.06, stoneMats[(i + row) % 3]!, bounds.minX + 0.05 + ((width - 0.1) / n) * (i + 0.5), y, innerNorth + 0.075);
+      }
+      const m = 11;
+      for (let i = 0; i < m; i += 1) {
+        const d = (depth - 0.1) / m - 0.035;
+        const pz = bounds.minZ + 0.05 + ((depth - 0.1) / m) * (i + 0.5);
+        addBox(group, 0.06, 0.38, d, stoneMats[(i + row + 1) % 3]!, innerWest + 0.075, y, pz);
+        addBox(group, 0.06, 0.38, d, stoneMats[(i + row + 2) % 3]!, innerEast - 0.075, y, pz);
+      }
+    }
+
+    /* Stenen schouw en schoorsteen achter de smidsoven. */
+    addBox(group, 2.65, wallHeight - 0.15, 0.2, stoneBlockDark, -3.7, (wallHeight - 0.15) / 2, innerNorth + 0.12);
+    for (let row = 0; row < 5; row += 1) {
+      const cols = row % 2 === 0 ? 5 : 4;
+      for (let i = 0; i < cols; i += 1) {
+        const w = 2.5 / cols - 0.04;
+        addBox(group, w, 0.52, 0.07, stoneMats[(row + i) % 3]!, -3.7 - 1.25 + (2.5 / cols) * (i + 0.5) + (row % 2) * 0.12, 0.32 + row * 0.56, innerNorth + 0.24);
+      }
+    }
+    addBox(group, 1.9, 1.15, 0.05, soot, -3.7, 2.35, innerNorth + 0.29);
+    addBox(group, 0.85, 0.4, 0.07, stoneBlockLight, -3.7, 2.95, innerNorth + 0.3);
+    addBox(group, 1.0, 0.12, 0.08, sIron, -3.7, 2.72, innerNorth + 0.32);
+
+    /* Gereedschap aan de noordwand en kettingen naast de schouw. */
+    for (let i = 0; i < 5; i += 1) {
+      const hx = 2.55 + i * 0.4;
+      addBox(group, 0.05, 0.18, 0.05, sIron, hx, 1.85, innerNorth + 0.09);
+      if (i % 2 === 0) {
+        addCylinder(group, 0.028, 0.03, 0.55, material("#6B4A2F", { rough: 0.8 }), hx, 1.48, innerNorth + 0.12, 6);
+        addBox(group, 0.16, 0.11, 0.08, sIron, hx, 1.8, innerNorth + 0.12);
+      } else {
+        addBox(group, 0.05, 0.58, 0.04, sIron, hx - 0.03, 1.45, innerNorth + 0.12);
+        addBox(group, 0.05, 0.58, 0.04, sIron, hx + 0.05, 1.45, innerNorth + 0.12);
+        addBox(group, 0.14, 0.06, 0.06, sIron, hx + 0.01, 1.74, innerNorth + 0.12);
+      }
+    }
+    for (let i = 0; i < 5; i += 1) {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.018, 5, 10, Math.PI * 1.35), sIron);
+      ring.position.set(1.2 + i * 0.3, 2.55 - (i % 2) * 0.12, innerNorth + 0.12);
+      ring.rotation.z = i * 0.6;
+      group.add(ring);
+    }
+    const chain = addBox(group, 0.035, 1.1, 0.035, sIron, -2.25, 2.35, -2.4);
+    chain.rotation.z = 0.08;
+    addBox(group, 0.035, 0.8, 0.035, sIron, -2.0, 1.95, -2.4).rotation.z = -0.1;
+
+    /* Gloeiende kolen in de hoek en een stapel ijzeren staven. */
+    for (let i = 0; i < 8; i += 1) {
+      const coal = new THREE.Mesh(new THREE.IcosahedronGeometry(0.12 + (i % 3) * 0.025, 0), i % 3 === 0 ? sEmber : material("#1E1C1B", { rough: 0.98 }));
+      coal.position.set(3.8 + (i % 4) * 0.16, 0.1 + (i % 2) * 0.1, 3.5 + Math.floor(i / 4) * 0.18);
+      group.add(coal);
+    }
+    for (let i = 0; i < 4; i += 1) {
+      const bar = addBox(group, 1.5, 0.045, 0.045, i % 2 ? sIron : material("#555960", { rough: 0.45 }), 3.55, 0.1 + i * 0.05, 3.15 + i * 0.07);
+      bar.rotation.y = 0.12;
+    }
+    for (let i = 0; i < 2; i += 1) {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.025, 5, 14), sIron);
+      ring.position.set(3.45, 1.95, -0.35);
+      ring.rotation.y = Math.PI / 2;
+      ring.rotation.x = i * 0.4;
+      group.add(ring);
     }
   } else if (building === "archive") {
     for (const px of [-3.3, 3.3]) addBox(group, 0.34, wallHeight - 0.2, 0.2, material("#5B5650"), px, wallHeight / 2, innerNorth + 0.06);
@@ -543,6 +889,47 @@ function addRoomDetails(group: THREE.Group, room: InteriorRoomDef, args: RoomDet
     const map = addBox(group, 0.04, 0.95, 1.5, paperMat, innerWest + 0.05, 2.05, 1.9);
     map.rotation.z = 0.02;
     for (let i = 0; i < 4; i += 1) addBox(group, 0.02, 0.03, 0.9 - i * 0.12, inkMat, innerWest + 0.08, 2.3 - i * 0.18, 1.9);
+
+    /* Ruïne-kelder: stenen boog, lage steenblokken en mos tegen de wanden. */
+    const ruinStone = material("#4A5047", { rough: 0.97 });
+    const ruinStoneLight = material("#5E6659", { rough: 0.95 });
+    const ruinStoneDark = material("#343A33", { rough: 0.98 });
+    const moss = material("#3D5943", { rough: 1 });
+    const mossLight = material("#567159", { rough: 1 });
+    for (const sx of [-1.55, 1.55]) {
+      for (let row = 0; row < 6; row += 1) {
+        addBox(group, 0.36 + (row % 2) * 0.06, 0.48, 0.24, row % 2 ? ruinStone : ruinStoneDark, sx, 0.3 + row * 0.52, innerNorth + 0.1);
+      }
+    }
+    for (let i = 0; i < 7; i += 1) {
+      const a = Math.abs(i - 3) / 3;
+      addBox(group, 0.5, 0.3, 0.26, i % 2 ? ruinStoneLight : ruinStone, -1.65 + i * 0.55, 3.0 - a * 0.18, innerNorth + 0.11);
+    }
+    for (let i = 0; i < 11; i += 1) {
+      const w = 0.78 + (i % 3) * 0.1;
+      addBox(group, w, 0.26, 0.1, i % 2 ? ruinStone : ruinStoneDark, -4.3 + i * 0.86, 0.3, innerNorth + 0.085);
+      addBox(group, w, 0.2, 0.08, i % 2 ? ruinStoneLight : ruinStone, -4.3 + i * 0.86, 0.54, innerNorth + 0.085);
+    }
+    for (const side of [-1, 1]) {
+      const wallX = side < 0 ? innerWest + 0.08 : innerEast - 0.08;
+      for (let i = 0; i < 9; i += 1) {
+        const pz = -3.6 + i * 0.9;
+        addBox(group, 0.1, 0.28, 0.8 + (i % 2) * 0.08, (i + side) % 2 ? ruinStone : ruinStoneDark, wallX, 0.31, pz);
+        addBox(group, 0.08, 0.2, 0.72, (i + side) % 2 ? ruinStoneLight : ruinStone, wallX, 0.55, pz);
+      }
+    }
+    for (let i = 0; i < 6; i += 1) {
+      const mx = -4.0 + i * 1.55;
+      addBox(group, 0.7 + (i % 2) * 0.3, 0.02, 0.35, i % 2 ? moss : mossLight, mx, 0.03, -4.0 + (i % 2) * 0.3);
+      addBox(group, 0.42, 0.12, 0.04, i % 2 ? mossLight : moss, mx + 0.3, 0.6 + (i % 3) * 0.25, innerNorth + 0.14);
+    }
+    for (const sx of [-4.4, 4.4]) {
+      for (let i = 0; i < 4; i += 1) {
+        addBox(group, 0.06, 0.5 - i * 0.09, 0.06, i % 2 ? moss : mossLight, sx + (i % 2) * 0.14, 2.65 - i * 0.22, innerNorth + 0.16);
+      }
+    }
+    addBox(group, 0.06, 1.3, 0.06, moss, innerWest + 0.12, 2.0, -0.18);
+    addBox(group, 0.06, 0.9, 0.06, mossLight, innerEast - 0.12, 1.95, -0.18);
   } else if (building === "watchtower") {
     for (const pz of [-2.2, 0.2]) {
       addBox(group, 0.05, 1.1, 1.0, paperMat, innerWest + 0.05, 2.05, pz);
@@ -592,6 +979,25 @@ function addRoomDetails(group: THREE.Group, room: InteriorRoomDef, args: RoomDet
       for (let i = 0; i < 7; i += 1) {
         addBox(group, segW / 7 - 0.03, 0.26, 0.24, i % 2 === 0 ? material("#B5533C") : paperMat, startX + (segW / 7) * (i + 0.5), wallHeight - 0.3, southInner - 0.06);
       }
+    }
+
+    /* Teal kiosk-details: uithangbord en gestreepte luifel boven de vitrines. */
+    const tealStripe = material("#264A46", { rough: 0.85 });
+    const creamStripe = material("#D9CBA8", { rough: 0.92 });
+    addWallSign(
+      group, 4.4, 0.38,
+      { bg: "#1F3838", accent: "#D9CBA8", emissive: "#7FD6C0", width: 768, height: 160 },
+      [
+        { text: "MICRO-MUSEUM & NEWSSTAND", y: 0.38, size: 48, color: "#FFF3DC", font: "Georgia, serif" },
+        { text: "FOSSILS · POSTCARDS · COLD DRINKS", y: 0.74, size: 22, color: "#FFD082", font: "ui-monospace, monospace" },
+      ],
+      cx, 2.7, innerNorth + 0.12, 0, "#B87A3C",
+    );
+    for (let i = 0; i < 17; i += 1) {
+      const stripX = bounds.minX + 0.45 + i * ((width - 0.9) / 16);
+      addBox(group, (width - 0.9) / 16 - 0.025, 0.16, 0.14, i % 2 === 0 ? tealStripe : creamStripe, stripX, 2.43, innerNorth + 0.16);
+      const scallop = addBox(group, 0.15, 0.15, 0.12, i % 2 === 0 ? tealStripe : creamStripe, stripX, 2.35, innerNorth + 0.16);
+      scallop.rotation.z = Math.PI / 4;
     }
   }
   void wallT;
@@ -731,7 +1137,12 @@ export function createInteriorRoom(room: InteriorRoomDef): InteriorRig {
       const mesh = obj as THREE.Mesh;
       if (mesh.geometry) mesh.geometry.dispose();
       const mats = Array.isArray(mesh.material) ? mesh.material : mesh.material ? [mesh.material] : [];
-      for (const mat of mats) mat.dispose();
+      for (const mat of mats) {
+      const std = mat as THREE.MeshStandardMaterial;
+      std.map?.dispose();
+      std.emissiveMap?.dispose();
+      mat.dispose();
+    }
     });
     for (const light of lights) light.dispose();
     group.clear();

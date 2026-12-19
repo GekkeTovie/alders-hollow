@@ -4,7 +4,7 @@
   "profiles": {
     "steady": {
       "label": "Steady",
-      "description": "Rustiger dan vroeger, met korte pauzes en een lagere wandelsnelheid.",
+      "description": "Calmer than before, with short pauses and a slower walking speed.",
       "duration_scale": 1,
       "min_duration_scale": 1,
       "pause_scale": 1,
@@ -17,7 +17,7 @@
     },
     "attentive": {
       "label": "Attentive",
-      "description": "Alder werkt langer aan één ding, pauzeert vaker, kijkt om zich heen en rust echt.",
+      "description": "Alder works longer on one thing, pauses more often, looks around, and truly rests.",
       "duration_scale": 1,
       "min_duration_scale": 1.25,
       "pause_scale": 1.5,
@@ -32,7 +32,7 @@
   "categories": {
     "rest": {
       "id": "rest",
-      "label": "Rust",
+      "label": "Rest",
       "min_duration_sec": 45,
       "pause_after_sec": 4,
       "attention_weight": 0.9,
@@ -40,7 +40,7 @@
     },
     "creative_drawing": {
       "id": "creative_drawing",
-      "label": "Tekenen",
+      "label": "Drawing",
       "min_duration_sec": 60,
       "pause_after_sec": 14,
       "attention_weight": 0.9,
@@ -48,7 +48,7 @@
     },
     "creative_music": {
       "id": "creative_music",
-      "label": "Muziek",
+      "label": "Music",
       "min_duration_sec": 55,
       "pause_after_sec": 14,
       "attention_weight": 0.9,
@@ -64,7 +64,7 @@
     },
     "observe": {
       "id": "observe",
-      "label": "Kijken en luisteren",
+      "label": "Watching and listening",
       "min_duration_sec": 20,
       "pause_after_sec": 10,
       "attention_weight": 0.8,
@@ -80,7 +80,7 @@
     },
     "craft": {
       "id": "craft",
-      "label": "Ambachtswerk",
+      "label": "Craftwork",
       "min_duration_sec": 20,
       "pause_after_sec": 10,
       "attention_weight": 0.7,
@@ -88,7 +88,7 @@
     },
     "care": {
       "id": "care",
-      "label": "Zorg",
+      "label": "Care",
       "min_duration_sec": 12,
       "pause_after_sec": 8,
       "attention_weight": 0.6,
@@ -96,7 +96,7 @@
     },
     "move": {
       "id": "move",
-      "label": "Verplaatsen",
+      "label": "Moving",
       "min_duration_sec": 4,
       "pause_after_sec": 3,
       "attention_weight": 0.3,
@@ -104,7 +104,7 @@
     },
     "inventory": {
       "id": "inventory",
-      "label": "Spullen",
+      "label": "Supplies",
       "min_duration_sec": 8,
       "pause_after_sec": 6,
       "attention_weight": 0.4,
@@ -112,7 +112,7 @@
     },
     "default": {
       "id": "default",
-      "label": "Overig",
+      "label": "Other",
       "min_duration_sec": 8,
       "pause_after_sec": 7,
       "attention_weight": 0.5,
@@ -226,7 +226,7 @@
   "idle_micro": [
     {
       "id": "look_up",
-      "label": "Kijkt even omhoog",
+      "label": "Looks up for a moment",
       "thought": "The sky is doing something quiet.",
       "duration_sec": 8,
       "after_categories": [
@@ -239,7 +239,7 @@
     },
     {
       "id": "straighten_paper",
-      "label": "Legt het papier recht",
+      "label": "Straightens the paper",
       "thought": "One corner of the paper keeps curling.",
       "duration_sec": 7,
       "after_categories": [
@@ -249,7 +249,7 @@
     },
     {
       "id": "listen_room",
-      "label": "Luistert naar de kamer",
+      "label": "Listens to the room",
       "thought": "The room settles around the last sound.",
       "duration_sec": 10,
       "after_categories": [
@@ -260,45 +260,45 @@
     },
     {
       "id": "flex_wings",
-      "label": "Strekt de vleugels",
+      "label": "Stretches his wings",
       "thought": "A slow stretch before the next thing.",
       "duration_sec": 8
     },
     {
       "id": "blink_slow",
-      "label": "Knippert langzaam",
+      "label": "Blinks slowly",
       "thought": "Nothing needs doing for a moment.",
       "duration_sec": 9
     },
     {
       "id": "look_out_window",
-      "label": "Kijkt naar buiten",
+      "label": "Looks outside",
       "thought": "The lanterns outside are still on.",
       "duration_sec": 11
     },
     {
       "id": "check_monocle",
-      "label": "Veegt de monocle schoon",
+      "label": "Wipes the monocle clean",
       "thought": "A small smudge, a small correction.",
       "duration_sec": 7
     },
     {
       "id": "rest_breath",
-      "label": "Rust even met de ogen dicht",
+      "label": "Rests with eyes closed",
       "thought": "Letting the night catch up with me.",
       "duration_sec": 22,
       "rest": true
     },
     {
       "id": "rest_perch",
-      "label": "Zit stil op de rand",
+      "label": "Sits still on the edge",
       "thought": "I am not in a hurry.",
       "duration_sec": 26,
       "rest": true
     },
     {
       "id": "rest_tea",
-      "label": "Warmt de vleugels bij de lamp",
+      "label": "Warms his wings by the lamp",
       "thought": "Warm feathers, slow thoughts.",
       "duration_sec": 20,
       "rest": true

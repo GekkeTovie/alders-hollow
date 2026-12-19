@@ -1,154 +1,125 @@
 # Modelkeuze voor Alder's Hollow
 
-Stand: 17 december 2026 (vervolgronde). Deze versie vervangt het eerdere advies (Gemma 4 12B via LM Studio, de Pi als standaard en de tussenversie met Qwen4-35B-A3B). **Alder's AI-laag draait op de desktop-GPU van Merlijn, niet op de VPS of de Pi.**
+Stand: 18 december 2026. Deze versie vervangt de Strata-versie van 17 december 2026. **Alder's AI-laag draait op de desktop-GPU van Merlijn, niet op de VPS of de Pi.**
 
-> **Status nu (live):** gekozen en draaiend model is **Inkling-2-Mini SQ-10** via **Strata 0.2.33** (engine 0.1.83, Windows HIP/RDNA3) op `http://127.0.0.1:8080` van de desktop. Het model staat op `D:\AI\strata\models\inkling-2-mini\Inkling-2-Mini-SQ-10.strata` (10,5 GB). De VPS bereikt het model via een reverse SSH-tunnel: VPS `127.0.0.1:11435` → desktop `127.0.0.1:8080`. De VPS-`.env` gebruikt `inkling-2-mini-sq-10` met `LLM_REASONING_EFFORT=none`; live Alder-beslissingen komen als bron `small_model` binnen.
+> **Status nu (live):** **Inkling-2-Mini als GGUF IQ2_XXS via llama.cpp** (mainline build b13369, ROCm/HIP) op `http://127.0.0.1:8080`, alias `inkling-2-mini-sq-10`. De bestanden staan op `D:\inkling-llama`; de VPS bereikt het model via de reverse SSH-tunnel (`127.0.0.1:11435` → desktop `127.0.0.1:8080`). De VPS-`.env` gebruikt `LLM_MAX_TOKENS=350`, `LLM_TEMPERATURE=0.8`, `LLM_REASONING_EFFORT=none` en `LLM_SMALL_TIMEOUT_MS=60000`. Denken staat uit (0 denktokens) door een eigen chat-template plus logit-bias. Strata en de oude SQ-10 zijn uitgezet en verwijderd.
 
 ## 1. Uitgangspunt en besluit
 
 Merlijn gaf vier kaders mee:
 
 1. Het model draait op zijn desktop (RX 7900 XT, 20 GB VRAM, Ryzen 7 5800XT, 48 GB RAM, Windows 11), niet op de VPS of de Pi.
-2. Het model moet **niet te slim** zijn voor zijn eigen project: een klein, snel model zoals Inkling 2 is genoeg. Eerder akkoord: Strata als Windows-engine (en Radiance voor Linux RDNA3), met lagere quants of FP als dat past.
-3. TRELLIS.2 (image-to-3D) moet tegelijk op dezelfde 20 GB-kaart kunnen draaien.
+2. Het model moet **niet te slim** zijn voor zijn eigen project: een klein, snel model zoals Inkling-2-Mini is genoeg.
+3. TRELLIS.2 (image-to-3D) moet tegelijk op dezelfde 20 GB-kaart kunnen draaien, o.a. voor de item-forge worker.
 4. Bij een modelwissel verdwijnt het oude model echt en komen grote bestanden op D:, niet op C:.
 
-**Besluit:** **Inkling-2-Mini SQ-10** via Strata 0.2.33, 32K context, drafting/beeldlezer uit, 1 slot, `reasoning_effort: none` (denken uit), `vram-reserve-mib=8000` en `idle-unload=300`. Qwen4-35B-A3B Compact is op deze desktop getest en afgewezen omdat het te traag was naast TRELLIS.2.
+**Besluit:** **Inkling-2-Mini GGUF `IQ2_XXS`** via **llama.cpp build b13369** met de eigen chat-template en logit-bias (denken uit, compacte JSON). `LLM_MAX_TOKENS=350` op de VPS, binnen de clamp van 350 in `validation.ts`. Qwen4-35B-A3B en Strata SQ-10 zijn afgewezen/vervallen (zie secties 3 en 6).
 
-## 2. Waarom Inkling-2-Mini SQ-10 (en waarom niet Qwen4 of iets anders)
+## 2. Denken: cijfers en oplossing
 
-| Optie | Beoordeling | Waarom niet / wel |
-|---|---|---|
-| **Inkling-2-Mini SQ-10 via Strata** (gekozen) | 26B totaal, **3B actief** per token (MoE); SQ-10-pack **10,47 GB**; past volgens Strata volledig op de GPU bij 12 GB-kaarten en is in de praktijk met alle 3.072 experts (8,01 GiB) in de elastic pool geladen | Precies "niet te slim, wel capabel": korte, karaktervolle keuzes zonder lange redeneringen. Kleinste download van de kansrijke Strata-modellen; laat naast TRELLIS.2 nog ruimte over. Inkling 2 was Merlijns eigen voorbeeld. |
-| **Qwen4-35B-A3B Compact via Strata** (afgewezen na test) | 35B totaal/3B actief, maar Compact 15,3 GB + PLE Q4 11,5 GB; op deze desktop meetbaar onbruikbaar naast TRELLIS.2: prefill **0,1–0,7 tok/s** (24 tokens in 35–186 s), decode **1,8 tok/s**, expertcache-hitrate **0%**, 0 cache-slots door HDD-streaming en gedeelde VRAM | De PLE-tabel en experts moeten van de langzame WDC WD10EZEX-HDD komen; met TRELLIS.2 ernaast blijft er te weinig VRAM over. Een Alder-beslissing zou minuten duren of steeds op de autopilot terugvallen. |
-| **Inkling-2-Mini SQ-15** (~14,4 GB) | Zelfde familie, groter pack | Meer VRAM en tragere download; SQ-10 is snel genoeg en laat meer ruimte voor TRELLIS.2. Niet nodig. |
-| Gemma 4 12B / Qwen3.5 9B via LM Studio | Vervallen advies uit de vorige ronde | LM Studio-server stond uit en had geen LLM-gewichten; Merlijn koos voor Strata. Oude LM Studio-modellen op D: horen niet bij Alder. |
-| Groter model (bijv. 27B dense) of cloud-reasoner | Te zwaar (VRAM) en "te slim" voor deze rol | Neemt te veel van de 20 GB af en maakt TRELLIS.2-co-existentie onmogelijk; Alder heeft korte, snelle keuzes nodig. |
-| NIM (Merlijn heeft providers beschikbaar) | Alleen optionele terugval | Voorkeur blijft lokaal (privacy, geen quota, geen data naar derden). Later eventueel als `LLM_BIG_*` of `LLM_CREATIVE_*`; de lokale standaard blijft `LLM_SMALL_*`. |
+Zonder maatregel denkt Inkling-2-Mini in llama.cpp nog steeds na, ook met `reasoning_effort: "none"` (de template zet "Thinking effort level: 0"). Gemeten met IQ2_XXS op de GPU, `max_tokens 1000`, default template:
 
-**"Niet te slim":** Inkling-2-Mini activeert per token maar ~3B parameters. Strata's engine zet standaard een denkblok in `reasoning_content` (166 redeneertokens voor een simpele keuze, 17,4 s); met `reasoning_effort: "none"` gaat dat naar **0 redeneertokens** (13 tokens in 0,6–0,9 s). De server stuurt dit via `LLM_REASONING_EFFORT=none` en begrenst antwoorden op `LLM_MAX_TOKENS=300`. De creatieve tier erft hetzelfde model (geen tweede zwaarder model).
+| Scenario | Denktokens | Contenttokens | Totaal | Finish | Muur |
+|---|---|---|---|---|---|
+| S1 (altaar, verzoek + Tik op rug) | 712 | 283 | 995 | `length` | 7,8–17,9 s |
+| S2 (04:30, De Roost, moe) | 232 | 153 | 392 | `stop` | 7,8–17,9 s |
+| S3 (23:40, Uitkijkpunt, mist) | 300 | 252 | 559 | `stop` | 7,8–17,9 s |
 
-## 3. Waarom Qwen4-35B-A3B Compact is afgewezen (testbewijs)
+**Wat dat betekent voor het budget van 300 tokens:** bij max 300 gaat **100%** van het budget op aan denken bij S1 en S3 (300 denktokens, daarna geen JSON meer); bij S2 gaat **77%** (232 van 300) op aan denken en worden de 153 contenttokens afgekapt na 68 tokens, midden in de JSON. Het antwoord is dan ongeldig. Meer tokens geven lost het niet op binnen de serverclamp van 350: S1 heeft zelfs met 1000 nog te weinig, S2 en S3 hebben 392 en 559 nodig.
 
-Qwen4 is via Strata gedownload en met de engine 0.1.83 (hip-rdna3) getest. Wat we zagen:
+**Oplossing (bewezen):**
 
-- `--ple-io direct` op de HDD is rampzalig: de engine meldde `WARNING: --ple-io direct measures slow here (179 rows/s ...)` en adviseerde `mmap` (40–100× sneller). Met `mmap` bleef het te traag.
-- `--ple q4` scheelt veel RAM (PLE-Q8 is ~23 GB), maar de eerste conversie faalde al met `Unable to allocate 64.0 MiB` door volle Windows-commit (TRELLIS.2 + Qwen4).
-- `--set min-free-vram-mib=12000` wordt door de CLI geaccepteerd, maar de engine kent die vlag niet (`unknown argument: --min-free-vram-mib`).
-- Met `--tune skip` en `vram-reserve-mib=12000` koos de engine **0 expertcache-slots**: prefill 24 tokens in **35–186 s** (0,1–0,7 tok/s), decode **1,8 tok/s**, hitrate **0%**. Tijdens de test groeide de pagefile op C: naar 43,5 GB.
-- Oorzaak: het 15,3 GB-model plus 11,5 GB PLE-tabel moeten naast TRELLIS.2 (7–11 GB VRAM) en binnen 20 GB VRAM werken; de rest moet van de HDD komen. Voor een 24/7-simulatie die elke ~35 s een beslissing wil, is dat onbruikbaar.
+1. **Chat-template** `D:\inkling-llama\templates\inkling-json.jinja`: opent het antwoordblok direct (`<|message_model|><|content_text|>`, geen denkblok) en voegt een korte hint toe: één compact JSON-object op één regel, Engelse taal volgens de systemprompt, `feeling_words` ≤12 woorden, `thought` ≤25 woorden, korte `why`, geen markdown.
+2. **Logit-bias** `-100` op de denk-token `200008` en op 25 newline-tokens (198, 68014, 68017, 68019, 68247, 70392, 77928, 90346, 117762, 118472, 125285, 142647, 149865, 149867, 149868, 149871, 149872, 149874, 149875, 150148, 150213, 150835, 152441, 160988, 197045). Elke token heeft een **herhaalde** `--logit-bias ID-100`-vlag (een komma-gescheiden lijst gaf problemen). De waarschuwing "DEPRECATED ... only last value will be used" verschijnt, maar alle biases werken: output heeft 0 denktokens en 0 newlines.
 
-Na de keuze voor Inkling zijn alle Qwen4- en oude llama.cpp-bestanden verwijderd (zie sectie 6).
+Resultaat met deze combinatie: **0 denktokens, 0 nieuwe regels, geldig JSON-object**, `finish_reason: stop`.
 
-## 4. Engine, opstelling en instellingen
+## 3. Meetresultaten per variant (GPU, 18 december 2026)
 
-- **Strata 0.2.33** (Terminal-build, engine 0.1.83 `windows-x86_64-hip-rdna3`) op de desktop, geïnstalleerd onder `C:\Users\TovieIT\AppData\Local\Strata\terminal\current\bin\strata.cmd`. Alleen de programma's staan op C: (klein); alle gewichten staan op D:.
-- **Modelbestand:** `D:\AI\strata\models\inkling-2-mini\Inkling-2-Mini-SQ-10.strata` (9,75 GiB = 10,47 GB) + `tokenizer.json` (25 MB). Geen tweede kopie.
-- **Linux/RDNA3 (toekomst):** op Linux RDNA3 is **Radiance** de engine voor RDNA3 (gfx11-generic, poort 8000, `.rad`-containers). Deze desktop is Windows, dus daar draait Strata's eigen HIP-motor. Bij verhuizing naar Linux: Radiance gebruiken en `LLM_SMALL_BASE_URL` daarop richten; de OpenAI-compatibele API aan de VPS-kant blijft gelijk.
-- **Strata-instellingen waarmee Alder start** (preset **"Alder Desktop"**, ook in `scripts/start-alder-model.ps1`):
-  - `--model sq-10 --family inkling-2-mini --data-dir D:\AI\strata`
-  - `--context 32k --vision off --drafting off --parallel 1 --tune skip`
-  - `--access local --port 8080`
-  - `--set vram-reserve-mib=8000` (8.000 MiB VRAM reserveren voor TRELLIS.2/Windows)
-  - `--set idle-unload=300` (na 5 minuten zonder verzoek laadt het model uit en geeft de VRAM vrij)
-  - Opgeslagen als preset met `--save-preset "Alder Desktop"`.
-- **Waarom geen `--thinking off`:** die vlag is voor Ling-3.2-Air; Strata negeert hem voor Inkling. Denken uitzetten gebeurt per verzoek met `reasoning_effort: "none"` (of `chat_template_kwargs.enable_thinking=false`). Let op: `"thinking": false` en `"reasoning_effort": "low"` werken niet (bleven 116 redeneertokens geven).
-- **Let op bij preset-naam:** de oude `alder-desktop.json` hoorde bij Qwen4. Na het verwijderen daarvan is de preset opnieuw voor Inkling opgeslagen. Bij een toekomstige modelwissel: eerst oude preset verwijderen of een nieuwe runnaam gebruiken.
-- **Starten:** `strata launch --preset "Alder Desktop"` of `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\start-alder-model.ps1`. Stoppen: `strata launch --stop --preset "Alder Desktop"`.
-- **Eerste start:** het laden van 10,5 GB van de HDD duurde ongeveer 3 minuten; daarna is het model geladen en antwoordt het snel.
+Llama.cpp b13369 op de RX 7900 XT. VRAM = adapter dedicated (max gemeten) / proces dedicated. Kwaliteit = streng bench-schema op S1–S3 uit `prompts.json` (temperatuur 0,7; `reasoning_effort: none`). Let op: de bench gebruikte de oudere Nederlandse prompt, terwijl de live validatie (`EnglishDecisionV21Schema`) Engels eist; de benchcijfers zeggen dus iets over schema en denken, niet over live taalvaliditeit. `motif > 44 tekens` bestaat live niet (`params` is een vrije record).
 
-## 5. TRELLIS.2 en het VRAM-budget op de gedeelde 20 GB-kaart
+| Variant | VRAM adapter / proces | Geldige JSON | Outputtokens | Decode tok/s | Muur (3 scenario's) | Oordeel |
+|---|---|---|---|---|---|---|
+| **IQ2_XXS + template + bias, max 300** | 10,25–10,36 GB / 8,76–8,79 GB | 7/9 streng (2× S1 tegen 300: `length`, JSON afgekapt) | 105–300 | 68–71 | 2,9–7,7 s | Te krap met 300 |
+| **IQ2_XXS + template + bias, max 350** | 10,25–10,36 GB / 8,76–8,79 GB | **8/9 streng** (1× `motif > 44 tekens`, live geen fout; benchprompt Nederlands) | 177–309, alle `stop` | 66–71 | 2,9–4,7 s | **Gekozen** |
+| **IQ1_S + template + bias, max 300** | 9,57 GB / ±8,08 GB | **9/9 streng**, alle `stop` | 186–292 | 64–72 | 2,9–8,2 s | Reserve: 0,8 GB meer marge, iets lagere kwaliteit |
+| Q2_K_XL | 11,09 GB | 0/9: `HTTP 500: got exception: Unexpected empty grammar stack after accepting piece: (200057)`; gewone prompt gaf lege content | 0 | — | — | Afgewezen (kapot in deze build) |
+| Strata SQ-10, 8,06 GB experts (referentie 17-12) | 12,36 GB / — | 3/3 | — | 67–71 (warm) | — | Was live; verwijderd |
+| Strata SQ-10, 8,06 GB experts + `vram-reserve-mib=12000` | 13,18 GB / 11,76 GB | niet gebenchmarkt | — | — | — | Geen winst: reservering verlaagt de expertlimiet niet |
+| **Strata SQ-10, 4,5 GB experts** | **9,69 GB / 8,28 GB** | 4/5 streng (1× thought >25) | 188–279 | **8,5–10,6** | **47,9–58,7 s** | Onbruikbaar traag |
 
-TRELLIS.2 staat op dezelfde desktop: `D:\trellis2` (ComfyUI 0.49.0, PyTorch 2.13 + ROCm 10.0, custom node `ComfyUI-Trellis2-AMD`), API op `127.0.0.1:8188`, op de RX 7900 XT (20.464 MiB). Het is een image-to-3D-generator met langdurige jobs; tijdens deze ronde liep er continu een 512-resolutie-job (wizard-dog). De eerdere aanname dat TRELLIS.2 rond 7,2 GB VRAM bleef, klopt alleen voor lichte tussenfasen: **tijdens een actieve job zag Windows 11.132 MiB dedicated GPU-geheugen voor het ComfyUI-proces (`python`)**.
+Aanvullende cijfers:
 
-**Gemeten tijdens gelijktijdig gebruik (Inkling geladen + actieve TRELLIS.2-job):**
+- llama.cpp prefill is ongeveer **1.090–1.200 tok/s**; het laden van IQ2_XXS duurt warm enkele seconden (koude HDD-load tientallen seconden tot ±80 s).
+- **Strata met lagere expert-VRAM:** `vram-experts-gb 4.5` laat de kaart van 13,18 naar **9,69 GB** gaan (proces 11,76 → 8,28 GB): **3,5 GB minder** dan de meting met 8,06 GB experts in dezelfde sessie (2,7 GB minder dan de oude referentie van 12,36 GB). De prijs is groot: decode zakt van 67–71 naar **8,5–10,6 tok/s** (verlies ±57–62 tok/s, **85–88% langzamer**), prefill naar 104–173 tok/s en een beslissing duurt **48–59 s** in plaats van 3–8 s. Daarom is Strata niet gehouden.
+- Kwaliteitsreferentie Unsloth (KLD, lager is beter): Q2_K_XL 0,0595; IQ2_XXS 0,0726; IQ1_S 0,0911. IQ1_S is de kleinere reserve met meer VRAM-marge.
+- `Ternary-Bonsai-2-9B-Q2_0.gguf` is niet verder getest: de eerdere CPU-test gaf 1/3 geldig en taalfouten.
 
-| Gebruiker | Gemeten | Toelichting |
-|---|---|---|
-| **TRELLIS.2 (ComfyUI/ROCm)** | **~11,1 GB** dedicated | `python` (pid 8080) 11.132 MiB tijdens de zware fase; lichte fase eerder ~3,6–7,2 GB |
-| **Alder (Inkling SQ-10 via Strata)** | **~9,6–10,5 GB** | `strata-inkling` 9.646 MiB onder druk; engine koos bij start 8,01 GiB experts + dense deel + K/V |
-| **Windows/desktop** | ~0,4–1 GB | display en achtergrond |
-| **Totaal adapter** | **19.529 van 20.464 MiB** | ~0,9 GB vrij tijdens de piek; beide processen bleven werken |
+## 4. Gekozen opstelling
 
-Wat de engine zelf logde tijdens die periode: herhaald `VRAM pressure (headroom 0 MiB): 0 MiB of experts / idle chunks went back to the OS (448 MiB shed in all)` en later `memory is free again (headroom 5097 MiB): 192 MiB of experts are back on the card (0 MiB still shed)`. De elastic expert pool van Strata schuift dus automatisch experts weg wanneer TRELLIS.2 ruimte nodig heeft en haalt ze terug als er ruimte vrijkomt. De TRELLIS.2-wrapper liep in dezelfde periode door (`RUN_EXIT=0` in `D:\trellis2\logs\run-wizard-dog.log` om 10:34) en de queue had daarna weer een volgende job.
+- **Engine:** `D:\inkling-llama\engine\llama-b13369\llama-server.exe` (mainline llama.cpp `1.2.0-dev`, build 13369, Windows ROCm/HIP). ROCm-map `C:\Users\TovieIT\.lmstudio\extensions\backends\vendor\win-llama-rocm-vendor-v6\bin` staat in PATH; `hipblas.dll` staat in de engine-map.
+- **Model:** `D:\inkling-llama\models\Inkling-2-Mini-UD-IQ2_XXS.gguf` (8.486.237.632 bytes = 8,49 GB). Staat op D:, niet op C:.
+- **Template:** `D:\inkling-llama\templates\inkling-json.jinja` (antwoordblok direct open + compacte-JSON-hint met woordlimieten).
+- **Vlaggen:** `--alias inkling-2-mini-sq-10 --host 127.0.0.1 --port 8080 -ngl 99 -fa on -c 8192 -np 1 -t 8 --chat-template-file ...` plus de 26 `--logit-bias ID-100`-vlaggen. Er is geen idle-unload: het model blijft geladen zolang llama-server draait.
+- **Starten/stoppen (desktop):**
+  ```powershell
+  powershell -NoProfile -ExecutionPolicy Bypass -File scripts\start-alder-model.ps1            # start en wacht op /health
+  powershell -NoProfile -ExecutionPolicy Bypass -File scripts\start-alder-model.ps1 -Stop      # stopt llama-server
+  powershell -NoProfile -ExecutionPolicy Bypass -File scripts\start-alder-model.ps1 -InstallAutostart
+  ```
+  `-InstallAutostart` is uitgevoerd: `AldersHollowModel.vbs` staat in de Startup-map en start het model bij aanmelding verborgen. Logs: `D:\inkling-llama\logs\llama-server-alder.out.log` en `.err.log`.
+- **Tunnel:** ongewijzigd. `scripts\desktop-tunnel.ps1` (watchdog) stuurt VPS `127.0.0.1:11435` naar desktop `127.0.0.1:8080`; autostart `AldersHollowTunnel.vbs`.
+- **VPS-`.env`** (`/home/tovieit/sites/alders-hollow/.env`, back-up `.env.bak-20261218-llamacpp`):
+  ```dotenv
+  LLM_ENABLED=true
+  LLM_SMALL_BASE_URL=http://127.0.0.1:11435/v1
+  LLM_SMALL_MODEL=inkling-2-mini-sq-10
+  LLM_SMALL_API_KEY=
+  LLM_SMALL_TIMEOUT_MS=60000
+  LLM_MAX_TOKENS=350
+  LLM_TEMPERATURE=0.8
+  LLM_REASONING_EFFORT=none
+  ```
+  `LLM_BIG_*` en `LLM_CREATIVE_*` blijven leeg en erven hetzelfde model. Na de wijziging zijn `alders-hollow-server` en `alders-hollow-web` herstart.
+- **Alternatief bij meer VRAM-marge:** start met `-Model D:\inkling-llama\models\Inkling-2-Mini-UD-IQ1_S.gguf` (9,57 GB, 9/9 geldig bij 300). Niet gekozen omdat IQ2_XXS bij 350 de betere kwaliteit geeft en binnen de kaart past.
 
-**Conclusie voor co-existentie:** het past, maar het is **krap** (ongeveer 0,9 GB marge op de kaart tijdens de TRELLIS.2-piek). Daarom:
+## 5. Kwaliteit en live test
 
-- Houd TRELLIS.2 op **512 of 1024 resolutie** zolang Alder actief is; vermijd 1536-runs terwijl Alder beslist.
-- Is Alder 5 minuten inactief (`idle-unload=300`), dan laadt Strata het model uit en krijgt TRELLIS.2 de volle kaart. Het volgende Alder-verzoek laadt het model opnieuw vanaf D: (eerste keer ~3 min; de beslissing valt zolang terug op de autopilot) en de engine kiest de expertruimte op basis van wat dan vrij is.
-- Wil je TRELLIS.2 meer ruimte geven terwijl Alder geladen blijft, dan kan Alder met een hogere reservering opnieuw starten (bijv. `--set vram-reserve-mib=12000`, expertbudget ~6 GB). Dat is **niet als standaard getest**: de verwachting is dat meer experts via RAM/HDD moeten komen en de beslissingstijd toeneemt. Stop Alder liever tijdelijk met `strata launch --stop --preset "Alder Desktop"` bij een zware TRELLIS.2-run.
-- **RAM:** 48 GB totaal. ComfyUI had tijdens de job ~17,9 GB werkgeheugen nodig (later ~11,6 GB); `strata-inkling` maar ~1,3 GB. De vrije fysieke RAM zakte naar 3–9 GB. Omdat Windows 11 (WDDM) GPU-allocaties ook als commit-charge meetelt, liep de commit-limit op tot 90,1 van 90,5 GB en groeide de pagefile op C: naar **42,5 GB** (huidig gebruik 5,7 GB, piek 6,8 GB). Daardoor zakte C: vrije ruimte van ~99,8 GB naar **63,7 GB** zolang beide modellen draaien. Dit is geen modelkopie op C:, maar wel een schijf-effect om in de gaten te houden. Na uitladen van Alder/afsluiten van TRELLIS.2 kan Windows de pagefile weer verkleinen; wie C: structureel wil sparen kan de pagefile naar D: verplaatsen via Systeemeigenschappen (admin + herstart) — dat is een aparte systeemkeuze en niet automatisch gedaan.
-- **Alder-kant:** `LLM_SMALL_TIMEOUT_MS=60000` op de VPS. Onder TRELLIS.2-druk duurde een live Alder-beslissing 9–12 s, met een uitschieter naar 31 s; binnen 60 s dus gehaald. Bij een time-out of 503 valt Alder terug op de deterministische autopilot; de circuit breaker (`LLM_FAILURE_THRESHOLD=3`, `LLM_CIRCUIT_COOLDOWN_MS=300000`) vangt herhaalde fouten op.
+**Echte live prompt (Engels).** De Alder-server gebruikt `PromptBuilder.decisionSystemPrompt()` (Engels) en `EnglishDecisionV21Schema`: alleen Engels, `feeling_words` ≤12 woorden, `thought` ≤25 woorden, 1–3 `moves` uit `available_actions`, `why` verplicht, optioneel `lookup`/`maker_request`. Bij een validatiefout volgt één repair-retry (temperatuur ≤0,4); daarna fallback. Met de echte PromptBuilder zijn drie scenario's gemaakt (E1 altaar 22:10, E2 De Roost 04:30, E3 Uitkijkpunt 23:40) en via de VPS-tunnel (`127.0.0.1:11435`) getest met live instellingen: `max_tokens 350`, `temperature 0.8`, `response_format json_object`, `reasoning_effort none`.
 
-## 6. Modelwissel, schijfruimte en hygiëne
+- **Vóór de aangescherpte hint:** 4/6 eerste antwoorden geldig; 2× alleen `thought > 25 woorden`; de repair-retry loste dat geval niet op (28 woorden).
+- **Na de aangescherpte hint** (met expliciete woordlimieten): **5/6 eerste antwoorden geldig**; 1× `thought > 25 woorden`. De repair-retry werkte in een aparte steekproef (29 → 19 woorden, 4,9 s); op diezelfde zes is de repair niet opnieuw gemeten.
+- Antwoorden: 195–314 completion-tokens, alle `finish stop`, 0 newlines, 0 `reasoning_content`, decode 66–69 tok/s, muur 4,0–7,4 s per verzoek (eerste koude verzoek na herstart 18,2 s; nog binnen de 60 s-timeout). Promptgrootte ±2.655 tokens.
+- **Oudere Nederlandse benchprompt:** max 300 → 7/9 streng; max 350 met de eerste hintversie → 8/9 streng (1× `motif > 44`; de Nederlandse benchprompt valt live af op de Engelse taaleis); met de definitieve hint één run op 350 → 2/3 streng (S1: `thought > 25` én 4 moves, 347 tokens; S2/S3 geldig met 191/202 tokens). De live Engelse prompt is maatgevend en daarvan zijn de cijfers hierboven beter.
 
-- **C: sparen:** Strata Terminal staat klein op C: (`%LOCALAPPDATA%\Strata\terminal`), maar downloads en gewichten staan op D: via `--data-dir D:\AI\strata`. `scripts\desktop-model-hygiene.ps1` controleert dat er geen grote modelbestanden (>500 MB, `.gguf/.strata/.safetensors/.bin`) in de Strata-installatie op C: staan. C: had geen modelgewichten; de pagefile is de enige grote tijdelijke gebruiker (zie sectie 5).
-- **Oud model echt weg (uitgevoerd):** met `scripts\desktop-model-hygiene.ps1 -Apply` is **63,19 GB** verwijderd:
-  - `D:\AI\strata\models\qwen4-35b-a3b` (30,84 GB: Qwen4 Compact, PLE-Q4 en tussenbestanden)
-  - `D:\AI\qwen4-35b-a3b\models` (30,67 GB: oude llama.cpp UD-IQ4_XS-shards + mmproj)
-  - `D:\AI\qwen4-35b-a3b\strata\packs`, `engine`, `engine-0.1.74` (samen 1,68 GB oude proeven)
-  - D: ging daardoor van 289,1 GB naar **352,3 GB vrij**. Alleen `inkling-2-mini` (9,78 GB) staat nog in `D:\AI\strata\models`.
-  - De oude Qwen4-presetbestanden (`alder-desktop.json`, `.choices.json`, logs) zijn verwijderd; de preset "Alder Desktop" is opnieuw voor Inkling opgeslagen. De oude kleine restbestanden in `D:\AI\qwen4-35b-a3b` (notities/startbatjes, <1 MB per stuk) zijn geen modelgewichten.
-- **Niet aangeraakt:** `D:\AI\lmstudio-models` (~27 GB oude Qwen3.8/Qwen3.5-modellen van andere projecten) en de rest van D:. Die horen niet bij Alder; Merlijn kan ze zelf opruimen als hij ze niet meer nodig heeft.
-- **Bij een volgende modelwissel:** 1) nieuw model op D: downloaden/valideren, 2) pas daarna oude Alder-gewichten met `desktop-model-hygiene.ps1 -Apply` verwijderen (of het oude modelpad daar toevoegen), 3) geen extra kopieën op C: of in een andere map bewaren. Houd op D: minimaal ~100 GB vrij voor een nieuw model.
+**Live status na de overstap:** `https://alder.tovie.it.com/api/v1/facts` toont `llm.enabled: true`, `endpoint_host: 127.0.0.1:11435`, `small_model` en `big_model` = `inkling-2-mini-sq-10`, `timeout_ms: 60000`, `circuit_open: false`. De tunnel geeft `{"status":"ok"}` en `/v1/models` toont de alias. Alder slaapt tussen 09:00 en 16:00 (wereldtijd, 3× tempo); daardoor is er na de herstart nog **geen automatische Alder-beslissing** met bron `small_model` gevallen. `model_calls_today` (513) en de 25 `small_model`-items in de feed zijn van de Strata-sessie van vanochtend. De eerste echte beslissing na het ontwaken (15:00/16:00) moet in `/feed` en `/facts` (`last_success_at`) worden gecontroleerd. Tijdens de eerste TRELLIS-job (SDXL-fase) antwoordde het model via de tunnel in 4,04 s met geldige JSON (thought 21 woorden).
 
-## 7. Activeren, tunnel en VPS-configuratie
+## 6. TRELLIS.2, item-forge worker en VRAM-budget
 
-### Desktop (eenmalig / na reboot)
+TRELLIS.2 draait op dezelfde desktop via ComfyUI 0.49.0 (ROCm) op `127.0.0.1:8188`.
 
-1. **Model starten** (preset "Alder Desktop" of het helperscript met dezelfde vlaggen):
-   ```powershell
-   strata launch --preset "Alder Desktop"
-   # of:
-   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\start-alder-model.ps1
-   ```
-   Controleer lokaal: `curl http://127.0.0.1:8080/health` en `curl http://127.0.0.1:8080/v1/models`. Het model-ID is `inkling-2-mini-sq-10`; `/health` toont `status: ok`, `loaded: true`, `images: false`, `api_key: false`, `max_context: 32768`.
-2. **Tunnel starten** (watchdog; herstart automatisch bij wegvallen):
-   ```powershell
-   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\desktop-tunnel.ps1
-   ```
-   Opstarten bij aanmelding: `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install-desktop-tunnel-autostart.ps1` (zet een verborgen launcher in de Startup-map; geen adminrechten nodig; `-Remove` haalt hem weg). De tunnel gebruikt de bestaande SSH-config (`Host tovie.it.com`) en draait `ssh -N -T -o BatchMode=yes -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -R 127.0.0.1:11435:127.0.0.1:8080 tovie.it.com`. De VPS heeft `GatewayPorts no`, dus poort 11435 luistert alleen op `127.0.0.1` van de VPS. De autostart-launcher `AldersHollowTunnel.vbs` staat in de Startup-map van TovieIT.
-3. **Test vanaf de VPS:**
-   ```bash
-   ssh tovie.it.com 'curl -sS http://127.0.0.1:11435/health'
-   ssh tovie.it.com 'curl -sS http://127.0.0.1:11435/v1/models'
-   ```
+- **Opstarten:** ComfyUI start bij aanmelding via `TrellisComfyUI.vbs` (gemaakt door `scripts\trellis\install-item-forge-autostart.ps1`, dat `D:\trellis2\bin\start-server.cmd` aanroept). Vandaag duurde een koude start vanaf de HDD ongeveer 25 minuten (SDXL-checkpoint en de TRELLIS-custom-node laden traag van de HDD, ±36 MB/s); normaal is 1,5–2,5 min. De eerste job bleef daardoor lang in de SDXL-laadfase.
+- **Worker:** `scripts\trellis\start-item-forge-worker.cmd` is een watchdog-lus die `D:\trellis2\venv\Scripts\python.exe scripts\trellis\item-forge-worker.py --poll 5` draait. `AldersHollowItemForge.vbs` in de Startup-map start die lus verborgen. De gebruikersvariabelen `TRELLIS_WORKER_TOKEN` (ingesteld op de desktop, gelijk aan de VPS-`.env`) en `ALDER_API_BASE=https://alder.tovie.it.com` zijn nodig en staan nu in de gebruikersomgeving. De worker logt naar `%LOCALAPPDATA%\AldersHollow\item-forge-worker.log`.
+- **Game-watcher:** `D:\trellis2\tools\game_watcher.py` noemt geen Strata meer; hij logt nu `llama-server` als het Alder-model, stopt ComfyUI als een game start en laat llama-server staan. De watcher is herstart en draait.
+- **Eerste job:** de worker claimde om 11:50:07 job 2 (`strange_stone`, seed 12345). De queue stond daarna op 1 claimed, 17 queued.
+- **VRAM tijdens de eerste TRELLIS-job (SDXL + 3D):** tijdens het SDXL-laden adapter **15,55–16,07 GB**, tijdens de SDXL-generatie **17,36 GB**, tijdens de TRELLIS-3D-fase **19,32–19,46 GB** van 20,46 GB (ComfyUI-proces 5,28–9,52 GB, llama-server 8,79 GB, desktop/dwm/zen ±1,7 GB). Er bleef in de 3D-fase **±1,0 GB** vrij. Alder gaf tijdens de 3D-fase een geldig antwoord in 5,2 s (223 tokens, `stop`). De 3D-job was bij afronden nog bezig (na ±6 min in de 3D-fase). De marge is krap: bij grotere resoluties of een zwaardere TRELLIS-run kan de kaart vol raken. Houd TRELLIS.2 op 512/1024, stop Alder tijdelijk met `scripts\start-alder-model.ps1 -Stop`, of gebruik IQ1_S (0,8 GB kleiner).
 
-### VPS (`/home/tovieit/sites/alders-hollow/.env`, mode 600)
+## 7. Opruiming en schijfruimte
 
-```dotenv
-LLM_ENABLED=true
-LLM_SMALL_BASE_URL=http://127.0.0.1:11435/v1
-LLM_SMALL_MODEL=inkling-2-mini-sq-10
-LLM_SMALL_API_KEY=
-LLM_SMALL_TIMEOUT_MS=60000
-LLM_JSON_MODE=true
-LLM_REASONING_EFFORT=none
-LLM_MAX_TOKENS=300
-# LLM_BIG_BASE_URL/MODEL en LLM_CREATIVE_* leeg: die erven van LLM_SMALL_* en gebruiken hetzelfde lokale model.
-```
+- Strata is gestopt en de SQ-10-gewichten zijn verwijderd: `D:\AI\strata\models\inkling-2-mini\Inkling-2-Mini-SQ-10.strata` (10,47 GB) plus `tokenizer.json` en de preset `alder-desktop.json` en launchbestanden. Geen back-up.
+- D: had 317 GB vrij en heeft nu **326 GB** vrij; C: heeft **98 GB** vrij. Engine, modellen, templates en logs van llama.cpp staan op `D:\inkling-llama`.
+- Opgeruimd: `D:\inkling-llama\stop_gpu_watch`. De oude Qwen4-modellen waren al eerder verwijderd (63,19 GB).
+- Nog op D: `IQ1_S` (7,76 GB, reserve), `Q2_K_XL` (9,14 GB, kapot in deze build; mag weg) en `Ternary-Bonsai-2-9B-Q2_0.gguf` (2,56 GB, niet gebruikt).
 
-Back-up van de vorige `.env`: `.env.bak-20261217-inkling` (mode 600). Na een wijziging: `XDG_RUNTIME_DIR=/run/user/$(id -u) DBUS_SESSION_BUS_ADDRESS=unix:path=$XDG_RUNTIME_DIR/bus systemctl --user restart alders-hollow-server alders-hollow-web`. Controleer daarna `https://alder.tovie.it.com/api/v1/facts` (`llm.endpoint_host` = `127.0.0.1:11435`, `small_model` = `inkling-2-mini-sq-10`, `circuit_open: false`, `last_success_at` gevuld, bron `small_model` in `/api/v1/feed`) en `/api/v1/now` (`world.time_scale: 1`).
+## 8. Wat Merlijn nog moet weten
 
-## 8. Testbewijs en wat Merlijn nog moet doen
+1. **Eerste echte beslissing:** controleer na 16:00 in `/api/v1/feed` of er nieuwe `small_model`-items zijn en in `/api/v1/facts` of `last_success_at` gevuld is. Als Alder vaak fallback toont terwijl llama-server gezond is, kijk dan naar de verhouding `valid_after_repair` versus `fallback` (de repair-retry vangt lange thoughts op).
+2. **Autostart:** model (`AldersHollowModel.vbs`), tunnel (`AldersHollowTunnel.vbs`), ComfyUI (`TrellisComfyUI.vbs`) en worker (`AldersHollowItemForge.vbs`) staan alle vier in de Startup-map. De worker gebruikt de gebruikersvariabele `TRELLIS_WORKER_TOKEN`; die staat niet in git of in de repo-`.env`.
+3. **TRELLIS naast Alder:** tijdens de SDXL-fase is er ±4,5 GB VRAM over. Bij een zware TRELLIS-3D-run is de marge kleiner; stop Alder dan tijdelijk met `scripts\start-alder-model.ps1 -Stop` en start hem daarna weer (10–30 s laden). Houd TRELLIS.2 op 512/1024.
+4. **ComfyUI-start:** vandaag duurde de koude start ±25 min door de langzame HDD; een warme start is 1,5–2,5 min. De worker wacht netjes zolang ComfyUI nog niet bereikbaar is (hij claimt pas werk als ComfyUI antwoordt).
+5. **Denken:** het 300-tokenbudget ging zonder maatregel 77–100% op aan denken; nu is dat 0% en blijft het volledige budget voor de JSON. `LLM_MAX_TOKENS=350` is de serverclamp; hoger zetten heeft geen effect.
+6. **Schijf:** D: 326 GB vrij, C: 98 GB vrij. `Q2_K_XL` (9,14 GB) is onbruikbaar en kan weg.
 
-**Lokaal op de desktop gemeten (17 december 2026):**
+## 9. Noot bij de uitbreiding
 
-- `/health` en `/v1/models`: `inkling-2-mini-sq-10`, 32K context, geladen; via de tunnel op de VPS geven beide hetzelfde antwoord.
-- Directe chat via Strata: korte JSON-keuze met `reasoning_effort: "none"` → 0 redeneertokens, 13 tokens, **0,6–0,9 s**. Zonder die instelling: 166 redeneertokens, 17,4 s. Warme langere tekst (64 tokens): **2,13 s** (~30 tok/s). Twee korte verzoeken tegelijk: samen 1,1 s (engine verwerkt ze na elkaar op 1 slot).
-- Naast een actieve TRELLIS.2-job: Alder antwoordde in **~2 s** op een korte observatievraag; live Alder-beslissingen via de tunnel duurden **9–12 s**, met één piek van **31 s** tijdens een zware TRELLIS.2-fase. Alle binnen de 60 s-timeout; geen nieuwe fallbacks na de herstart (fallbackteller bleef 19).
-- Live Alder via de VPS: `/api/v1/facts` toonde `endpoint_host: 127.0.0.1:11435`, `small_model: inkling-2-mini-sq-10`, `last_success_at: 2026-12-17T09:45:34Z`, `circuit_open: false`; `/api/v1/feed` toonde acties met bron `small_model` (o.a. `patch_synth`: "Nieuwe klank, anders dan de laatste patch." en `walk_to`: "Stil bij het water om energie te krijgen."). De openbare site `https://alder.tovie.it.com/` gaf HTTP 200.
-- Spelerstests: `pnpm -r typecheck` groen; `pnpm test` groen (server **126 tests** in 19 bestanden, web **27 tests** in 3 bestanden); `pnpm -r build` groen; `pnpm simulate:10d` groen (0 LLM-calls, autopilot).
-- Opruiming: hygiëne-script dry-run en `-Apply` groen; 63,19 GB oud modelmateriaal verwijderd; D: 352,3 GB vrij; geen grote modelbestanden op C:.
-
-**Wat Merlijn zelf nog moet doen / weten:**
-
-1. **Na een reboot:** de tunnel start automatisch (Startup-launcher), maar **het Strata-model start nog niet automatisch**. Start het met `strata launch --preset "Alder Desktop"` of `scripts\start-alder-model.ps1` (of maak daar zelf een Taakplanner-item/Startup-snelkoppeling voor). Zonder model blijft de simulatie draaien op de autopilot.
-2. **TRELLIS.2 + Alder:** het werkt gelijktijdig, maar de kaart is met ~19,5 van 20,5 GB vrijwel vol tijdens TRELLIS.2-pieken. Houd TRELLIS.2 op 512/1024, of stop Alder tijdelijk bij een zware 1536-run. Wil je meer marge, start Alder dan met `--set vram-reserve-mib=12000` (nog niet getest op snelheid).
-3. **C:-ruimte:** tijdens gelijktijdig draaien groeide de Windows-pagefile op C: naar 42,5 GB (huidig gebruik 5,7 GB; C: nog 63,7 GB vrij). Geen modelbestanden op C:. Wil je C: structureel sparen, verplaats de pagefile naar D: via Systeemeigenschappen (admin, herstart); anders is 63,7 GB de krappe maar werkbare marge tijdens zware TRELLIS.2-jobs.
-4. **NIM (optioneel):** als terugval of creatieve tier kun je in de VPS-`.env` `LLM_BIG_*` of `LLM_CREATIVE_*` naar NIM zetten met je eigen sleutel en model-ID; de lokale desktop blijft de standaard. Zet nooit een sleutel in git.
-5. **Rapporteer een trage beslissing (>30 s) of fallbackpiek** tijdens TRELLIS.2-runs; dan kan de timeout/reservering worden bijgesteld of TRELLIS.2 worden gescheiden.
-
-## 9. Noot bij de uitbreiding (17 december 2026)
-
-De uitbreiding (grotere wereld, zeven needs, zes hulpacties, first person/spel-UI, klok gelijk aan Europe/Amsterdam, meer spraak- en tekenvariatie) verandert de modelkeuze en het VRAM-budget **niet**. Alder gebruikt voor beslissingen, slaapconsolidatie en het formuleren van korte hulp- of actiereacties hetzelfde lokale model: Inkling-2-Mini SQ-10 via Strata 0.2.33 met `LLM_REASONING_EFFORT=none`. De nieuwe LLM-calls zijn event-driven (na een voltooide hulpactie, naast gewone beslissingen en slaapconsolidatie), lopen via dezelfde single-concurrency DecisionWorker en hebben een korte timeout met deterministische terugval (`reaction_nl`). Er komen geen extra gelijktijdige calls of een tweede model bij; de VRAM-reservering voor TRELLIS.2 en het opruimbeleid op D: blijven zoals in dit document beschreven.
+De uitbreiding van 17 december (grotere wereld, zeven needs, zes hulpacties, first person/spel-UI, wereldklok op 3× tempo van 8 echte uren per werelddag) verandert de modelkeuze niet: dezelfde llama.cpp-server met `inkling-2-mini-sq-10` bedient gewone beslissingen, hulp- en actiereacties en slaapconsolidatie via `LLM_SMALL_*`/`LLM_BIG_*`; `LLM_REASONING_EFFORT=none` blijft staan en het tokenbudget is 350.

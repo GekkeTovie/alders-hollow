@@ -1,6 +1,6 @@
 # Alder's Hollow — bouwspec en bijbel
 
-Deze bijbel vat samen hoe Alder's Hollow nu in elkaar zit. Hij is bijgewerkt op 17 december 2026 voor de uitbreiding: grotere wereld met zes nieuwe locaties, zeven behoeften, zes hulpacties voor Merlijn, first person met spel-UI en admin-pagina, en de wereldklok gelijk aan Merlijns lokale tijd (Europe/Amsterdam). De data-configs in `apps/server/config/` zijn leidend en data-driven; het volledige technische plan staat in `docs/UITBREIDING-PLAN.md`, de asset-specificatie in `docs/trellis-assets.md` en de bezoekersuitleg in `docs/HELP-EN-WERELD.md`.
+Deze bijbel vat samen hoe Alder's Hollow nu in elkaar zit. Hij is bijgewerkt op 19 december 2026: grotere wereld met zes nieuwe locaties, zeven behoeften, zes hulpacties voor Merlijn, first person met spel-UI, de pagina's `/brain`, `/memories`, `/wants`, `/bounties`, `/admin` en `/developers`, en een wereldklok op 3× tempo (8 echte uren per werelddag, wereldtijd los van Europe/Amsterdam). De data-configs in `apps/server/config/` zijn leidend en data-driven; het volledige technische plan staat in `docs/UITBREIDING-PLAN.md`, de asset-specificatie in `docs/trellis-assets.md` en de bezoekersuitleg in `docs/HELP-EN-WERELD.md`.
 
 ## 1. Doel en karakter
 
@@ -8,9 +8,9 @@ Alder's Hollow is een eigen, 24/7 draaiende autonome 3D AI-simulatie, geïnspire
 
 Kern van de architectuur blijft de strikte scheiding tussen simulatie en cognitie:
 - De wereldsimulatie draait deterministisch op 1 Hz, zonder LLM-calls in de tick, en berekent tijd, behoeften, gevoelens, beweging, geldige acties, hulpacties en de deterministische fallback.
-- Het breinmodel (lokaal op de desktop-GPU: **Inkling-2-Mini SQ-10 via Strata 0.2.33**, bereikbaar via een reverse SSH-tunnel) wordt alleen event-driven aangeroepen voor beslissingen, slaapconsolidatie en het formuleren van korte reacties.
+- Het breinmodel (lokaal op de desktop-GPU: **Inkling-2-Mini als GGUF IQ2_XXS via llama.cpp b13369**, bereikbaar via een reverse SSH-tunnel) wordt alleen event-driven aangeroepen voor beslissingen, slaapconsolidatie en het formuleren van korte reacties.
 - Meer dan de helft van de handelingen vereist nul LLM-calls door meerstaps-wachtrijen, hulpacties, deterministische autopilot en fallback.
-- Alder is een nachtuil: hij wordt rond **15:00** wakker in de laatste lichturen en slaapt van **08:00 tot 15:00** in De Roost. Zijn activiteit stijgt via de schemering naar een hoogtepunt in de nacht. De tijd loopt 1:1 (24 echte uren per werelddag) en de klok blijft gelijk aan Europe/Amsterdam.
+- Alder is een nachtuil: hij wordt rond **16:00** wakker in de laatste lichturen en slaapt van **09:00 tot 16:00** in De Roost (wereldtijd). Zijn activiteit stijgt via de schemering naar een hoogtepunt in de nacht. De wereldklok loopt 3×: één werelddag duurt 8 echte uren (20 echte seconden per wereldminuut).
 
 ## 2. Wereld en assets
 
@@ -52,7 +52,7 @@ Merlijn (en elke bezoeker) kan Alder op zes echte manieren helpen. De config sta
 | `company` | Tijdgebonden bezoek bij Alder op zijn huidige plek. | `social +0.30` | 120 s |
 | `project` | Helpen bij `atelier_project` ("een koperen sterrenkaart", 4 stappen van 0,25). | `expression +0.25`, `social +0.10` | 120 s |
 
-- Een hulpactie doorloopt `queued → active → completed` (of `expired`/`cancelled`). De engine start een wachtende hulp zodra Alder wakker en idle is, vóór een nieuwe LLM-beslissing; hij wandelt via de waypointgraph naar de doelplek en voert de bijbehorende actie uit. Tijdens slaap (08:00–15:00) blijft hulp `queued` en staat klaar voor de middag. De wachtrij is maximaal 5 (queued + active).
+- Een hulpactie doorloopt `queued → active → completed` (of `expired`/`cancelled`). De engine start een wachtende hulp zodra Alder wakker en idle is, vóór een nieuwe LLM-beslissing; hij wandelt via de waypointgraph naar de doelplek en voert de bijbehorende actie uit. Tijdens slaap (09:00–16:00 wereldtijd) blijft hulp `queued` en staat klaar voor de avond. De wachtrij is maximaal 5 (queued + active).
 - Effecten worden eenmalig toegepast en vastgelegd in `help_effects` (uniek op `(help_action_id, effect_type)`). Een replay met dezelfde `idempotency_key` levert het bestaande record terug zonder dubbele werking. Taken en projectvoortgang staan in `visitor_tasks`.
 - Bij voltooiing schrijft de engine een `social`-herinnering met een gestructureerd `help_completed`-event in `memories.meta_json` (actor, helpactie, soort, effecten, tick, werelddag/minuut, locatie).
 - Een LLM mag alleen de Nederlandse reactie formuleren (event-driven via de DecisionWorker, met deterministische `reaction_nl`-terugval). Needs, paden en voortgang komen nooit uit een LLM en er is nooit een LLM-call in de 1 Hz-tick.
@@ -60,15 +60,15 @@ Merlijn (en elke bezoeker) kan Alder op zes echte manieren helpen. De config sta
 
 ## 5. Tijd en dag/nacht
 
-- Wereldtijd loopt 1:1: `active_time_scale = 1`, `sleep_time_scale = 1`, `day_length_sec = 86400`, `timezone = "Europe/Amsterdam"` in `character-core.json`. Eén werelddag duurt 24 echte uren.
-- De wereldklok is de echte lokale tijd van Merlijn: bij 11:55 is het in de wereld 11:55. `TimeSystem` rekent UTC naar Europe/Amsterdam (DST-bewust via `Intl.DateTimeFormat`), met `zonedClock`, `localMinuteOfDay`, `localDateKey`, `daysBetweenDateKeys` en `syncToLocal(epochMs)`.
-- De engine synchroniseert bij de start op de echte klok en houdt de klok in productie gelijk aan de wandklok (driftcorrectie en datumovergang; de dagteller loopt door over middernacht). In tests met een expliciete `nowMs` blijft het gedrag deterministisch.
-- Het nachtritme is: wakker vanaf 15:00, actiever in de laatste lichturen en op zijn actiefst in de nacht, slapen 08:00–15:00. Overdag ziet een bezoeker een slapende Alder; hulpacties staan klaar tot 15:00. De hemel, thematische lichten, sterren en zon/maan hangen aan de wereldminuut (`computeSky`); de buitenwereld gebruikt emissive markers en maximaal drie echte point lights dicht bij de camera.
+- Wereldtijd loopt 3×: `day_length_sec = 28800` (8 echte uren per werelddag, 20 echte seconden per wereldminuut), `active_time_scale = 4.7` en `sleep_time_scale = 30.0` schalen de behoefte-daling en effecten per echte seconde, `timezone = "Europe/Amsterdam"` voor datum en weer.
+- De wereldklok is een eigen wereldtijd en niet de lokale klok: bij 11:55 in Amsterdam kan de wereldtijd afwijken. `world.minute` en `world.clock` volgen het werelddagritme; `TimeSystem` bevat de tijdzone-helpers (`zonedClock`, `localMinuteOfDay`, `localDateKey`, `daysBetweenDateKeys`, `syncToLocal(epochMs)`) voor datum en weer.
+- De engine hervat in productie op de bewaarde dag en minuut uit de database en laat de klok daarna doorlopen op `day_length_sec`; hij zet de klok niet gelijk aan de wandklok. In tests met een expliciete `nowMs` blijft het gedrag deterministisch.
+- Het nachtritme is: wakker vanaf 16:00, actiever in de laatste lichturen en op zijn actiefst in de nacht, slapen 09:00–16:00 (wereldtijd). Overdag ziet een bezoeker een slapende Alder; hulpacties staan klaar tot 16:00. De hemel, thematische lichten, sterren en zon/maan hangen aan de wereldminuut (`computeSky`); de buitenwereld gebruikt emissive markers en maximaal drie echte point lights dicht bij de camera.
 
 ## 6. Brein en LLM
 
 - **Event-driven brein.** Een beslissing wordt gevraagd bij een nieuw briefje (hoogste prioriteit), wanneer Tik omrolt, bij het voltooien van een actie, of na een idle-periode. Eén antwoord bevat 1–3 opeenvolgende acties (`moves[]`).
-- **Model:** Inkling-2-Mini SQ-10 via Strata 0.2.33 op de desktop-GPU (RX 7900 XT), bereikbaar op `127.0.0.1:11435/v1` via reverse SSH-tunnel; `LLM_REASONING_EFFORT=none` zet het denkblok uit. Zie `docs/MODEL-KEUZE.md` voor het VRAM-budget naast TRELLIS.2, het modelwissel/opruimbeleid en de testbewijzen.
+- **Model:** Inkling-2-Mini GGUF IQ2_XXS via llama.cpp build b13369 op de desktop-GPU (RX 7900 XT), bereikbaar op `127.0.0.1:11435/v1` via reverse SSH-tunnel; `LLM_REASONING_EFFORT=none` en de eigen chat-template zetten het denkblok uit. Zie `docs/MODEL-KEUZE.md` voor het VRAM-budget naast TRELLIS.2, het modelwissel/opruimbeleid en de testbewijzen.
 - **Single-concurrency worker.** De `DecisionWorker` is de enige eigenaar van LLM-calls: prioriteiten `offering > companion_flipped > startup > action_complete > idle`, routine-throttle via `MIN_DECISION_INTERVAL_MS`, time-out/circuit breaker, Zod-validatie met repair-retry en deterministische fallback (`source: "fallback"`). Hulp-reacties en slaapconsolidatie lopen via dezelfde wachtrij.
 - **Prompt.** De statische system-prefix bevat de gelockte en actieve regels uit `character_sheet_lines` (KV-cache-vriendelijk, geen dynamische timestamps). De user-prompt bevat tijd, locatie, zeven needs, tekorten, stemming/energie, recente acties, herinneringen, causale hints, open verzoeken, interesses, recente creaties/motieven en alleen de NU geldige acties. Elke move moet een korte situationele `speech` hebben; herhaling van recente uitspraken en motieven wordt gevraagd te vermijden.
 - **Zelflerend brein.** Slaapconsolidatie (1× per slaapcyclus) schrijft een dagboek en kompas, maakt max 3 herinneringen per nacht (max 50 actief; zwakste archiveren), werkt overtuigingen bij, leert causale effecten en beheert interesses (`interest → hobby → mastery → faded`). Self-added karakterregels verschijnen na 6 bevestigde cycli (max 15) en verdwijnen na 30 zonder bevestiging.
@@ -83,9 +83,9 @@ Merlijn (en elke bezoeker) kan Alder op zes echte manieren helpen. De config sta
 ## 8. First person, spel-UI, admin en fullscreen
 
 - **First person is standaard.** `CameraMode = "first" | "follow" | "orbit"`. De camera staat op ooghoogte (1,72), loopt met WASD/pijltjes/joystick (Shift sneller), kijkt rond met slepen, blijft binnen de rechthoekige bounds en kan niet door water lopen behalve over de brug. `1/2/3` en `C` wisselen van stand; `E` opent het nabije object; rechtsklik opent het contextmenu.
-- **Bubbels en log.** Gedachten en uitspraken van Alder staan boven zijn hoofd (ook in first person) en worden vastgelegd in een log in de viewer met tijd (`HH:MM`) en werelddag (`Dag N`).
-- **Spel-UI als overlay.** De home is een full-viewport game-shell (`100dvh`) met de 3D-wereld eronder en de HUD als overlay: klok met lokale tijd, dag, dag/nachtbalk en `Tempo 1:1 · 24 u per dag`; actie met voortgang in procenten; zeven needs, stemming en energie als percentages; "Wat Alder mist"; compacte hulp-sectie met de zes acties, effecten, beschikbaarheid en cooldown; log; mini-kaart; companion; fullscreen- en UI-knoppen. Op 390 px: twee kolommen voor needs, compacte hulpkaarten, geen horizontale scroll.
-- **Panelen in de wereld.** Wat eerder verspreid stond over De Hollow, Brein, Herinneringen en Feiten is te openen tijdens first person: Gedrag, Stats, Interesses, Tekeningen & creaties, Herinneringen, Overtuigingen, Karakterblad en Feiten. Panelen renderen binnen de wereld-stage zodat ze ook in fullscreen zichtbaar blijven. De oude pagina's `/brain`, `/memories` en `/facts` redirecten naar `/`.
+- **Bubbels en log.** Gedachten en uitspraken van Alder staan boven zijn hoofd (ook in first person) en worden vastgelegd in een log in de viewer met tijd (`HH:MM`) en werelddag (`Day N`).
+- **Spel-UI als overlay.** De home is een full-viewport game-shell (`100dvh`) met de 3D-wereld eronder en de HUD als overlay: klok met wereldtijd, dag, dag/nachtbalk en `Pace ×3 · 8 h/day`; actie met voortgang in procenten; zeven needs, stemming en energie als percentages; "Wat Alder mist"; compacte hulp-sectie met de zes acties, effecten, beschikbaarheid en cooldown; log; mini-kaart; companion; fullscreen- en UI-knoppen. Op 390 px: twee kolommen voor needs, compacte hulpkaarten, geen horizontale scroll.
+- **Panelen in de wereld.** Wat eerder verspreid stond over De Hollow, Brein, Herinneringen en Feiten is te openen tijdens first person: Gedrag, Stats, Interesses, Tekeningen & creaties, Herinneringen, Overtuigingen, Karakterblad en Feiten. Panelen renderen binnen de wereld-stage zodat ze ook in fullscreen zichtbaar blijven. De pagina's `/brain`, `/memories`, `/wants`, `/bounties`, `/admin` en `/developers` staan in de header en footer en tonen elk hun eigen live data; alleen `/facts` redirect naar `/`.
 - **Admin/backend-pagina.** Alleen `/admin` toont de volledige details en ruwe data (volledige API-antwoorden, alle herinneringen, feed, feiten, hulpacties en ruwe JSON). `/developers` blijft voor de API-uitleg. De header/footer staan op die pagina's, niet over de game-shell.
 - **Fullscreen.** Fullscreen blijft het einddoel: de wereld vult het scherm standaard en de Fullscreen API (`F`/Scherm-knop) maakt de stage schermvullend met de spel-UI als overlay. De Shrine-modal verlaat eerst fullscreen (portal naar `document.body` valt anders buiten het fullscreen-element); de in-world panelen en hulpacties blijven binnen de stage.
 
@@ -96,7 +96,7 @@ Alle antwoorden hebben de vorm `{ "v": 1, "at": "<ISO>" }`; fouten krijgen `{ er
 - `GET /api/v1/health`, `GET /api/v1/now` (alias `GET /api/v1/state`), `GET /api/v1/feed?limit=20`, `GET /api/v1/mind`, `GET /api/v1/memories`, `GET /api/v1/who`, `GET /api/v1/facts`, `GET /api/v1/artifacts` / `/:id`, `GET /api/v1/shrine/offerings`.
 - `GET /api/v1/help/actions`, `POST /api/v1/help/actions`, `GET /api/v1/help/actions/:id` (nieuw).
 - Schrijfacties: `POST /api/v1/shrine/offerings` (5/min, 20/dag per IP) en `POST /api/v1/help/actions` (30/min, 300/dag per IP; plus cooldown en wachtrijlimiet). Alle andere routes zijn read-only.
-- `GET /api/v1/now` bevat `doing` (met `progress` en `progress_percent`), `thought`, `speech`, `speech_expires_at`, `feeling`, `needs` (7 sleutels), `need_meta[]`, `missing[]`, `help_actions[]`, `world` (`day`, `minute`, `clock` = Europe/Amsterdam, `phase`, `weather`, `sleeping`, `time_scale`), `position`, `companion` en `active_offering_count`.
+- `GET /api/v1/now` bevat `doing` (met `progress` en `progress_percent`), `thought`, `speech`, `speech_expires_at`, `feeling`, `needs` (7 sleutels), `need_meta[]`, `missing[]`, `help_actions[]`, `world` (`day`, `minute`, `clock` = wereldtijd `UU:MM`, `phase`, `weather`, `sleeping`, `time_scale` = 3), `position`, `companion` en `active_offering_count`.
 - Realtime via WebSocket `/ws/world` en SSE `/api/v1/stream`: `hello`, `state`, `action_started`, `action_completed`, `decision`, `speech`, `offering`, `sleep`, `artifact`, `companion`, `help`, `pong`; plus hartslagen en limieten (500 clients/streams, frames max 64 kB).
 
 ## 10. SQLite-schema (WAL)
@@ -122,7 +122,7 @@ apps/server/src/api/      app.ts (REST + SSE), wsHub.ts (WebSocket)
 apps/web/src/scene/       TownScene.tsx, TownWorld.tsx, WorldProps.tsx, NewProps.tsx, CameraController.tsx, TrellisAssets.ts, worldMath.ts, AlderMesh.tsx, TikMesh.tsx, DitherMaterial.ts
 apps/web/src/lib/         worldControls.ts, percent.ts, hud.ts, api.ts, useWorldSocket.ts, config.ts, format.ts
 apps/web/src/components/  HomeClient.tsx, HelpPanel.tsx, WorldPanels.tsx, WorldContextMenu.tsx, VoiceLog.tsx, DayNightClock.tsx, MiniMap.tsx, TownViewport.tsx, ShrineModal.tsx, ArtifactGallery.tsx, ...
-apps/web/src/app/         / (game-shell), /admin, /developers, /brain|/memories|/facts (redirect naar /)
+apps/web/src/app/         / (world game-shell), /brain, /memories, /wants, /bounties, /admin, /developers; /facts (redirect naar /)
 apps/web/public/assets/trellis/   (alleen TRELLIS-sessie: GLB's, previews, manifest)
 ```
 
@@ -148,13 +148,13 @@ Het brein krijgt de hele open wereldkaart als compacte `kaart` in de user-prompt
 
 ## 16. Klok en slaapfase
 
-De wereldklok is altijd de echte tijd in `Europe/Amsterdam` (1:1, DST-bewust via `Intl`); de `WorldEngine` synchroniseert bij elke start en tickt daarna mee. Het ritme is wakker rond 15:00, actief bewegen in de laatste lichturen, steeds actiever in schemering/nacht en slapen van 08:00–15:00. `activity_curve` in `character-core.json` stuurt de werkelijke loopsnelheid en idle-beslissingen; dezelfde curve komt als `ritme` in de beslisprompt. Een regressietest legt 12:52 vast als slaap, 15:30 en 18:00 als wakker, in winter en zomer. De scèneklok blijft de klok uit `/api/v1/now`.
+De wereldklok loopt 3× (`day_length_sec: 28800`) en is niet gelijk aan de lokale klok in `Europe/Amsterdam`; de `WorldEngine` hervat op de bewaarde dag en minuut en laat de klok daarna doorlopen op `day_length_sec`. Het ritme is wakker rond 16:00, actief bewegen in de laatste lichturen, steeds actiever in schemering/nacht en slapen van 09:00–16:00 (wereldtijd). `activity_curve` in `character-core.json` stuurt de werkelijke loopsnelheid en idle-beslissingen; dezelfde curve komt als `ritme` in de beslisprompt. Tijdzone-helpers voor winter/zomertijd blijven getest. De scèneklok blijft de klok uit `/api/v1/now`.
 
 ## 17. Zuinig contextvenster: FTS5-retrieval en detail op verzoek
 
 De bestaande SQLite-database bevat een lichte FTS5-index `knowledge_fts` (migratie `20261217_retrieval_fts.sql`, automatische backfill via `kv.knowledge_fts_version`, synchronisatie bij mutaties van herinneringen, karakterregels, overtuigingen en causale lessen; gearchiveerde herinneringen verdwijnen). `AppDatabase.searchKnowledge(query, {kinds, limit})` saneert de query (injectie-veilig, stopwoorden en korte tokens eruit, `bm25`) en `getKnowledgeDetail(kind, refId)` levert de volledige tekst. `ContextRetriever` bouwt per beslissing een query uit locatie, buren, needs, interesses, recente acties, verzoeken en gevoel en geeft maximaal **4 herinneringen** en **5 feiten** als korte samenvattingen (≤140 tekens) met refs `m:`, `s:`, `b:`, `c:<actie>@<locatie>`. De prompt toont die samenvattingen onder `herinneringen` en `feiten`.
 
-Het beslisschema heeft een optionele `lookup`-lijst (max 3 refs). Vraagt het model om details, dan doet `DecisionWorker` precies één extra LLM-ronde met `opgevraagde_details` (≤400 tekens per detail) en past de tweede beslissing toe; de eerste poging wordt gelogd als `lookup_requested`. Bij onbekende refs blijft het bij één ronde; faalt de tweede ronde, dan wordt de eerste geldige beslissing toegepast; een `lookup` in de tweede ronde wordt genegeerd (nooit een derde ronde). Zonder FTS-methoden valt de retriever terug op eenvoudige selectie uit de store. De modelconfiguratie en het Strata-endpoint zijn in deze ronde niet gewijzigd.
+Het beslisschema heeft een optionele `lookup`-lijst (max 3 refs). Vraagt het model om details, dan doet `DecisionWorker` precies één extra LLM-ronde met `opgevraagde_details` (≤400 tekens per detail) en past de tweede beslissing toe; de eerste poging wordt gelogd als `lookup_requested`. Bij onbekende refs blijft het bij één ronde; faalt de tweede ronde, dan wordt de eerste geldige beslissing toegepast; een `lookup` in de tweede ronde wordt genegeerd (nooit een derde ronde). Zonder FTS-methoden valt de retriever terug op eenvoudige selectie uit de store. De modelconfiguratie en het llama.cpp-endpoint zijn in deze ronde niet gewijzigd.
 
 ## 18. Kwaliteit, bewijs en open punten (tweede uitbreiding)
 
