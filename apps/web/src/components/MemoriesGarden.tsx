@@ -300,7 +300,7 @@ export function MemoriesGarden({ data }: { data: BrainMriResponse }) {
               <a
                 key={partition.partition}
                 href={`#bed-${partition.partition}`}
-                className="inline-flex min-h-[32px] items-center gap-1.5 text-[12px] text-[rgba(232,217,184,0.78)] hover:text-hollow-parchment"
+                className="inline-flex min-h-[44px] items-center gap-1.5 px-1 text-[12px] text-[rgba(232,217,184,0.78)] hover:text-hollow-parchment"
               >
                 <span className="h-2 w-2 rounded-full" style={{ backgroundColor: meta.color }} aria-hidden="true" />
                 {meta.label}
