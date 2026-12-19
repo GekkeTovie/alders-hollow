@@ -19,7 +19,7 @@ Waarheid voor de wereldklok: `apps/server/config/character-core.json` (`day_leng
 
 ## Overgenomen van Bouwsessie 1 (live 16:38 CET)
 
-De live drawing-pad/interieursbestanden (`drawing.ts`, `DrawingPlanner`, `DrawingOps`, `DrawingPad`, `ArtifactViewer`, nieuwe interieur-GLB's en hun `drawing.test.ts`) zijn overgenomen in `site-rework-20261219`. Daarbij gefixt: in de Roost maakten de decor-kist (crate_corner) en het vat de hoek linksachter de schrijftafel onbereikbaar; de kist staat nu op `[-3.0, 0, -2.6]` en het vat op `[-3.3, 0, -1.4]`, zodat de route langs de westmuur vrij is. `v21FreeMovement.test.ts` (5/5), `interiors.test.ts`, `freeRoamV2.test.ts` en `drawing.test.ts` slagen daarna.
+De live drawing-pad/interieursbestanden (`drawing.ts`, `DrawingPlanner`, `DrawingOps`, `DrawingPad`, `ArtifactViewer`, nieuwe interieur-GLB's en hun `drawing.test.ts`) zijn overgenomen in `site-rework-20261219`. Daarbij gefixt: in de Roost maakten de decor-kist (crate_corner) en het vat de hoek linksachter de schrijftafel onbereikbaar. De kist staat nu op `[3.0, 0, -2.6]` en het vat op de oude plek `[-4, 0, -1.4]`; de route naar de hoek en alle interactiepunten zijn weer vrij. `v21FreeMovement.test.ts`, `interiors.test.ts`, `interiorPortal.test.ts`, `v21InteriorsZones.test.ts`, `freeRoamV2.test.ts` en `drawing.test.ts` slagen daarna.
 
 Header en footer gebruiken dezelfde zeven links in dezelfde volgorde. Geen Nederlandse UI-teksten gevonden in de pagina's; `pacing.json` had Nederlandse labels in de HUD (nu Engels). De WebGL-fallback en de HUD blijven werken zonder 3D.
 
