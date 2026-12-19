@@ -1,5 +1,7 @@
 # Verse-ogen-audit — de plannen tegen wat er staat
 
+> **Let op (19 december 2026):** dit is een gedateerd audit-snapshot (17 december). De wereldklok loopt inmiddels 3× (8 echte uren per werelddag, `day_length_sec: 28800`, slaap 09:00–16:00 wereldtijd) en is niet gelijk aan Europe/Amsterdam; `/brain`, `/memories`, `/wants`, `/bounties`, `/admin` en `/developers` zijn weer actieve pagina's en alleen `/facts` redirect naar `/`. Zie `README.md` en `BLUEPRINT.md` voor de actuele stand.
+
 Datum: 17 december 2026
 Peildatum: commit `761cf89` (vóór de UI- en AI-laagwijzigingen van deze ronde). Live controle tijdens de audit: `GET https://alder.tovie.it.com/api/v1/health` gaf `ok:true`, `ready:true`, `world_day:3` (live gemeten, alleen-lezen).
 Bronnen: de vier bijgevoegde bestanden, gekopieerd naar `.swarm/tmp/sources/`:

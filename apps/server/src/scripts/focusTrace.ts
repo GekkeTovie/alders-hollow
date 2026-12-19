@@ -8,6 +8,23 @@ import type { Decision } from "@alders-hollow/shared";
 
 const T0 = Date.UTC(2026, 11, 16, 17, 0, 0);
 
+// Legacy trace config: the focus block is no longer part of PacingConfig, so read it defensively.
+interface FocusDomainLike {
+  label: string;
+  actions?: string[];
+}
+interface FocusLike {
+  default_minutes?: number;
+  min_minutes?: number;
+  max_minutes?: number;
+  interrupt_needs: Record<string, number>;
+  interrupt_labels: Record<string, string>;
+  domains: Record<string, FocusDomainLike>;
+}
+function focusConfigOf(config: AppConfig): FocusLike | undefined {
+  return (config.pacing as unknown as { focus?: FocusLike }).focus;
+}
+
 interface SessionReport {
   id: string;
   title: string;
@@ -111,7 +128,7 @@ function runSession(options: {
         return log.action_type;
       }
     });
-    const domain = config.pacing.focus?.domains[options.domain];
+    const domain = focusConfigOf(config)?.domains[options.domain];
     const allowed = new Set(domain?.actions ?? []);
     const gaps: number[] = [];
     for (let i = 1; i < actionLogs.length; i += 1) {
@@ -206,13 +223,14 @@ function main(): void {
       decision: musicDecision,
       requestedMinutes: 30,
       override: (config) => {
-        if (config.pacing.focus) config.pacing.focus.interrupt_needs.food = 0.66;
+        const focus = focusConfigOf(config);
+        if (focus) focus.interrupt_needs.food = 0.66;
       },
       maxSeconds: 1900,
     }),
   ];
 
-  const focusConfig = baseConfig.pacing.focus;
+  const focusConfig = focusConfigOf(baseConfig);
   const result = {
     generated_at: new Date().toISOString(),
     time_scale_note:

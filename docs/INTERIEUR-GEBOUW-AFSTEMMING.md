@@ -280,3 +280,22 @@ P1-landmarks (bestaande goedgekeurde bronbeelden uit `D:/alder-assets/raw/<id>/s
 - Kaart, mist, hoogte en POI's (Bouwsessie 2 / `Alder Wereld Reliëf`): `scripts/trellis/make-world-map.py`, `apps/web/public/assets/map/*`, `apps/server/config/collision-world.json` en `town-layout.json` zijn niet gewijzigd. De vier nieuwe landmark-GLB's en hun manifest-entries staan klaar zodat een volgende kaartrun ze meeneemt.
 - Alleen de bestaande kamerconfigs `terminal.json` en `sound_corner.json` kregen de drie plaatsingscorrecties hierboven; de overige interieurconfigs en alle tests bleven verder ongewijzigd.
 - Controles: `apps/server/test/interiors.test.ts`, `apps/web/test/interiorsScale.test.ts`, `apps/web/test/trellisPlacements.test.ts` en `packages/shared/test/v21Pois.test.ts`.
+## 6. Interieurkwaliteitsronde 2026-12-19
+
+Deze ronde beoordeelde alle acht interieurs (inclusief The Smithy) op herkenbaarheid en werkte de grootste mismatches bij. De kamerconfigs en het koppelbestand zijn leidend gebleven; collision, portals en de bestaande test-eisen zijn niet verruimd.
+
+| Gebouw | Bevinding vooraf | Aanpassing |
+|---|---|---|
+| The Old Terminal (`terminal`) | Donker en leeg; één CRT, bureau, stoel, plant en prikbord. | Warme teal/hout-sfeer met 4 lichten; drie terminalwerkplekken (hoofdbalie + twee zijstations met CRT's, toetsenborden en stoelen), lopend kleed, neonbord "THE OLD TERMINAL / INTERNET CAFE · OPEN LATE", prijslijst, vier posters, kabelbundels en een interactieve balie (`terminal_counter`, actie `order_tea`) langs de oostwand. Het groene TRELLIS-bureel is vervangen door een procedureel retro computerbureau. |
+| The Smithy (`smithy`) | Zes props waren 12-driehoeks plaatsvervangende dozen. | Zes procedurele smidse-GLB's (aambeeld, smidse, blaasbalg, blusbak, gereedschapsrek, werkbank) op exacte collidermaat; stenen lambrisering, schoorsteenhook, hangende gereedschappen en kettingen, gloeiende kolen, ijzerstaven en extra decor (`water_bucket`, `toolbox`, `crate`). Witte stoombolletjes uit de blusbak verwijderd na visuele controle. |
+| Alchemy Atelier (`atelier`) | Leeg oogde niet als atelier; drie props misten hun GLB. | Procedurele GLB's voor tekentafel, pigmentenrek en runetafel toegevoegd en in `building-interiors.json` vastgelegd. |
+| Sound Corner (`sound_corner`) | Twee props misten hun GLB. | Procedurele GLB's voor instrumentenrek en compositietafel toegevoegd en vastgelegd. |
+| The Ruins / Old Cellar (`archive`) | Bibliotheek klopte, maar oogde als generiek houtwerk in plaats van een mossige ruïnekelder. | Mossige steen-/groensfeer, stenen boog en lage steenblokken langs de wanden, mosplekken en hangend mos; extra decor `ivy`. |
+| Micro-Museum & Newsstand (`museum_newsstand`) | Museum klopte, maar miste de teal kiosk-identiteit van buiten. | Diepe teal sfeer, uithangbord "MICRO-MUSEUM & NEWSSTAND / FOSSILS · POSTCARDS · COLD DRINKS" en gestreepte teal/cream luifel boven de vitrines. |
+| The Roost (`roost`) | Gezellig thuisinterieur; past bij de naam. | Ongewijzigd. |
+| Wooden Watchtower (`watchtower`) | Lookout met telescoop, sterrenkaart en kist; past. | Ongewijzigd. |
+
+- Screenshots voor/na staan in `docs/screenshots/interiors-20261219/before/` en `docs/screenshots/interiors-20261219/after/` (per gebouw `<id>.png` en `<id>-hud.png`).
+- De nieuwe GLB's zijn procedureel gebouwd met three.js `GLTFExporter` op exacte doormaat, omdat ComfyUI/TRELLIS lokaal niet beschikbaar was (`127.0.0.1:8188` gaf geen antwoord).
+- Uithangborden en posters worden in de browser als CanvasTexture getekend; de tekst schaalt automatisch mee met de bordbreedte.
+- Open punt: `building_smithy.glb` staat in `building-interiors.json` als `live_in_manifest: true`, maar het bestand en de manifest-entry ontbreken in `apps/web/public/assets/trellis/`. Dit is niet in deze ronde opgelost en valt buiten de interieurbestanden.

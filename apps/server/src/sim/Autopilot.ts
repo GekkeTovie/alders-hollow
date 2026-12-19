@@ -67,6 +67,75 @@ const INDOOR_WEATHER_ACTIONS = new Set([
   "craft_at_station",
 ]);
 
+const GATHER_ACTIONS = new Set([
+  "gather_herbs",
+  "gather_wood",
+  "gather_ore",
+  "collect_scrap",
+  "collect_dew",
+  "gather_pond_materials",
+  "collect_leaf",
+  "scavenge_yard",
+]);
+
+const RAW_OR_INGOT_SLUGS = new Set([
+  "wood",
+  "charcoal",
+  "iron_ore",
+  "copper_scrap",
+  "leather_scrap",
+  "iron_ingot",
+  "copper_ingot",
+  "bronze_ingot",
+  "leather",
+  "dried_leaf",
+  "herbal_leaf",
+  "river_moss",
+  "pond_water",
+  "glass_shard",
+  "strange_stone",
+  "rune_dust",
+  "glow_powder",
+  "slag",
+  "soot",
+  "sludge",
+  "bent_scrap",
+  "parchment_paper",
+  "ink",
+  "moon_cap_mushroom",
+  "night_dew",
+  "moss",
+  "brass_button",
+  "stray_feather",
+  "glass_bead",
+  "old_ticket",
+  "copper_wire",
+]);
+
+const FINISHED_SMITH_SLUGS = new Set([
+  "copper_sickle",
+  "copper_pick",
+  "iron_dagger",
+  "leather_vest",
+  "bronze_sword",
+  "iron_armour",
+  "master_hammer",
+]);
+
+const CRAFT_SPEECH: Record<string, string[]> = {
+  smith_item: ["Heat, hammer, quench, temper. The metal obeys, for now.", "The anvil rings; the dark leans in to listen.", "Sparks, smoke, and one more thing the night did not expect."],
+  repair_item: ["A worn edge gets a second argument with the hammer.", "Mended, and ready to make trouble again."],
+  equip_item: ["A good fit, and a dangerous silhouette.", "Worn like a promise I intend to keep."],
+  unequip_item: ["Back in the satchel; even sharp things need a rest.", "A small retirement for a useful object."],
+  spar: ["A few clean swings at something that cannot complain.", "The practice dummy and I have an understanding."],
+  craft_rune: ["Pale stone, steady hand, a glyph that listens back.", "The rune takes its groove and mutters in mineral."],
+  enchant_item: ["The rune sinks in with a click that feels like a secret.", "A small glyph, a real change; the dark notices."],
+  disenchant_item: ["The rune lets go slowly, sulking in my palm.", "A careful lift, and the setting opens again."],
+  transfer_rune: ["From one groove to another; the rune keeps its opinions.", "A careful swap of homes, and no witnesses but the moths."],
+  sell_item: ["Echo names a price in Embers; the lanterns pretend not to count.", "A fair deal under the lanterns, which is a strange place for fair."],
+  buy_item: ["A few Embers lighter, a few materials richer.", "Echo weighs it out, and the workbench gets new debts."],
+};
+
 const OUTDOOR_WEATHER_ACTIONS = new Set([
   "stare_at_pond",
   "watch_water",
@@ -250,6 +319,11 @@ export class Autopilot {
       "eat_drink_item",
       "place_item_display",
       "give_item_tik",
+      "equip_item",
+      "unequip_item",
+      "enchant_item",
+      "disenchant_item",
+      "transfer_rune",
     ]);
     const pool = context.interior
       ? available.filter((a) => a.kind === "special" && ALLOWED_INSIDE.has(a.action))
@@ -265,6 +339,7 @@ export class Autopilot {
       if (!availableByAction.has(item.action)) availableByAction.set(item.action, item);
     }
 
+    const inventoryReady = pool.some((entry) => entry.action === "inspect_inventory");
     const weather = weatherConditions(context);
     const weatherWetOrCold = weather.wet || weather.cold || weather.kind === "mist";
     const weatherLine = weatherLineFor(weather);
@@ -362,7 +437,7 @@ export class Autopilot {
     const stimulationUrgency = 1 - context.needs.stimulation;
     const exploreWeight = 0.16 + 0.28 * curiosityUrgency + 0.18 * stimulationUrgency;
     const itemKey = (action: AvailableAction): string =>
-      `${action.action}@${action.target ?? ""}@${String(action.params?.interaction ?? "")}@${String(action.params?.item_slug ?? "")}`;
+      `${action.action}@${action.target ?? ""}@${String(action.params?.interaction ?? "")}@${String(action.params?.item_slug ?? "")}@${String(action.params?.recipe_slug ?? action.params?.recipe ?? "")}@${String(action.params?.rune_slug ?? "")}`;
 
     const scoreFor = (action: AvailableAction): number => {
       const loc = action.target ?? currentLoc;
@@ -371,8 +446,13 @@ export class Autopilot {
         (stableHash([context.world_day, Math.floor(context.world_minute / 3), action.action, action.target ?? "", String(action.params?.interaction ?? "")]) %
           1000) /
         1000;
+      const craftNow = pool.some((entry) => ["smith_item", "craft_rune"].includes(entry.action));
+      const rotation = (stableHash([context.world_day, action.action]) % 100) / 100;
       if (action.action === "walk_to") {
         let score = 0.04 + nov * exploreWeight - actionPenalty("walk_to") * 0.15 + jitter * 0.05;
+        if (inventoryReady && !craftNow && pool.some((entry) => GATHER_ACTIONS.has(entry.action) && entry.target === action.target)) {
+          score += 0.6;
+        }
         if (action.target === lastTarget) score -= 0.16;
         if (action.target === currentLoc) score -= 0.5;
         return score;
@@ -415,8 +495,49 @@ export class Autopilot {
       score -= actionPenalty(action.action) * 0.85;
       if (action.action === "brew_potion" && context.crafting_limits && !context.crafting_limits.can_brew) score -= 1;
       if (action.action === "craft_at_station" && context.crafting_limits && !context.crafting_limits.can_craft) score -= 1;
-      if (loc === currentLoc) score -= 0.35 * Math.min(1, stayStreak / 2 + 0.3);
+      // Fase 6: gather, make, rune, equip and trade with what Alder already carries.
+      if (inventoryReady && GATHER_ACTIONS.has(action.action)) {
+        if (craftNow) score += 0.02;
+        else score += action.target === currentLoc ? 1.12 + rotation * 0.34 + 0.08 * curiosityUrgency : 0.04;
+      }
+      if (inventoryReady && ["smith_item", "craft_rune", "enchant_item", "brew_potion", "craft_at_station"].includes(action.action)) {
+        const isBrew = action.action === "brew_potion";
+        const limits = context.crafting_limits;
+        if (limits && ((isBrew && !limits.can_brew) || (!isBrew && !limits.can_craft))) score -= 1.2;
+        else if (["brew_potion", "craft_at_station"].includes(action.action)) {
+          score += 0.88 + 0.12 * curiosityUrgency;
+        } else {
+          score += 1.25 + 0.14 * curiosityUrgency + 0.1 * (1 - context.needs.expression);
+        }
+        const recipeSlug = String(action.params?.recipe_slug ?? action.params?.recipe ?? "");
+        if (FINISHED_SMITH_SLUGS.has(recipeSlug)) score += 0.3;
+        const sameRecipe = recentActions.filter((id) => id === action.action).length;
+        if (sameRecipe > 0 && recipeSlug && itemKey(action).includes(recipeSlug)) {
+          score -= 0.12;
+        }
+      }
+      if (action.action === "equip_item" || action.action === "unequip_item" || action.action === "repair_item") {
+        score += 0.05 + 0.04 * (1 - context.needs.quiet);
+      }
+      if (action.action === "spar") {
+        score += 0.07 + 0.06 * (1 - context.needs.expression);
+      }
+      if (inventoryReady && action.action === "sell_item") {
+        const trade = context.crafting_trade;
+        const soldSlug = String(action.params?.item_slug ?? "");
+        if (trade && (!trade.echo_open || trade.echo_sales_left <= 0 || trade.echo_budget_left <= 0)) score -= 1.2;
+        else if (RAW_OR_INGOT_SLUGS.has(soldSlug)) score -= 0.45;
+        else score += 0.95 + 0.08 * (1 - context.needs.social);
+      }
+      if (inventoryReady && action.action === "buy_item") {
+        const trade = context.crafting_trade;
+        if (trade && (!trade.echo_open || trade.echo_budget_left <= 0)) score -= 1.2;
+        else score += 0.14 + 0.05 * curiosityUrgency;
+      }
+      // Inventory/crafting actions have no travel target: do not punish staying put for them.
+      if (loc === currentLoc && action.target !== null) score -= 0.35 * Math.min(1, stayStreak / 2 + 0.3);
       if (loc !== currentLoc && loc === lastTarget) score -= 0.1;
+      if (loc !== currentLoc && recentTargets.slice(0, 4).includes(loc)) score -= 0.22;
       // Pivot the medium based on what he actually made lately (no fixed time-slot rotation).
       const artifactKind = ARTIFACT_KIND[action.action];
       if (artifactKind) {
@@ -449,7 +570,8 @@ export class Autopilot {
     });
     candidates.sort((a, b) => b.score - a.score || a.index - b.index);
 
-    const desiredCount = Math.min(3, Math.max(1, pool.length >= 3 ? 3 : pool.length));
+    // Tempo: keep chains short; with a real satchel and crafting tools, allow a third follow-up action.
+    const desiredCount = Math.min(inventoryReady ? 3 : 2, Math.max(1, pool.length));
 
     const chosen: AvailableAction[] = [];
     const seenActions = new Set<string>();
@@ -533,9 +655,10 @@ export class Autopilot {
         } else {
           params = { ...(action.params ?? {}) };
           why = "A small task with what I carry.";
+          const craftLines = CRAFT_SPEECH[action.action];
           speech = pickFreshLine(
-            ["First, a look at what I have.", "Small work, done slowly.", "My hands know what to do."],
-            [...seedBase, "item"],
+            craftLines ?? ["First, a look at what I have.", "Small work, done slowly.", "My hands know what to do."],
+            [...seedBase, action.action, "item"],
             [...recentSpeech, ...usedSpeeches],
           );
         }

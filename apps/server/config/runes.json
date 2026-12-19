@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "recipes": [
+    {
+      "slug": "rune_ember",
+      "output_slug": "rune_ember",
+      "tier": 1,
+      "station": "rune_table",
+      "duration_sec": 25,
+      "inputs": [{ "slug": "rune_dust", "qty": 1 }, { "slug": "glow_powder", "qty": 1 }]
+    },
+    {
+      "slug": "rune_quill",
+      "output_slug": "rune_quill",
+      "tier": 1,
+      "station": "rune_table",
+      "duration_sec": 25,
+      "inputs": [{ "slug": "rune_dust", "qty": 1 }, { "slug": "ink", "qty": 1 }]
+    },
+    {
+      "slug": "rune_pebble",
+      "output_slug": "rune_pebble",
+      "tier": 1,
+      "station": "rune_table",
+      "duration_sec": 25,
+      "inputs": [{ "slug": "rune_dust", "qty": 1 }, { "slug": "river_moss", "qty": 1 }]
+    },
+    {
+      "slug": "rune_spark",
+      "output_slug": "rune_spark",
+      "tier": 2,
+      "station": "rune_table",
+      "duration_sec": 32,
+      "inputs": [
+        { "slug": "rune_dust", "qty": 2 },
+        { "slug": "strange_stone", "qty": 1 },
+        { "slug": "rune_ember", "qty": 1 }
+      ]
+    },
+    {
+      "slug": "rune_ward",
+      "output_slug": "rune_ward",
+      "tier": 2,
+      "station": "rune_table",
+      "duration_sec": 32,
+      "inputs": [
+        { "slug": "rune_dust", "qty": 2 },
+        { "slug": "iron_ingot", "qty": 1 },
+        { "slug": "rune_pebble", "qty": 1 }
+      ]
+    },
+    {
+      "slug": "rune_tide",
+      "output_slug": "rune_tide",
+      "tier": 3,
+      "station": "rune_table",
+      "duration_sec": 40,
+      "inputs": [
+        { "slug": "rune_dust", "qty": 3 },
+        { "slug": "glass_shard", "qty": 1 },
+        { "slug": "rune_spark", "qty": 1 },
+        { "slug": "rune_quill", "qty": 1 }
+      ]
+    }
+  ]
+}

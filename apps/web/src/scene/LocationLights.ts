@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { TownLayout } from "@alders-hollow/shared";
-import { isZoneOpen } from "@alders-hollow/shared";
+import { groundHeightAt, isZoneOpen, mistGroundAt } from "@alders-hollow/shared";
 import type { WorldCtx } from "./WorldProps";
 
 /**
@@ -432,6 +432,9 @@ function resolveDef(town: TownLayout, def: ThematicLightDef): ResolvedLightAncho
   if (placement.type === "location") {
     const loc = town.locations.find((item) => item.id === placement.location);
     if (!loc || !isZoneOpen(town, loc.zone ?? null)) return null;
+    const x = loc.position.x + placement.x;
+    const z = loc.position.z + placement.z;
+    const baseY = groundHeightAt(town, x, z);
     return {
       id: def.id,
       locationId: def.locationId,
@@ -441,16 +444,19 @@ function resolveDef(town: TownLayout, def: ThematicLightDef): ResolvedLightAncho
       distance: def.distance,
       radius: def.radius,
       flicker: def.flicker ?? 0.22,
-      x: loc.position.x + placement.x,
-      y: loc.position.y + placement.y,
-      z: loc.position.z + placement.z,
-      poolY: 0.14,
+      x,
+      y: baseY + placement.y,
+      z,
+      poolY: baseY + 0.14,
     };
   }
   if (placement.type === "water") {
     const water = (town.water ?? []).find((item) => item.id === placement.water) ?? town.water?.[0];
     const loc = town.locations.find((item) => item.id === def.locationId);
     if (!water || !loc || !isZoneOpen(town, loc.zone ?? null)) return null;
+    const wx = water.x + water.rx * placement.u;
+    const wz = water.z + water.rz * placement.v;
+    const wBase = mistGroundAt(town, wx, wz);
     return {
       id: def.id,
       locationId: def.locationId,
@@ -460,10 +466,10 @@ function resolveDef(town: TownLayout, def: ThematicLightDef): ResolvedLightAncho
       distance: def.distance,
       radius: def.radius,
       flicker: def.flicker ?? 0.22,
-      x: water.x + water.rx * placement.u,
-      y: placement.y,
-      z: water.z + water.rz * placement.v,
-      poolY: 0.15,
+      x: wx,
+      y: wBase + placement.y,
+      z: wz,
+      poolY: wBase + 0.02,
     };
   }
   const bridge = (town.bridges ?? []).find((item) => item.id === placement.bridge) ?? town.bridges?.[0];
@@ -485,9 +491,9 @@ function resolveDef(town: TownLayout, def: ThematicLightDef): ResolvedLightAncho
     radius: def.radius,
     flicker: def.flicker ?? 0.22,
     x: bridge.x1 + dx * placement.t + nx * offset,
-    y: placement.y,
+    y: (town.terrain?.bridgeDeckY ?? 0) + placement.y,
     z: bridge.z1 + dz * placement.t + nz * offset,
-    poolY: 0.14,
+    poolY: (town.terrain?.bridgeDeckY ?? 0) + 0.02,
   };
 }
 
@@ -517,9 +523,9 @@ export function collectLightAnchors(town: TownLayout): ResolvedLightAnchor[] {
       radius: 1.4,
       flicker: 0.2,
       x: loc.position.x,
-      y: loc.position.y + 1.8,
+      y: groundHeightAt(town, loc.position.x, loc.position.z) + 1.8,
       z: loc.position.z - 1.2,
-      poolY: 0.14,
+      poolY: groundHeightAt(town, loc.position.x, loc.position.z) + 0.14,
     });
   }
   return anchors;
@@ -599,14 +605,15 @@ export function createLocationLights(town: TownLayout, ctx: WorldCtx): LocationL
   for (const [color, list] of poolByColor) {
     const material = new THREE.MeshBasicMaterial({
       color: new THREE.Color(color),
+      ...(ctx.glowTex ? { map: ctx.glowTex } : {}),
       transparent: true,
-      opacity: 0.2,
+      opacity: 0.26,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide,
       fog: false,
     });
-    const baseOpacity = 0.19;
+    const baseOpacity = 0.26;
     poolMaterials.push({ material, baseOpacity });
     const mesh = new THREE.InstancedMesh(poolGeometry, material, list.length);
     mesh.name = `light-pools:${color}`;
@@ -628,14 +635,14 @@ export function createLocationLights(town: TownLayout, ctx: WorldCtx): LocationL
     const sprite = ctx.addGlow(
       group,
       anchor.color,
-      anchor.radius * 2.15,
+      anchor.radius * 1.75,
       anchor.x,
       anchor.y,
       anchor.z,
-      anchor.kind === "lantern" ? 0.42 : anchor.kind === "ember" ? 0.36 : 0.32,
+      anchor.kind === "lantern" ? 0.3 : anchor.kind === "ember" ? 0.26 : 0.22,
       1,
     );
-    glows.push({ sprite, baseScale: anchor.radius * 2.15, anchor });
+    glows.push({ sprite, baseScale: anchor.radius * 1.75, anchor });
   }
 
   const update = (lanternFactor: number, nightFactor: number, elapsed: number): void => {

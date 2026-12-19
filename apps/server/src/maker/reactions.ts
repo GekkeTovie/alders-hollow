@@ -10,36 +10,36 @@ function makerLabel(addressAs: string): string {
   return raw.charAt(0).toUpperCase() + raw.slice(1);
 }
 
-/** Korte, droge Nederlandse reactie van Alder op een granted/declined antwoord. */
-export function makerReactionText(request: MakerRequestRecord, addressAs = "de Maker"): string {
+/** Short, dry English reaction from Alder to a granted/declined answer. */
+export function makerReactionText(request: MakerRequestRecord, addressAs = "the Maker"): string {
   const title = clean(request.title, 48);
   const note = clean(request.maker_note, 140);
   const maker = makerLabel(addressAs);
   if (request.status === "granted") {
-    if (note) return `${maker} keurde "${title}" goed: ${note} Ik begin met het eerste experiment.`;
-    return `${maker} keurde "${title}" goed. Ik begin met het eerste experiment.`;
+    if (note) return `${maker} granted "${title}": ${note} I begin with the first experiment.`;
+    return `${maker} granted "${title}". I begin with the first experiment.`;
   }
   if (request.status === "declined") {
-    if (note) return `${maker} wees "${title}" af: ${note} Ik improviseer met wat ik heb.`;
-    return `${maker} wees "${title}" af. Ik improviseer met wat ik heb.`;
+    if (note) return `${maker} declined "${title}": ${note} I improvise with what I have.`;
+    return `${maker} declined "${title}". I improvise with what I have.`;
   }
-  return `Mijn verzoek "${title}" ligt nog bij ${addressAs}.`;
+  return `My request "${title}" is still with ${addressAs}.`;
 }
 
-/** Herinnering die Alder na een Maker-antwoord bewaart. */
-export function makerMemoryText(request: MakerRequestRecord, addressAs = "de Maker"): string {
+/** Memory Alder keeps after a Maker answer. */
+export function makerMemoryText(request: MakerRequestRecord, addressAs = "the Maker"): string {
   const title = clean(request.title, 80);
   const note = clean(request.maker_note, 200);
   const maker = makerLabel(addressAs);
   if (request.status === "granted") {
     return note
-      ? `${maker} keurde mijn verzoek "${title}" goed: ${note}`
-      : `${maker} keurde mijn verzoek "${title}" goed.`;
+      ? `${maker} granted my request "${title}": ${note}`
+      : `${maker} granted my request "${title}".`;
   }
   if (request.status === "declined") {
     return note
-      ? `${maker} wees mijn verzoek "${title}" af: ${note}`
-      : `${maker} wees mijn verzoek "${title}" af.`;
+      ? `${maker} declined my request "${title}": ${note}`
+      : `${maker} declined my request "${title}".`;
   }
-  return `Mijn verzoek "${title}" wacht op ${addressAs}.`;
+  return `My request "${title}" waits with ${addressAs}.`;
 }

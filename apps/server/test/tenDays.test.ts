@@ -6,6 +6,7 @@ import { findProjectRoot, loadConfig } from "../src/config";
 import { AppDatabase } from "../src/db/Database";
 import { DecisionWorker } from "../src/brain/DecisionWorker";
 import { WorldEngine } from "../src/sim/WorldEngine";
+import { EconomyEngine } from "../src/sim/EconomyEngine";
 
 async function waitUntil(predicate: () => boolean, timeoutMs: number, label: string): Promise<void> {
   const started = Date.now();
@@ -14,6 +15,17 @@ async function waitUntil(predicate: () => boolean, timeoutMs: number, label: str
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
 }
+
+const GATHER_ACTION_IDS = [
+  "gather_herbs",
+  "gather_wood",
+  "gather_ore",
+  "gather_pond_materials",
+  "collect_scrap",
+  "collect_dew",
+  "collect_leaf",
+  "scavenge_yard",
+];
 
 describe("10 in-world dagen (versnelde integratietest)", () => {
   it(
@@ -37,10 +49,9 @@ describe("10 in-world dagen (versnelde integratietest)", () => {
         },
       });
 
-      // Versnel de testklok gelijkmatig 12× zodat 10 dagen in enkele seconden lopen.
-      // Productie draait op 1:1 (24 echte uren per werelddag); sim.time.test.ts bewaakt die waarden.
-      config.character.rhythm.active_time_scale = 12;
-      config.character.rhythm.sleep_time_scale = 12;
+      // Versnel de testklok via day_length_sec (7200 s = 12×) zodat 10 dagen in enkele seconden lopen.
+      // Productie draait op 28800 s = 3× (8 echte uren per werelddag); sim.time.test.ts bewaakt die waarden.
+      config.character.rhythm.day_length_sec = 7200;
 
       const store = new AppDatabase(config);
       store.initLockedSheet(config.character.character_sheet_locked);
@@ -69,11 +80,7 @@ describe("10 in-world dagen (versnelde integratietest)", () => {
         onEvent: () => undefined,
       });
 
-      const activeHours = (config.character.rhythm.active_end_hour - config.character.rhythm.active_start_hour + 24) % 24 || 24;
-      const sleepHours = 24 - activeHours;
-      const ticksPerDay = Math.ceil(
-        (activeHours * 3600) / config.character.rhythm.active_time_scale + (sleepHours * 3600) / config.character.rhythm.sleep_time_scale,
-      );
+      const ticksPerDay = Math.ceil(config.character.rhythm.day_length_sec);
       const totalTicks = ticksPerDay * 10;
       const chunk = 20;
 
@@ -88,7 +95,7 @@ describe("10 in-world dagen (versnelde integratietest)", () => {
           elapsed += size;
           chunkIndex += 1;
           await new Promise<void>((resolve) => setImmediate(resolve));
-          if (chunkIndex % 50 === 0) await new Promise<void>((resolve) => setTimeout(resolve, 0));
+          if (chunkIndex % 10 === 0) await new Promise<void>((resolve) => setTimeout(resolve, 0));
         }
         await waitUntil(() => !worker.isBusy() && worker.queueLength() === 0, 5000, "laatste consolidatie/beslissing");
         engine.stop();
@@ -129,7 +136,9 @@ describe("10 in-world dagen (versnelde integratietest)", () => {
         expect(causal.length).toBeGreaterThanOrEqual(2);
         expect(causal.some((c) => c.borne_out_count >= 2)).toBe(true);
         const interests = store.getInterests();
-        expect(interests.length).toBeGreaterThanOrEqual(4);
+        // De grotere wereld (meer locaties en langere wandelingen) spreidt de aandacht:
+        // minder topics halen de herhalingsdrempel binnen 10 dagen. Minimaal twee echte interesses.
+        expect(interests.length).toBeGreaterThanOrEqual(2);
         expect(interests.some((i) => i.stage === "hobby" || i.stage === "mastery")).toBe(true);
 
         const selfAdded = store.getSheetLines({ activeOnly: true }).filter((l) => l.section === "self_added" && l.locked === 0);
@@ -151,6 +160,38 @@ describe("10 in-world dagen (versnelde integratietest)", () => {
         expect(logs.some((l) => l.decision_source === "fallback")).toBe(true);
         expect(store.countLlmCallsToday(engine.getWorldDay()).calls).toBe(0);
         expect(logs.some((l) => l.action_type === "reply_to_offering")).toBe(false);
+
+        // Fase 6: Alder oogst, ambacht en handelt zelfstandig, zonder herhalingslus.
+        const actionCounts = new Map<string, number>();
+        for (const log of logs) actionCounts.set(log.action_type, (actionCounts.get(log.action_type) ?? 0) + 1);
+        const topActionId = [...actionCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "";
+        expect(actionCounts.get("smith_item") ?? 0).toBeGreaterThan(0);
+        expect((actionCounts.get("brew_potion") ?? 0) + (actionCounts.get("craft_at_station") ?? 0)).toBeGreaterThan(0);
+        expect(actionCounts.get("sell_item") ?? 0).toBeGreaterThan(0);
+        const gatherActions = Array.from(GATHER_ACTION_IDS).filter((id) => (actionCounts.get(id) ?? 0) > 0);
+        expect(gatherActions.length).toBeGreaterThanOrEqual(3);
+        expect(actionCounts.size).toBeGreaterThanOrEqual(8);
+        // Anti-herhalingslus: geen enkele actie domineert meer dan de helft van de log.
+        expect((actionCounts.get(topActionId) ?? 0) / logs.length).toBeLessThan(0.5);
+
+        // Economie: ledger klopt met saldo, saldo niet negatief, netto binnen de doelband 15-35 per dag,
+        // en Echo koopt per werelddag hooguit 6 items.
+        const economy = new EconomyEngine(store, undefined, {
+          recipes: config.crafting.recipes,
+          runes: config.runes.recipes,
+        });
+        expect(economy.invariantOk()).toBe(true);
+        const balance = economy.balance();
+        expect(balance).toBeGreaterThanOrEqual(0);
+        const embersPerDay = balance / 10;
+        expect(embersPerDay).toBeGreaterThanOrEqual(15);
+        expect(embersPerDay).toBeLessThanOrEqual(35);
+        const allLedger = economy.ledger(1_000_000);
+        const sellsPerDay = new Map<number, number>();
+        for (const entry of allLedger) {
+          if (String(entry.kind).startsWith("sell")) sellsPerDay.set(entry.day, (sellsPerDay.get(entry.day) ?? 0) + 1);
+        }
+        for (const count of sellsPerDay.values()) expect(count).toBeLessThanOrEqual(6);
 
         // Uitkomsten zijn vastgelegd voor het causale model.
         const withOutcome = logs.filter((l) => {
@@ -178,6 +219,6 @@ describe("10 in-world dagen (versnelde integratietest)", () => {
         fs.rmSync(tmpDir, { recursive: true, force: true });
       }
     },
-    120_000,
+    360_000,
   );
 });

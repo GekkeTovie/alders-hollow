@@ -37,12 +37,12 @@
     "height": 2.25
   },
   "ambience": {
-    "floor_color": "#38322D",
-    "wall_color": "#2C2D3A",
-    "trim_color": "#6A4C36",
-    "ceiling_color": "#16151D",
+    "floor_color": "#3B322A",
+    "wall_color": "#264A46",
+    "trim_color": "#5A3D2C",
+    "ceiling_color": "#141B1A",
     "light_color": "#FFD082",
-    "fog_color": "#12121A"
+    "fog_color": "#101716"
   },
   "lights": [
     {
@@ -50,15 +50,15 @@
       "y": 2.6,
       "z": -0.4,
       "color": "#FFD082",
-      "intensity": 14,
-      "distance": 10
+      "intensity": 17,
+      "distance": 11
     },
     {
       "x": -3.2,
       "y": 1.9,
       "z": -2.4,
       "color": "#FFC66B",
-      "intensity": 7,
+      "intensity": 8,
       "distance": 7
     },
     {
@@ -66,7 +66,7 @@
       "y": 1.8,
       "z": 0.2,
       "color": "#7FD6C0",
-      "intensity": 6,
+      "intensity": 7,
       "distance": 6
     }
   ],

@@ -4,8 +4,10 @@ import {
   EffectModifiersSchema,
   ItemSlugSchema,
   VISUAL_FX_KNOWN,
+  resolveCharacterVoice,
   type ActiveEffect,
   type AlchemyRecipe,
+  type CharacterVoiceConfig,
   type CraftingStation,
   type EffectModifiers,
   type InventoryItem,
@@ -203,6 +205,8 @@ export interface AlchemyEngineOptions {
   nowMs?: () => number;
   /** Inject a test catalog instead of reading apps/server/config/alchemy.json. */
   alchemyConfig?: AlchemyConfigData;
+  /** Optional voice override; otherwise read from config.character.character_voice. */
+  voice?: CharacterVoiceConfig;
 }
 
 export class AlchemyEngine {
@@ -210,6 +214,7 @@ export class AlchemyEngine {
   private readonly store: WorldStore;
   private readonly llm?: LlmClientPort;
   private readonly nowMs: () => number;
+  private readonly voiceConfig?: CharacterVoiceConfig;
   private seeded = false;
 
   constructor(options: AlchemyEngineOptions) {
@@ -217,6 +222,8 @@ export class AlchemyEngine {
     this.store = options.store;
     this.llm = options.llm;
     this.nowMs = options.nowMs ?? (() => Date.now());
+    const maybeCharacter = (options.config as { character?: { character_voice?: CharacterVoiceConfig } }).character;
+    this.voiceConfig = options.voice ?? maybeCharacter?.character_voice;
   }
 
   private nowIso(): string {
@@ -517,11 +524,14 @@ export class AlchemyEngine {
   ): Promise<EmergentPotion> {
     const deterministic = this.deterministicPotion(ingredients, items, hash);
     if (!this.llm || !this.llm.getStatus().enabled) return deterministic;
+    const voice = resolveCharacterVoice(this.voiceConfig);
     const system = [
-      "You are the emergent alchemy resolver for Alder's Hollow. Invent one English potion from the listed ingredients.",
+      "You are the naming voice for Alder's Hollow. Give one new emergent potion a name, description and lore from the listed ingredients and the engine outcome.",
+      `Voice stance (${voice.label}): ${voice.guidance}`,
+      "Let the voice color only the name, description and lore_note. Never change the effect, backfire, duration, visual_fx or stats: copy the engine outcome values exactly into the effect fields.",
       "Answer only with valid JSON matching this exact schema:",
-      '{"name":string(3-80),"description":string(10-400),"lore_note":string(0-300),"alchemy_tags":string[] max 8,"effect_key":lowercase snake_case(2-40),"effect_label":string(2-80),"visual_fx":"warm_amber_motes"|"sleepy_steam"|"soot_cloud"|"hiccup_mist"|"sparkle"|"none","modifiers":{"need_deltas"?:Record<number>,"mood_delta"?:number(-1..1),"energy_delta"?:number(-1..1),"creativity_boost"?:number(-1..1),"focus_boost"?:number(-1..1)},"duration_minutes":integer(5-180),"backfire":boolean}',
-      "Keep names dry, crisp, and slightly philosophical. Never use Dutch. Modifiers must stay modest (max 0.3 per need or mood).",
+      '{"name":string(3-80),"description":string(10-400),"lore_note":string(0-300),"alchemy_tags":string[] max 8,"effect_key":string(2-40),"effect_label":string(2-80),"visual_fx":"warm_amber_motes"|"sleepy_steam"|"soot_cloud"|"hiccup_mist"|"sparkle"|"none","modifiers":{},"duration_minutes":integer(5-180),"backfire":boolean}',
+      "Never use Dutch. Never mention AI. Own the potion like a midnight alchemist with a reputation to keep.",
     ].join("\n");
     try {
       const result = await callStructured(this.llm, {
@@ -539,7 +549,14 @@ export class AlchemyEngine {
                 tags: item.alchemy_tags,
                 description: item.description.slice(0, 120),
               })),
-              backfire_hint: deterministic.backfire,
+              engine_outcome: {
+                backfire: deterministic.backfire,
+                visual_fx: deterministic.visual_fx,
+                duration_minutes: deterministic.duration_minutes,
+                effect_key: deterministic.effect_key,
+                modifiers: deterministic.modifiers,
+                suggested_effect_label: deterministic.effect_label,
+              },
             }),
           },
         ],
@@ -548,7 +565,16 @@ export class AlchemyEngine {
         temperature: 0.8,
         label: "emergent_alchemy",
       });
-      return result.value;
+      // The LLM supplies name, description, lore and tags only; every outcome
+      // (effect key, modifiers, visual_fx, duration, backfire) stays deterministic.
+      return {
+        ...deterministic,
+        name: result.value.name,
+        description: result.value.description,
+        lore_note: result.value.lore_note || deterministic.lore_note,
+        alchemy_tags: result.value.alchemy_tags.length > 0 ? result.value.alchemy_tags : deterministic.alchemy_tags,
+        effect_label: result.value.name,
+      };
     } catch {
       return deterministic;
     }

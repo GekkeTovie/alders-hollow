@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  TERRAIN_MAX_STEP_DOWN,
+  TERRAIN_MAX_STEP_UP,
+  V21_CAMERA_EYE_HEIGHT,
+  V21_STEP_OVER_HEIGHT,
   isCircleFree,
   moveCircle,
+  moveCircleV21,
+  surfaceHeightAt,
   type Collider2D,
   type RealtimeEvent,
 } from "@alders-hollow/shared";
@@ -188,22 +194,41 @@ describe("collision-audit voor speler en Alder binnen en buiten", () => {
 
       expect(isCircleFree(colliders, room.entry_point.x, room.entry_point.z, radius), `${room.building_id} entry`).toBe(true);
 
-      const probeXs = [b.minX + 1.1, (b.minX + b.maxX) / 2, b.maxX - 1.1];
+      // Meerdere proefpunten per muur; alleen vrije startpunten (niet in een prop).
+      const probeXs = [0, 0.2, 0.4, 0.6, 0.8, 1].map((t) => b.minX + 1.0 + t * (b.maxX - b.minX - 2.0));
+      let northProbes = 0;
+      let southProbes = 0;
       for (const px of probeXs) {
-        if (Math.abs(px - door.x) > door.width / 2 + 0.6) {
+        if (Math.abs(px - door.x) <= door.width / 2 + 0.6) continue;
+        if (isCircleFree(colliders, px, b.minZ + 0.8, radius)) {
           const north = moveCircle(colliders, px, b.minZ + 0.8, 0, -2.5, radius);
           expect(north.z, `${room.building_id} noordmuur @${px}`).toBeGreaterThan(b.minZ - 0.05);
+          northProbes += 1;
+        }
+        if (isCircleFree(colliders, px, b.maxZ - 0.8, radius)) {
           const south = moveCircle(colliders, px, b.maxZ - 0.8, 0, 2.5, radius);
           expect(south.z, `${room.building_id} zuidmuur @${px}`).toBeLessThan(b.maxZ + 0.05);
+          southProbes += 1;
         }
       }
-      const probeZs = [b.minZ + 1.0, (b.minZ + b.maxZ) / 2, b.maxZ - 1.0];
+      const probeZs = [0, 0.25, 0.5, 0.75, 1].map((t) => b.minZ + 0.9 + t * (b.maxZ - b.minZ - 1.8));
+      let westProbes = 0;
+      let eastProbes = 0;
       for (const pz of probeZs) {
-        const west = moveCircle(colliders, b.minX + 0.8, pz, -2.5, 0, radius);
-        expect(west.x, `${room.building_id} westmuur @${pz}`).toBeGreaterThan(b.minX - 0.05);
-        const east = moveCircle(colliders, b.maxX - 0.8, pz, 2.5, 0, radius);
-        expect(east.x, `${room.building_id} oostmuur @${pz}`).toBeLessThan(b.maxX + 0.05);
+        if (isCircleFree(colliders, b.minX + 0.8, pz, radius)) {
+          const west = moveCircle(colliders, b.minX + 0.8, pz, -2.5, 0, radius);
+          expect(west.x, `${room.building_id} westmuur @${pz}`).toBeGreaterThan(b.minX - 0.05);
+          westProbes += 1;
+        }
+        if (isCircleFree(colliders, b.maxX - 0.8, pz, radius)) {
+          const east = moveCircle(colliders, b.maxX - 0.8, pz, 2.5, 0, radius);
+          expect(east.x, `${room.building_id} oostmuur @${pz}`).toBeLessThan(b.maxX + 0.05);
+          eastProbes += 1;
+        }
       }
+      // Een drukke kamer kan een hele muur met meubels bedekken; over alle muren samen
+      // moeten er voldoende vrije proefpunten zijn om de muren echt te testen.
+      expect(northProbes + southProbes + westProbes + eastProbes, `${room.building_id} muurproeven`).toBeGreaterThanOrEqual(4);
 
       const out = moveCircle(colliders, door.x, door.z - 1.0, 0, 2.2, radius);
       expect(out.z, `${room.building_id} deur naar buiten`).toBeGreaterThan(b.maxZ + 0.1);
@@ -266,6 +291,83 @@ describe("collision-audit voor speler en Alder binnen en buiten", () => {
     }
     expect(isCircleFree(colliders, 0, 1.5, 0.34)).toBe(false);
     expect(isCircleFree(colliders, 0, 1.5, 0.5)).toBe(false);
+  });
+
+  it("houdt het nightmarket-kraampje passable voor speler en Alder", () => {
+    const colliders = interiors.exteriorCollidersFor();
+    const heightWorld = {
+      bounds: config.town.bounds,
+      water: config.town.water,
+      bridges: config.town.bridges,
+      terrain: config.town.terrain,
+    };
+    const world = {
+      bounds: config.town.bounds,
+      water: config.town.water,
+      bridges: config.town.bridges,
+      useTerrain: true,
+      heightAt: (x: number, z: number) => surfaceHeightAt(heightWorld, x, z),
+      maxStepUp: TERRAIN_MAX_STEP_UP,
+      maxStepDown: TERRAIN_MAX_STEP_DOWN,
+    };
+    const options = {
+      eyeHeight: V21_CAMERA_EYE_HEIGHT,
+      stepOverHeight: V21_STEP_OVER_HEIGHT,
+      world,
+    };
+    // Het kraam staat op (-52,-8) en is 4,4 x 2,6 m; er mag geen collider in of op staan.
+    const stall = { x: -52, z: -8, halfW: 2.2, halfD: 1.3 };
+    expect(isCircleFree(colliders, stall.x, stall.z, 0.34), "kraam middelpunt vrij").toBe(true);
+    for (const dx of [-1.8, 0, 1.8]) {
+      for (const dz of [-1, 0, 1]) {
+        expect(isCircleFree(colliders, stall.x + dx, stall.z + dz, 0.34), `kraam punt ${dx},${dz} vrij`).toBe(true);
+      }
+    }
+    expect(colliders.some((collider) => /night_market.*stall|landmark_night_market/i.test(collider.id))).toBe(false);
+    // De speler loopt dwars door het kraam heen in alle vier de richtingen.
+    const crossings = [
+      { from: [stall.x, stall.z - stall.halfD - 2.2], dir: [0, 1] },
+      { from: [stall.x, stall.z + stall.halfD + 2.2], dir: [0, -1] },
+      { from: [stall.x - stall.halfW - 2.2, stall.z], dir: [1, 0] },
+      { from: [stall.x + stall.halfW + 2.2, stall.z], dir: [-1, 0] },
+    ];
+    for (const crossing of crossings) {
+      let p = { x: crossing.from[0]!, z: crossing.from[1]! };
+      const target = { x: stall.x + crossing.dir[0]! * (stall.halfW + 0.8), z: stall.z + crossing.dir[1]! * (stall.halfD + 0.8) };
+      const total = Math.hypot(target.x - p.x, target.z - p.z);
+      const steps = Math.ceil(total / 0.08);
+      for (let i = 0; i < steps; i += 1) {
+        const moved = moveCircleV21(colliders, p.x, p.z, (crossing.dir[0]! * total) / steps, (crossing.dir[1]! * total) / steps, 0.34, options);
+        p = { x: moved.x, z: moved.z };
+      }
+      expect(Math.hypot(p.x - target.x, p.z - target.z), `speler oversteekt ${crossing.from}`).toBeLessThan(0.06);
+    }
+    // Alder loopt via de echte engine naar de markt en komt in het kraam terecht.
+    const store = new FakeBrainStore();
+    const engine = new WorldEngine(config, store, { nowMs: T0, seed: 5 });
+    engine.setCallbacks({ onDecisionNeeded: () => undefined, onEvent: () => undefined });
+    const decision = engine.applyDecision(
+      {
+        feeling_words: "rustig",
+        thought: "Naar de nachtmarkt.",
+        moves: [{ action: "walk_to", target: "night_market", params: { location: "night_market" }, why: "Even naar de markt.", speech: null }],
+      },
+      { source: "small_model" },
+    );
+    expect(decision.accepted).toBe(1);
+    let insideStall = false;
+    let reached = false;
+    for (let i = 0; i < 200; i += 1) {
+      engine.tick();
+      const alder = engine.getActorPositions().alder;
+      if (Math.abs(alder.x - stall.x) <= stall.halfW && Math.abs(alder.z - stall.z) <= stall.halfD) insideStall = true;
+      if (Math.hypot(alder.x - stall.x, alder.z - stall.z) <= 0.2) {
+        reached = true;
+        break;
+      }
+    }
+    expect(reached, "Alder bereikt het kraam").toBe(true);
+    expect(insideStall, "Alder staat in het kraam").toBe(true);
   });
 
   it("laat de gedeelde deurcolliders exact gelijk zijn aan de kamerbounds", () => {

@@ -26,9 +26,9 @@ async function main(): Promise<void> {
     },
   });
 
-  // Deze versnelde simulatie draait de klok gelijkmatig 12× sneller dan productie (1:1 = 24 echte uren per dag).
-  config.character.rhythm.active_time_scale = 12;
-  config.character.rhythm.sleep_time_scale = 12;
+  // Deze versnelde simulatie draait de klok 12× sneller via day_length_sec (7200 s);
+  // productie gebruikt 28800 s = 3× (8 echte uren per werelddag).
+  config.character.rhythm.day_length_sec = 7200;
 
   const store = new AppDatabase(config);
   store.initLockedSheet(config.character.character_sheet_locked);
@@ -52,13 +52,7 @@ async function main(): Promise<void> {
 
   worker.start();
 
-  const activeStart = config.character.rhythm.active_start_hour;
-  const activeEnd = config.character.rhythm.active_end_hour;
-  const activeHours = (activeEnd - activeStart + 24) % 24 || 24;
-  const sleepHours = 24 - activeHours;
-  const ticksPerDay = Math.ceil(
-    (activeHours * 3600) / config.character.rhythm.active_time_scale + (sleepHours * 3600) / config.character.rhythm.sleep_time_scale,
-  );
+  const ticksPerDay = Math.ceil(config.character.rhythm.day_length_sec);
   const totalTicks = ticksPerDay * 10;
   const chunk = 20;
 
@@ -85,6 +79,27 @@ async function main(): Promise<void> {
   const artifactsByKind: Record<string, number> = {};
   for (const kind of ARTIFACT_KINDS) artifactsByKind[kind] = store.listArtifacts({ kind, limit: 1000 }).length;
   const actionLogs = store.listActionLogs();
+  const now = engine.getNow();
+  const balance = now.economy?.balance ?? 0;
+  const professionProgress = (now.professions ?? []).map((record) => ({
+    profession: record.profession,
+    level: record.level,
+    xp: record.xp,
+  }));
+  const craftingActionTypes = [
+    "smith_item",
+    "repair_item",
+    "equip_item",
+    "spar",
+    "craft_rune",
+    "enchant_item",
+    "disenchant_item",
+    "transfer_rune",
+    "sell_item",
+    "buy_item",
+    "brew_potion",
+    "craft_at_station",
+  ];
 
   const summary = {
     elapsed_real_ms: Date.now() - startedAt,
@@ -109,6 +124,12 @@ async function main(): Promise<void> {
     interests: store.getInterests().length,
     self_added_traits: store.getSheetLines({ activeOnly: true }).filter((l) => l.section === "self_added").length,
     llm_calls: store.countLlmCallsToday(engine.getWorldDay()).calls,
+    crafting_actions: Object.fromEntries(
+      craftingActionTypes.map((type) => [type, actionLogs.filter((log) => log.action_type === type).length]),
+    ),
+    economy_balance: balance,
+    embers_per_day: Math.round((balance / 10) * 100) / 100,
+    professions: professionProgress,
   };
 
   console.log(JSON.stringify(summary, null, 2));
@@ -120,9 +141,10 @@ async function main(): Promise<void> {
     (artifactsByKind.code ?? 0) > 0 &&
     (artifactsByKind.music_patch ?? 0) > 0 &&
     summary.memories_active > 0 &&
-    summary.memories_active <= config.character.evolution_rules.max_long_term_memories;
+    summary.memories_active <= config.character.evolution_rules.max_long_term_memories &&
+    balance >= 0;
   console.log(
-    `[simulate10Days] ${ok ? "OK" : "ONVOLDOENDE"}: verwacht >=9 dagboeken/kompassen, tekeningen, code, klank en <=50 actieve herinneringen.`,
+    `[simulate10Days] ${ok ? "OK" : "ONVOLDOENDE"}: verwacht >=9 dagboeken/kompassen, tekeningen, code, klank, <=50 actieve herinneringen en een niet-negatief Ember-saldo (${balance}).`,
   );
 
   engine.stop();

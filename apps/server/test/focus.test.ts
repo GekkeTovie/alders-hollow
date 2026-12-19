@@ -20,6 +20,8 @@ const MUSIC_ACTIONS = new Set([
   "play_piano",
   "tune_strings",
   "walk_to",
+  "enter_building",
+  "exit_building",
 ]);
 const ALCHEMY_INTERACTIONS = new Set(["mix_flasks", "distill_essence", "stir_cauldron", "inspect_notes"]);
 

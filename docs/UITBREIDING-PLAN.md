@@ -1,5 +1,7 @@
 # Alder's Hollow — uitbreidingsplan (17 december 2026)
 
+> **Let op (19 december 2026):** dit is een gedateerd plan-snapshot. De wereldklok loopt inmiddels 3× (8 echte uren per werelddag, `day_length_sec: 28800`, slaap 09:00–16:00 wereldtijd) en is niet gelijk aan Europe/Amsterdam; `/brain`, `/memories`, `/wants`, `/bounties`, `/admin` en `/developers` zijn weer actieve pagina's en alleen `/facts` redirect naar `/`. Zie `README.md` en `BLUEPRINT.md` voor de actuele stand.
+
 Dit plan is de definitieve technische uitwerking van de uitbreidingsbriefing (`UITBREIDING-PROMPT.md`) en het plan van Kimi K3.1 Pro (`UITBREIDING-PLAN-KIMI.md`). Het beschrijft de vijf werkpunten: grotere wereld met zes locaties en waypoints, twee nieuwe needs plus zes hulpacties voor Merlijn, first person met spel-UI en aparte admin-pagina, de wereldklok gelijk aan Merlijns lokale tijd (Europe/Amsterdam), en meer variatie in spraak en tekeningen. De bijbel (`BLUEPRINT.md`) en de overige docs zijn op deze richting bijgewerkt.
 
 ## 1. Wereld: drie keer de oppervlakte

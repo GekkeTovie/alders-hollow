@@ -165,6 +165,16 @@ export interface DayPhase {
   isNight: boolean;
 }
 
+/** HUD label for the world clock pace and real length of one world day. */
+export function worldPaceLabel(timeScale: number): string {
+  const safe = Number.isFinite(timeScale) && timeScale > 0 ? timeScale : 1;
+  const pace = Math.abs(safe - 1) < 0.011 ? "1:1" : `×${String(Number(safe.toFixed(2)))}`;
+  const hours = 24 / safe;
+  const rounded = Math.round(hours);
+  const day = Math.abs(hours - rounded) < 0.05 ? `${rounded} h/day` : `${hours.toFixed(1)} h/day`;
+  return `Pace ${pace} · ${day}`;
+}
+
 export function normalizeWorldMinute(minute: number): number {
   if (!Number.isFinite(minute)) return 0;
   return ((minute % 1440) + 1440) % 1440;

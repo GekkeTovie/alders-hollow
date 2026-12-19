@@ -27,6 +27,7 @@ export const V21_WORLD_EVENT_TYPES = [
   "inventory_updated",
   "effect_started",
   "item_asset_ready",
+  "economy_updated",
   "bounty_board_updated",
   "world_space_updated",
 ] as const;
@@ -137,6 +138,12 @@ export interface ItemAssetReadyData {
   asset_status: ItemAssetStatus;
 }
 
+export interface EconomyUpdatedData {
+  balance: number;
+  delta: number;
+  kind: string;
+  item_slug: string | null;
+}
 export type BountyBoardUpdatedData = BountyBoardPayload;
 export type WorldSpaceUpdatedData = WorldSpaceState;
 
@@ -151,6 +158,7 @@ export type V21WorldEventMap = {
   inventory_updated: InventoryUpdatedData;
   effect_started: EffectStartedData;
   item_asset_ready: ItemAssetReadyData;
+  economy_updated: EconomyUpdatedData;
   bounty_board_updated: BountyBoardUpdatedData;
   world_space_updated: WorldSpaceUpdatedData;
 };

@@ -138,6 +138,24 @@
         "height": 2.25
       },
       "wall_thickness": 0.35
+    },
+    "smithy": {
+      "location_id": "smithy",
+      "building_id": "smithy",
+      "label_nl": "The Smithy",
+      "footprint": {
+        "minX": 48,
+        "maxX": 58,
+        "minZ": -22.35,
+        "maxZ": -13.35
+      },
+      "door": {
+        "x": 53,
+        "z": -13.35,
+        "width": 1.7,
+        "height": 2.25
+      },
+      "wall_thickness": 0.35
     }
   },
   "obstacles": [
@@ -145,9 +163,29 @@
       "id": "shrine:altar",
       "type": "circle",
       "x": 0,
-      "z": 1.5,
-      "radius": 2.75,
-      "height": 4.4,
+      "z": 2.02,
+      "radius": 0.95,
+      "height": 1.75,
+      "tag": "obstacle"
+    },
+    {
+      "id": "shrine:pillar:west",
+      "type": "box",
+      "x": -1.42,
+      "z": 1.26,
+      "halfW": 0.42,
+      "halfD": 0.38,
+      "height": 4.3,
+      "tag": "obstacle"
+    },
+    {
+      "id": "shrine:pillar:east",
+      "type": "box",
+      "x": 1.42,
+      "z": 1.26,
+      "halfW": 0.42,
+      "halfD": 0.38,
+      "height": 4.3,
       "tag": "obstacle"
     },
     {

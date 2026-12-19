@@ -18,6 +18,24 @@ function shortestAngle(target: number, current: number): number {
   return delta;
 }
 
+function makeSoftShadowTexture(): THREE.CanvasTexture | null {
+  if (typeof document === "undefined") return null;
+  const canvas = document.createElement("canvas");
+  canvas.width = 64;
+  canvas.height = 64;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  const grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grad.addColorStop(0, "rgba(255,255,255,0.58)");
+  grad.addColorStop(0.55, "rgba(255,255,255,0.24)");
+  grad.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 64, 64);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
 /** Procedureel opwindbaar koperen kevertje Tik. */
 export function createTikMesh(character: CharacterCore, levels = 6): TikRig {
   const npc = character.companion_npc;
@@ -27,9 +45,16 @@ export function createTikMesh(character: CharacterCore, levels = 6): TikRig {
   const root = new THREE.Group();
   root.name = npc.name || "Tik";
 
+  const tikShadowTex = makeSoftShadowTexture();
   const shadow = new THREE.Mesh(
-    new THREE.CircleGeometry(0.55, 14),
-    new THREE.MeshBasicMaterial({ color: 0x04060a, transparent: true, opacity: 0.32, depthWrite: false }),
+    new THREE.CircleGeometry(0.55, 24),
+    new THREE.MeshBasicMaterial({
+      color: 0x04060a,
+      ...(tikShadowTex ? { map: tikShadowTex } : {}),
+      transparent: true,
+      opacity: 0.85,
+      depthWrite: false,
+    }),
   );
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.y = 0.025;
@@ -173,7 +198,7 @@ export function createTikMesh(character: CharacterCore, levels = 6): TikRig {
     scuttle = damp(scuttle, mode === "roaming" && isMoving ? 1 : 0, 9, safeDt);
     flipped = damp(flipped, mode === "flipped" ? 1 : 0, 7, safeDt);
 
-    root.position.set(currentPos.x, 0, currentPos.z);
+    root.position.set(currentPos.x, currentPos.y, currentPos.z);
     root.rotation.y = facing;
 
     // Omrollen: lichaam kantelt op zijn rug; de pootjes komen omhoog.
@@ -204,7 +229,11 @@ export function createTikMesh(character: CharacterCore, levels = 6): TikRig {
       const mesh = obj as THREE.Mesh;
       if (mesh.geometry) mesh.geometry.dispose();
       const mats = Array.isArray(mesh.material) ? mesh.material : mesh.material ? [mesh.material] : [];
-      for (const mat of mats) mat.dispose();
+      for (const mat of mats) {
+        const map = (mat as THREE.MeshBasicMaterial).map;
+        if (map) map.dispose();
+        mat.dispose();
+      }
     });
   };
 

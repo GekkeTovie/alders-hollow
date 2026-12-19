@@ -20,7 +20,7 @@ const config = loadConfig({ env: { LLM_ENABLED: "false" }, doNotLoadEnvFile: tru
 const interiors = new InteriorSystem(config);
 const T0 = Date.UTC(2026, 11, 16, 19, 0, 0);
 const BUILDINGS = ["roost", "atelier", "terminal", "archive", "watchtower"];
-const CANONICAL_NEW_ROOMS = ["sound_corner", "museum_newsstand"];
+const CANONICAL_NEW_ROOMS = ["sound_corner", "museum_newsstand", "smithy"];
 const ALL_ROOMS = [...BUILDINGS, ...CANONICAL_NEW_ROOMS];
 
 function tickUntil(engine: WorldEngine, done: () => boolean, maxTicks = 90): boolean {
@@ -32,7 +32,7 @@ function tickUntil(engine: WorldEngine, done: () => boolean, maxTicks = 90): boo
 }
 
 describe("interieurdefinities", () => {
-  it("laadt de zeven kamers met interieur en geldige schema's", () => {
+  it("laadt de acht kamers met interieur en geldige schema's", () => {
     const rooms = interiors.listRooms();
     expect(rooms.map((room) => room.building_id).sort()).toEqual([...ALL_ROOMS].sort());
     for (const room of rooms) {
@@ -254,7 +254,7 @@ describe("Alder in en om gebouwen", () => {
     expect(insideActions.some((a) => a.action === "interact_with_prop" && a.target === "roost_desk")).toBe(true);
     expect(insideActions.some((a) => a.action === "exit_building" && a.target === "roost")).toBe(true);
     const context = engine.getDecisionContext("action_complete");
-    expect(context.interiors?.length).toBe(7);
+    expect(context.interiors?.length).toBe(8);
     expect(context.interior?.building_id).toBe("roost");
 
     const done = tickUntil(

@@ -5,11 +5,14 @@ import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import type { QualityLevel } from "./weatherVisual";
+import { VolumetricFogPass, type VolumetricFogAtmosphere } from "./VolumetricFog";
 
 export interface PostFX {
   render(dt: number): void;
   setSize(width: number, height: number): void;
   setQuality(quality: QualityLevel): void;
+  /** Update the depth-aware volumetric fog for this frame. */
+  setAtmosphere(atmosphere: VolumetricFogAtmosphere): void;
   dispose(): void;
   readonly quality: QualityLevel;
 }
@@ -17,7 +20,7 @@ export interface PostFX {
 const VIGNETTE_SHADER = {
   uniforms: {
     tDiffuse: { value: null as THREE.Texture | null },
-    uStrength: { value: 0.28 },
+    uStrength: { value: 0.24 },
     uAspect: { value: 1.6 },
   },
   vertexShader: /* glsl */ `
@@ -45,18 +48,19 @@ const VIGNETTE_SHADER = {
   `,
 };
 
-const BLOOM_SETTINGS: Record<Exclude<QualityLevel, "low">, { strength: number; radius: number; threshold: number; resolutionScale: number }> = {
-  high: { strength: 0.38, radius: 0.55, threshold: 0.78, resolutionScale: 1 },
-  medium: { strength: 0.28, radius: 0.5, threshold: 0.8, resolutionScale: 0.5 },
+const BLOOM_SETTINGS: Record<QualityLevel, { strength: number; radius: number; threshold: number; resolutionScale: number }> = {
+  low: { strength: 0, radius: 0.4, threshold: 0.9, resolutionScale: 0.5 },
+  high: { strength: 0.15, radius: 0.34, threshold: 0.9, resolutionScale: 1 },
+  medium: { strength: 0.1, radius: 0.3, threshold: 0.92, resolutionScale: 0.5 },
 };
 
 /**
- * Lightweight post chain: RenderPass -> UnrealBloomPass -> subtle vignette
- * ShaderPass -> OutputPass. OutputPass applies the renderer's ACES tone mapping
- * and sRGB conversion, so the composer path and the direct low-quality path
- * look the same apart from the bloom/vignette.
+ * Post chain: RenderPass (with a depth texture) -> volumetric ground fog ->
+ * UnrealBloomPass -> subtle vignette -> OutputPass. OutputPass applies the
+ * renderer's ACES tone mapping and sRGB conversion.
  *
- * Low quality skips the composer entirely and renders straight to the canvas.
+ * Every quality uses the composer because the depth-aware fog pass is part of
+ * the look on all levels; low skips bloom/vignette and uses fewer fog steps.
  */
 export function createPostFX(
   renderer: THREE.WebGLRenderer,
@@ -68,16 +72,31 @@ export function createPostFX(
   let width = 1;
   let height = 1;
 
-  const composer = new EffectComposer(renderer);
+  const sceneTarget = new THREE.WebGLRenderTarget(1, 1, {
+    type: THREE.HalfFloatType,
+    depthBuffer: true,
+    depthTexture: new THREE.DepthTexture(1, 1),
+  });
+  sceneTarget.texture.name = "PostFX.scene";
+  const composer = new EffectComposer(renderer, sceneTarget);
   const renderPass = new RenderPass(scene, camera);
-  const bloomPass = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.38, 0.55, 0.78);
+  const fogPass = new VolumetricFogPass(camera);
+  const bloomPass = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.2, 0.4, 0.86);
   const vignettePass = new ShaderPass(VIGNETTE_SHADER);
   const outputPass = new OutputPass();
 
   composer.addPass(renderPass);
+  composer.addPass(fogPass);
   composer.addPass(bloomPass);
   composer.addPass(vignettePass);
   composer.addPass(outputPass);
+
+  const applyQualityFlags = (): void => {
+    const bloom = quality !== "low";
+    bloomPass.enabled = bloom;
+    vignettePass.enabled = bloom;
+    fogPass.uniforms.uSteps!.value = quality === "high" ? 16 : quality === "medium" ? 12 : 8;
+  };
 
   const applySize = (): void => {
     const pixelRatio = renderer.getPixelRatio();
@@ -85,7 +104,6 @@ export function createPostFX(
     const safeHeight = Math.max(1, Math.floor(height));
     composer.setPixelRatio(pixelRatio);
     composer.setSize(safeWidth, safeHeight);
-    if (quality === "low") return;
     const settings = BLOOM_SETTINGS[quality];
     bloomPass.strength = settings.strength;
     bloomPass.radius = settings.radius;
@@ -98,17 +116,13 @@ export function createPostFX(
       Math.max(1, Math.round(renderWidth * settings.resolutionScale)),
       Math.max(1, Math.round(renderHeight * settings.resolutionScale)),
     );
-    vignettePass.uniforms.uStrength!.value = quality === "high" ? 0.28 : 0.22;
+    vignettePass.uniforms.uStrength!.value = quality === "high" ? 0.24 : 0.18;
     vignettePass.uniforms.uAspect!.value = safeWidth / safeHeight;
   };
 
   const setQuality = (next: QualityLevel): void => {
-    if (next === quality) return;
     quality = next;
-    const useComposer = quality !== "low";
-    bloomPass.enabled = useComposer;
-    vignettePass.enabled = useComposer;
-    outputPass.enabled = useComposer;
+    applyQualityFlags();
     applySize();
   };
 
@@ -118,20 +132,22 @@ export function createPostFX(
     applySize();
   };
 
+  const setAtmosphere = (atmosphere: VolumetricFogAtmosphere): void => {
+    fogPass.setAtmosphere(atmosphere);
+  };
+
   const render = (dt: number): void => {
-    if (quality === "low") {
-      renderer.render(scene, camera);
-      return;
-    }
     composer.render(dt);
   };
 
   const dispose = (): void => {
     renderPass.dispose?.();
+    fogPass.dispose();
     bloomPass.dispose();
     vignettePass.dispose();
     outputPass.dispose();
     composer.dispose();
+    sceneTarget.depthTexture?.dispose();
   };
 
   // Initial sizing from the renderer's current canvas size.
@@ -143,6 +159,7 @@ export function createPostFX(
     render,
     setSize,
     setQuality,
+    setAtmosphere,
     dispose,
     get quality() {
       return quality;

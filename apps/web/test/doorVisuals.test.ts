@@ -36,10 +36,11 @@ function makeController(): TownCameraController {
 }
 
 describe("deurmarkeringen en Enter-prompt bij elk interieurgebouw", () => {
-  it("bouwt voor alle zeven portalen een deurpost, bord en gloed", () => {
+  it("bouwt voor elk portaal een deurpost, bord en gloed", () => {
     const rig = createDoorMarkers(V21_PORTALS, INTERIORS_BY_BUILDING);
-    expect(rig.markers).toHaveLength(7);
-    expect(rig.group.children).toHaveLength(7);
+    expect(V21_PORTALS.length).toBeGreaterThanOrEqual(7);
+    expect(rig.markers).toHaveLength(V21_PORTALS.length);
+    expect(rig.group.children).toHaveLength(V21_PORTALS.length);
     for (const marker of rig.markers) {
       expect(marker.name.length).toBeGreaterThan(2);
       expect(marker.promptRadius).toBeGreaterThan(2);
@@ -50,6 +51,7 @@ describe("deurmarkeringen en Enter-prompt bij elk interieurgebouw", () => {
       expect(markerGroup).toBeTruthy();
       expect(markerGroup.getObjectByName(`door-sign:${marker.buildingId}`)).toBeTruthy();
       expect(markerGroup.children.length).toBeGreaterThan(20);
+      expect(INTERIORS_BY_BUILDING[marker.buildingId]).toBeTruthy();
     }
     rig.update(1.2, "sound_corner");
     const sound = rig.group.getObjectByName("door-marker:sound_corner") as THREE.Group;

@@ -1,5 +1,6 @@
 import type { BridgeZone, TownBounds, TownLayout, Vec3, WaterZone } from "./types.js";
-import { isWalkable, pointInWater, pointNearBridge } from "./world.js";
+import { isWalkable, pointInWater, pointNearBridge, pointOnBridge } from "./world.js";
+import { canStepHeight, type ActorTerrainProfile } from "./terrain.js";
 
 /**
  * Gedeeld 2D-collision- en navigatiesysteem voor Alder's Hollow.
@@ -101,6 +102,12 @@ export interface MovementWorld {
   bridges?: BridgeZone[];
   /** Als true (buitenwereld) gelden de wereldgrenzen en het water/de brug. */
   useTerrain?: boolean;
+  /** Hoogte van het loopvlak (grond, brugdek, trappen) voor hoogtecollisie. */
+  heightAt?: (x: number, z: number) => number;
+  /** Maximale stap omhoog per beweging (standaard 0,34 m). */
+  maxStepUp?: number;
+  /** Maximale stap omlaag per beweging (standaard 0,72 m). */
+  maxStepDown?: number;
 }
 
 export interface ResolveResult {
@@ -297,6 +304,15 @@ export function moveCircle(
     cz = resolved.z;
     if (useTerrain && world && !isTerrainWalkable(world, cx, cz)) {
       return { x: px, z: pz, ok: false };
+    }
+    if (useTerrain && world?.heightAt) {
+      const h0 = world.heightAt(px, pz);
+      const h1 = world.heightAt(cx, cz);
+      const maxUp = world.maxStepUp ?? 0.34;
+      const maxDown = world.maxStepDown ?? 0.72;
+      if (h1 - h0 > maxUp + 1e-6 || h0 - h1 > maxDown + 1e-6) {
+        return { x: px, z: pz, ok: false };
+      }
     }
     return { x: cx, z: cz, ok: true };
   };
@@ -605,12 +621,21 @@ export function segmentIsFree(
   const length = Math.hypot(bx - ax, bz - az);
   const steps = Math.max(1, Math.ceil(length / 0.14));
   const useTerrain = Boolean(world?.useTerrain && world.bounds);
+  const heightAt = world?.heightAt;
+  const maxUp = world?.maxStepUp ?? 0.34;
+  const maxDown = world?.maxStepDown ?? 0.72;
+  let prevH: number | null = null;
   for (let i = 0; i <= steps; i += 1) {
     const t = i / steps;
     const x = ax + (bx - ax) * t;
     const z = az + (bz - az) * t;
     if (useTerrain && world && !isTerrainWalkable(world, x, z)) return false;
     if (!isCircleFree(colliders, x, z, radius)) return false;
+    if (heightAt) {
+      const h = heightAt(x, z);
+      if (prevH !== null && (h - prevH > maxUp + 1e-6 || prevH - h > maxDown + 1e-6)) return false;
+      prevH = h;
+    }
   }
   return true;
 }
@@ -643,6 +668,11 @@ export class NavGrid {
   readonly cols: number;
   readonly rows: number;
   private readonly blocked: Uint8Array;
+  /** Hoogte per cel (alleen buitenwereld met heightAt); gebruikt voor stapregels in A*. */
+  private readonly heights: Float32Array | null;
+  /** Cellen dicht bij water/brug of bij een geblokkeerde cel: daar extra randcontrole. */
+  private readonly nearWater: Uint8Array | null;
+  private readonly nearBlocked: Uint8Array;
   private readonly colliders: Collider2D[];
   private readonly world?: MovementWorld;
 
@@ -657,6 +687,8 @@ export class NavGrid {
     this.rows = Math.max(1, Math.ceil(depth / this.cell) + 1);
     this.blocked = new Uint8Array(this.cols * this.rows);
     this.world = options.world;
+    const heightAt = options.world?.heightAt;
+    this.heights = heightAt ? new Float32Array(this.cols * this.rows) : null;
 
     for (let gz = 0; gz < this.rows; gz += 1) {
       for (let gx = 0; gx < this.cols; gx += 1) {
@@ -665,9 +697,95 @@ export class NavGrid {
         let free = !outside;
         if (free && options.world?.useTerrain && !isTerrainWalkable(options.world, x, z)) free = false;
         if (free) free = isCircleFree(this.colliders, x, z, this.radius);
-        this.blocked[gz * this.cols + gx] = free ? 0 : 1;
+        const idx = gz * this.cols + gx;
+        this.blocked[idx] = free ? 0 : 1;
+        if (this.heights && heightAt) this.heights[idx] = heightAt(x, z);
       }
     }
+    this.nearBlocked = new Uint8Array(this.cols * this.rows);
+    for (let gz = 0; gz < this.rows; gz += 1) {
+      for (let gx = 0; gx < this.cols; gx += 1) {
+        let near = false;
+        for (let dz = -1; dz <= 1 && !near; dz += 1) {
+          for (let dx = -1; dx <= 1; dx += 1) {
+            if (this.isBlocked(gx + dx, gz + dz)) {
+              near = true;
+              break;
+            }
+          }
+        }
+        this.nearBlocked[gz * this.cols + gx] = near ? 1 : 0;
+      }
+    }
+    const world = options.world;
+    if (world?.useTerrain && ((world.water?.length ?? 0) > 0 || (world.bridges?.length ?? 0) > 0)) {
+      this.nearWater = new Uint8Array(this.cols * this.rows);
+      for (let gz = 0; gz < this.rows; gz += 1) {
+        for (let gx = 0; gx < this.cols; gx += 1) {
+          const { x, z } = this.cellCenter(gx, gz);
+          const wet = (world.water ?? []).some((w) => {
+            const nx = (x - w.x) / Math.max(0.001, w.rx);
+            const nz = (z - w.z) / Math.max(0.001, w.rz);
+            return nx * nx + nz * nz <= 1.6 * 1.6;
+          });
+          const bridge = (world.bridges ?? []).some((br) => pointOnBridge({ bridges: [br] }, x, z));
+          this.nearWater[gz * this.cols + gx] = wet || bridge ? 1 : 0;
+        }
+      }
+    } else {
+      this.nearWater = null;
+    }
+  }
+
+  /**
+   * Mag een stap van cel a naar cel b qua hoogte? De stapregels gelden per
+   * bewegingssubstap (max ~0,17 m); een cel is groter, dus het toegestane
+   * hoogteverschil schaalt mee met de afstand. Zo blijven echte hellingen
+   * beloopbaar en blokkeren kliffen nog steeds.
+   */
+  private heightStepAllowedValues(from: number, to: number, distance: number): boolean {
+    const subStep = Math.max(0.04, Math.min(this.radius * 0.5, 0.18));
+    const scale = distance > subStep ? distance / subStep : 1;
+    const up = to - from;
+    const maxUp = (this.world?.maxStepUp ?? 0.34) * scale;
+    const maxDown = (this.world?.maxStepDown ?? 0.72) * scale;
+    return up <= maxUp + 1e-6 && -up <= maxDown + 1e-6;
+  }
+
+  /** Mag een celovergang qua hoogte, water en brug? */
+  private edgeAllowed(from: GridNode, dx: number, dz: number): boolean {
+    const fromIdx = from.gz * this.cols + from.gx;
+    const toGx = from.gx + dx;
+    const toGz = from.gz + dz;
+    const toIdx = toGz * this.cols + toGx;
+    const edgeDist = Math.hypot(dx, dz) * this.cell;
+    // Snelle hoogtecheck op de celhoogten (schaalt mee met de celafstand).
+    if (this.heights && !this.heightStepAllowedValues(this.heights[fromIdx]!, this.heights[toIdx]!, edgeDist)) {
+      return false;
+    }
+    const fromCenter = this.cellCenter(from.gx, from.gz);
+    const checkCollider = this.nearBlocked[fromIdx] === 1 || this.nearBlocked[toIdx] === 1;
+    const checkTerrain = this.nearWater !== null && (this.nearWater[fromIdx] === 1 || this.nearWater[toIdx] === 1);
+    if (!checkCollider && !checkTerrain) return true;
+    const midX = fromCenter.x + dx * this.cell * 0.5;
+    const midZ = fromCenter.z + dz * this.cell * 0.5;
+    if (checkCollider && !isCircleFree(this.colliders, midX, midZ, this.radius)) return false;
+    if (checkTerrain) {
+      const heightAt = this.world?.heightAt;
+      let prevH: number | null = this.heights ? this.heights[fromIdx]! : null;
+      for (let i = 1; i <= 4; i += 1) {
+        const t = i / 4;
+        const x = fromCenter.x + dx * this.cell * t;
+        const z = fromCenter.z + dz * this.cell * t;
+        if (this.world?.useTerrain && !isTerrainWalkable(this.world, x, z)) return false;
+        if (heightAt) {
+          const h = heightAt(x, z);
+          if (prevH !== null && !this.heightStepAllowedValues(prevH, h, edgeDist / 4)) return false;
+          prevH = h;
+        }
+      }
+    }
+    return true;
   }
 
   private cellCenter(gx: number, gz: number): { x: number; z: number } {
@@ -797,6 +915,7 @@ export class NavGrid {
         }
         const next = nz * this.cols + nx;
         if (closed[next]) continue;
+        if (!this.edgeAllowed({ gx: cgx, gz: cgz }, dx, dz)) continue;
         const tentative = gScore[current]! + cost;
         if (tentative < gScore[next]!) {
           cameFrom[next] = current;

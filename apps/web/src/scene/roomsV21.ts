@@ -19,6 +19,7 @@ import archiveJson from "../../../server/config/interiors/archive.json";
 import watchtowerJson from "../../../server/config/interiors/watchtower.json";
 import soundCornerJson from "../../../server/config/interiors/sound_corner.json";
 import museumNewsstandJson from "../../../server/config/interiors/museum_newsstand.json";
+import smithyJson from "../../../server/config/interiors/smithy.json";
 
 /**
  * v2.1 scene collision data: canonical rooms, doorway portals and the full
@@ -36,6 +37,7 @@ export const SCENE_ROOMS: InteriorRoomDef[] = [
   watchtowerJson,
   soundCornerJson,
   museumNewsstandJson,
+  smithyJson,
 ].map((raw) => parseInteriorRoom(raw));
 
 let cachedBundle: V21CollisionBundle | null = null;

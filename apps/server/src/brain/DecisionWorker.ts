@@ -2,6 +2,7 @@ import {
   V21_LLM_DISCIPLINE,
   allActionDefs,
   locationOfAction,
+  resolveCharacterVoice,
   type CharacterCoreWithExtensions,
   type Decision,
   type DecisionMove,
@@ -9,6 +10,7 @@ import {
   type RealtimeEvent,
 } from "@alders-hollow/shared";
 import { llmFallbackTiers, type AppConfig } from "../config";
+import { cooldownCyclesForRealTime } from "../sim/TimeSystem";
 import type {
   ApplyDecisionResult,
   DecisionContext,
@@ -26,6 +28,8 @@ import type {
 import { CharacterSheetManager } from "./CharacterSheetManager";
 import { ContextRetriever } from "./ContextRetriever";
 import { HobbySkillManager } from "./HobbySkillManager";
+import { DrawingPlanner, type DrawingPlannerPort } from "./DrawingPlanner";
+import { MOTIF_POOL, pickMotif } from "../sim/ArtifactGenerator";
 import { InterestManager } from "./InterestManager";
 import { LlmClient } from "./LlmClient";
 import { MakerProtocolManager } from "./MakerProtocolManager";
@@ -52,6 +56,8 @@ export interface DecisionWorkerOptions {
   nowMs?: () => number;
   /** Test-only replacement for the sleep consolidator. */
   sleepConsolidator?: { consolidate(day: number): Promise<unknown> };
+  /** Optional drawing planner override; when omitted, production builds one for real LLM runs. */
+  drawingPlanner?: DrawingPlannerPort;
   /** Legacy injection kept for compatibility; v2.1 Maker requests live in SQLite. */
   makerRequests?: unknown;
 }
@@ -73,6 +79,17 @@ const TRIGGER_PRIORITY: Record<TriggerReason, number> = {
 function isRoutine(trigger: TriggerReason): boolean {
   return trigger !== "offering" && trigger !== "companion_flipped";
 }
+
+const DRAWING_ACTIONS = new Set([
+  "sketch_atelier",
+  "draw_in_atelier",
+  "draw_blueprint",
+  "draw_small_sketch",
+  "ink_sketch",
+  "sketch_arch",
+  "sketch_sky_chart",
+  "sign_drawing",
+]);
 
 const CREATIVE_ACTIONS = new Set([
   "sketch_atelier",
@@ -168,6 +185,17 @@ const ENGINE_INVENTORY_ACTIONS = new Set([
   "eat_drink_item",
   "brew_potion",
   "craft_at_station",
+  "smith_item",
+  "repair_item",
+  "equip_item",
+  "unequip_item",
+  "spar",
+  "craft_rune",
+  "enchant_item",
+  "disenchant_item",
+  "transfer_rune",
+  "sell_item",
+  "buy_item",
   "place_item_display",
   "give_item_tik",
   "scavenge_yard",
@@ -243,6 +271,7 @@ export class DecisionWorker implements DecisionWorkerPort {
   private readonly interests: InterestManager;
   private readonly consolidator: { consolidate(day: number): Promise<unknown> };
   private readonly zoneUnlocks: ZoneUnlockManager;
+  private readonly drawingPlanner: DrawingPlannerPort | null;
   private readonly appliedZoneUnlocks = new Set<string>();
   private readonly allowedEngineActions: Set<string>;
 
@@ -261,13 +290,22 @@ export class DecisionWorker implements DecisionWorkerPort {
     this.engine = options.engine;
     this.nowMs = options.nowMs ?? (() => Date.now());
     this.llm = options.llmClient ?? new LlmClient(this.config, { nowMs: this.nowMs });
+    // Keep injected FakeLlm test doubles at their exact call counts: the planner only runs
+    // in production (real LlmClient) or when a test injects a drawingPlanner explicitly.
+    const plannerAutoEnabled =
+      process.env.DRAWING_PLANNER_ENABLED === "true" ||
+      (process.env.DRAWING_PLANNER_ENABLED !== "false" && process.env.NODE_ENV !== "test" && process.env.VITEST === undefined);
+    this.drawingPlanner =
+      options.drawingPlanner ??
+      (!options.llmClient && this.config.llm.enabled && plannerAutoEnabled
+        ? new DrawingPlanner({ config: this.config, llm: this.llm, nowMs: this.nowMs })
+        : null);
     const extendedCharacter = this.config.character as CharacterCoreWithExtensions;
     this.makerProtocol = new MakerProtocolManager(
       this.store,
       {
-        cooldownCycles: extendedCharacter.maker_protocol?.cooldown_cycles ?? 1,
-        maxOpenRequests: extendedCharacter.maker_protocol?.max_open_requests ?? 6,
-      },
+        cooldownCycles: Math.max(0, Math.floor(extendedCharacter.maker_protocol?.cooldown_cycles ?? 1)),
+        maxOpenRequests: extendedCharacter.maker_protocol?.max_open_requests ?? 6,      },
       { nowMs: this.nowMs },
     );
     this.hobby = new HobbySkillManager(this.store, { nowMs: this.nowMs });
@@ -285,6 +323,8 @@ export class DecisionWorker implements DecisionWorkerPort {
     const memoryManager = new MemoryManager(this.store, this.config.character.evolution_rules.max_long_term_memories, {
       nowMs: this.nowMs,
     });
+    // Reconcile once at startup so legacy/direct rows never boot over the cap.
+    memoryManager.reconcileLimits();
     if (options.sleepConsolidator) {
       this.consolidator = options.sleepConsolidator;
     } else {
@@ -464,15 +504,17 @@ export class DecisionWorker implements DecisionWorkerPort {
     const worldDay = (this.engine as unknown as { getWorldDay?: () => number }).getWorldDay?.() ?? 1;
     const extended = this.config.character as CharacterCoreWithExtensions;
     const makerConfig = extended.maker_protocol;
+    const voice = resolveCharacterVoice(extended.character_voice);
     const messages = [
       {
         role: "system" as const,
         content: [
           `You are ${this.config.character.name}, a ${this.config.character.species.toLowerCase()} in ${this.config.town.town_name}.`,
-          "You speak briefly, dryly, and thoughtfully, exclusively in natural English.",
+          `You speak briefly, thoughtfully, exclusively in natural English, in your ${voice.label.toLowerCase()} voice.`,
+          voice.guidance,
           "Write exactly one sentence (max 16 words) reacting to what the visitor just did for you.",
           "Reply with only the sentence: no JSON, no quotation marks, no explanation. Never Dutch.",
-          makerConfig?.tone ? `Voice: ${makerConfig.tone}` : "",
+          makerConfig?.tone ? `Tone toward visitors: ${makerConfig.tone}` : "",
         ]
           .filter(Boolean)
           .join(" "),
@@ -857,15 +899,99 @@ export class DecisionWorker implements DecisionWorkerPort {
     };
   }
 
+  /** Ask the small model for validated drawing ops when Alder plans to draw. */
+  private async prepareDrawingMoves(decision: DecisionV21, nowIso: string, context: DecisionContext): Promise<void> {
+    const move = decision.moves.find((m) => DRAWING_ACTIONS.has(m.action as string));
+    if (!move) return;
+    const params = { ...(move.params ?? {}) } as Record<string, unknown>;
+    if (params.drawing_plan && typeof params.drawing_plan === "object") return;
+    const recentDrawings = this.store.listArtifacts({ kind: "drawing", limit: 12 });
+    const recent = recentDrawings.map((artifact) => {
+      try {
+        const parsed = JSON.parse(artifact.content) as { motif?: unknown; style?: unknown; planner?: unknown };
+        return {
+          motif: typeof parsed.motif === "string" && parsed.motif.trim() ? parsed.motif.trim() : artifact.title.replace(/^Schets:\s*/i, ""),
+          style: typeof parsed.style === "string" ? parsed.style : undefined,
+          planner: typeof parsed.planner === "string" ? parsed.planner : undefined,
+        };
+      } catch {
+        return { motif: artifact.title.replace(/^Schets:\s*/i, ""), style: undefined, planner: undefined };
+      }
+    });
+    const recentMotifs = recent.map((r) => r.motif).filter((m) => m.length > 0);
+    const recentStyles = recent.map((r) => r.style).filter((s): s is string => Boolean(s)).slice(0, 3);
+    const normalize = (value: string) => value.toLowerCase().replace(/\s+/g, " ").trim();
+    const avoid = recentMotifs.map(normalize);
+    const isAvoided = (value: string) => {
+      const key = normalize(value);
+      return avoid.some((other) => other === key || other.includes(key) || key.includes(other));
+    };
+    const explicit = typeof params.motif === "string" ? params.motif.trim() : "";
+    const seed = (Math.floor(this.nowMs() / 1000) ^ context.world_day ^ (recentDrawings.length * 2654435761)) >>> 0;
+    let interest: string | null = null;
+    try {
+      const interests = this.store.getInterests() as Array<{ topic: string; stage: string }>;
+      const active = interests.find(
+        (entry) => entry.stage !== "faded" && /(draw|sketch|teken|rune|door|deur|lantern|lantaarn)/i.test(entry.topic),
+      );
+      if (active) interest = active.topic;
+    } catch {
+      interest = null;
+    }
+    let motif = explicit && !isAvoided(explicit) ? explicit : "";
+    if (!motif) {
+      const thought = `${typeof move.why === "string" ? move.why : ""} ${decision.thought ?? ""}`;
+      motif = pickMotif(seed, {
+        seed,
+        palette: this.config.town.palette,
+        params: {},
+        thought,
+        speech: null,
+        avoidMotifs: recentMotifs,
+      });
+    }
+    if (!motif) motif = MOTIF_POOL[seed % MOTIF_POOL.length] ?? "a hinged rune that opens like a door";
+    params.motif = motif;
+    if (this.drawingPlanner) {
+      try {
+        const result = await this.drawingPlanner.plan({
+          motif,
+          seed,
+          recentMotifs,
+          recentStyles,
+          interest,
+          palette: this.config.town.palette,
+        });
+        if (result.attempted) {
+          this.store.insertLlmCall({
+            world_day: context.world_day,
+            tier: "small",
+            model_name: result.model_name,
+            prompt_tokens: result.prompt_tokens,
+            completion_tokens: result.completion_tokens,
+            latency_ms: result.latency_ms,
+            ok: result.plan !== null,
+            outcome: result.outcome,
+            created_at: nowIso,
+          });
+        }
+        if (result.plan) params.drawing_plan = result.plan;
+      } catch {
+        // Fallback: no drawing_plan, the generator uses its motif-aware procedural template.
+      }
+    }
+    move.params = params;
+  }
+
   /** Apply a validated decision, log the LLM attempt, and fall back if nothing usable remains. */
-  private applyStructuredDecision(
+  private async applyStructuredDecision(
     structured: { value: DecisionV21; attempts: LlmAttempt[] },
     context: DecisionContext,
     trigger: TriggerReason,
     nowIso: string,
     logNow: boolean,
     forcedOutcome?: string,
-  ): void {
+  ): Promise<void> {
     const decision = structured.value;
     const last = structured.attempts[structured.attempts.length - 1]!;
 
@@ -896,6 +1022,7 @@ export class DecisionWorker implements DecisionWorkerPort {
       : context;
 
     this.submitMakerRequest(decision, effectiveContext);
+    await this.prepareDrawingMoves(decision, nowIso, effectiveContext);
     const engineDecision = this.toEngineDecision(decision, effectiveContext);
     const meta: DecisionMeta = {
       // API contract unchanged: decisions count as small_model; model_name shows the real tier.
@@ -1051,14 +1178,14 @@ export class DecisionWorker implements DecisionWorkerPort {
             if (lookupError instanceof StructuredCallError) {
               this.logAttempts(context.world_day, lookupError.attempts, nowIso);
             }
-            this.applyStructuredDecision(structured, context, trigger, nowIso, false);
+            await this.applyStructuredDecision(structured, context, trigger, nowIso, false);
             return;
           }
-          this.applyStructuredDecision(structured, context, trigger, nowIso, true);
+          await this.applyStructuredDecision(structured, context, trigger, nowIso, true);
           return;
         }
       }
-      this.applyStructuredDecision(structured, context, trigger, nowIso, true);
+      await this.applyStructuredDecision(structured, context, trigger, nowIso, true);
     } catch (error) {
       if (error instanceof StructuredCallError) {
         this.logAttempts(context.world_day, error.attempts, nowIso);

@@ -1,0 +1,419 @@
+{
+  "building_id": "smithy",
+  "location_id": "smithy",
+  "name_nl": "The Smithy",
+  "has_interior": true,
+  "room_bounds": {
+    "minX": -5,
+    "maxX": 5,
+    "minZ": -4.5,
+    "maxZ": 4.5
+  },
+  "wall_height": 3.2,
+  "entry_point": {
+    "x": 0,
+    "y": 0,
+    "z": 3.4
+  },
+  "exit_point": {
+    "x": 0,
+    "y": 0,
+    "z": 4
+  },
+  "exit_trigger": {
+    "x": 0,
+    "z": 4.15,
+    "radius": 0.85
+  },
+  "outside_door": {
+    "x": 53,
+    "y": 0,
+    "z": -12.4
+  },
+  "door": {
+    "x": 0,
+    "z": 4.5,
+    "width": 1.7,
+    "height": 2.25
+  },
+  "ambience": {
+    "floor_color": "#3B3029",
+    "wall_color": "#2E2A2A",
+    "trim_color": "#4A382C",
+    "ceiling_color": "#151215",
+    "light_color": "#FF9E4A",
+    "fog_color": "#1A1214"
+  },
+  "lights": [
+    {
+      "x": 0,
+      "y": 2.6,
+      "z": -1.2,
+      "color": "#FF9E4A",
+      "intensity": 21,
+      "distance": 12
+    },
+    {
+      "x": -3.3,
+      "y": 1.8,
+      "z": -3.1,
+      "color": "#FF8A3C",
+      "intensity": 13,
+      "distance": 8
+    },
+    {
+      "x": 3.3,
+      "y": 1.7,
+      "z": 0.6,
+      "color": "#FFD082",
+      "intensity": 8,
+      "distance": 7
+    }
+  ],
+  "props": [
+    {
+      "id": "anvil",
+      "name": "Iron anvil",
+      "name_nl": "Iron anvil",
+      "model": "assets/models/interiors/smithy/anvil.glb",
+      "position": [
+        -0.6,
+        0,
+        -2.2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "collider": {
+        "type": "box",
+        "width": 1.2,
+        "depth": 1.2,
+        "height": 1,
+        "padding": 0.05
+      },
+      "interact_point": [
+        -0.6,
+        0,
+        -1
+      ],
+      "placeholder": "table",
+      "interactions": [
+        {
+          "action": "inspect_anvil",
+          "label": "Inspect the anvil face",
+          "duration_sec": 20,
+          "mood_effect": "focused",
+          "need_deltas": {
+            "curiosity": 0.09,
+            "expression": 0.04
+          },
+          "reactions_nl": [
+            "A clean face, ready for hot metal.",
+            "The edges are worn smooth in the right places.",
+            "I tap it once and listen to the ring."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "forge_oven",
+      "name": "Forge oven",
+      "name_nl": "Forge oven",
+      "model": "assets/models/interiors/smithy/forge_oven.glb",
+      "position": [
+        -3.7,
+        0,
+        -3.6
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "collider": {
+        "type": "box",
+        "width": 2.2,
+        "depth": 1.4,
+        "height": 1.9,
+        "padding": 0.05
+      },
+      "interact_point": [
+        -2,
+        0,
+        -3.3
+      ],
+      "placeholder": "cauldron",
+      "interactions": [
+        {
+          "action": "tend_forge_fire",
+          "label": "Tend the forge fire",
+          "duration_sec": 30,
+          "mood_effect": "calm",
+          "need_deltas": {
+            "quiet": 0.09,
+            "expression": 0.05
+          },
+          "reactions_nl": [
+            "The coals breathe orange under the ash.",
+            "A small push of air and the fire wakes.",
+            "The heat settles into my shoulders."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bellows",
+      "name": "Leather bellows",
+      "name_nl": "Leather bellows",
+      "model": "assets/models/interiors/smithy/bellows.glb",
+      "position": [
+        -3.5,
+        0,
+        -2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "collider": {
+        "type": "box",
+        "width": 0.9,
+        "depth": 0.9,
+        "height": 1.1,
+        "padding": 0.04
+      },
+      "interact_point": [
+        -2.4,
+        0,
+        -1.2
+      ],
+      "placeholder": "stool",
+      "interactions": [
+        {
+          "action": "pump_bellows",
+          "label": "Pump the bellows",
+          "duration_sec": 18,
+          "mood_effect": "focused",
+          "need_deltas": {
+            "expression": 0.07,
+            "quiet": 0.04
+          },
+          "reactions_nl": [
+            "The leather sighs and the flame jumps.",
+            "A steady rhythm sends air to the coals.",
+            "The forge grows louder, then settles."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "quench_trough",
+      "name": "Quench trough",
+      "name_nl": "Quench trough",
+      "model": "assets/models/interiors/smithy/quench_trough.glb",
+      "position": [
+        3.6,
+        0,
+        -2.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "collider": {
+        "type": "box",
+        "width": 1.9,
+        "depth": 0.9,
+        "height": 0.8,
+        "padding": 0.05
+      },
+      "interact_point": [
+        2.1,
+        0,
+        -1.6
+      ],
+      "placeholder": "chest",
+      "interactions": [
+        {
+          "action": "check_quench_water",
+          "label": "Check the quench water",
+          "duration_sec": 15,
+          "mood_effect": "calm",
+          "need_deltas": {
+            "quiet": 0.06,
+            "curiosity": 0.05
+          },
+          "reactions_nl": [
+            "Cold, dark water, clear enough to work.",
+            "A few flakes of slag sit on the bottom.",
+            "The surface mirrors the forge glow."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tool_rack",
+      "name": "Hanging tool rack",
+      "name_nl": "Hanging tool rack",
+      "model": "assets/models/interiors/smithy/tool_rack.glb",
+      "position": [
+        4.55,
+        0,
+        0.2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "collider": {
+        "type": "box",
+        "width": 0.5,
+        "depth": 2,
+        "height": 1.8,
+        "padding": 0.04
+      },
+      "interact_point": [
+        3.7,
+        0,
+        0.2
+      ],
+      "placeholder": "archive_shelf",
+      "interactions": [
+        {
+          "action": "arrange_tools",
+          "label": "Arrange the tools on the rack",
+          "duration_sec": 22,
+          "mood_effect": "focused",
+          "need_deltas": {
+            "quiet": 0.06,
+            "expression": 0.05
+          },
+          "reactions_nl": [
+            "Tongs, mallet, files, each in its place.",
+            "A tidy rack makes the next job quicker.",
+            "The handles are warm from the fire."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "workbench",
+      "name": "Smithing workbench",
+      "name_nl": "Smithing workbench",
+      "model": "assets/models/interiors/smithy/workbench.glb",
+      "position": [
+        0.8,
+        0,
+        -4.05
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "collider": {
+        "type": "box",
+        "width": 2.3,
+        "depth": 0.8,
+        "height": 0.95,
+        "padding": 0.05
+      },
+      "interact_point": [
+        0.8,
+        0,
+        -2.9
+      ],
+      "placeholder": "workbench",
+      "interactions": [
+        {
+          "action": "plan_forge_work",
+          "label": "Plan the next piece at the bench",
+          "duration_sec": 25,
+          "mood_effect": "focused",
+          "need_deltas": {
+            "curiosity": 0.09,
+            "expression": 0.05
+          },
+          "reactions_nl": [
+            "Sketch the shape, measure the bar, mark the heat.",
+            "A copper sickle starts as a few careful lines.",
+            "Tomorrow the anvil gets the rest."
+          ]
+        }
+      ]
+    }
+  ],
+  "decor": [
+    {
+      "id": "bucket_quench",
+      "asset": "water_bucket",
+      "position": [
+        2.25,
+        0,
+        -2.45
+      ],
+      "rotation_y": 0.4
+    },
+    {
+      "id": "toolbox_bench",
+      "asset": "toolbox",
+      "position": [
+        2.25,
+        0,
+        -3.5
+      ],
+      "rotation_y": -0.2
+    },
+    {
+      "id": "coal_crate",
+      "asset": "crate",
+      "position": [
+        -4.15,
+        0,
+        3.35
+      ],
+      "rotation_y": 0.25,
+      "collider": {
+        "type": "box",
+        "width": 0.75,
+        "depth": 0.75,
+        "height": 0.8
+      }
+    }
+  ]
+}

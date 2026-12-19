@@ -1,14 +1,14 @@
 {
-  "generated_at": "2026-12-19T12:31:34.154Z",
+  "generated_at": "2026-12-19T13:18:45.689Z",
   "scenario": "Alder loopt van de Roost naar de Sound Corner, door de deur, naar de piano, speelt en gaat naar buiten",
   "building": "sound_corner",
   "entry_walk_outside_reached_door": true,
-  "entered_tick": 55,
+  "entered_tick": 31,
   "interior_walk_start": {
     "x": 0,
     "z": 3.4
   },
-  "interaction_action_tick": 60,
+  "interaction_action_tick": 36,
   "interaction_action": "play_piano",
   "interaction_position": {
     "x": -2.6,
@@ -18,7 +18,7 @@
     "x": -2.6,
     "z": -2.5
   },
-  "exited_tick": 165,
+  "exited_tick": 131,
   "after_exit_position": {
     "x": -27.5,
     "z": 14.6
@@ -42,9 +42,9 @@
     {
       "tick": 2,
       "phase": "outside",
-      "x": -0.481,
-      "z": -26.557,
-      "toDoor": 49.233,
+      "x": -1.71,
+      "z": -26.084,
+      "toDoor": 48.17,
       "action": "walk_to",
       "interaction": null,
       "room": null,
@@ -53,9 +53,9 @@
     {
       "tick": 4,
       "phase": "outside",
-      "x": -1.011,
-      "z": -22.317,
-      "toDoor": 45.437,
+      "x": -3.42,
+      "z": -22.168,
+      "toDoor": 43.951,
       "action": "walk_to",
       "interaction": null,
       "room": null,
@@ -64,9 +64,9 @@
     {
       "tick": 6,
       "phase": "outside",
-      "x": -1.541,
-      "z": -18.077,
-      "toDoor": 41.733,
+      "x": -5.13,
+      "z": -18.252,
+      "toDoor": 39.745,
       "action": "walk_to",
       "interaction": null,
       "room": null,
@@ -75,9 +75,9 @@
     {
       "tick": 8,
       "phase": "outside",
-      "x": -2.071,
-      "z": -13.837,
-      "toDoor": 38.148,
+      "x": -6.84,
+      "z": -14.336,
+      "toDoor": 35.555,
       "action": "walk_to",
       "interaction": null,
       "room": null,
@@ -86,9 +86,9 @@
     {
       "tick": 10,
       "phase": "outside",
-      "x": -2.601,
-      "z": -9.597,
-      "toDoor": 34.72,
+      "x": -8.55,
+      "z": -10.42,
+      "toDoor": 31.386,
       "action": "walk_to",
       "interaction": null,
       "room": null,
@@ -97,9 +97,9 @@
     {
       "tick": 12,
       "phase": "outside",
-      "x": -3.132,
-      "z": -5.357,
-      "toDoor": 31.497,
+      "x": -10.26,
+      "z": -6.504,
+      "toDoor": 27.251,
       "action": "walk_to",
       "interaction": null,
       "room": null,
@@ -108,9 +108,9 @@
     {
       "tick": 14,
       "phase": "outside",
-      "x": -3.663,
-      "z": -1.117,
-      "toDoor": 28.552,
+      "x": -11.97,
+      "z": -2.588,
+      "toDoor": 23.165,
       "action": "walk_to",
       "interaction": null,
       "room": null,
@@ -119,9 +119,9 @@
     {
       "tick": 16,
       "phase": "outside",
-      "x": -4.194,
-      "z": 3.123,
-      "toDoor": 25.979,
+      "x": -13.679,
+      "z": 1.328,
+      "toDoor": 19.162,
       "action": "walk_to",
       "interaction": null,
       "room": null,
@@ -130,9 +130,9 @@
     {
       "tick": 18,
       "phase": "outside",
-      "x": -4.725,
-      "z": 7.363,
-      "toDoor": 23.897,
+      "x": -15.388,
+      "z": 5.244,
+      "toDoor": 15.305,
       "action": "walk_to",
       "interaction": null,
       "room": null,
@@ -141,9 +141,9 @@
     {
       "tick": 20,
       "phase": "outside",
-      "x": -5.257,
-      "z": 11.603,
-      "toDoor": 22.444,
+      "x": -17.838,
+      "z": 8.737,
+      "toDoor": 11.302,
       "action": "walk_to",
       "interaction": null,
       "room": null,
@@ -152,9 +152,9 @@
     {
       "tick": 22,
       "phase": "outside",
-      "x": -5.788,
-      "z": 15.843,
-      "toDoor": 21.748,
+      "x": -20.34,
+      "z": 12.201,
+      "toDoor": 7.551,
       "action": "walk_to",
       "interaction": null,
       "room": null,
@@ -163,9 +163,9 @@
     {
       "tick": 24,
       "phase": "outside",
-      "x": -6.319,
-      "z": 20.083,
-      "toDoor": 21.879,
+      "x": -23.432,
+      "z": 14.63,
+      "toDoor": 4.068,
       "action": "walk_to",
       "interaction": null,
       "room": null,
@@ -174,138 +174,28 @@
     {
       "tick": 26,
       "phase": "outside",
-      "x": -6.85,
-      "z": 24.323,
-      "toDoor": 22.825,
-      "action": "walk_to",
+      "x": -27.5,
+      "z": 15,
+      "toDoor": 0.4,
+      "action": "enter_building",
       "interaction": null,
       "room": null,
-      "label": "On the way to Sound Corner (Synth & Piano)"
+      "label": "Step inside Sound Corner"
     },
     {
       "tick": 28,
       "phase": "outside",
-      "x": -7.381,
-      "z": 28.563,
-      "toDoor": 24.49,
-      "action": "walk_to",
+      "x": -27.5,
+      "z": 15,
+      "toDoor": 0.4,
+      "action": "enter_building",
       "interaction": null,
       "room": null,
-      "label": "On the way to Sound Corner (Synth & Piano)"
+      "label": "Step inside Sound Corner"
     },
     {
       "tick": 30,
       "phase": "outside",
-      "x": -7.912,
-      "z": 32.803,
-      "toDoor": 26.74,
-      "action": "walk_to",
-      "interaction": null,
-      "room": null,
-      "label": "On the way to Sound Corner (Synth & Piano)"
-    },
-    {
-      "tick": 32,
-      "phase": "outside",
-      "x": -8.442,
-      "z": 37.043,
-      "toDoor": 29.443,
-      "action": "walk_to",
-      "interaction": null,
-      "room": null,
-      "label": "On the way to Sound Corner (Synth & Piano)"
-    },
-    {
-      "tick": 34,
-      "phase": "outside",
-      "x": -9.451,
-      "z": 37.876,
-      "toDoor": 29.454,
-      "action": "walk_to",
-      "interaction": null,
-      "room": null,
-      "label": "On the way to Sound Corner (Synth & Piano)"
-    },
-    {
-      "tick": 36,
-      "phase": "outside",
-      "x": -12.247,
-      "z": 34.643,
-      "toDoor": 25.187,
-      "action": "walk_to",
-      "interaction": null,
-      "room": null,
-      "label": "On the way to Sound Corner (Synth & Piano)"
-    },
-    {
-      "tick": 38,
-      "phase": "outside",
-      "x": -12.567,
-      "z": 32.421,
-      "toDoor": 23.25,
-      "action": "walk_to",
-      "interaction": null,
-      "room": null,
-      "label": "On the way to Sound Corner (Synth & Piano)"
-    },
-    {
-      "tick": 40,
-      "phase": "outside",
-      "x": -15.313,
-      "z": 29.145,
-      "toDoor": 18.976,
-      "action": "walk_to",
-      "interaction": null,
-      "room": null,
-      "label": "On the way to Sound Corner (Synth & Piano)"
-    },
-    {
-      "tick": 42,
-      "phase": "outside",
-      "x": -18.059,
-      "z": 25.869,
-      "toDoor": 14.701,
-      "action": "walk_to",
-      "interaction": null,
-      "room": null,
-      "label": "On the way to Sound Corner (Synth & Piano)"
-    },
-    {
-      "tick": 44,
-      "phase": "outside",
-      "x": -20.805,
-      "z": 22.593,
-      "toDoor": 10.426,
-      "action": "walk_to",
-      "interaction": null,
-      "room": null,
-      "label": "On the way to Sound Corner (Synth & Piano)"
-    },
-    {
-      "tick": 46,
-      "phase": "outside",
-      "x": -23.55,
-      "z": 19.316,
-      "toDoor": 6.152,
-      "action": "walk_to",
-      "interaction": null,
-      "room": null,
-      "label": "On the way to Sound Corner (Synth & Piano)"
-    },
-    {
-      "tick": 48,
-      "phase": "outside",
-      "x": -26.295,
-      "z": 16.039,
-      "toDoor": 1.877,
-      "action": "walk_to",
-      "interaction": null,
-      "room": null,
-      "label": "On the way to Sound Corner (Synth & Piano)"
-    },
-    {
-      "tick": 50,
-      "phase": "outside",
       "x": -27.5,
       "z": 15,
       "toDoor": 0.4,
@@ -315,29 +205,7 @@
       "label": "Step inside Sound Corner"
     },
     {
-      "tick": 52,
-      "phase": "outside",
-      "x": -27.5,
-      "z": 15,
-      "toDoor": 0.4,
-      "action": "enter_building",
-      "interaction": null,
-      "room": null,
-      "label": "Step inside Sound Corner"
-    },
-    {
-      "tick": 54,
-      "phase": "outside",
-      "x": -27.5,
-      "z": 15,
-      "toDoor": 0.4,
-      "action": "enter_building",
-      "interaction": null,
-      "room": null,
-      "label": "Step inside Sound Corner"
-    },
-    {
-      "tick": 55,
+      "tick": 31,
       "phase": "inside",
       "x": 0,
       "z": 3.4,
@@ -348,7 +216,7 @@
       "label": "Inside Sound Corner"
     },
     {
-      "tick": 56,
+      "tick": 32,
       "phase": "inside",
       "x": -0.88,
       "z": 2.336,
@@ -359,7 +227,7 @@
       "label": "Inside Sound Corner"
     },
     {
-      "tick": 58,
+      "tick": 34,
       "phase": "inside",
       "x": -1.738,
       "z": -0.58,
@@ -370,7 +238,7 @@
       "label": "Inside Sound Corner"
     },
     {
-      "tick": 60,
+      "tick": 36,
       "phase": "inside",
       "x": -2.6,
       "z": -2.5,
@@ -381,7 +249,7 @@
       "label": "Play quiet chords on the piano"
     },
     {
-      "tick": 61,
+      "tick": 37,
       "phase": "inside",
       "x": -2.6,
       "z": -2.5,
@@ -392,7 +260,7 @@
       "label": "Play quiet chords on the piano"
     },
     {
-      "tick": 62,
+      "tick": 38,
       "phase": "inside",
       "x": -2.6,
       "z": -2.5,
@@ -403,7 +271,7 @@
       "label": "Play quiet chords on the piano"
     },
     {
-      "tick": 63,
+      "tick": 39,
       "phase": "inside",
       "x": -2.6,
       "z": -2.5,
@@ -438,7 +306,7 @@
         "direction": "outside",
         "position": {
           "x": -27.5,
-          "y": 0,
+          "y": 0.891,
           "z": 14.6
         }
       }
@@ -448,17 +316,17 @@
     {
       "action": "exit_building",
       "target": "sound_corner",
-      "payload": "{\"outcome\":{\"mood_before\":0.5756763587166773,\"energy_before\":0.6687919999999872,\"mood_after\":0.5756763587166773,\"energy_after\":0.6687919999999872},\"needs_before\":{\"rest\":0.8343959999999936,\"curiosity\":0.5356963593399933,\"social\":0.689597359340004,\"expression\":0.9382970000000045,\"quiet\":0.9921979999999969,\"food\":0.6908976406599971,\"stimulation\":0.5395973593400041},\"needs_after\":{\"rest\":0.8343959999999936,\"curiosity\":0.5356963593399933,\"social\":0.689597359340004,\"expression\":0.9382970000000045,\"quiet\":0.9921979999999969,\"food\":0.6908976406599971,\"stimulation\":0.5395973593400041},\"interior_building\":\"sound_corner\"}"
+      "payload": "{\"outcome\":{\"mood_before\":0.6023228963415922,\"energy_before\":0.6751839999999898,\"mood_after\":0.6023228963415922,\"energy_after\":0.6751839999999898},\"needs_before\":{\"rest\":0.8375919999999949,\"curiosity\":0.5386260206799947,\"social\":0.6917280206800032,\"expression\":0.9406940000000036,\"quiet\":0.9937959999999976,\"food\":0.6927619793199977,\"stimulation\":0.5417280206800033},\"needs_after\":{\"rest\":0.8375919999999949,\"curiosity\":0.5386260206799947,\"social\":0.6917280206800032,\"expression\":0.9406940000000036,\"quiet\":0.9937959999999976,\"food\":0.6927619793199977,\"stimulation\":0.5417280206800033},\"interior_building\":\"sound_corner\"}"
     },
     {
       "action": "interact_with_prop",
       "target": "sound_corner",
-      "payload": "{\"outcome\":{\"mood_before\":0.35477466142099745,\"energy_before\":0.6746199999999896,\"mood_after\":0.5857746614209973,\"energy_after\":0.6746199999999896},\"needs_before\":{\"rest\":0.8373099999999948,\"curiosity\":0.5383675211499945,\"social\":0.6915400211500032,\"expression\":0.6404825000000036,\"quiet\":0.7936549999999974,\"food\":0.6925974788499977,\"stimulation\":0.5415400211500033},\"needs_after\":{\"rest\":0.8373099999999948,\"curiosity\":0.5383675211499945,\"social\":0.6915400211500032,\"expression\":0.9404825000000037,\"quiet\":0.9936549999999975,\"food\":0.6925974788499977,\"stimulation\":0.5415400211500033},\"interior_building\":\"sound_corner\",\"prop_id\":\"sound_piano\",\"interaction\":\"play_piano\"}"
+      "payload": "{\"outcome\":{\"mood_before\":0.37819249939059785,\"energy_before\":0.6791319999999914,\"mood_after\":0.6091924993905977,\"energy_after\":0.6791319999999914},\"needs_before\":{\"rest\":0.8395659999999957,\"curiosity\":0.5404355173899955,\"social\":0.6930440173900027,\"expression\":0.642174500000003,\"quiet\":0.7947829999999979,\"food\":0.6939134826099981,\"stimulation\":0.5430440173900027},\"needs_after\":{\"rest\":0.8395659999999957,\"curiosity\":0.5404355173899955,\"social\":0.6930440173900027,\"expression\":0.942174500000003,\"quiet\":0.994782999999998,\"food\":0.6939134826099981,\"stimulation\":0.5430440173900027},\"interior_building\":\"sound_corner\",\"prop_id\":\"sound_piano\",\"interaction\":\"play_piano\"}"
     },
     {
       "action": "enter_building",
       "target": "sound_corner",
-      "payload": "{\"outcome\":{\"mood_before\":0.3661674546529987,\"energy_before\":0.6896599999999957,\"mood_after\":0.3661674546529987,\"energy_after\":0.6896599999999957},\"needs_before\":{\"rest\":0.8448299999999979,\"curiosity\":0.5452608419499978,\"social\":0.6965533419500013,\"expression\":0.6461225000000015,\"quiet\":0.797414999999999,\"food\":0.696984158049999,\"stimulation\":0.5465533419500014},\"needs_after\":{\"rest\":0.8448299999999979,\"curiosity\":0.5452608419499978,\"social\":0.6965533419500013,\"expression\":0.6461225000000015,\"quiet\":0.797414999999999,\"food\":0.696984158049999,\"stimulation\":0.5465533419500014},\"interior_building\":\"sound_corner\"}"
+      "payload": "{\"outcome\":{\"mood_before\":0.38958529262259933,\"energy_before\":0.6941719999999976,\"mood_after\":0.38958529262259933,\"energy_after\":0.6941719999999976},\"needs_before\":{\"rest\":0.8470859999999988,\"curiosity\":0.5473288381899988,\"social\":0.6980573381900007,\"expression\":0.6478145000000008,\"quiet\":0.7985429999999994,\"food\":0.6983001618099994,\"stimulation\":0.5480573381900008},\"needs_after\":{\"rest\":0.8470859999999988,\"curiosity\":0.5473288381899988,\"social\":0.6980573381900007,\"expression\":0.6478145000000008,\"quiet\":0.7985429999999994,\"food\":0.6983001618099994,\"stimulation\":0.5480573381900008},\"interior_building\":\"sound_corner\"}"
     }
   ],
   "collision": {
@@ -486,6 +354,13 @@
       },
       {
         "building": "roost",
+        "wallsClosed": true,
+        "doorOpen": true,
+        "propsBlock": true,
+        "interactPointsFree": true
+      },
+      {
+        "building": "smithy",
         "wallsClosed": true,
         "doorOpen": true,
         "propsBlock": true,
@@ -540,6 +415,12 @@
       "wallClosed": true
     },
     {
+      "building": "smithy",
+      "spawnFree": true,
+      "doorOpen": true,
+      "wallClosed": true
+    },
+    {
       "building": "sound_corner",
       "spawnFree": true,
       "doorOpen": true,
@@ -557,5 +438,87 @@
       "doorOpen": true,
       "wallClosed": true
     }
-  ]
+  ],
+  "night_market_stall": {
+    "center": {
+      "x": -52,
+      "z": -8
+    },
+    "footprint": {
+      "halfW": 2.2,
+      "halfD": 1.3
+    },
+    "player_center_free": true,
+    "player_crossings": [
+      {
+        "from": [
+          -52,
+          -11.5
+        ],
+        "target": {
+          "x": -52,
+          "z": -5.9
+        },
+        "end": {
+          "x": -52,
+          "z": -5.9
+        },
+        "distance": 0,
+        "passable": true
+      },
+      {
+        "from": [
+          -52,
+          -4.5
+        ],
+        "target": {
+          "x": -52,
+          "z": -10.1
+        },
+        "end": {
+          "x": -52,
+          "z": -10.1
+        },
+        "distance": 0,
+        "passable": true
+      },
+      {
+        "from": [
+          -56.400000000000006,
+          -8
+        ],
+        "target": {
+          "x": -49,
+          "z": -8
+        },
+        "end": {
+          "x": -49,
+          "z": -8
+        },
+        "distance": 0,
+        "passable": true
+      },
+      {
+        "from": [
+          -47.599999999999994,
+          -8
+        ],
+        "target": {
+          "x": -55,
+          "z": -8
+        },
+        "end": {
+          "x": -55,
+          "z": -8
+        },
+        "distance": 0,
+        "passable": true
+      }
+    ],
+    "alder_decision_accepted": true,
+    "alder_reached_stall": true,
+    "alder_reached_tick": 28,
+    "alder_inside_stall": true,
+    "alder_min_distance": 0
+  }
 }

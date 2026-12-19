@@ -595,6 +595,14 @@ export interface DecisionContext {
   interior?: { building_id: string; name_nl: string; prop_id: string | null } | null;
   /** Remaining room for new brews/crafts today and total stock. */
   crafting_limits?: CraftingLimitsStatus;
+  /** Compact economy, Echo and profession status for crafting/trade decisions. */
+  crafting_trade?: {
+    balance: number;
+    echo_open: boolean;
+    echo_budget_left: number;
+    echo_sales_left: number;
+    professions: { profession: string; level: number; xp: number }[];
+  };
   /** Tempostatus: profiel, restbudget en aandacht. */
   tempo?: {
     profile: string;
@@ -741,3 +749,4 @@ export interface DecisionWorkerPort {
   /** Non-blocking; een keer per slaapcyclus aanroepen. */
   requestConsolidation(worldDay: number): void;
 }
+

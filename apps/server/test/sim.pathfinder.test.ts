@@ -40,19 +40,21 @@ describe("Pathfinder", () => {
     expect(pathfinder.neighbors("shrine").sort()).toEqual([
       "atelier",
       "bounty_board",
+      "mossy_steps",
       "night_market",
       "payphone",
-      "pond",
-      "terminal",
+      "shrine_walk",
     ]);
+    expect(pathfinder.findPath("shrine", "pond")).toEqual(["shrine", "mossy_steps", "pond"]);
+    expect(pathfinder.findPath("shrine", "terminal")).toContain("shrine_walk");
     // Waypoints zijn ook knopen met een positie en naam.
     expect(pathfinder.getNode("bridge_mid")).toMatchObject({ id: "bridge_mid", isLocation: false, isOpen: true });
     expect(pathfinder.getNode("bridge_mid").name).toBe("Mid-Bridge");
     expect(pathfinder.getNode("old_bridge").isLocation).toBe(true);
-    expect(pathfinder.allNodeIds()).toHaveLength(35);
-    expect(pathfinder.allLocationIds()).toHaveLength(16);
-    expect(pathfinder.openNodeIds()).toHaveLength(31);
-    expect(pathfinder.openLocationIds()).toHaveLength(16);
+    expect(pathfinder.allNodeIds()).toHaveLength(41);
+    expect(pathfinder.allLocationIds()).toHaveLength(17);
+    expect(pathfinder.openNodeIds()).toHaveLength(37);
+    expect(pathfinder.openLocationIds()).toHaveLength(17);
     expect(pathfinder.findPath("roost", "old_bridge")).toContain("bridge_mid");
     // Nieuwe open ringwaypoints zijn bereikbaar.
     expect(pathfinder.findPath("roost", "west_meadow").at(-1)).toBe("west_meadow");

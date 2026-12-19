@@ -1,6 +1,8 @@
 import {
+  TIK_TERRAIN_PROFILE,
   V21_ACTOR_RADIUS,
   isNodeOpen,
+  surfaceHeightAt,
   type CompanionState,
   type TownLocation,
   type Vec3,
@@ -58,6 +60,7 @@ export class CompanionNpc {
   private readonly flipChancePerMinute: number;
   private readonly spawnLocation: string;
   private readonly movement: MovementSystem;
+  private readonly town: AppConfig["town"];
   private minuteAccumulatorMs = 0;
   private flippedElapsedMs = 0;
   private dwellTicks = 0;
@@ -75,6 +78,7 @@ export class CompanionNpc {
     this.rng = typeof rng === "function" ? rng : () => rng.next();
     this.flipChancePerMinute = config.character.companion_npc.flip_chance_per_minute;
     this.spawnLocation = config.town.spawn_location;
+    this.town = config.town;
     this.movement = options.movement ?? new MovementSystem(config);
     for (const loc of config.town.locations) {
       this.locations.set(loc.id, loc);
@@ -92,17 +96,17 @@ export class CompanionNpc {
 
     const currentMinute = options.worldMinuteNow;
     if (saved && saved.id) {
-      const known = this.locations.has(saved.location);
-      const loc = known ? this.locations.get(saved.location)! : config.town.locations[0]!;
+      const known = this.locations.has(saved.location) || this.nodeById.has(saved.location);
+      const loc = this.locations.get(saved.location) ?? config.town.locations[0]!;
       this.state = {
         id: config.character.companion_npc.id,
         name: config.character.companion_npc.name,
         color: config.character.companion_npc.color,
         mode: saved.mode === "flipped" ? "flipped" : "roaming",
-        location: loc.id,
+        location: known ? saved.location : loc.id,
         position: known
-          ? { x: saved.position.x, y: saved.position.y, z: saved.position.z }
-          : { ...loc.position },
+          ? { x: saved.position.x, y: this.groundY(saved.position.x, saved.position.z), z: saved.position.z }
+          : { x: loc.position.x, y: this.groundY(loc.position.x, loc.position.z), z: loc.position.z },
         target_location: saved.target_location && this.nodeById.has(saved.target_location) ? saved.target_location : null,
         flipped_since_minute: saved.flipped_since_minute ?? null,
       };
@@ -122,8 +126,8 @@ export class CompanionNpc {
       }
       // Een opgeslagen positie midden in een collider of het water altijd naar vrije grond tillen.
       if (this.state.mode === "roaming") {
-        const free = this.movement.nearestFreePoint(null, this.state.position.x, this.state.position.z, V21_ACTOR_RADIUS);
-        this.state.position = { x: round3(free.x), y: 0, z: round3(free.z) };
+        const free = this.movement.reachableFreePoint(null, this.state.position.x, this.state.position.z, this.state.position.y, V21_ACTOR_RADIUS, TIK_TERRAIN_PROFILE);
+        this.state.position = { x: round3(free.x), y: this.groundY(free.x, free.z), z: round3(free.z) };
       }
     } else {
       const startLoc = this.locations.has("shrine")
@@ -135,7 +139,7 @@ export class CompanionNpc {
         color: config.character.companion_npc.color,
         mode: "roaming",
         location: startLoc.id,
-        position: { ...startLoc.position },
+        position: { x: startLoc.position.x, y: this.groundY(startLoc.position.x, startLoc.position.z), z: startLoc.position.z },
         target_location: null,
         flipped_since_minute: null,
       };
@@ -143,6 +147,11 @@ export class CompanionNpc {
     }
     this.lastX = this.state.position.x;
     this.lastZ = this.state.position.z;
+  }
+
+  /** Tik staat met zijn voeten op dezelfde terreinhoogte als de bezoeker. */
+  private groundY(x: number, z: number): number {
+    return round3(surfaceHeightAt(this.town, x, z));
   }
 
   getState(): CompanionState {
@@ -183,8 +192,8 @@ export class CompanionNpc {
     this.state.mode = "roaming";
     this.state.flipped_since_minute = null;
     this.state.target_location = null;
-    const free = this.movement.nearestFreePoint(null, this.state.position.x, this.state.position.z, V21_ACTOR_RADIUS);
-    this.state.position = { x: round3(free.x), y: 0, z: round3(free.z) };
+    const free = this.movement.reachableFreePoint(null, this.state.position.x, this.state.position.z, this.state.position.y, V21_ACTOR_RADIUS, TIK_TERRAIN_PROFILE);
+    this.state.position = { x: round3(free.x), y: this.groundY(free.x, free.z), z: round3(free.z) };
     this.flippedElapsedMs = 0;
     this.targetPoint = null;
     this.route = null;
@@ -209,8 +218,8 @@ export class CompanionNpc {
   }
 
   private flip(worldMinuteAbsoluteValue: number): void {
-    const free = this.movement.nearestFreePoint(null, this.state.position.x, this.state.position.z, V21_ACTOR_RADIUS);
-    this.state.position = { x: round3(free.x), y: 0, z: round3(free.z) };
+    const free = this.movement.reachableFreePoint(null, this.state.position.x, this.state.position.z, this.state.position.y, V21_ACTOR_RADIUS, TIK_TERRAIN_PROFILE);
+    this.state.position = { x: round3(free.x), y: this.groundY(free.x, free.z), z: round3(free.z) };
     this.state.mode = "flipped";
     this.state.flipped_since_minute = Math.round(worldMinuteAbsoluteValue * 100) / 100;
     this.state.target_location = null;
@@ -236,13 +245,13 @@ export class CompanionNpc {
           target = this.movement.nearestFreePoint(null, node.position.x, node.position.z, V21_ACTOR_RADIUS);
           targetLocation = node.id;
         } else {
-          target = this.movement.randomFreePointNear(null, pos, this.rng, 3, 12, V21_ACTOR_RADIUS);
+          target = this.movement.randomFreePointNear(null, pos, this.rng, 3, 12, V21_ACTOR_RADIUS, TIK_TERRAIN_PROFILE);
         }
       } else {
-        target = this.movement.randomFreePointNear(null, pos, this.rng, 3, 12, V21_ACTOR_RADIUS);
+        target = this.movement.randomFreePointNear(null, pos, this.rng, 3, 12, V21_ACTOR_RADIUS, TIK_TERRAIN_PROFILE);
       }
       if (Math.hypot(target.x - pos.x, target.z - pos.z) < 1.2) continue;
-      const route = this.movement.planRoute(null, pos, target, V21_ACTOR_RADIUS);
+      const route = this.movement.planRoute(null, pos, target, V21_ACTOR_RADIUS, TIK_TERRAIN_PROFILE);
       if (route.length < 2) continue;
       this.targetPoint = target;
       this.route = route;
@@ -255,7 +264,7 @@ export class CompanionNpc {
       return;
     }
     // Geen route gevonden: doe een korte tussenpoging naar een vrije plek dichtbij.
-    this.targetPoint = this.movement.randomFreePointNear(null, pos, this.rng, 1, 3, V21_ACTOR_RADIUS);
+    this.targetPoint = this.movement.randomFreePointNear(null, pos, this.rng, 1, 3, V21_ACTOR_RADIUS, TIK_TERRAIN_PROFILE);
     this.route = [pos, this.targetPoint];
     this.routeIndex = 1;
     this.stuckMs = 0;
@@ -267,7 +276,7 @@ export class CompanionNpc {
     const target = this.targetPoint;
     if (!target) return false;
     if (!this.route || this.route.length < 2) {
-      this.route = this.movement.planRoute(null, { x: this.state.position.x, z: this.state.position.z }, target, V21_ACTOR_RADIUS);
+      this.route = this.movement.planRoute(null, { x: this.state.position.x, z: this.state.position.z }, target, V21_ACTOR_RADIUS, TIK_TERRAIN_PROFILE);
       this.routeIndex = 1;
     }
     if (!this.route || this.route.length < 2) {
@@ -296,12 +305,12 @@ export class CompanionNpc {
       }
       const moveDist = Math.min(budget, dist);
       desiredYaw = Math.atan2(dx, dz);
-      const result = this.movement.move(null, px, pz, (dx / dist) * moveDist, (dz / dist) * moveDist, V21_ACTOR_RADIUS);
+      const result = this.movement.move(null, px, pz, (dx / dist) * moveDist, (dz / dist) * moveDist, V21_ACTOR_RADIUS, TIK_TERRAIN_PROFILE);
       const actual = Math.hypot(result.x - px, result.z - pz);
       if (actual > 0.001) {
         px = result.x;
         pz = result.z;
-        this.state.position = { x: round3(px), y: 0, z: round3(pz) };
+        this.state.position = { x: round3(px), y: this.groundY(px, pz), z: round3(pz) };
         moved = true;
       }
       budget -= Math.max(actual, 0);
@@ -332,7 +341,7 @@ export class CompanionNpc {
     const atTarget = Math.hypot(target.x - this.state.position.x, target.z - this.state.position.z) <= ARRIVE_EPS + 0.08;
     if (atTarget || this.routeIndex >= (this.route?.length ?? 1)) {
       const free = this.movement.nearestFreePoint(null, target.x, target.z, V21_ACTOR_RADIUS);
-      this.state.position = { x: round3(free.x), y: 0, z: round3(free.z) };
+      this.state.position = { x: round3(free.x), y: this.groundY(free.x, free.z), z: round3(free.z) };
       if (this.state.target_location) this.state.location = this.state.target_location;
       else {
         const nearest = this.nearestOpenNodeId(free.x, free.z);
@@ -359,7 +368,7 @@ export class CompanionNpc {
       const pos = { x: this.state.position.x, z: this.state.position.z };
       this.replanAttempts += 1;
       const replanned = this.replanAttempts <= 2
-        ? this.movement.planRoute(null, pos, target, V21_ACTOR_RADIUS)
+        ? this.movement.planRoute(null, pos, target, V21_ACTOR_RADIUS, TIK_TERRAIN_PROFILE)
         : [];
       if (replanned.length >= 2) {
         this.route = replanned;
@@ -367,8 +376,8 @@ export class CompanionNpc {
         this.stuckMs = 0;
       } else {
         // Onbereikbaar of muurvast: til Tik naar vrije grond en kies straks een nieuw doel.
-        const free = this.movement.nearestFreePoint(null, pos.x, pos.z, V21_ACTOR_RADIUS);
-        this.state.position = { x: round3(free.x), y: 0, z: round3(free.z) };
+        const free = this.movement.reachableFreePoint(null, pos.x, pos.z, this.state.position.y, V21_ACTOR_RADIUS, TIK_TERRAIN_PROFILE);
+        this.state.position = { x: round3(free.x), y: this.groundY(free.x, free.z), z: round3(free.z) };
         this.targetPoint = null;
         this.route = null;
         this.routeIndex = 1;
@@ -412,7 +421,7 @@ export class CompanionNpc {
       const node = this.nodeById.get(this.state.target_location);
       if (node) {
         this.targetPoint = this.movement.nearestFreePoint(null, node.position.x, node.position.z, V21_ACTOR_RADIUS);
-        this.route = this.movement.planRoute(null, this.state.position, this.targetPoint, V21_ACTOR_RADIUS);
+        this.route = this.movement.planRoute(null, this.state.position, this.targetPoint, V21_ACTOR_RADIUS, TIK_TERRAIN_PROFILE);
         this.routeIndex = 1;
       } else {
         this.state.target_location = null;

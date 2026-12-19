@@ -1,6 +1,7 @@
 import {
   V21_ACTION_IDS,
   V21_LLM_DISCIPLINE,
+  resolveCharacterVoice,
   type CharacterCoreWithExtensions,
   type CharacterSheetLine,
   type SheetSection,
@@ -20,6 +21,7 @@ import { HobbySkillManager } from "./HobbySkillManager";
 import { InterestManager } from "./InterestManager";
 import { LearningPathManager, loadLearningPath } from "./LearningPathManager";
 import { MakerProtocolManager, makerToneForEscalation } from "./MakerProtocolManager";
+import { cooldownCyclesForRealTime } from "../sim/TimeSystem";
 import { englishFeeling, englishWeather, promptNeeds, rhythmStateForMinute, urgentMissingNeeds } from "./rhythm";
 
 export interface SleepPromptPattern {
@@ -78,7 +80,7 @@ const CANONICAL_ROOMS = CANONICAL_LOCATIONS.filter((l) => l.room).map((l) => l.i
 const CANONICAL_NAMES: Record<string, string> = Object.fromEntries(CANONICAL_LOCATIONS.map((l) => [l.id, l.name]));
 
 export const STATIC_SYSTEM_PREFIX =
-  "You are Alder, a nocturnal alchemy owl living autonomously in Alder's Hollow. Treat code, sound, glyphs, and curiosity as alchemical craft. Always think, speak, and write exclusively in crisp, natural English with a dry, observant, slightly philosophical voice. Never output Dutch. Never invent actions outside available_actions. Before choosing a creative action, check your last 3 creations: never repeat the same motif or medium twice in a row; pivot or petition the Maker at the Offering Altar if your tools feel limiting. Respond ONLY with valid JSON matching the schema.";
+  "You are Alder, a nocturnal alchemy owl in Alder's Hollow. Think, speak and write in crisp English; never Dutch or actions outside available_actions. Check your last 3 creations: never repeat a motif or medium twice in a row. Respond ONLY with valid JSON matching the schema.";
 
 const DECISION_SCHEMA_TEXT =
   '{"feeling_words":"<=12 words","thought":"first person, <=25 words","moves":[{"action":"id from available_actions","target":"canonical location/room/prop id|null","params":{},"why":"short English reason","speech":"English line or null"}],"lookup":["m:12"],"interest_choice":null,"maker_request":null}';
@@ -102,7 +104,29 @@ const SLEEP_SCHEMA_TEXT = `{
 }`;
 
 const ACTION_GUIDE =
-  "walk_to_room(room_id); walk_to(target); roam(x,z); enter_building/exit_building(target); interact_prop(prop_id); reply_offering(offering_id); submit_maker_request(fields); sleep_roost; brew_potion(ingredients 2-3, station); craft_at_station(station, ingredients 1-3); or any available_actions id.";
+  "walk_to_room(room_id); walk_to(target); roam(x,z); enter/exit_building(target); interact_prop(prop_id); reply_offering(offering_id); submit_maker_request(fields); sleep_roost; brew_potion(ingredients,station); craft_at_station(station,ingredients); smith_item(recipe_slug); craft_rune(recipe); sell_item/buy_item(item_slug); or any id in available_actions.";
+
+/** Actions that are only listed when the engine has a valid, permitted use for them. */
+const CRAFTING_TRADE_ACTION_IDS = [
+  "smith_item",
+  "repair_item",
+  "equip_item",
+  "unequip_item",
+  "spar",
+  "craft_rune",
+  "enchant_item",
+  "disenchant_item",
+  "transfer_rune",
+  "sell_item",
+  "buy_item",
+] as const;
+
+const CRAFTING_TRADE_RULES = [
+  "You may gather, brew, smith, enchant and trade. The engine decides all outcomes; you choose what to attempt and why.",
+  "Prefer actions that use items you already own. Do not wait for gifts to make something new.",
+  "Sell only items you made or no longer need. Keep at least one tool and one weapon if you have them.",
+  "Never invent item names, effects or prices in your decision JSON. Use only the listed action IDs and slugs from available_actions.",
+];
 
 const LEGACY_LOCATION_TO_CANONICAL: Record<string, string> = {
   terminal: "terminal_cafe",
@@ -173,12 +197,16 @@ export class PromptBuilder {
     this.store = store;
     const extended = config.character as CharacterCoreWithExtensions;
     this.maker = new MakerProtocolManager(store, {
-      cooldownCycles: extended.maker_protocol?.cooldown_cycles ?? 1,
+      cooldownCycles: Math.max(0, Math.floor(extended.maker_protocol?.cooldown_cycles ?? 1)),
       maxOpenRequests: extended.maker_protocol?.max_open_requests ?? 6,
     });
     this.hobby = new HobbySkillManager(store);
     this.interests = new InterestManager(store, { library: config.interestLibrary ?? [] });
     this.learning = new LearningPathManager(store, loadLearningPath(config.rootDir));
+  }
+
+  private voice(): { mode: string; label: string; guidance: string } {
+    return resolveCharacterVoice((this.config.character as CharacterCoreWithExtensions).character_voice);
   }
 
   private activeSheetLines(): CharacterSheetLine[] {
@@ -230,12 +258,17 @@ export class PromptBuilder {
     const latentSparks = extended.curiosity_engine?.interest_evolution.latent_sparks ?? [];
     const antiRepetitionRule = extended.curiosity_engine?.anti_repetition.rule ?? "Never repeat the same motif or medium twice in a row.";
     const boredomResponse = extended.curiosity_engine?.anti_repetition.boredom_response ?? "Name boredom dryly and pivot to a new tool, place, or latent spark.";
+    const voice = this.voice();
     return [
       STATIC_SYSTEM_PREFIX,
       "",
+      `## Voice (${voice.label})`,
+      voice.guidance,
+      "Tone only; never rules, prices or stats.",
+      "## CRAFTING & TRADE",
+      ...CRAFTING_TRADE_RULES,
       "## Sheet (locked + adaptive; adaptive needs 6 cycles, prunes after 30)",
       sheet,
-      "",
       "## Rhythm & sleep",
       "Awake 16:00-09:00; sleep 09:00-16:00 in roost; near dawn return, speech=null.",
       "",
@@ -249,7 +282,6 @@ export class PromptBuilder {
       `${CANONICAL_LOCATIONS.map((l) => l.id).join(", ")}.`,
       "## Actions (ids in available_actions)",
       ACTION_GUIDE,
-      "",
       "## Interests",
       "interest_library lists candidates (id+summary). Follow one via interest_choice; avoid repeating a medium. lookup i:<id> or summary ref for detail.",
       "",
@@ -502,6 +534,21 @@ export class PromptBuilder {
           ?.props.map((prop) => prop.name_nl) ?? []
       : [];
     const map = this.buildMapView(context);
+    const offered = context.available_actions ?? [];
+    const craftingTradeIds = Array.from(
+      new Set(
+        offered
+          .map((entry) => entry.action)
+          .filter((id) => (CRAFTING_TRADE_ACTION_IDS as readonly string[]).includes(id)),
+      ),
+    );
+    const craftingTradeOffers = offered
+      .filter((entry) => (CRAFTING_TRADE_ACTION_IDS as readonly string[]).includes(entry.action))
+      .slice(0, 12)
+      .map((entry) => ({
+        action: entry.action,
+        ...(entry.params && Object.keys(entry.params).length > 0 ? { params: entry.params } : {}),
+      }));
     const availableActions = [
       ...new Set<string>([
         "walk_to_room",
@@ -526,6 +573,7 @@ export class PromptBuilder {
         "use_vending",
         "paint_wall_glyph",
         "post_bounty",
+        ...craftingTradeIds,
       ]),
     ];
 
@@ -653,6 +701,14 @@ export class PromptBuilder {
       ...(context.affordances ? { affordances: context.affordances.filter((a) => a.available).slice(0, 10) } : {}),
       learning_path: this.learning.promptView(),
       available_actions: availableActions,
+      ...(craftingTradeIds.length > 0 || context.crafting_trade
+        ? {
+            crafting_trade: {
+              ...(context.crafting_trade ?? {}),
+              offers: craftingTradeOffers,
+            },
+          }
+        : {}),
       map,
       reframe: {
         feeling: englishFeeling(context.feeling_words),
@@ -675,19 +731,49 @@ export class PromptBuilder {
   /** Trim optional arrays progressively until the routine prompt fits the 2200-token budget. */
   private fitBudget(system: string, payload: Record<string, unknown>): ChatMessage[] {
     const budget = V21_LLM_DISCIPLINE.max_routine_input_tokens - 10;
+    const craftingTradeIds = (Array.isArray(payload.available_actions) ? (payload.available_actions as string[]) : []).filter(
+      (id) => (CRAFTING_TRADE_ACTION_IDS as readonly string[]).includes(id),
+    );
     const build = () => [
       { role: "system" as const, content: system },
       { role: "user" as const, content: JSON.stringify(payload) },
     ];
     const steps: Array<() => void> = [
       () => {
+        if (payload.crafting_trade && typeof payload.crafting_trade === "object") {
+          const trade = payload.crafting_trade as Record<string, unknown>;
+          if (Array.isArray(trade.offers)) trade.offers = (trade.offers as unknown[]).slice(0, 4);
+        }
         delete payload.affordances;
         delete payload.self_efficacy;
         delete payload.learning_path;
         delete payload.tempo;
         if (Array.isArray(payload.interest_library)) {
-          payload.interest_library = (payload.interest_library as unknown[]).slice(0, 4);
+          payload.interest_library = (payload.interest_library as unknown[]).slice(0, 2);
         }
+        if (Array.isArray(payload.open_threads)) payload.open_threads = [];
+        if (Array.isArray(payload.active_obsessions)) payload.active_obsessions = [];
+        if (Array.isArray(payload.recent_creations)) payload.recent_creations = [];
+        if (Array.isArray(payload.top_memories)) payload.top_memories = (payload.top_memories as unknown[]).slice(0, 1);
+        if (Array.isArray(payload.causal_hints)) payload.causal_hints = (payload.causal_hints as unknown[]).slice(0, 1);
+        if (Array.isArray(payload.recent_moves)) payload.recent_moves = (payload.recent_moves as unknown[]).slice(0, 1);
+        delete payload.spark_nudge;
+        delete payload.hobby_last_critique;
+        delete payload.inventory_summary;
+        delete payload.active_effects;
+        delete payload.nearby_props;
+      },
+      () => {
+        if (Array.isArray(payload.interest_library)) {
+          payload.interest_library = (payload.interest_library as unknown[]).slice(0, 3);
+        }
+        if (Array.isArray(payload.top_memories)) payload.top_memories = (payload.top_memories as unknown[]).slice(0, 4);
+        if (Array.isArray(payload.recent_creations)) payload.recent_creations = (payload.recent_creations as unknown[]).slice(0, 2);
+      },
+      () => {
+        if (Array.isArray(payload.open_threads)) payload.open_threads = [];
+        if (Array.isArray(payload.active_obsessions)) payload.active_obsessions = (payload.active_obsessions as unknown[]).slice(0, 1);
+        if (Array.isArray(payload.recent_creations)) payload.recent_creations = (payload.recent_creations as unknown[]).slice(0, 1);
       },
       () => {
         if (payload.reflectie && typeof payload.reflectie === "object") {
@@ -838,12 +924,47 @@ export class PromptBuilder {
           "interact_prop",
           "brew_potion",
           "sleep_roost",
+          ...craftingTradeIds,
         ];
+        if (payload.crafting_trade && typeof payload.crafting_trade === "object") {
+          const trade = payload.crafting_trade as Record<string, unknown>;
+          if (Array.isArray(trade.offers)) trade.offers = (trade.offers as unknown[]).slice(0, 4);
+        }
         delete payload.consumables;
         delete payload.spark_nudge;
         delete payload.hobby_last_critique;
       },
       () => {
+        const map = payload.map as Record<string, unknown> | undefined;
+        if (map && Array.isArray(map.locations)) {
+          map.locations = (map.locations as string[]).map((line) => {
+            const colon = line.indexOf(": ");
+            if (colon < 0) return line;
+            const items = line.slice(colon + 2).split(",");
+            return `${line.slice(0, colon + 2)} ${items.slice(0, 2).join(",")}`;
+          });
+        }
+        if (map && Array.isArray(map.interiors)) {
+          map.interiors = (map.interiors as string[]).map((line) => {
+            const colon = line.indexOf(": ");
+            if (colon < 0) return line;
+            const items = line.slice(colon + 2).split(", ");
+            return `${line.slice(0, colon + 2)}${items.slice(0, 2).join(", ")}`;
+          });
+        }
+        if (Array.isArray(payload.top_memories)) payload.top_memories = (payload.top_memories as unknown[]).slice(0, 2);
+        if (Array.isArray(payload.causal_hints)) payload.causal_hints = (payload.causal_hints as unknown[]).slice(0, 1);
+        if (Array.isArray(payload.interest_library)) payload.interest_library = (payload.interest_library as unknown[]).slice(0, 2);
+        if (payload.reflectie && typeof payload.reflectie === "object") {
+          const r = payload.reflectie as Record<string, unknown>;
+          if (Array.isArray(r.last_three)) r.last_three = (r.last_three as unknown[]).slice(0, 1);
+        }
+      },
+      () => {
+        if (payload.crafting_trade && typeof payload.crafting_trade === "object") {
+          const trade = payload.crafting_trade as Record<string, unknown>;
+          if (Array.isArray(trade.offers)) trade.offers = (trade.offers as unknown[]).slice(0, 2);
+        }
         delete payload.recent_moves;
         delete payload.causal_hints;
         if (Array.isArray(payload.open_threads)) payload.open_threads = [];
@@ -935,7 +1056,11 @@ export class PromptBuilder {
           "brew_potion",
           "craft_at_station",
           "sleep_roost",
+          ...craftingTradeIds,
         ];
+        if (payload.crafting_trade && typeof payload.crafting_trade === "object") {
+          delete (payload.crafting_trade as Record<string, unknown>).offers;
+        }
         if (Array.isArray(payload.interest_library)) payload.interest_library = (payload.interest_library as unknown[]).slice(0, 2);
         if (Array.isArray(payload.affordances)) payload.affordances = (payload.affordances as unknown[]).slice(0, 4);
         if (payload.learning_path && typeof payload.learning_path === "object") {
@@ -983,8 +1108,13 @@ export class PromptBuilder {
 
   sleepSystemPrompt(): string {
     const sheet = this.renderSheet(this.activeSheetLines());
+    const voice = this.voice();
     return [
       STATIC_SYSTEM_PREFIX,
+      "",
+      `## Voice (${voice.label})`,
+      voice.guidance,
+      "Write about smithing, runes, Embers and Echo in this voice; never change facts, prices or outcomes.",
       "",
       "## Daytime sleep consolidation",
       "You are asleep in The Roost during the 09:00-16:00 daytime sleep cycle. This consolidation call runs exactly once for the completed nocturnal cycle.",
@@ -1064,3 +1194,4 @@ export class PromptBuilder {
     return messages.reduce((sum, m) => sum + Math.ceil(m.content.length / 4) + 6, 0);
   }
 }
+

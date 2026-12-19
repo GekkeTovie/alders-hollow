@@ -118,7 +118,7 @@ export function TouchJoystick({ onChange, disabled = false, hint }: TouchJoystic
           }}
         />
       </div>
-      <span className="pointer-events-none rounded-full bg-[#080d16]/70 px-2 py-0.5 font-mono text-[8px] uppercase tracking-[0.14em] text-white/45">
+      <span className="pointer-events-none rounded-full bg-[#080d16]/70 px-2 py-0.5 text-[10px] text-white/50">
         {disabled ? "Walk along to move" : (hint ?? "Drag to walk")}
       </span>
     </div>

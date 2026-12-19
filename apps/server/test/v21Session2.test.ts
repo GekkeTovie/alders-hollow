@@ -325,7 +325,7 @@ describe("v2.1 sessie 2: inventory, alchemie, TRELLIS en REST/WS-contracten", ()
     expect(recipes).toHaveLength(1);
     expect(recipes[0].station).toBe("atelier");
     const potionSlug = recipes[0].result_item_slug as string;
-    expect(potionSlug.startsWith("potion_")).toBe(true);
+    expect(potionSlug.startsWith("brew_")).toBe(true);
     const brewToast = await h.waitFor(
       (e) => e.type === "action_toast" && (e.data as { action?: string }).action === "brew_potion",
     );

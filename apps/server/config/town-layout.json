@@ -1129,6 +1129,66 @@
             "The circles know exactly how they grow.",
             "Where the circles disappear, the water remains calm."
           ]
+        },
+        {
+          "id": "gather_pond_materials",
+          "label": "Gather pond water, moss and glass",
+          "duration_sec": 30,
+          "need_deltas": {
+            "curiosity": 0.05,
+            "quiet": 0.05
+          },
+          "reactions_nl": [
+            "Green water in a corked bottle.",
+            "Soft moss from the bank.",
+            "A smooth shard of bottle glass."
+          ],
+          "yields": {
+            "pool": [
+              {
+                "slug": "pond_water",
+                "qty": 1
+              },
+              {
+                "slug": "river_moss",
+                "qty": 1
+              },
+              {
+                "slug": "glass_shard",
+                "qty": 1
+              }
+            ],
+            "daily_limit": 2,
+            "profession": "gathering"
+          }
+        },
+        {
+          "id": "collect_dew",
+          "label": "Collect night dew from the reeds",
+          "duration_sec": 35,
+          "need_deltas": {
+            "curiosity": 0.07,
+            "quiet": 0.06
+          },
+          "reactions_nl": [
+            "Cold drops, gathered before dawn.",
+            "The reeds hold the night in tiny glasses.",
+            "One vial is enough."
+          ],
+          "yields": {
+            "items": [
+              {
+                "slug": "night_dew",
+                "qty": 1
+              }
+            ],
+            "daily_limit": 1,
+            "time_window": {
+              "start_hour": 20,
+              "end_hour": 6
+            },
+            "profession": "gathering"
+          }
         }
       ],
       "zone": "hearth_ring",
@@ -1373,6 +1433,30 @@
             "Copper lights up when it's alive.",
             "The darkness between the lamps is just as beautiful."
           ]
+        },
+        {
+          "id": "collect_scrap",
+          "label": "Collect leather and scrap near the stalls",
+          "duration_sec": 25,
+          "need_deltas": {
+            "curiosity": 0.05,
+            "expression": 0.04
+          },
+          "reactions_nl": [
+            "An old belt, still good leather.",
+            "The market leaves useful scraps behind.",
+            "Worn, but worth keeping."
+          ],
+          "yields": {
+            "items": [
+              {
+                "slug": "leather_scrap",
+                "qty": 1
+              }
+            ],
+            "daily_limit": 2,
+            "profession": "gathering"
+          }
         }
       ],
       "zone": "hearth_ring",
@@ -1691,7 +1775,16 @@
             "Seven beans in my basket.",
             "They are heavy and slippery.",
             "The foliage smells of summer."
-          ]
+          ],
+          "yields": {
+            "items": [
+              {
+                "slug": "herbal_leaf",
+                "qty": 1
+              }
+            ],
+            "daily_limit": 2
+          }
         },
         {
           "id": "smell_soil",
@@ -1720,6 +1813,35 @@
             "A full basket is a peaceful thought.",
             "Without throwing anything away."
           ]
+        },
+        {
+          "id": "gather_herbs",
+          "label": "Gather bitter herbs and leaves",
+          "duration_sec": 30,
+          "need_deltas": {
+            "curiosity": 0.06,
+            "expression": 0.04
+          },
+          "reactions_nl": [
+            "A handful of sharp-smelling leaves.",
+            "Only the serrated ones; they are strongest.",
+            "The garden keeps giving, if I ask gently."
+          ],
+          "yields": {
+            "items": [
+              {
+                "slug": "herbal_leaf",
+                "qty": 1
+              },
+              {
+                "slug": "dried_leaf",
+                "qty": 1,
+                "chance": 0.35
+              }
+            ],
+            "daily_limit": 2,
+            "profession": "gathering"
+          }
         }
       ],
       "zone": "hearth_ring",
@@ -2148,7 +2270,16 @@
             "Not yet brown, not yet green.",
             "I keep this sheet.",
             "The edge is intact, the grain is fine."
-          ]
+          ],
+          "yields": {
+            "items": [
+              {
+                "slug": "dried_leaf",
+                "qty": 1
+              }
+            ],
+            "daily_limit": 2
+          }
         },
         {
           "id": "sit_between_roots",
@@ -2163,6 +2294,64 @@
             "For a moment I only hear my breathing.",
             "The trees don't talk, but they are there."
           ]
+        },
+        {
+          "id": "gather_wood",
+          "label": "Gather fallen wood",
+          "duration_sec": 30,
+          "need_deltas": {
+            "expression": 0.05,
+            "quiet": 0.04
+          },
+          "reactions_nl": [
+            "Dry branches, good for a small fire.",
+            "This bundle will burn hot.",
+            "The grove sheds a little every night."
+          ],
+          "yields": {
+            "items": [
+              {
+                "slug": "wood",
+                "qty": 1
+              }
+            ],
+            "daily_limit": 2,
+            "profession": "gathering"
+          }
+        },
+        {
+          "id": "gather_ore",
+          "label": "Pick ore and scrap from the roots",
+          "duration_sec": 40,
+          "need_deltas": {
+            "curiosity": 0.07,
+            "expression": 0.05
+          },
+          "reactions_nl": [
+            "Rust and bright metal under the roots.",
+            "Heavy pieces: this is forge material.",
+            "A strange stone, straight grooved."
+          ],
+          "yields": {
+            "items": [
+              {
+                "slug": "iron_ore",
+                "qty": 1
+              },
+              {
+                "slug": "copper_scrap",
+                "qty": 1,
+                "chance": 0.5
+              },
+              {
+                "slug": "strange_stone",
+                "qty": 1,
+                "chance": 0.15
+              }
+            ],
+            "daily_limit": 2,
+            "profession": "gathering"
+          }
         }
       ],
       "zone": "hearth_ring",
@@ -2208,6 +2397,91 @@
           }
         }
       ]
+    },
+    {
+      "id": "smithy",
+      "name_nl": "The Smithy",
+      "description_nl": "A stone forge with a warm chimney, an anvil yard and a quench trough. Smoke, iron and patient hammer work.",
+      "position": {
+        "x": 53,
+        "y": 0,
+        "z": -12
+      },
+      "prop_style": "stone_forge_with_warm_chimney",
+      "waypoints": [
+        "smithy"
+      ],
+      "lanterns": [
+        {
+          "x": 51.3,
+          "z": -11.5,
+          "height": 2.9
+        },
+        {
+          "x": 54.7,
+          "z": -11.5,
+          "height": 2.8
+        }
+      ],
+      "actions": [
+        {
+          "id": "stoke_forge",
+          "label": "Stoke the forge fire",
+          "duration_sec": 40,
+          "need_deltas": {
+            "expression": 0.08,
+            "quiet": 0.05
+          },
+          "reactions_nl": [
+            "The coals brighten under the bellows.",
+            "Heat rolls out and pushes the damp away.",
+            "A good fire makes the whole yard feel awake."
+          ]
+        },
+        {
+          "id": "polish_anvil",
+          "label": "Polish the anvil",
+          "duration_sec": 30,
+          "need_deltas": {
+            "quiet": 0.07,
+            "expression": 0.04
+          },
+          "reactions_nl": [
+            "The anvil rings softly under the cloth.",
+            "Clean iron, bright face, honest weight.",
+            "Every dent in it tells a story."
+          ]
+        },
+        {
+          "id": "sort_scrap_metal",
+          "label": "Sort scrap metal by the rack",
+          "duration_sec": 35,
+          "need_deltas": {
+            "curiosity": 0.06,
+            "expression": 0.04
+          },
+          "reactions_nl": [
+            "Copper here, iron there, bent bits in a pile.",
+            "A few good pieces were hiding under rust.",
+            "The scrap looks more useful when it is sorted."
+          ]
+        },
+        {
+          "id": "warm_claws_by_forge",
+          "label": "Warm your hands by the forge",
+          "duration_sec": 25,
+          "need_deltas": {
+            "rest": 0.12,
+            "quiet": 0.08
+          },
+          "reactions_nl": [
+            "Warm enough to forget the mist.",
+            "The heat eases the ache in my fingers.",
+            "I stand a moment in the orange glow."
+          ]
+        }
+      ],
+      "zone": "hearth_ring"
     }
   ],
   "waypoints": [
@@ -2438,6 +2712,66 @@
       "kind": "zone_gate",
       "lantern": false,
       "zone": "observatory_ridge"
+    },
+    {
+      "id": "mossy_steps",
+      "name_nl": "Mossy Steps",
+      "position": {
+        "x": 4,
+        "y": 0,
+        "z": 21
+      },
+      "kind": "junction",
+      "lantern": true,
+      "zone": "hearth_ring"
+    },
+    {
+      "id": "shrine_walk",
+      "name_nl": "Altar Walk",
+      "position": {
+        "x": 11,
+        "y": 0,
+        "z": -2
+      },
+      "kind": "junction",
+      "lantern": true,
+      "zone": "hearth_ring"
+    },
+    {
+      "id": "garden_lane",
+      "name_nl": "Garden Lane",
+      "position": {
+        "x": 43,
+        "y": 0,
+        "z": -2
+      },
+      "kind": "junction",
+      "lantern": true,
+      "zone": "hearth_ring"
+    },
+    {
+      "id": "ridge_bend",
+      "name_nl": "Ridge Bend",
+      "position": {
+        "x": 44,
+        "y": 0,
+        "z": 56
+      },
+      "kind": "junction",
+      "lantern": true,
+      "zone": "hearth_ring"
+    },
+    {
+      "id": "forge_yard",
+      "name_nl": "Forge Yard",
+      "position": {
+        "x": 53,
+        "y": 0,
+        "z": -6.5
+      },
+      "kind": "junction",
+      "lantern": true,
+      "zone": "hearth_ring"
     }
   ],
   "global_actions": [
@@ -2536,15 +2870,15 @@
       "west_meadow"
     ],
     "terminal": [
-      "shrine",
-      "east_fields"
+      "east_fields",
+      "shrine_walk"
     ],
     "shrine": [
       "atelier",
-      "terminal",
       "payphone",
-      "pond",
       "night_market",
+      "mossy_steps",
+      "shrine_walk",
       "bounty_board"
     ],
     "bounty_board": [
@@ -2561,12 +2895,12 @@
       "bridge_south"
     ],
     "pond": [
-      "shrine",
       "sound_corner",
       "lookout",
       "bridge_south",
       "archive",
-      "roost"
+      "roost",
+      "mossy_steps"
     ],
     "lookout": [
       "payphone",
@@ -2592,7 +2926,7 @@
     "kitchen_garden": [
       "bridge_north",
       "dark_grove",
-      "east_fields"
+      "garden_lane"
     ],
     "archive": [
       "southwest_turn",
@@ -2661,19 +2995,22 @@
     ],
     "north_east_turn": [
       "north_fields",
-      "clock_yard"
+      "clock_yard",
+      "east_fields"
     ],
     "east_fields": [
       "terminal",
       "south_shore",
       "clock_yard",
-      "kitchen_garden"
+      "garden_lane",
+      "forge_yard",
+      "north_east_turn"
     ],
     "south_shore": [
       "lookout",
       "grove_inner",
       "east_fields",
-      "ridge_path"
+      "ridge_bend"
     ],
     "southwest_turn": [
       "archive",
@@ -2691,7 +3028,32 @@
       "southwest_turn"
     ],
     "ridge_path": [
-      "south_shore"
+      "ridge_bend"
+    ],
+    "mossy_steps": [
+      "shrine",
+      "pond"
+    ],
+    "shrine_walk": [
+      "shrine",
+      "terminal"
+    ],
+    "garden_lane": [
+      "kitchen_garden",
+      "east_fields",
+      "forge_yard"
+    ],
+    "ridge_bend": [
+      "south_shore",
+      "ridge_path"
+    ],
+    "smithy": [
+      "forge_yard"
+    ],
+    "forge_yard": [
+      "smithy",
+      "garden_lane",
+      "east_fields"
     ]
   },
   "zones": [
@@ -2760,5 +3122,322 @@
       },
       "radius": 22.5
     }
-  ]
+  ],
+  "terrain": {
+    "base": 0.55,
+    "edgeMargin": 6,
+    "waterLevel": 0.28,
+    "bridgeDeckY": 1.3,
+    "hills": [
+      {
+        "id": "north_ridge",
+        "x": 0,
+        "z": -53,
+        "radius": 42,
+        "height": 5.2
+      },
+      {
+        "id": "shrine_mound",
+        "x": 0,
+        "z": 1.5,
+        "radius": 20,
+        "height": 2.2
+      },
+      {
+        "id": "west_meadow_rise",
+        "x": -64,
+        "z": 0,
+        "radius": 28,
+        "height": 3.4
+      },
+      {
+        "id": "east_fields_ridge",
+        "x": 66,
+        "z": 6,
+        "radius": 30,
+        "height": 4
+      },
+      {
+        "id": "lookout_knoll",
+        "x": 15,
+        "z": 35,
+        "radius": 20,
+        "height": 3.2
+      },
+      {
+        "id": "grove_hollow",
+        "x": 0,
+        "z": 43,
+        "radius": 15,
+        "height": 1.2
+      },
+      {
+        "id": "south_dunes",
+        "x": 24,
+        "z": 60,
+        "radius": 24,
+        "height": 2.4
+      },
+      {
+        "id": "garden_slope",
+        "x": 38,
+        "z": -15,
+        "radius": 15,
+        "height": 1.6
+      },
+      {
+        "id": "bridge_rise",
+        "x": -9.5,
+        "z": 39.5,
+        "radius": 16,
+        "height": 1.4
+      },
+      {
+        "id": "archive_terrace",
+        "x": -34,
+        "z": 24,
+        "radius": 16,
+        "height": 1.5
+      },
+      {
+        "id": "southwest_rise",
+        "x": -55,
+        "z": 45,
+        "radius": 22,
+        "height": 2
+      }
+    ],
+    "flats": [
+      {
+        "id": "loc:roost",
+        "x": 0,
+        "z": -35.85,
+        "inner": 4.9,
+        "outer": 8,
+        "height": 3.857
+      },
+      {
+        "id": "loc:roost:front",
+        "x": 0,
+        "z": -30,
+        "inner": 2.6,
+        "outer": 4.8,
+        "height": 2.78
+      },
+      {
+        "id": "loc:atelier",
+        "x": -25,
+        "z": -15.85,
+        "inner": 4.9,
+        "outer": 8,
+        "height": 0.55
+      },
+      {
+        "id": "loc:atelier:front",
+        "x": -25,
+        "z": -10,
+        "inner": 2.6,
+        "outer": 4.8,
+        "height": 0.55
+      },
+      {
+        "id": "loc:terminal",
+        "x": 25,
+        "z": -15.85,
+        "inner": 4.9,
+        "outer": 8,
+        "height": 0.626
+      },
+      {
+        "id": "loc:terminal:front",
+        "x": 25,
+        "z": -10,
+        "inner": 2.6,
+        "outer": 4.8,
+        "height": 0.573
+      },
+      {
+        "id": "loc:shrine",
+        "x": 0,
+        "z": 1.5,
+        "inner": 3.4,
+        "outer": 7.2,
+        "height": 2.75
+      },
+      {
+        "id": "loc:payphone",
+        "x": 27.5,
+        "z": 15.5,
+        "inner": 2.4,
+        "outer": 5.4,
+        "height": 0.55
+      },
+      {
+        "id": "loc:sound_corner",
+        "x": -27.5,
+        "z": 12.6,
+        "inner": 4.9,
+        "outer": 8,
+        "height": 0.678
+      },
+      {
+        "id": "loc:sound_corner:front",
+        "x": -27.5,
+        "z": 15,
+        "inner": 2.6,
+        "outer": 4.8,
+        "height": 0.886
+      },
+      {
+        "id": "loc:lookout",
+        "x": 15,
+        "z": 33.5,
+        "inner": 2.4,
+        "outer": 5.4,
+        "height": 3.699
+      },
+      {
+        "id": "loc:night_market",
+        "x": -52,
+        "z": -10.6,
+        "inner": 2.4,
+        "outer": 5.4,
+        "height": 1.886
+      },
+      {
+        "id": "loc:museum_newsstand",
+        "x": -38.5,
+        "z": -16.4,
+        "inner": 4.9,
+        "outer": 8,
+        "height": 0.55
+      },
+      {
+        "id": "loc:museum_newsstand:front",
+        "x": -38.5,
+        "z": -13.6,
+        "inner": 2.6,
+        "outer": 4.8,
+        "height": 0.55
+      },
+      {
+        "id": "loc:kitchen_garden",
+        "x": 37.4,
+        "z": -17.1,
+        "inner": 2.4,
+        "outer": 5.4,
+        "height": 2.058
+      },
+      {
+        "id": "loc:archive",
+        "x": -34.1,
+        "z": 18.85,
+        "inner": 4.9,
+        "outer": 8,
+        "height": 1.684
+      },
+      {
+        "id": "loc:archive:front",
+        "x": -34.1,
+        "z": 24.7,
+        "inner": 2.6,
+        "outer": 4.8,
+        "height": 2.041
+      },
+      {
+        "id": "loc:watchtower",
+        "x": 37.4,
+        "z": 20.65,
+        "inner": 4.9,
+        "outer": 8,
+        "height": 0.55
+      },
+      {
+        "id": "loc:watchtower:front",
+        "x": 37.4,
+        "z": 26,
+        "inner": 2.6,
+        "outer": 4.8,
+        "height": 0.55
+      },
+      {
+        "id": "loc:dark_grove",
+        "x": 0,
+        "z": 38.099999999999994,
+        "inner": 2.4,
+        "outer": 5.4,
+        "height": 2.386
+      },
+      {
+        "id": "bank:bridge_south",
+        "x": -12.5,
+        "z": 33.75,
+        "inner": 1.8,
+        "outer": 4.2,
+        "height": 1.3
+      },
+      {
+        "id": "bank:bridge_north",
+        "x": -6,
+        "z": 44.5,
+        "inner": 1.8,
+        "outer": 4.2,
+        "height": 1.3
+      },
+      {
+        "id": "loc:smithy",
+        "x": 53,
+        "z": -17.85,
+        "inner": 4.9,
+        "outer": 8,
+        "height": 0.55
+      },
+      {
+        "id": "loc:smithy:front",
+        "x": 53,
+        "z": -12,
+        "inner": 2.6,
+        "outer": 4.8,
+        "height": 0.55
+      },
+      {
+        "id": "wp:forge_yard",
+        "x": 53,
+        "z": -6.5,
+        "inner": 2.4,
+        "outer": 5.4,
+        "height": 0.55
+      }
+    ],
+    "steps": [
+      {
+        "id": "shrine_steps",
+        "x": 0,
+        "z": 1.5,
+        "rings": [
+          {
+            "radius": 3.1,
+            "height": 3.03
+          },
+          {
+            "radius": 2.58,
+            "height": 3.31
+          },
+          {
+            "radius": 2.12,
+            "height": 3.47
+          }
+        ]
+      }
+    ],
+    "water": [
+      {
+        "id": "pond",
+        "x": -13.5,
+        "z": 39.25,
+        "rx": 9,
+        "rz": 4.75
+      }
+    ]
+  }
 }

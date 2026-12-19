@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import dotenv from "dotenv";
-import type { CharacterCore, HelpActionsConfig, NeedsConfig, PacingConfig, TownLayout, WorldSpaceConfig } from "@alders-hollow/shared";
+import type { CharacterCore, HelpActionsConfig, NeedsConfig, PacingConfig, ProfessionsConfig, RunesConfig, SmithRecipeDef, TownLayout, WorldSpaceConfig } from "@alders-hollow/shared";
 import type { CraftingLimits, InterestLibraryEntry, LlmTier } from "./contracts";
 import type { WeatherConfig } from "./sim/WeatherSystem";
 
@@ -45,6 +45,12 @@ export interface AppConfig {
   craftingLimits: CraftingLimits;
   /** Compact discoverable interest library; summaries are prompt-cheap, details load on lookup. */
   interestLibrary: InterestLibraryEntry[];
+  /** General profession/mastery model (Fase 2): one config for every activity. */
+  professions: ProfessionsConfig;
+  /** Fase 3 smithing recipes (crafting.json). */
+  crafting: { version: number; recipes: SmithRecipeDef[] };
+  /** Fase 4 rune recipes (runes.json). */
+  runes: RunesConfig;
   town: TownLayout;
   /** Display-station capacities and world grid expansion (world-space.json). */
   worldSpace: WorldSpaceConfig;
@@ -172,6 +178,16 @@ export function loadConfig(options: { env?: NodeJS.ProcessEnv; rootDir?: string;
     path.join(configDir, "character-core.json"),
   );
   const character: CharacterCore = rawCharacter;
+  // Daglengte en bestaande v2.1-schalen moeten geldig en positief zijn.
+  const rhythm = character.rhythm;
+  if (rhythm) {
+    const dayLength = Number(rhythm.day_length_sec);
+    rhythm.day_length_sec = Number.isFinite(dayLength) && dayLength > 0 ? dayLength : 86400;
+    const activeScale = Number(rhythm.active_time_scale);
+    rhythm.active_time_scale = Number.isFinite(activeScale) && activeScale > 0 ? activeScale : 1;
+    const sleepScale = Number(rhythm.sleep_time_scale);
+    rhythm.sleep_time_scale = Number.isFinite(sleepScale) && sleepScale > 0 ? sleepScale : 1;
+  }
   const rawLimits = rawCharacter.crafting_limits ?? {};
   const positiveInt = (value: unknown, fallback: number): number => {
     const n = typeof value === "number" ? Math.floor(value) : Number(value);
@@ -193,6 +209,16 @@ export function loadConfig(options: { env?: NodeJS.ProcessEnv; rootDir?: string;
   };
   const interestLibrary = loadInterestLibrary(rootDir);
   const town = readJson<TownLayout>(path.join(configDir, "town-layout.json"));
+  const professionsPath = path.join(configDir, "professions.json");
+  const professions: ProfessionsConfig = fs.existsSync(professionsPath)
+    ? readJson<ProfessionsConfig>(professionsPath)
+    : { version: 1, professions: [] };
+  const craftingPath = path.join(configDir, "crafting.json");
+  const crafting: { version: number; recipes: SmithRecipeDef[] } = fs.existsSync(craftingPath)
+    ? readJson<{ version: number; recipes: SmithRecipeDef[] }>(craftingPath)
+    : { version: 1, recipes: [] };
+  const runesPath = path.join(configDir, "runes.json");
+  const runes: RunesConfig = fs.existsSync(runesPath) ? readJson<RunesConfig>(runesPath) : { version: 1, recipes: [] };
   const worldSpace = readJson<WorldSpaceConfig>(path.join(configDir, "world-space.json"));
   const needs = readJson<NeedsConfig>(path.join(configDir, "needs.json"));
   const help = readJson<HelpActionsConfig>(path.join(configDir, "help-actions.json"));
@@ -290,6 +316,9 @@ export function loadConfig(options: { env?: NodeJS.ProcessEnv; rootDir?: string;
     craftingLimits,
     interestLibrary,
     town,
+    professions,
+    crafting,
+    runes,
     worldSpace,
     needs,
     help,
@@ -340,3 +369,4 @@ export function llmFallbackTiers(config: AppConfig, tier: LlmTier): LlmTier[] {
   }
   return chain;
 }
+

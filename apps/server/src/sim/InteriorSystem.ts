@@ -16,6 +16,8 @@ import {
   type InteriorRoomDef,
   type NeedKey,
   type TownLayout,
+  terrainWorldFor,
+  ALDER_TERRAIN_PROFILE,
 } from "@alders-hollow/shared";
 import type { AppConfig } from "../config";
 import { canonicalRoomId } from "./v21/db";
@@ -114,7 +116,7 @@ export class InteriorSystem {
       colliders: this.exteriorColliders,
       radius: EXTERIOR_RADIUS,
       cell: EXTERIOR_CELL,
-      world: { bounds: b, water: config.town.water, bridges: config.town.bridges, useTerrain: true },
+      world: terrainWorldFor(config.town, ALDER_TERRAIN_PROFILE),
     });
   }
 

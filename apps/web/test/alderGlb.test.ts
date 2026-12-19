@@ -50,7 +50,7 @@ function readGlb(file: string): { json: GltfJson; binLength: number; fileLength:
 function makeNow(over: Record<string, unknown> = {}) {
   return {
     position: { x: 0, y: 0, z: 0, location: "roost" },
-    world: { sleeping: false, minute: 1080, day: 4, clock: "18:00", phase: "active", weather: "clear", time_scale: 4.7 },
+    world: { sleeping: false, minute: 1080, day: 4, clock: "18:00", phase: "active", weather: "clear", time_scale: 3 },
     doing: {
       action: null as string | null,
       label: "",

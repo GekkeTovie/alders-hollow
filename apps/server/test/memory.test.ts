@@ -59,6 +59,35 @@ describe("MemoryManager", () => {
     for (const id of ids) expect(activeIds.has(id)).toBe(true);
   });
 
+  it("herstelt een overvolle partitie ook als een directe schrijfactie de limiet omzeilde", () => {
+    const store = new FakeBrainStore();
+    const manager = new MemoryManager(store, 50, { nowMs: () => FIXED_NOW });
+    for (let i = 0; i < 13; i += 1) {
+      store.insertMemory({ text: `Legacy social memory ${i}.`, kind: "social", strength: 0.9, created_day: 5 });
+    }
+    expect(manager.partitionCounts().social).toBe(13);
+    const fresh = manager.add({ text: "A nearly forgotten dream.", partition: "social", kind: "social", strength: 0.01, created_day: 5 });
+    expect(fresh.id).toBe(0);
+    expect(manager.partitionCounts().social).toBe(10);
+    expect(store.countActiveMemories()).toBe(10);
+    expect(store.countArchivedMemories()).toBe(3);
+    expect(store.getMemories({ includeArchived: true }).filter((m) => m.archived === 1)).toHaveLength(3);
+  });
+
+  it("trimt bestaande overloop naar de partitielimiet met de zwakste als slachtoffer", () => {
+    const store = new FakeBrainStore();
+    const manager = new MemoryManager(store, 50, { nowMs: () => FIXED_NOW });
+    const weak = store.insertMemory({ text: "Weak legacy social memory.", kind: "social", strength: 0.05, created_day: 1 });
+    for (let i = 0; i < 11; i += 1) {
+      store.insertMemory({ text: `Strong legacy social memory ${i}.`, kind: "social", strength: 0.9, created_day: 5 });
+    }
+    expect(manager.reconcileLimits(5)).toBe(2);
+    expect(manager.partitionCounts().social).toBe(10);
+    const all = store.getMemories({ includeArchived: true });
+    expect(all.find((m) => m.id === weak.id)?.archived).toBe(1);
+    expect(all.filter((m) => m.archived === 0)).toHaveLength(10);
+  });
+
   it("verhoogt recalled en last_recalled_at bij recall, één keer per unieke id", () => {
     const store = new FakeBrainStore();
     const manager = new MemoryManager(store, 50, { nowMs: () => FIXED_NOW });

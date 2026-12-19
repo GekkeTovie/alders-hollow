@@ -8,8 +8,10 @@ import {
   bayer4At,
   createDitherMaterial,
   createDitherStandardMaterial,
+  setDitherQuality,
   updateDither,
 } from "../src/scene/DitherMaterial";
+import { VolumetricFogPass } from "../src/scene/weather/VolumetricFog";
 import { computeSky, PROP_OFFSET_Z } from "../src/scene/WorldProps";
 import { createTownWorld } from "../src/scene/TownWorld";
 
@@ -102,6 +104,53 @@ describe("Bayer 4x4 materiaal-dithering", () => {
   });
 });
 
+  it("zet dithering uit op lage kwaliteit en herstelt de basissterkte daarna", () => {
+    const root = new THREE.Group();
+    const lambert = createDitherMaterial({ color: "#4B4D53" }, { levels: 6, strength: 0.6 });
+    const standard = createDitherStandardMaterial({ color: "#C88A3B" }, { levels: 6, strength: 0.8 });
+    const plain = new THREE.MeshBasicMaterial({ color: "#FFC66B" });
+    root.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), lambert));
+    root.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), standard));
+    root.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), plain));
+
+    setDitherQuality(root, "low");
+    expect((lambert.userData as { ditherUniforms: Record<string, { value: unknown }> }).ditherUniforms.uDitherStrength?.value).toBe(0);
+    expect((standard.userData as { ditherUniforms: Record<string, { value: unknown }> }).ditherUniforms.uDitherStrength?.value).toBe(0);
+
+    setDitherQuality(root, "high");
+    expect((lambert.userData as { ditherUniforms: Record<string, { value: unknown }> }).ditherUniforms.uDitherStrength?.value).toBe(0.6);
+    expect((standard.userData as { ditherUniforms: Record<string, { value: unknown }> }).ditherUniforms.uDitherStrength?.value).toBe(0.8);
+    expect(plain.userData.ditherUniforms).toBeUndefined();
+  });
+
+  it("quantiseert perceptueel (gamma 2.2) in de dither-shader", () => {
+    const material = createDitherMaterial({ color: "#4B4D53" }, { levels: 6 });
+    const shader = fakeShader();
+    material.onBeforeCompile(shader as never, {} as never);
+    expect(shader.fragmentShader).toContain("pow(linearColor, vec3(1.0 / 2.2))");
+    expect(shader.fragmentShader).toContain("pow(clamp(quantized, 0.0, 1.0), vec3(2.2))");
+    expect(shader.fragmentShader).toContain("if (strength <= 0.001) return color;");
+  });
+
+describe("volumetrische hoogtemist", () => {
+  it("marcheert door de dieptetextuur met hoogteverval en zet de uniformen", () => {
+    const camera = new THREE.PerspectiveCamera(50, 16 / 9, 0.1, 520);
+    const pass = new VolumetricFogPass(camera);
+    const color = new THREE.Color("#9BA8B8");
+    pass.setAtmosphere({ density: 0.05, falloff: 3.2, baseHeight: 0.2, color, time: 4, steps: 40, maxDistance: 150, strength: 1 });
+    const u = pass.uniforms;
+    expect(u.uDensity?.value).toBe(0.05);
+    expect(u.uFalloff?.value).toBe(3.2);
+    expect(u.uSteps?.value).toBe(24);
+    expect((u.uFogColor?.value as THREE.Color).getHexString()).toBe(color.getHexString());
+    expect(u.tDepth).toBeDefined();
+    expect(pass.material.fragmentShader).toContain("texture2D(tDepth, vUv)");
+    expect(pass.material.fragmentShader).toContain("exp(-h * invFalloff)");
+    expect(pass.material.fragmentShader).toContain("uMaxDistance");
+    pass.dispose();
+  });
+});
+
 describe("dag/nacht-hemel", () => {
   it("gaat van nacht via schemering naar dag en terug", () => {
     const night = computeSky(palette, 0);
@@ -132,8 +181,8 @@ describe("dag/nacht-hemel", () => {
 describe("locaties, waypoints en wereldopbouw", () => {
   it("verschuift alle props naar achteren zodat Alder vóór de prop staat", () => {
     const styles = town.locations.map((loc) => loc.prop_style);
-    expect(styles).toHaveLength(16);
-    expect(new Set(styles).size).toBe(16);
+    expect(styles).toHaveLength(17);
+    expect(new Set(styles).size).toBe(17);
     for (const style of styles) {
       expect(PROP_OFFSET_Z[style], `offset voor ${style}`).toBeTypeOf("number");
       expect(PROP_OFFSET_Z[style]!).toBeLessThanOrEqual(0.5);
@@ -144,9 +193,9 @@ describe("locaties, waypoints en wereldopbouw", () => {
   it("houdt alle locaties en waypoints uniek, verbonden en binnen de grenzen", () => {
     const ids = new Set(town.locations.map((loc) => loc.id));
     for (const wp of town.waypoints) ids.add(wp.id);
-    expect(town.locations).toHaveLength(16);
-    expect(town.waypoints).toHaveLength(19);
-    expect(ids.size).toBe(35);
+    expect(town.locations).toHaveLength(17);
+    expect(town.waypoints).toHaveLength(24);
+    expect(ids.size).toBe(41);
 
     const graph = town.waypoint_graph as Record<string, string[]>;
     const bounds = town.bounds;
@@ -182,15 +231,15 @@ describe("locaties, waypoints en wereldopbouw", () => {
     expect(isNodeOpen(unlocked, "orchard_gate")).toBe(true);
   });
 
-  it("bouwt alle zestien locaties als prop-groepen in de 3D-wereld", () => {
+  it("bouwt alle zeventien locaties als prop-groepen in de 3D-wereld", () => {
     const world = createTownWorld(town);
-    expect(world.propGroups.size).toBe(16);
+    expect(world.propGroups.size).toBe(17);
     for (const loc of town.locations) {
       const group = world.propGroups.get(loc.id);
       expect(group, `prop-groep voor ${loc.id}`).toBeDefined();
       expect(group!.children.length).toBeGreaterThan(0);
     }
-    expect(world.hitTargets.length).toBeGreaterThanOrEqual(15);
+    expect(world.hitTargets.length).toBeGreaterThanOrEqual(17);
     expect(world.group.children.length).toBeGreaterThan(20);
     expect(world.update(0.016, 1, 1080)).toBeUndefined();
     expect(world.setHover("shrine")).toBeUndefined();

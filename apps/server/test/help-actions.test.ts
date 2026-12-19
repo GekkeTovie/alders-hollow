@@ -437,6 +437,24 @@ describe("WorldEngine hulpacties", () => {
     expect(h.engine.getNow().position.location).toBe("shrine");
     expect(h.engine.getNow().active_offering_count).toBe(0);
     expect(h.helpCompleted[0]).toMatchObject({ kind: "message", actor: "merlijn", note: "Ik denk aan je." });
+    const memory = h.store.getMemories().find((m) => m.meta_json?.includes("help_completed"))!;
+    expect(memory.text).toBe("merlijn left me a message.");
+  });
+
+  it("houdt de social-partitie op zijn limiet wanneer hulpacties direct herinneringen schrijven", () => {
+    const h = makeEngineHarness();
+    for (let i = 0; i < 12; i += 1) {
+      h.store.insertMemory({ text: `Legacy social memory ${i}.`, kind: "social", strength: 0.95, created_day: 1 });
+    }
+    expect(h.store.getMemoryPartitionCounts().social).toBe(12);
+    const created = h.service.createAction({ kind: "food", payload: {}, idempotency_key: "engine-cap-01" }, { alderLocation: "roost", sleeping: false, tick: 0 });
+    if (!created.ok) throw new Error(created.message);
+    tickUntil(h.engine, () => h.store.getHelpAction(created.action.id)!.status === "completed", "afgeronde hulp met volle partitie");
+    const myMemories = h.store.getMemories();
+    expect(h.store.getMemoryPartitionCounts().social).toBe(10);
+    expect(myMemories.filter((m) => m.kind === "social")).toHaveLength(10);
+    expect(h.store.countArchivedMemories()).toBe(2);
+    expect(h.store.listMemoryEvictions(10)).toHaveLength(2);
   });
 
   it("laat het atelierproject in stappen van 0,25 oplopen tot het na vier bijdragen klaar is", () => {

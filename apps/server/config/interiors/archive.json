@@ -37,12 +37,12 @@
     "height": 2.25
   },
   "ambience": {
-    "floor_color": "#33291F",
-    "wall_color": "#2A2631",
-    "trim_color": "#5C4333",
-    "ceiling_color": "#15131A",
+    "floor_color": "#2F312C",
+    "wall_color": "#343C35",
+    "trim_color": "#4A4A40",
+    "ceiling_color": "#12160F",
     "light_color": "#FFC66B",
-    "fog_color": "#121017"
+    "fog_color": "#10150F"
   },
   "lights": [
     {
@@ -50,15 +50,15 @@
       "y": 2.4,
       "z": -0.6,
       "color": "#FFC66B",
-      "intensity": 13,
-      "distance": 9
+      "intensity": 16,
+      "distance": 10
     },
     {
       "x": 2.4,
       "y": 2.3,
       "z": 2.2,
       "color": "#FFB84C",
-      "intensity": 8,
+      "intensity": 10,
       "distance": 8
     }
   ],
@@ -419,6 +419,17 @@
         "depth": 0.75,
         "height": 0.8
       }
+    },
+    {
+      "id": "ivy_cellar",
+      "asset": "ivy",
+      "position": [
+        -4.45,
+        0,
+        3.9
+      ],
+      "rotation_y": 0.6,
+      "scale": 0.8
     }
   ]
 }

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { MakerRequestDraftSchema } from "./maker.js";
 import type { CraftingLimitsStatus } from "./v21/rest.js";
+import type { ProfessionRecord } from "./crafting/professions.js";
 import type {
   ApiEnvelope,
   ArtifactRecord,
@@ -205,6 +206,9 @@ export interface NowResponse extends ApiEnvelope {
   interior?: { building_id: string; name_nl: string; prop_id: string | null } | null;
   /** Daily and stock crafting limits for Alder's own creations. */
   crafting_limits?: CraftingLimitsStatus;
+  /** Fase 5: Ember balance and profession progress. */
+  economy?: { balance: number; currency: "ember" };
+  professions?: ProfessionRecord[];
 }
 
 export interface FeedItem {
@@ -255,6 +259,9 @@ export interface WhoResponse extends ApiEnvelope {
   core: string[];
   sheet_locked: { id: number; section: string; text: string }[];
   sheet_self_added: { id: number; text: string; evidence_nights: number; last_confirmed_day: number | null; created_at: string }[];
+  /** Fase 5: profession progress and Ember balance. */
+  professions?: ProfessionRecord[];
+  balance?: number;
 }
 
 export interface FactsResponse extends ApiEnvelope {
@@ -281,6 +288,18 @@ export interface FactsResponse extends ApiEnvelope {
     memories_active: number;
     artifacts_total: number;
     offerings_total: number;
+  };
+  /** Fase 5: crafting overview and Ember economy summary. */
+  crafting?: {
+    recipes_total: number;
+    masterworks_total: number;
+    favorite_profession: string | null;
+  };
+  economy?: {
+    balance: number;
+    currency: "ember";
+    last_sale: { item_slug: string; amount: number; day: number } | null;
+    ledger_rows: number;
   };
 }
 

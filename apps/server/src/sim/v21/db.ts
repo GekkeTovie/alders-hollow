@@ -153,6 +153,14 @@ export function mapCatalogRow(row: Row): ItemCatalogEntry {
     asset_status: (str(row.asset_status, "placeholder") as ItemAssetStatus) || "placeholder",
     created_day: Math.max(1, Math.floor(num(row.created_day, 1))),
     created_at: createdAt,
+    item_kind: str(row.item_kind, "misc") || "misc",
+    stats: parseJson<Record<string, number>>(row.stats_json, {}),
+    enchant_slots: Math.max(0, Math.floor(num(row.enchant_slots, 0))),
+    base_value: Math.max(0, Math.floor(num(row.base_value, 1))),
+    rarity: (["common", "uncommon", "rare"].includes(str(row.rarity)) ? str(row.rarity) : "common") as
+      | "common"
+      | "uncommon"
+      | "rare",
   };
 }
 
@@ -189,6 +197,12 @@ export function mapInventoryRow(row: Row, item: ItemCatalogEntry): InventoryItem
     acquired_day: Math.max(1, Math.floor(num(row.acquired_day, 1))),
     updated_at: str(row.updated_at) || item.created_at,
     item,
+    quality: (["poor", "common", "fine", "masterwork"].includes(str(row.quality, "common"))
+      ? str(row.quality, "common")
+      : "common") as "poor" | "common" | "fine" | "masterwork",
+    durability: row.durability === null || row.durability === undefined ? null : Math.max(0, Math.floor(num(row.durability, 0))),
+    enchantments: parseJson<Array<Record<string, unknown>>>(row.enchantments_json, []),
+    equipped_slot: nullableStr(row.equipped_slot) as InventoryItem["equipped_slot"],
   };
 }
 
@@ -206,6 +220,9 @@ export function mapRecipeRow(row: Row, item: ItemCatalogEntry): AlchemyRecipe {
     times_crafted: Math.max(0, Math.floor(num(row.times_crafted, 0))),
     discovered_day: Math.max(1, Math.floor(num(row.discovered_day, 1))),
     result_item: item,
+    last_crafted_day: row.last_crafted_day === null || row.last_crafted_day === undefined ? null : Math.max(1, Math.floor(num(row.last_crafted_day, 1))),
+    is_favorite: num(row.is_favorite, 0) === 1,
+    recipe_kind: (str(row.recipe_kind, "brew") as "brew" | "smith" | "rune") || "brew",
   };
 }
 

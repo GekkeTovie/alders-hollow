@@ -46,7 +46,7 @@ const BRIDGE_EDGES = new Set(
   ],
 );
 
-describe("wereldconfig: 2,5x afstand, 15 locaties, 19 waypoints, zones en veilige brugpaden", () => {
+describe("wereldconfig: 2,5x afstand, 16 locaties, 24 waypoints, zones en veilige brugpaden", () => {
   it("heeft de nieuwe bounds (6,25x de vorige oppervlakte), water en een brug", () => {
     expect(town.bounds).toMatchObject({ minX: -100, maxX: 100, minZ: -70, maxZ: 75, width: 200, depth: 145 });
     expect(town.bounds.previous_width).toBe(80);
@@ -62,7 +62,7 @@ describe("wereldconfig: 2,5x afstand, 15 locaties, 19 waypoints, zones en veilig
   });
 
   it("bevat de oude en nieuwe locaties met Nederlandse namen en beschrijvingen", () => {
-    expect(town.locations).toHaveLength(16);
+    expect(town.locations).toHaveLength(17);
     const expectedIds = [
       "roost",
       "bounty_board",
@@ -80,6 +80,7 @@ describe("wereldconfig: 2,5x afstand, 15 locaties, 19 waypoints, zones en veilig
       "archive",
       "watchtower",
       "dark_grove",
+      "smithy",
     ];
     expect(town.locations.map((l) => l.id).sort()).toEqual([...expectedIds].sort());
     const b = town.bounds;
@@ -102,9 +103,9 @@ describe("wereldconfig: 2,5x afstand, 15 locaties, 19 waypoints, zones en veilig
     expect(town.locations.find((l) => l.id === "shrine")!.position).toMatchObject({ x: 0, z: 5 });
   });
 
-  it("heeft 19 waypoints binnen de grenzen en unieke namen", () => {
-    expect(town.waypoints).toHaveLength(19);
-    expect(new Set(town.waypoints.map((w) => w.id)).size).toBe(19);
+  it("heeft 23 waypoints binnen de grenzen en unieke namen", () => {
+    expect(town.waypoints).toHaveLength(24);
+    expect(new Set(town.waypoints.map((w) => w.id)).size).toBe(24);
     const locIds = new Set(town.locations.map((l) => l.id));
     const b = town.bounds;
     for (const wp of town.waypoints) {
@@ -167,8 +168,8 @@ describe("wereldconfig: 2,5x afstand, 15 locaties, 19 waypoints, zones en veilig
         degreeSum += 1;
       }
     }
-    expect(degreeSum).toBe(96);
-    expect(edges.size).toBe(48);
+    expect(degreeSum).toBe(112);
+    expect(edges.size).toBe(56);
 
     for (const edge of edges) {
       const [a, b] = edge.split("|") as [string, string];
@@ -204,7 +205,7 @@ describe("wereldconfig: 2,5x afstand, 15 locaties, 19 waypoints, zones en veilig
 
     // De open wereld (zonder afgesloten zones) is volledig bereikbaar via open knooppunten.
     const expectedOpen = nodeIds().filter((id) => isNodeOpen(town, id)).sort();
-    expect(expectedOpen).toHaveLength(31);
+    expect(expectedOpen).toHaveLength(37);
     expect(pathfinder.openNodeIds()).toEqual(expectedOpen);
     expect(pathfinder.openLocationIds()).toEqual(town.locations.map((l) => l.id).sort());
     expect(pathfinder.openNodeIds().some((id) => id === "orchard_gate" || id === "clock_yard" || id === "marsh_edge" || id === "ridge_path")).toBe(false);
@@ -280,7 +281,7 @@ describe("wereldconfig: 2,5x afstand, 15 locaties, 19 waypoints, zones en veilig
       expect(loc.actions.length, `${loc.id} acties`).toBeGreaterThanOrEqual(loc.id === "bounty_board" ? 2 : 4);
       expect(loc.actions.length, `${loc.id} acties`).toBeLessThanOrEqual(14);
     }
-    expect(locationActions).toBe(99);
+    expect(locationActions).toBe(109);
     expect(town.global_actions).toHaveLength(6);
     expect(defs).toHaveLength(locationActions + 6);
     expect(new Set(defs.map((d) => d.id)).size).toBe(defs.length);
@@ -438,3 +439,4 @@ describe("tekeningvariatie", () => {
     expect(draft.title).toContain(parsed.motif);
   });
 });
+

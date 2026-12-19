@@ -108,6 +108,28 @@ export interface ActionDef {
   /** Korte, droge Nederlandse reacties bij deze actie. */
   reactions_nl?: string[];
   night_only?: boolean;
+  /** Optionele oogstopbrengst (Fase 2): items die deze actie oplevert, met daglimiet. */
+  yields?: ActionYieldDef;
+}
+
+export interface ActionYieldItemDef {
+  slug: string;
+  qty?: number;
+  /** Kans 0-1 voor een extra/bonusitem (deterministisch via hash). */
+  chance?: number;
+}
+
+export interface ActionYieldDef {
+  /** Vaste opbrengst per uitvoering. */
+  items?: ActionYieldItemDef[];
+  /** Kies één item uit deze pool (deterministisch via hash). */
+  pool?: ActionYieldItemDef[];
+  /** Maximaal aantal keren per werelddag dat deze bron oogst. */
+  daily_limit: number;
+  /** Optioneel nachtvenster in werelduren [start, eind), bijv. 20..6. */
+  time_window?: { start_hour: number; end_hour: number };
+  /** Professie die xp krijgt (standaard gathering). */
+  profession?: string;
 }
 
 export interface TownBounds {
@@ -199,6 +221,47 @@ export interface TownLocation {
   decor?: DecorPlacementDef[];
 }
 
+export interface TerrainHill {
+  id: string;
+  x: number;
+  z: number;
+  radius: number;
+  height: number;
+}
+
+export interface TerrainFlat {
+  id: string;
+  x: number;
+  z: number;
+  inner: number;
+  outer: number;
+  height: number;
+}
+
+export interface TerrainStepRing {
+  radius: number;
+  height: number;
+}
+
+export interface TerrainStepStack {
+  id: string;
+  x: number;
+  z: number;
+  rings: TerrainStepRing[];
+}
+
+/** Deterministische terreinreliëfdata: heuvels, vlakke bouwplekken, vijverbed en altaartrappen. */
+export interface TownTerrain {
+  base: number;
+  edgeMargin: number;
+  waterLevel: number;
+  bridgeDeckY: number;
+  water?: Array<{ x: number; z: number; rx: number; rz: number }>;
+  hills: TerrainHill[];
+  flats: TerrainFlat[];
+  steps: TerrainStepStack[];
+}
+
 export interface TownPalette {
   night_sky: string;
   dusk_sky: string;
@@ -220,6 +283,7 @@ export interface TownLayout {
   locations: TownLocation[];
   waypoints: TownWaypoint[];
   zones?: TownZone[];
+  terrain?: TownTerrain;
   global_actions: ActionDef[];
   waypoint_graph: Record<string, string[]>;
 }
@@ -535,14 +599,14 @@ export interface PersistedAgentState {
   updated_at: string;
 }
 
-/** Procedurele tekening: veilig als React-SVG te renderen. */
+/** Procedurele of op het tekenbord geplande tekening: veilig als React-SVG te renderen. */
 export type DrawingShape =
-  | { kind: "circle"; cx: number; cy: number; r: number; fill?: string; stroke?: string; strokeWidth?: number; opacity?: number }
-  | { kind: "rect"; x: number; y: number; width: number; height: number; fill?: string; stroke?: string; strokeWidth?: number; opacity?: number; rotate?: number }
-  | { kind: "line"; x1: number; y1: number; x2: number; y2: number; stroke: string; strokeWidth?: number; opacity?: number }
-  | { kind: "polygon"; points: string; fill?: string; stroke?: string; strokeWidth?: number; opacity?: number }
-  | { kind: "path"; d: string; fill?: string; stroke?: string; strokeWidth?: number; opacity?: number }
-  | { kind: "text"; x: number; y: number; text: string; fill?: string; size?: number; opacity?: number };
+  | { kind: "circle"; cx: number; cy: number; r: number; fill?: string; stroke?: string; strokeWidth?: number; opacity?: number; brush?: DrawingBrush }
+  | { kind: "rect"; x: number; y: number; width: number; height: number; fill?: string; stroke?: string; strokeWidth?: number; opacity?: number; rotate?: number; brush?: DrawingBrush }
+  | { kind: "line"; x1: number; y1: number; x2: number; y2: number; stroke: string; strokeWidth?: number; opacity?: number; brush?: DrawingBrush }
+  | { kind: "polygon"; points: string; fill?: string; stroke?: string; strokeWidth?: number; opacity?: number; brush?: DrawingBrush }
+  | { kind: "path"; d: string; fill?: string; stroke?: string; strokeWidth?: number; opacity?: number; brush?: DrawingBrush }
+  | { kind: "text"; x: number; y: number; text: string; fill?: string; size?: number; opacity?: number; brush?: DrawingBrush };
 
 export interface DrawingContent {
   v: 1;
@@ -553,7 +617,17 @@ export interface DrawingContent {
   motif: string;
   seed: number;
   shapes: DrawingShape[];
+  /** Brushes Alder used, in order of first use. */
+  brushes?: DrawingBrush[];
+  /** Palette colours Alder used (palette keys or hex values). */
+  palette?: string[];
+  /** Composition variant, for anti-repetition. */
+  style?: string;
+  /** Where the composition came from. Legacy drawings have no value. */
+  planner?: "small_model" | "fallback";
 }
+
+export type DrawingBrush = "pencil" | "ink" | "brush" | "charcoal" | "eraser";
 
 export interface CodeContent {
   v: 1;
@@ -607,6 +681,7 @@ export type RealtimeEventType =
   | "inventory_updated"
   | "effect_started"
   | "item_asset_ready"
+  | "economy_updated"
   | "actor_positions"
   | "bounty_board_updated"
   | "world_space_updated";

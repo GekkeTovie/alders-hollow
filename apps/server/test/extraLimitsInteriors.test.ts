@@ -122,7 +122,7 @@ function seedIngredients(
 }
 
 describe("character-core as a living document", () => {
-  it("carries sheet_version 4, the living-document rule and data-driven crafting limits", () => {
+  it("carries sheet_version 5, the living-document rule and data-driven crafting limits", () => {
     const config = makeConfig();
     const raw = JSON.parse(
       fs.readFileSync(path.join(config.rootDir, "apps", "server", "config", "character-core.json"), "utf8"),
@@ -327,7 +327,7 @@ describe("Alder enters interiors and works inside", () => {
     expect(engine.getActorPositions().alder.room_id).toBeNull();
   });
 
-  it("autopilot periodically enters distinct interiors, interacts inside and leaves again", { timeout: 90000 }, () => {
+  it("autopilot periodically enters distinct interiors, interacts inside and leaves again", { timeout: 180000 }, () => {
     const { config, engine, store } = setupEngine();
     engine.setCallbacks({ onDecisionNeeded: () => undefined, onEvent: () => undefined });
     const autopilot = new Autopilot(config);

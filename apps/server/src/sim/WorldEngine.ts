@@ -1,5 +1,6 @@
 import {
   CraftingStationSchema,
+  surfaceHeightAt,
   ItemSlugSchema,
   NEED_KEYS,
   WALK_TO,
@@ -34,6 +35,7 @@ import {
   type TempoRuntimeState,
 } from "@alders-hollow/shared";
 import { MakerProtocolManager } from "../brain/MakerProtocolManager";
+import { MemoryManager } from "../brain/MemoryManager";
 import type { AppConfig } from "../config";
 import type {
   ActionLogInput,
@@ -68,6 +70,7 @@ import {
   stableHash,
 } from "./NeedsSystem";
 import { Pathfinder } from "./Pathfinder";
+import { ProfessionManager } from "./ProfessionManager";
 import { InteriorSystem, type InteriorState } from "./InteriorSystem";
 import { SeededRng } from "./rng";
 import { TempoController } from "./TempoController";
@@ -77,10 +80,11 @@ import { brainMriTickFromPayload, buildBrainMri } from "./v21/BrainMri";
 import { InventoryEngine, visualFxForItem } from "./v21/InventoryEngine";
 import { MovementSystem, type Point2D } from "./v21/Movement";
 import { V21Repository } from "./v21/V21Repository";
+import { EconomyEngine } from "./EconomyEngine";
 import { WorldSpaceManager } from "./v21/WorldSpaceManager";
 import { canonicalLocationId, canonicalRoomId } from "./v21/db";
 import { FOOD_DRINK_SLUGS, SCAVENGE_SLUGS, TRINKET_SLUGS } from "./v21/seedCatalog";
-import { daysBetweenDateKeys, formatClock, normalizeMinute, worldMinuteAbsolute, TimeSystem } from "./TimeSystem";
+import { formatClock, normalizeMinute, worldMinuteAbsolute, TimeSystem } from "./TimeSystem";
 
 const WALK_SPEED_UNITS_PER_SEC = 2.6;
 const IDLE_DECISION_MAX_DELAY_MS = 2100;
@@ -97,11 +101,22 @@ const INVENTORY_ACTIONS = new Set<string>([
   "eat_drink_item",
   "brew_potion",
   "craft_at_station",
+  "smith_item",
+  "repair_item",
+  "equip_item",
+  "unequip_item",
+  "spar",
+  "craft_rune",
+  "enchant_item",
+  "disenchant_item",
+  "transfer_rune",
   "place_item_display",
   "give_item_tik",
   "scavenge_yard",
   "use_vending",
   "shake_vending",
+  "sell_item",
+  "buy_item",
 ]);
 const INVENTORY_ACTIONS_ALLOWED_INSIDE = new Set<string>([
   "inspect_inventory",
@@ -109,6 +124,11 @@ const INVENTORY_ACTIONS_ALLOWED_INSIDE = new Set<string>([
   "eat_drink_item",
   "place_item_display",
   "give_item_tik",
+  "equip_item",
+  "unequip_item",
+  "enchant_item",
+  "disenchant_item",
+  "transfer_rune",
 ]);
 const ACTION_TOAST_ICONS: Record<string, string> = {
   walk_to: "walk",
@@ -117,6 +137,15 @@ const ACTION_TOAST_ICONS: Record<string, string> = {
   eat_drink_item: "cup",
   brew_potion: "flask",
   craft_at_station: "hammer",
+  smith_item: "hammer",
+  repair_item: "hammer",
+  equip_item: "satchel",
+  unequip_item: "satchel",
+  spar: "hammer",
+  craft_rune: "flask",
+  enchant_item: "spark",
+  disenchant_item: "spark",
+  transfer_rune: "spark",
   place_item_display: "shelf",
   post_bounty: "scroll",
   submit_maker_request: "scroll",
@@ -124,6 +153,8 @@ const ACTION_TOAST_ICONS: Record<string, string> = {
   scavenge_yard: "leaf",
   use_vending: "vending",
   shake_vending: "vending",
+  sell_item: "coin",
+  buy_item: "coin",
 };
 
 /** Canonieke v2.1-locaties naar de waypoint-graaf van de engine. */
@@ -365,6 +396,7 @@ export class WorldEngine implements WorldEnginePort {
   private timer: ReturnType<typeof setInterval> | null = null;
 
   private simNowMs: number;
+  private lastClockAtMs: number;
   private day = 1;
   private minute = 1080;
   private sleeping = false;
@@ -419,9 +451,12 @@ export class WorldEngine implements WorldEnginePort {
   private lastPlan: TempoPlan | null = null;
   private readonly companion: CompanionNpc;
   private readonly inventory: InventoryEngine;
+  private readonly professions: ProfessionManager;
+  private readonly economy: EconomyEngine;
   private readonly repo: V21Repository;
   private readonly worldSpace: WorldSpaceManager;
   private readonly makerProtocol: MakerProtocolManager;
+  private readonly memoryManager: MemoryManager;
   private readonly companionGiftSim = new SeededRng(0x71c6a17f);
   private readonly movement: MovementSystem;
   private ambientPulse: AmbientPulse | null = null;
@@ -447,13 +482,21 @@ export class WorldEngine implements WorldEnginePort {
     this.wallClock = options.nowMs === undefined;
     this.speechTtlMs = Math.max(1000, (config.character.speech_ttl_sec ?? 25) * 1000);
     this.simNowMs = options.nowMs ?? Date.now();
+    this.lastClockAtMs = this.simNowMs;
     this.rng = new SeededRng(options.seed ?? 0x51f15e);
     this.worldSpace = new WorldSpaceManager(config.worldSpace, store, config.town.bounds);
     this.inventory = new InventoryEngine(store, {
       publicWebDir: config.publicWebDir,
       now: () => this.isoNow(),
       limits: config.craftingLimits,
+      recipes: config.crafting?.recipes ?? [],
+      runes: config.runes?.recipes ?? [],
       space: this.worldSpace,
+    });
+    this.professions = new ProfessionManager(store, config.professions);
+    this.economy = new EconomyEngine(store, this.inventory, {
+      recipes: config.crafting?.recipes ?? [],
+      runes: config.runes?.recipes ?? [],
     });
     this.repo = new V21Repository(store);
     const makerCfg = (config.character as unknown as {
@@ -463,12 +506,17 @@ export class WorldEngine implements WorldEnginePort {
       cooldownCycles: makerCfg?.cooldown_cycles ?? 1,
       maxOpenRequests: makerCfg?.max_open_requests ?? 6,
     });
+    this.memoryManager = new MemoryManager(store, config.character.evolution_rules.max_long_term_memories, {
+      nowMs: () => this.simNowMs,
+    });
+    this.memoryManager.reconcileLimits();
 
     for (const loc of config.town.locations) this.locations.set(loc.id, loc);
     this.roostId = this.locations.has("roost") ? "roost" : config.town.spawn_location;
 
     this.restoreOrInit();
     this.inventory.ensureSeedCatalog(this.day, this.isoNow());
+    this.refreshRuneStepBonus();
     this.companion = new CompanionNpc(config, () => this.rng.next(), this.store.getCompanionState(), {
       movement: this.movement,
       worldMinuteNow: worldMinuteAbsolute(this.day, this.minute),
@@ -523,9 +571,17 @@ export class WorldEngine implements WorldEnginePort {
       if (station === "sound_corner") return firstExisting(["sound_corner"]);
       return firstExisting(["terminal", "terminal_cafe"]);
     }
+    if (action === "smith_item" || action === "repair_item") return firstExisting(["smithy", "atelier"]);
+    if (action === "spar") return firstExisting(["smithy", "atelier"]);
+    if (["craft_rune", "enchant_item", "disenchant_item", "transfer_rune"].includes(action)) {
+      return firstExisting(["atelier"]);
+    }
     if (action === "scavenge_yard") return firstExisting(["scrap_yard", "kitchen_garden"]);
     if (action === "use_vending" || action === "shake_vending") {
       return firstExisting(["vending_contraption", "night_market"]);
+    }
+    if (action === "sell_item" || action === "buy_item") {
+      return firstExisting(["night_market", "vending_contraption"]);
     }
     if (action === "give_item_tik") {
       const companionLocation = this.companion.getState().location;
@@ -572,6 +628,69 @@ export class WorldEngine implements WorldEnginePort {
         need_deltas: { expression: 0.06, curiosity: 0.06 },
         reactions_nl: ["Small parts, careful hands.", "Something useful takes shape."],
       },
+      smith_item: {
+        id: "smith_item",
+        label: "Forge an item at the smithy",
+        duration_sec: 90,
+        need_deltas: { expression: 0.1, quiet: 0.05 },
+        reactions_nl: ["Heat, hammer, quench, temper. The metal obeys, for now.", "A steady rhythm on the anvil; the dark leans in to watch.", "Sparks fly and the shape appears, slightly smug about it."],
+      },
+      repair_item: {
+        id: "repair_item",
+        label: "Repair a forged item",
+        duration_sec: 20,
+        need_deltas: { expression: 0.05, quiet: 0.05 },
+        reactions_nl: ["A little metal and patience brings it back.", "The edge is true again.", "Mended, and ready for work."],
+      },
+      equip_item: {
+        id: "equip_item",
+        label: "Equip an item",
+        duration_sec: 5,
+        need_deltas: { expression: 0.03, quiet: 0.02 },
+        reactions_nl: ["A good fit.", "Ready to use."],
+      },
+      unequip_item: {
+        id: "unequip_item",
+        label: "Unequip an item",
+        duration_sec: 5,
+        need_deltas: { quiet: 0.03, expression: 0.02 },
+        reactions_nl: ["Back in the satchel.", "A rest for the tool."],
+      },
+      spar: {
+        id: "spar",
+        label: "Spar with a practice dummy",
+        duration_sec: 25,
+        need_deltas: { expression: 0.1, rest: -0.03, quiet: 0.03 },
+        reactions_nl: ["A few clean swings in the yard.", "The weapon feels balanced in my grip.", "Training, not fighting."],
+      },
+      craft_rune: {
+        id: "craft_rune",
+        label: "Carve a rune at the rune table",
+        duration_sec: 30,
+        need_deltas: { expression: 0.08, curiosity: 0.08, rest: -0.02 },
+        reactions_nl: ["Steady lines into pale stone; the glyph is listening.", "The rune takes its groove and mutters in mineral.", "Dust, a clean cut, and one fewer silence to explain."],
+      },
+      enchant_item: {
+        id: "enchant_item",
+        label: "Set a rune into an item",
+        duration_sec: 20,
+        need_deltas: { expression: 0.06, curiosity: 0.06, rest: -0.02 },
+        reactions_nl: ["The rune sinks into the setting.", "A small click as the slot closes.", "Hold the line steady."],
+      },
+      disenchant_item: {
+        id: "disenchant_item",
+        label: "Remove a rune from an item",
+        duration_sec: 15,
+        need_deltas: { quiet: 0.05, curiosity: 0.04 },
+        reactions_nl: ["The rune lets go slowly.", "A careful lift from the slot.", "The setting opens again."],
+      },
+      transfer_rune: {
+        id: "transfer_rune",
+        label: "Move a rune to another item",
+        duration_sec: 25,
+        need_deltas: { expression: 0.06, quiet: 0.04, rest: -0.02 },
+        reactions_nl: ["From one groove to another.", "The rune travels in my hand.", "A careful swap of homes."],
+      },
       place_item_display: {
         id: "place_item_display",
         label: "Place an item on display",
@@ -606,6 +725,20 @@ export class WorldEngine implements WorldEnginePort {
         duration_sec: 6,
         need_deltas: { stimulation: 0.04 },
         reactions_nl: ["A firm nudge. The machine protests.", "Shaking it never fails to rattle something."],
+      },
+      sell_item: {
+        id: "sell_item",
+        label: "Sell an item to Echo at the night market",
+        duration_sec: 10,
+        need_deltas: { social: 0.03, expression: 0.03 },
+        reactions_nl: ["Echo turns the piece over and names a price from the dark.", "Embers change hands at the night stall; the lanterns pretend not to count.", "A fair deal under the lanterns, which is a strange place for fair."],
+      },
+      buy_item: {
+        id: "buy_item",
+        label: "Buy a material from Echo at the night market",
+        duration_sec: 10,
+        need_deltas: { curiosity: 0.03, quiet: 0.02 },
+        reactions_nl: ["Echo weighs the material and names a price in Embers.", "A small purchase for the workbench and its midnight debts.", "Materials tucked safely in the satchel, next to darker plans."],
       },
     };
     return defs[action] ?? null;
@@ -643,6 +776,87 @@ export class WorldEngine implements WorldEnginePort {
       if (!this.worldSpace.canPlace(slot)) return `Geen displayruimte meer op ${slot}`;
       return null;
     }
+    if (action === "smith_item") {
+      const recipeSlug = typeof params.recipe_slug === "string" ? params.recipe_slug.trim() : "";
+      if (!recipeSlug) return "smith_item requires params.recipe_slug";
+      const recipe = this.inventory.getSmithRecipe(recipeSlug);
+      if (!recipe) return `Unknown smithing recipe: ${recipeSlug}`;
+      const level = this.professions.level("smithing");
+      if (level < recipe.min_level) return `${recipe.slug} needs smithing level ${recipe.min_level}`;
+      const needed: string[] = [];
+      for (const entry of recipe.inputs ?? []) {
+        for (let i = 0; i < Math.max(1, Math.floor(entry.qty)); i += 1) needed.push(entry.slug);
+      }
+      if (!this.inventory.hasIngredients(needed)) return "Not enough materials for this recipe";
+      return null;
+    }
+    if (action === "repair_item") {
+      if (!slug) return "repair_item requires params.item_slug";
+      const recipe = this.inventory.getSmithRecipes().find((r) => r.output_slug === slug || r.slug === slug);
+      if (!recipe) return `This item cannot be repaired: ${slug}`;
+      if (this.inventory.getQuantity(slug, "satchel") <= 0) return `Not in the satchel: ${slug}`;
+      return null;
+    }
+    if (action === "equip_item") {
+      if (!slug) return "equip_item requires params.item_slug";
+      const item = this.inventory.getCatalogItem(slug);
+      if (!item) return `Unknown item: ${slug}`;
+      if (!["weapon", "armor", "tool"].includes(item.item_kind ?? "")) return `${item.name} cannot be equipped`;
+      if (this.inventory.getQuantity(slug, "satchel") <= 0) return `Not in the satchel: ${slug}`;
+      return null;
+    }
+    if (action === "unequip_item") {
+      if (!slug) return "unequip_item requires params.item_slug";
+      return null;
+    }
+    if (action === "craft_rune") {
+      const recipeSlug = typeof params.recipe === "string" ? params.recipe.trim() : typeof params.recipe_slug === "string" ? params.recipe_slug.trim() : "";
+      if (!recipeSlug) return "craft_rune requires params.recipe";
+      const recipe = this.inventory.getRuneRecipe(recipeSlug);
+      if (!recipe) return `Unknown rune recipe: ${recipeSlug}`;
+      const level = this.professions.level("runecrafting");
+      const minLevel = recipe.tier === 1 ? 1 : recipe.tier === 2 ? 2 : 4;
+      if (level < minLevel) return `${recipe.slug} needs runecrafting level ${minLevel}`;
+      const needed: string[] = [];
+      for (const entry of recipe.inputs ?? []) {
+        for (let i = 0; i < Math.max(1, Math.floor(entry.qty)); i += 1) needed.push(entry.slug);
+      }
+      if (!this.inventory.hasIngredients(needed)) return "Not enough materials to carve this rune";
+      return null;
+    }
+    if (action === "enchant_item") {
+      if (!slug) return "enchant_item requires params.item_slug";
+      const runeSlug = this.parseSlug(params.rune_slug);
+      if (!runeSlug) return "enchant_item requires params.rune_slug";
+      const item = this.inventory.getCatalogItem(slug);
+      if (!item) return `Unknown item: ${slug}`;
+      const rune = this.inventory.getCatalogItem(runeSlug);
+      if (!rune || rune.item_kind !== "rune") return `${runeSlug} is not a rune`;
+      if (this.inventory.getQuantity(runeSlug, "satchel") <= 0) return `Not in the satchel: ${runeSlug}`;
+      if (this.inventory.getQuantity(slug, "satchel") <= 0) return `Not in the satchel: ${slug}`;
+      if (!["weapon", "armor", "tool"].includes(item.item_kind ?? "")) return `${item.name} cannot hold a rune`;
+      return null;
+    }
+    if (action === "disenchant_item") {
+      if (!slug) return "disenchant_item requires params.item_slug";
+      if (this.inventory.getQuantity(slug, "satchel") <= 0) return `Not in the satchel: ${slug}`;
+      if (typeof params.slot !== "number" || !Number.isInteger(params.slot) || params.slot < 0 || params.slot > 1) {
+        return "disenchant_item requires params.slot (0 or 1)";
+      }
+      return null;
+    }
+    if (action === "transfer_rune") {
+      const fromSlug = this.parseSlug(params.from_slug);
+      const toSlug = this.parseSlug(params.to_slug);
+      if (!fromSlug || !toSlug) return "transfer_rune requires params.from_slug and params.to_slug";
+      if (fromSlug === toSlug) return "transfer_rune needs two different items";
+      if (this.inventory.getQuantity(fromSlug, "satchel") <= 0) return `Not in the satchel: ${fromSlug}`;
+      if (this.inventory.getQuantity(toSlug, "satchel") <= 0) return `Not in the satchel: ${toSlug}`;
+      if (typeof params.slot !== "number" || !Number.isInteger(params.slot) || params.slot < 0 || params.slot > 1) {
+        return "transfer_rune requires params.slot (0 or 1)";
+      }
+      return null;
+    }
     if (action === "brew_potion") {
       const ingredients = params.ingredients;
       if (!Array.isArray(ingredients) || ingredients.length < 2 || ingredients.length > 3) {
@@ -676,6 +890,21 @@ export class WorldEngine implements WorldEnginePort {
         slugs.push(parsed);
       }
       if (!this.inventory.hasIngredients(slugs)) return "Niet genoeg ingrediënten in de tas";
+      return null;
+    }
+    if (action === "sell_item" || action === "buy_item") {
+      if (!this.echoIsOpen()) return "Echo only trades at the night market after dark.";
+      if (!slug) return `${action} requires params.item_slug`;
+      const item = this.inventory.getCatalogItem(slug);
+      if (!item) return `Unknown item: ${slug}`;
+      if (action === "sell_item") {
+        if (!["potion", "weapon", "armor", "tool", "rune"].includes(item.item_kind ?? "")) {
+          return "Echo only buys crafted goods";
+        }
+        if (this.inventory.getQuantity(slug, "satchel") <= 0) return `Not in the satchel: ${slug}`;
+      } else if (item.item_kind !== "material" || item.category !== "ingredient") {
+        return "Echo only sells raw materials";
+      }
       return null;
     }
     return null;
@@ -714,7 +943,7 @@ export class WorldEngine implements WorldEnginePort {
     minutes: number,
     nowIso: string,
   ): ActiveEffect | null {
-    const scale = Math.max(0.1, this.time.timeScaleFor(this.sleeping));
+    const scale = Math.max(0.1, this.time.needDecayScaleFor(this.sleeping));
     const durationMs = Math.max(5000, (minutes * 60_000) / scale);
     const startedAt = nowIso;
     const expiresAt = isoFromMs(this.simNowMs + durationMs);
@@ -931,7 +1160,7 @@ export class WorldEngine implements WorldEnginePort {
 
   private maybeCompanionGift(): void {
     if (this.sleeping || !this.inventory.available) return;
-    const scale = this.time.timeScaleFor(false);
+    const scale = this.time.needDecayScaleFor(false);
     const worldMinutesPerTick = (scale * this.tickMs) / 60_000;
     const probability = Math.min(1, (0.35 * worldMinutesPerTick) / 60);
     if (this.companionGiftSim.next() < probability) this.giveCompanionGift();
@@ -971,6 +1200,76 @@ export class WorldEngine implements WorldEnginePort {
     if (!this.inventory.available) return null;
     const action = move.action;
     const params = move.params ?? {};
+    if (action === "sell_item" || action === "buy_item") {
+      if (!this.echoIsOpen()) {
+        this.thought = "Echo only trades at the night market after dark.";
+        extras.profession_skip = true;
+        return this.thought;
+      }
+      const slug = this.parseSlug(params.item_slug);
+      if (!slug) {
+        extras.profession_skip = true;
+        return null;
+      }
+      const qtyRaw = typeof params.quantity === "number" ? params.quantity : 1;
+      const quantity = Math.max(1, Math.floor(qtyRaw));
+      const tradeLevel = this.professions.level("trading");
+      const name = this.inventory.getCatalogItem(slug)?.name ?? slug;
+      if (action === "sell_item") {
+        const result = this.economy.sellItem({ item_slug: slug, quantity, day: this.day, nowIso, tradeLevel });
+        if (!result.ok) {
+          this.thought = result.message;
+          extras.profession_skip = true;
+          extras.economy_error = result.error;
+          return result.message;
+        }
+        for (const entry of result.entries) {
+          this.emit("economy_updated", {
+            balance: entry.balance_after,
+            delta: entry.amount,
+            kind: entry.kind,
+            item_slug: entry.item_slug,
+          });
+        }
+        this.emitInventoryUpdated("consumed", slug, result.quantity, "satchel", null);
+        extras.economy_kind = "sale";
+        extras.item_slug = slug;
+        extras.quantity = result.quantity;
+        extras.unit_prices = result.unit_prices;
+        extras.payout = result.payout;
+        extras.fee = result.fee;
+        extras.balance = result.balance;
+        extras.in_demand = result.demand;
+        extras.echo = result.echo;
+        extras.profession_xp_override = result.demand ? 6 : 3;
+        return `Sold ${result.quantity} x ${name} to Echo for ${result.payout} Embers.`;
+      }
+      const result = this.economy.buyItem({ item_slug: slug, quantity, day: this.day, nowIso, tradeLevel });
+      if (!result.ok) {
+        this.thought = result.message;
+        extras.profession_skip = true;
+        extras.economy_error = result.error;
+        return result.message;
+      }
+      for (const entry of result.entries) {
+        this.emit("economy_updated", {
+          balance: entry.balance_after,
+          delta: entry.amount,
+          kind: entry.kind,
+          item_slug: entry.item_slug,
+        });
+      }
+      this.emitInventoryUpdated("acquired", slug, result.quantity, "satchel", "scavenged");
+      extras.economy_kind = "purchase";
+      extras.item_slug = slug;
+      extras.quantity = result.quantity;
+      extras.unit_prices = [result.unit_price];
+      extras.total = result.total;
+      extras.balance = result.balance;
+      extras.echo = result.echo;
+      extras.profession_xp_override = 3;
+      return `Bought ${result.quantity} x ${name} from Echo for ${result.total} Embers.`;
+    }
     if (action === "inspect_inventory") {
       const snap = this.inventory.listInventory(nowIso);
       const count = snap.satchel.reduce((sum, row) => sum + row.quantity, 0);
@@ -1067,6 +1366,114 @@ export class WorldEngine implements WorldEnginePort {
       }
       return isEat ? `Alder takes ${item.name}.` : `Alder uses ${item.name}.`;
     }
+    if (action === "smith_item") {
+      const recipeSlug = typeof params.recipe_slug === "string" ? params.recipe_slug.trim() : "";
+      const limit = this.inventory.checkCraftLimit("craft", this.day);
+      if (limit.limit_code) {
+        const message = limit.message ?? "I have made enough new things for today.";
+        extras.limit_hit = limit.limit_code;
+        extras.limit_message = message;
+        extras.crafting_limits = limit;
+        this.thought = message;
+        return message;
+      }
+      const level = this.professions.level("smithing");
+      const result = this.inventory.smithAtForge({
+        recipe_slug: recipeSlug,
+        day: this.day,
+        nowIso,
+        seed: stableHash([this.day, Math.round(this.minute * 100), this.ticks, "smith", recipeSlug]),
+        level,
+        bonuses: {
+          qualityShift: this.professions.bonus("smithing", "quality_shift_per_level"),
+          successChance: this.professions.bonus("smithing", "success_chance_per_level") * 0.5,
+        },
+      });
+      if (!result) return "The forge will not take this piece today.";
+      const counts = new Map<string, number>();
+      for (const slug of result.consumed) counts.set(slug, (counts.get(slug) ?? 0) + 1);
+      for (const [slug, quantity] of counts) this.emitInventoryUpdated("consumed", slug, quantity, "satchel", null);
+      extras.smith_success = result.success;
+      extras.smith_item_exists = result.item_exists;
+      extras.smith_downgraded = result.downgraded;
+      extras.smith_failure_kind = result.failure_kind;
+      extras.smith_quality = result.quality;
+      extras.smith_recipe_slug = result.recipe.slug;
+      extras.smith_durability = result.durability;
+      extras.smith_max_durability = result.max_durability;
+      extras.smith_stats = result.stats;
+      extras.smith_enchant_slots = result.enchant_slots;
+      extras.result_item_slug = result.output_slug ?? result.byproduct_slug ?? null;
+      extras.result_item_name = result.name;
+      extras.byproduct_slug = result.byproduct_slug;
+      extras.refunded_materials = result.refunded;
+      extras.profession_xp_override = result.xp;
+      if (result.item_exists && result.output_slug) {
+        this.emitInventoryUpdated("crafted", result.output_slug, 1, "satchel", "crafted");
+        return result.downgraded
+          ? `Forged ${result.name}, but the quality slipped (${result.quality}).`
+          : `Forged ${result.name} (${result.quality}).`;
+      }
+      if (result.byproduct_slug) this.emitInventoryUpdated("crafted", result.byproduct_slug, 1, "satchel", "crafted");
+      return result.failure_kind === "lost_materials"
+        ? "The forge ruins the piece; half the materials are lost."
+        : "The metal bends wrong; a piece of scrap is left.";
+    }
+    if (action === "repair_item") {
+      const slug = this.parseSlug(params.item_slug);
+      if (!slug) return "Which item should I repair?";
+      const repaired = this.inventory.repairItem({ item_slug: slug, day: this.day, nowIso });
+      if (!repaired) return "Repair. It needs a material and a worn item.";
+      this.emitInventoryUpdated("consumed", repaired.material_slug, 1, "satchel", null);
+      this.emitInventoryUpdated("crafted", repaired.item_slug, 1, "satchel", "crafted");
+      extras.repair_item_slug = repaired.item_slug;
+      extras.repair_material_slug = repaired.material_slug;
+      extras.repair_durability_before = repaired.durability_before;
+      extras.repair_durability_after = repaired.durability_after;
+      extras.repair_max_durability = repaired.max_durability;
+      return `Repaired ${repaired.name} to ${repaired.durability_after}/${repaired.max_durability}.`;
+    }
+    if (action === "equip_item") {
+      const slug = this.parseSlug(params.item_slug);
+      if (!slug) return "Which item should I equip?";
+      const equipped = this.inventory.equipItem({ item_slug: slug, day: this.day, nowIso });
+      if (!equipped || !equipped.equipped_slot) return "That item cannot be equipped right now.";
+      extras.equipped_slot = equipped.equipped_slot;
+      extras.equipped_item_slug = equipped.item_slug;
+      extras.equipped_stats = this.inventory.equippedStats();
+      this.refreshRuneStepBonus();
+      return `Equipped ${equipped.item.name} (${equipped.equipped_slot}).`;
+    }
+    if (action === "unequip_item") {
+      const slug = typeof params.item_slug === "string" ? this.parseSlug(params.item_slug) : null;
+      const slot = typeof params.slot === "string" ? params.slot : undefined;
+      const removed = this.inventory.unequipItem({ item_slug: slug ?? undefined, slot, nowIso });
+      if (!removed) return "Nothing equipped there.";
+      extras.unequipped_item_slug = removed.item_slug;
+      extras.equipped_stats = this.inventory.equippedStats();
+      this.refreshRuneStepBonus();
+      return `Put ${removed.item.name} back in the satchel.`;
+    }
+    if (action === "spar") {
+      const stats = this.inventory.equippedStats();
+      const equipped = this.inventory.equippedItems();
+      const weapon = equipped.find((i) => i.equipped_slot === "weapon" && (i.durability === null || (i.durability ?? 0) > 0));
+      const armor = equipped.find((i) => i.equipped_slot === "armor" && (i.durability === null || (i.durability ?? 0) > 0));
+      const damage = Math.max(1, Math.round(3 + (stats.damage ?? 0) * 0.5));
+      const wardScale = armor ? this.inventory.runeEffectScale("armor_protection") : 0;
+      const wardBonus = wardScale > 0 ? Math.max(1, Math.round(wardScale)) : 0;
+      const protection = Math.max(0, Math.round(stats.protection ?? 0) + wardBonus);
+      const harm = Math.max(0, 2 - Math.round(protection * 0.4));
+      extras.spar_ward_bonus = wardBonus;
+      extras.spar_damage = damage;
+      extras.spar_protection = protection;
+      extras.spar_harm = harm;
+      extras.spar_weapon_slug = weapon?.item_slug ?? null;
+      extras.spar_armor_slug = armor?.item_slug ?? null;
+      return damage > 4
+        ? `A strong swing with ${weapon?.item.name ?? "bare claws"}; the dummy rocks back.`
+        : "A few practice swings at the dummy.";
+    }
     if (action === "brew_potion") {
       const rawIngredients = Array.isArray(params.ingredients) ? params.ingredients : [];
       const ingredients: string[] = [];
@@ -1085,17 +1492,52 @@ export class WorldEngine implements WorldEnginePort {
         this.thought = message;
         return message;
       }
-      const result = this.inventory.brewPotion({ ingredients, station, day: this.day, nowIso });
+      const alchemyLevel = this.professions.level("alchemy");
+      const result = this.inventory.brewPotion({
+        ingredients,
+        station,
+        day: this.day,
+        nowIso,
+        seed: stableHash([this.day, Math.round(this.minute * 100), this.ticks, "brew"]),
+        alchemyLevel,
+        bonuses: {
+          successChance:
+            this.professions.bonus("alchemy", "success_chance_per_level") +
+            0.1 * this.inventory.runeEffectScale("alchemy_success"),
+          qualityShift: this.professions.bonus("alchemy", "quality_shift_per_level"),
+          byproductChance: this.professions.bonus("alchemy", "byproduct_chance_per_level"),
+        },
+      });
       if (!result) return "The mixture refuses to settle.";
       const counts = new Map<string, number>();
       for (const slug of ingredients) counts.set(slug, (counts.get(slug) ?? 0) + 1);
       for (const [slug, quantity] of counts) this.emitInventoryUpdated("consumed", slug, quantity, "satchel", null);
-      this.emitInventoryUpdated("brewed", result.recipe.result_item_slug, 1, "satchel", "brewed");
-      extras.recipe_id = result.recipe.id;
-      extras.result_item_slug = result.recipe.result_item_slug;
+      extras.brew_success = result.success;
+      extras.brew_quality = result.quality;
+      extras.brew_output_kind = result.output_kind;
+      extras.brew_miss_slug = result.miss_slug;
+      extras.brew_byproduct_slug = result.byproduct_slug;
+      extras.brew_effect_key = result.effect_key;
+      extras.brew_duration_minutes = result.duration_minutes;
+      if (result.success && result.recipe) {
+        this.emitInventoryUpdated("brewed", result.recipe.result_item_slug, 1, "satchel", "brewed");
+        extras.recipe_id = result.recipe.id;
+        extras.result_item_slug = result.recipe.result_item_slug;
+        extras.result_item_name = result.name;
+        extras.newly_discovered = result.newly_discovered;
+        if (result.byproduct_slug) {
+          this.emitInventoryUpdated("brewed", result.byproduct_slug, 1, "satchel", "brewed");
+        }
+        return result.newly_discovered ? `A new recipe: ${result.name}.` : `Brewed ${result.name} again.`;
+      }
+      const missSlug = result.miss_slug ?? result.byproduct_slug ?? result.catalog_item?.slug ?? "soot_puff";
+      this.emitInventoryUpdated("brewed", missSlug, 1, "satchel", "brewed");
+      extras.result_item_slug = missSlug;
       extras.result_item_name = result.name;
-      extras.newly_discovered = result.newly_discovered;
-      return result.newly_discovered ? `A new recipe: ${result.name}.` : `Brewed ${result.name} again.`;
+      extras.newly_discovered = false;
+      return result.output_kind === "miss"
+        ? `The brew fizzles into ${result.name}.`
+        : `The brew fails, but leaves ${result.name}.`;
     }
     if (action === "craft_at_station") {
       const station = this.inventoryStationFor(action, params);
@@ -1121,11 +1563,126 @@ export class WorldEngine implements WorldEnginePort {
       const counts = new Map<string, number>();
       for (const slug of ingredients) counts.set(slug, (counts.get(slug) ?? 0) + 1);
       for (const [slug, quantity] of counts) this.emitInventoryUpdated("consumed", slug, quantity, "satchel", null);
-      this.emitInventoryUpdated("crafted", result.recipe.result_item_slug, 1, "satchel", "crafted");
-      extras.recipe_id = result.recipe.id;
-      extras.result_item_slug = result.recipe.result_item_slug;
+      const resultSlug = result.recipe?.result_item_slug ?? result.catalog_item?.slug ?? null;
+      if (!resultSlug) return "The parts do not fit together yet.";
+      this.emitInventoryUpdated("crafted", resultSlug, 1, "satchel", "crafted");
+      extras.recipe_id = result.recipe?.id ?? 0;
+      extras.result_item_slug = resultSlug;
       extras.result_item_name = result.name;
       return `Crafted ${result.name}.`;
+    }
+    if (action === "craft_rune") {
+      const recipeSlug = typeof params.recipe === "string" ? params.recipe.trim() : typeof params.recipe_slug === "string" ? params.recipe_slug.trim() : "";
+      const limit = this.inventory.checkCraftLimit("craft", this.day);
+      if (limit.limit_code) {
+        const message = limit.message ?? "I have made enough new things for today.";
+        extras.limit_hit = limit.limit_code;
+        extras.limit_message = message;
+        extras.crafting_limits = limit;
+        this.thought = message;
+        return message;
+      }
+      const level = this.professions.level("runecrafting");
+      const result = this.inventory.craftRune({ recipe_slug: recipeSlug, day: this.day, nowIso, level });
+      if (!result) return "The rune will not take shape today.";
+      const counts = new Map<string, number>();
+      for (const slug of result.consumed) counts.set(slug, (counts.get(slug) ?? 0) + 1);
+      for (const [slug, quantity] of counts) this.emitInventoryUpdated("consumed", slug, quantity, "satchel", null);
+      this.emitInventoryUpdated("crafted", result.output_slug, 1, "satchel", "crafted");
+      extras.result_item_slug = result.output_slug;
+      extras.result_item_name = result.name;
+      extras.result_item_quality = "common";
+      extras.newly_discovered = true;
+      extras.profession_xp_override = 8;
+      return `Carved ${result.name}.`;
+    }
+    if (action === "enchant_item") {
+      const slug = this.parseSlug(params.item_slug);
+      const runeSlug = this.parseSlug(params.rune_slug);
+      if (!slug || !runeSlug) return "Which item and rune should I use?";
+      const slot = typeof params.slot === "number" ? params.slot : undefined;
+      const level = this.professions.level("runecrafting");
+      const result = this.inventory.enchantItem({
+        item_slug: slug,
+        rune_slug: runeSlug as never,
+        slot,
+        day: this.day,
+        nowIso,
+        seed: stableHash([this.day, Math.round(this.minute * 100), this.ticks, "enchant", slug, runeSlug]),
+        level,
+        bonuses: {
+          stability: level >= 5 ? 0.05 : 0,
+        },
+      });
+      if (!result) return "The rune will not fit there.";
+      this.emitInventoryUpdated("consumed", runeSlug, 1, "satchel", null);
+      this.emitInventoryUpdated("crafted", slug, 1, "satchel", "crafted");
+      extras.enchant_outcome = result.outcome.kind;
+      extras.enchant_stable = result.outcome.stable;
+      extras.enchant_effect_scale = result.outcome.effect_scale;
+      extras.enchant_tier = result.outcome.tier;
+      extras.enchant_slot = result.slot;
+      extras.enchant_durability_loss = result.outcome.durability_loss;
+      extras.enchantments = result.enchantments;
+      extras.result_item_slug = slug;
+      extras.result_item_name = result.name;
+      extras.profession_xp_override = result.outcome.kind === "stable" || result.outcome.kind === "weak" ? 8 : 1;
+      this.refreshRuneStepBonus();
+      if (result.outcome.kind === "weak") return `The rune sticks halfway: ${result.name} glows weakly.`;
+      if (result.outcome.kind === "discharge") return `The rune flashes and goes dark on ${result.name}.`;
+      if (result.outcome.kind === "break") return `The rune cracks on ${result.name}.`;
+      return `Set ${runeSlug} into ${result.name}.`;
+    }
+    if (action === "disenchant_item") {
+      const slug = this.parseSlug(params.item_slug);
+      const slot = typeof params.slot === "number" ? params.slot : -1;
+      if (!slug || slot < 0) return "Which rune should I remove?";
+      const result = this.inventory.disenchantItem({
+        item_slug: slug,
+        slot,
+        day: this.day,
+        nowIso,
+        seed: stableHash([this.day, Math.round(this.minute * 100), this.ticks, "disenchant", slug, slot]),
+      });
+      if (!result) return "There is no rune in that slot.";
+      this.emitInventoryUpdated("crafted", slug, 1, "satchel", "crafted");
+      this.emitInventoryUpdated("acquired", result.returned_slug, 1, "satchel", "crafted");
+      extras.disenchant_outcome = result.outcome;
+      extras.disenchant_rune_slug = result.rune_slug;
+      extras.disenchant_returned_slug = result.returned_slug;
+      extras.enchantments = result.enchantments;
+      extras.profession_xp_override = 4;
+      this.refreshRuneStepBonus();
+      return result.outcome === "rune_returned"
+        ? `Removed ${result.rune_slug} intact.`
+        : `The rune crumbles into rune dust.`;
+    }
+    if (action === "transfer_rune") {
+      const fromSlug = this.parseSlug(params.from_slug);
+      const toSlug = this.parseSlug(params.to_slug);
+      const slot = typeof params.slot === "number" ? params.slot : -1;
+      if (!fromSlug || !toSlug || slot < 0) return "Which rune should move where?";
+      const result = this.inventory.transferRune({
+        from_slug: fromSlug,
+        to_slug: toSlug,
+        slot,
+        day: this.day,
+        nowIso,
+        seed: stableHash([this.day, Math.round(this.minute * 100), this.ticks, "transfer", fromSlug, toSlug, slot]),
+        level: this.professions.level("runecrafting"),
+        bonuses: { stability: this.professions.level("runecrafting") >= 5 ? 0.05 : 0 },
+      });
+      if (!result) return "The rune will not move there.";
+      extras.transfer_outcome = result.result.kind === "transferred" ? "transferred" : "lost";
+      extras.transfer_rune_slug = result.rune_slug;
+      extras.transfer_from_slug = fromSlug;
+      extras.transfer_to_slug = toSlug;
+      extras.transfer_target_enchantments = result.target_enchantments;
+      extras.profession_xp_override = result.result.kind === "transferred" ? 8 : 1;
+      this.refreshRuneStepBonus();
+      return result.result.kind === "transferred"
+        ? `Moved ${result.rune_slug} to the other item.`
+        : `The rune is lost in the move.`;
     }
     if (action === "place_item_display") {
       const slug = this.parseSlug(params.item_slug);
@@ -1335,7 +1892,11 @@ export class WorldEngine implements WorldEnginePort {
       this.sleeping = this.time.isSleepMinute(this.minute);
       this.location = this.config.town.spawn_location;
       const spawnLoc = this.pathfinder.getLocation(this.location);
-      this.position = { ...spawnLoc.position };
+      this.position = {
+        x: spawnLoc.position.x,
+        y: this.sleeping ? 0 : round3(surfaceHeightAt(this.config.town, spawnLoc.position.x, spawnLoc.position.z)),
+        z: spawnLoc.position.z,
+      };
       this.needs = initialNeeds(this.config.needs);
       this.thought = "";
       this.speech = null;
@@ -1425,36 +1986,21 @@ export class WorldEngine implements WorldEnginePort {
       }
     }
 
-    // In productie (zonder vaste nowMs) loopt de wereldklok gelijk met de echte
-    // lokale tijd van Merlijn (Europe/Amsterdam). Bij een herstart halen we klok
-    // en slaapfase opnieuw op en laten we oude lopende acties vallen.
+    // Oude opgeslagen posities kunnen y=0 hebben; zet Alder op de echte vloerhoogte.
+    this.position = {
+      x: this.position.x,
+      y: this.interior ? 0 : round3(surfaceHeightAt(this.config.town, this.position.x, this.position.z)),
+      z: this.position.z,
+    };
+
+    // In productie (zonder vaste nowMs) hervat de wereldklok op de bewaarde dag en
+    // minuut en loopt daarna door op day_length_sec. Niet gelijkzetten met de lokale
+    // klok: anders springt de wereldtijd bij de omschakeling of een herstart.
     if (saved && this.wallClock) {
       this.simNowMs = Date.now();
-      const sync = this.time.syncToLocal(this.simNowMs);
-      if (this.lastDateKey) {
-        const dayDelta = daysBetweenDateKeys(this.lastDateKey, sync.dateKey);
-        if (dayDelta > 0) this.day += dayDelta;
-      }
-      this.minute = sync.minute;
-      this.lastDateKey = sync.dateKey;
+      this.lastClockAtMs = this.simNowMs;
       this.sleeping = this.time.isSleepMinute(this.minute);
-      this.queue = [];
-      this.active = null;
-      this.walking = null;
-      this.interior = null;
-      this.interiorWalk = null;
-      this.location = this.roostId;
-      const roost = this.pathfinder.getLocation(this.roostId);
-      this.position = { ...roost.position };
-      this.actionStartedAtMs = null;
-      this.actionEndsAtMs = null;
-      savedEndsAtMs = null;
-      if (this.sleeping) {
-        this.currentAction = "rest_at_roost";
-        if (this.sleepCycleDay === null) this.sleepCycleDay = this.day;
-      } else {
-        this.currentAction = null;
-      }
+      this.lastDateKey = null;
     }
 
     // Herstel tijden/acties consistent met slaapstatus en agent_state.
@@ -1470,7 +2016,11 @@ export class WorldEngine implements WorldEnginePort {
       this.actionEndsAtMs = null;
       this.location = this.roostId;
       const roost = this.pathfinder.getLocation(this.roostId);
-      this.position = { ...roost.position };
+      this.position = {
+        x: roost.position.x,
+        y: round3(surfaceHeightAt(this.config.town, roost.position.x, roost.position.z)),
+        z: roost.position.z,
+      };
       if (this.sleepCycleDay === null) this.sleepCycleDay = this.day;
     } else {
       if (this.walking) {
@@ -1622,6 +2172,12 @@ export class WorldEngine implements WorldEnginePort {
     if (this.sleeping) this.notifySleepIfNeeded();
   }
 
+  private echoIsOpen(): boolean {
+    const start = this.config.weather?.night_start_minute ?? 1200;
+    const end = this.config.weather?.night_end_minute ?? 360;
+    return this.minute >= start || this.minute < end;
+  }
+
   private isoNow(): string {
     return isoFromMs(this.simNowMs);
   }
@@ -1744,18 +2300,17 @@ export class WorldEngine implements WorldEnginePort {
   private runTick(persist: boolean): void {
     this.ticks += 1;
 
-    // 1. Wereldklok. In productie loopt de klok exact gelijk met de lokale tijd
-    // van Merlijn (Europe/Amsterdam); in tests/versnelde simulaties met een vaste
-    // nowMs schuift de klok met de ingestelde tijdsschaal op.
+    // 1. Wereldklok. In productie loopt de klok door op het tempo uit day_length_sec
+    // (echte verstreken tijd tussen ticks); in tests met een vaste nowMs schuift de
+    // simulatieklok met tickMs op.
     if (this.wallClock) {
-      this.simNowMs = Date.now();
-      const sync = this.time.syncToLocal(this.simNowMs);
-      if (this.lastDateKey && sync.dateKey !== this.lastDateKey) {
-        const dayDelta = daysBetweenDateKeys(this.lastDateKey, sync.dateKey);
-        if (dayDelta > 0) this.day += dayDelta;
-      }
-      this.lastDateKey = sync.dateKey;
-      this.minute = sync.minute;
+      const now = Date.now();
+      const elapsedMs = Math.max(0, now - this.lastClockAtMs);
+      this.lastClockAtMs = now;
+      this.simNowMs = now;
+      const advanced = this.time.advance(this.day, this.minute, elapsedMs, this.sleeping);
+      this.day = advanced.day;
+      this.minute = normalizeMinute(advanced.minute);
     } else {
       this.simNowMs += this.tickMs;
       const advanced = this.time.advance(this.day, this.minute, this.tickMs, this.sleeping);
@@ -1768,8 +2323,10 @@ export class WorldEngine implements WorldEnginePort {
     else if (!shouldSleep && this.sleeping) this.enterWake();
 
     // 2. Needs, weer, recent_event_bonus en gevoelens (vervulling: 0=tekort, 1=vol).
-    const scale = this.time.timeScaleFor(this.sleeping);
-    const deltaSeconds = (scale * this.tickMs) / 1000;
+    // Behoeftes dalen per echte seconde met de bestaande v2.1-schaal; de wereldklok
+    // loopt 3× sneller, dus per wereldminuut dalen ze 3× langzamer (balans per uur gelijk).
+    const needScale = this.time.needDecayScaleFor(this.sleeping);
+    const deltaSeconds = (needScale * this.tickMs) / 1000;
     this.needs = applyNeedDecay(this.needs, deltaSeconds, this.sleeping, this.config.needs);
     this.refreshWeather();
     this.recentEventBonus *= Math.pow(0.9985, this.tickMs / 1000);
@@ -1874,7 +2431,11 @@ export class WorldEngine implements WorldEnginePort {
     this.location = this.roostId;
     this.lastLocation = this.roostId;
     const roost = this.pathfinder.getLocation(this.roostId);
-    this.position = { ...roost.position };
+    this.position = {
+      x: roost.position.x,
+      y: round3(surfaceHeightAt(this.config.town, roost.position.x, roost.position.z)),
+      z: roost.position.z,
+    };
     this.currentAction = "rest_at_roost";
     this.actionStartedAtMs = this.simNowMs;
     this.actionEndsAtMs = null;
@@ -2398,7 +2959,11 @@ export class WorldEngine implements WorldEnginePort {
     const node = this.pathfinder.getNode(destination);
     this.location = destination;
     if (this.pathfinder.hasLocation(destination)) this.lastLocation = destination;
-    this.position = { ...node.position };
+    this.position = {
+      x: node.position.x,
+      y: round3(surfaceHeightAt(this.config.town, node.position.x, node.position.z)),
+      z: node.position.z,
+    };
     this.beginAction(move, def, destination);
     return true;
   }
@@ -2528,6 +3093,12 @@ export class WorldEngine implements WorldEnginePort {
     return { x: node.x, z: node.z };
   }
 
+  /** Vloerhoogte voor Alder: buiten de gedeelde terreinhoogte, binnen de vlakke kamervloer. */
+  private floorYAt(x: number, z: number): number {
+    if (this.interior) return 0;
+    return round3(surfaceHeightAt(this.config.town, x, z));
+  }
+
   private advanceWalking(dtMs: number = this.tickMs): void {
     const walk = this.walking;
     if (!walk) return;
@@ -2540,8 +3111,8 @@ export class WorldEngine implements WorldEnginePort {
       walk.routeIndex = 1;
     }
     if (!walk.route || walk.route.length < 2) {
-      const free = this.movement.nearestFreePoint(null, targetPoint.x, targetPoint.z);
-      this.position = { x: round3(free.x), y: round3(this.position.y), z: round3(free.z) };
+      const free = this.movement.reachableFreePoint(null, targetPoint.x, targetPoint.z, this.position.y);
+      this.position = { x: round3(free.x), y: this.floorYAt(free.x, free.z), z: round3(free.z) };
       this.finishWalk();
       return;
     }
@@ -2570,7 +3141,7 @@ export class WorldEngine implements WorldEnginePort {
       const result = this.movement.move(null, px, pz, (dx / dist) * moveDist, (dz / dist) * moveDist);
       const actual = Math.hypot(result.x - px, result.z - pz);
       if (actual > 0.001) {
-        this.position = { x: result.x, y: this.position.y, z: result.z };
+        this.position = { x: result.x, y: this.floorYAt(result.x, result.z), z: result.z };
         movedAny = true;
       }
       budget -= actual;
@@ -2586,7 +3157,7 @@ export class WorldEngine implements WorldEnginePort {
     }
 
     walk.routeIndex = idx;
-    this.position = { x: round3(this.position.x), y: this.position.y, z: round3(this.position.z) };
+    this.position = { x: round3(this.position.x), y: this.floorYAt(this.position.x, this.position.z), z: round3(this.position.z) };
     walk.traveled = Math.min(walk.totalDistance, (walk.traveled ?? 0) + Math.hypot(this.position.x - prevX, this.position.z - prevZ));
     if (movedAny) {
       this.alderYaw += shortestAngle(desiredYaw, this.alderYaw) * (1 - Math.exp(-10 * dt));
@@ -2606,9 +3177,9 @@ export class WorldEngine implements WorldEnginePort {
       }
       walk.stuckMs = 0;
       if (walk.stuckRetries >= 2) {
-        // Still blocked after a second replan: recover to a free point and pick a new decision.
-        const free = this.movement.nearestFreePoint(null, this.position.x, this.position.z);
-        this.position = { x: round3(free.x), y: this.position.y, z: round3(free.z) };
+        // Still blocked after a second replan: recover to a reachable free point and pick a new decision.
+        const free = this.movement.reachableFreePoint(null, this.position.x, this.position.z, this.position.y);
+        this.position = { x: round3(free.x), y: this.floorYAt(free.x, free.z), z: round3(free.z) };
         const forAction = walk.forAction;
         this.walking = null;
         this.currentAction = null;
@@ -2624,7 +3195,7 @@ export class WorldEngine implements WorldEnginePort {
       Math.hypot(targetPoint.x - this.position.x, targetPoint.z - this.position.z) <= 0.12 ||
       idx >= walk.route.length;
     if (reached) {
-      this.position = { x: round3(targetPoint.x), y: round3(this.position.y), z: round3(targetPoint.z) };
+      this.position = { x: round3(targetPoint.x), y: this.floorYAt(targetPoint.x, targetPoint.z), z: round3(targetPoint.z) };
       this.finishWalk();
     }
   }
@@ -2638,7 +3209,7 @@ export class WorldEngine implements WorldEnginePort {
     this.location = targetNode.id;
     if (this.pathfinder.hasLocation(targetNode.id)) this.lastLocation = targetNode.id;
     const finalPoint = walk.targetPoint ?? { x: targetNode.position.x, z: targetNode.position.z };
-    this.position = { x: round3(finalPoint.x), y: round3(targetNode.position.y ?? 0), z: round3(finalPoint.z) };
+    this.position = { x: round3(finalPoint.x), y: this.floorYAt(finalPoint.x, finalPoint.z), z: round3(finalPoint.z) };
     this.currentAction = null;
     this.actionStartedAtMs = null;
     this.actionEndsAtMs = null;
@@ -2691,13 +3262,22 @@ export class WorldEngine implements WorldEnginePort {
   private beginAction(move: PlannedMove, def: ActionDef, locationId: string): void {
     const startedAtMs = this.simNowMs;
     if (!this.focus) this.maybeStartFocus(move, locationId, startedAtMs);
+    let baseDuration = def.duration_sec;
+    if (move.action === "smith_item") {
+      const recipeSlug = typeof move.params?.recipe_slug === "string" ? move.params.recipe_slug : "";
+      baseDuration = this.inventory.smithDuration(recipeSlug) ?? baseDuration;
+    } else if (move.action === "repair_item") {
+      baseDuration = 20;
+    } else if (move.action === "craft_rune") {
+      const recipeSlug = typeof move.params?.recipe === "string" ? move.params.recipe : typeof move.params?.recipe_slug === "string" ? move.params.recipe_slug : "";
+      baseDuration = this.inventory.runeDuration(recipeSlug) ?? baseDuration;
+    }
     // Temporegelaar: ondergrens per categorie, profielschaal en tempobudget.
-    // Interieurinteracties gebruiken de categorie van hun interactie (bv. mix_flasks -> craft).
     const tempoAction =
       move.action === "interact_with_prop" && typeof move.params?.interaction === "string"
         ? move.params.interaction
         : move.action;
-    const plan = this.tempo.planAction(tempoAction, def.duration_sec, { paced: Boolean(move.paced) });
+    const plan = this.tempo.planAction(tempoAction, baseDuration, { paced: Boolean(move.paced) });
     const durationSec = plan.duration_sec;
     this.lastPlan = plan;
     this.pause = null;
@@ -2708,7 +3288,13 @@ export class WorldEngine implements WorldEnginePort {
     if (this.pathfinder.hasLocation(locationId)) this.lastLocation = locationId;
     // Interieur-acties (enter_building, interact_with_prop) houden Alder op zijn
     // echte positie (de deur of de prop); alleen stadsacties zetten hem op de locatieknoop.
-    if (!this.interiors.isInteriorAction(move.action)) this.position = { ...node.position };
+    if (!this.interiors.isInteriorAction(move.action)) {
+      this.position = {
+        x: round3(node.position.x),
+        y: round3(surfaceHeightAt(this.config.town, node.position.x, node.position.z)),
+        z: round3(node.position.z),
+      };
+    }
     this.active = { move, startedAtMs, endsAtMs };
     this.currentAction = move.action;
     this.actionStartedAtMs = startedAtMs;
@@ -2734,6 +3320,167 @@ export class WorldEngine implements WorldEnginePort {
       source: move.source,
     });
     this.setSpeech(effectiveSpeech, move.action);
+  }
+
+  private refreshRuneStepBonus(): void {
+    const scale = this.inventory.runeEffectScale("step_up");
+    this.movement.setExtraStepUp(0.04 * scale);
+  }
+
+  private applyGatherYield(
+    move: PlannedMove,
+    def: ActionDef,
+    extras: Record<string, unknown>,
+    nowIso: string,
+  ): void {
+    const yields = def.yields;
+    if (!yields) return;
+    const window = yields.time_window;
+    if (window) {
+      const hour = Math.floor(normalizeMinute(this.minute) / 60) % 24;
+      const start = ((window.start_hour % 24) + 24) % 24;
+      const end = ((window.end_hour % 24) + 24) % 24;
+      const inWindow = start <= end ? hour >= start && hour < end : hour >= start || hour < end;
+      if (!inWindow) {
+        extras.gather_blocked = "time_window";
+        return;
+      }
+    }
+    const limit = Math.max(1, Math.floor(yields.daily_limit ?? 1));
+    if (this.inventory.dailyYieldUsed(this.day, move.action) >= limit) {
+      extras.gather_blocked = "daily_limit";
+      return;
+    }
+    const candidates: Array<{ slug: string; qty: number; chance: number }> = [];
+    if (yields.pool && yields.pool.length > 0) {
+      const idx = stableHash([this.day, Math.round(this.minute * 100), this.ticks, move.action, "pool"]) % yields.pool.length;
+      const picked = yields.pool[idx]!;
+      candidates.push({ slug: picked.slug, qty: Math.max(1, Math.floor(picked.qty ?? 1)), chance: 1 });
+    }
+    for (const item of yields.items ?? []) {
+      const chance = item.chance === undefined ? 1 : clamp(item.chance, 0, 1);
+      if (chance >= 1) {
+        candidates.push({ slug: item.slug, qty: Math.max(1, Math.floor(item.qty ?? 1)), chance: 1 });
+        continue;
+      }
+      const roll = stableHash([this.day, Math.round(this.minute * 100), this.ticks, move.action, item.slug]) / 4294967296;
+      if (roll < chance) candidates.push({ slug: item.slug, qty: Math.max(1, Math.floor(item.qty ?? 1)), chance });
+    }
+    const profession = yields.profession ?? "gathering";
+    const extraChance = this.professions.bonus(profession, "extra_yield_chance_per_level");
+    const toolBonus = Math.max(0, Math.floor(this.inventory.equippedStats().tool_bonus ?? 0));
+    if (candidates.length > 0 && toolBonus > 0) candidates[0]!.qty += toolBonus;
+    if (candidates.length > 0 && extraChance > 0) {
+      const roll = stableHash([this.day, Math.round(this.minute * 100), this.ticks, move.action, "extra"]) / 4294967296;
+      if (roll < extraChance) candidates[0]!.qty += 1;
+    }
+    const runesTriggered: string[] = [];
+    for (const [runeSlug, effectKey] of [
+      ["rune_ember", "harvest_extra"],
+      ["rune_tide", "tide_yield_price"],
+    ] as const) {
+      if (candidates.length === 0) break;
+      if (this.inventory.runeEffectScale(effectKey) <= 0) continue;
+      if (this.inventory.dailyYieldUsed(this.day, runeSlug) >= 1) continue;
+      candidates[0]!.qty += 1;
+      this.inventory.recordDailyYield(this.day, runeSlug, "extra", 1);
+      runesTriggered.push(runeSlug);
+    }
+    const gathered: Array<{ slug: string; qty: number }> = [];
+    for (const entry of candidates) {
+      const added = this.inventory.addItem({
+        slug: entry.slug,
+        quantity: entry.qty,
+        storage_slot: "satchel",
+        source: "scavenged",
+        source_note: `Gathered: ${def.label}`,
+        day: this.day,
+        nowIso,
+      });
+      if (!added) continue;
+      this.emitInventoryUpdated("acquired", entry.slug, entry.qty, "satchel", "scavenged");
+      gathered.push({ slug: entry.slug, qty: entry.qty });
+    }
+    // The daily limit counts gather actions, not individual items from one action.
+    if (gathered.length > 0) {
+      this.inventory.recordDailyYield(this.day, move.action, gathered[0]!.slug, 1);
+    }
+    if (runesTriggered.length > 0) extras.runes_triggered = runesTriggered;
+    if (gathered.length > 0) {
+      extras.gathered_items = gathered;
+      extras.gathered_slugs = gathered.map((g) => g.slug);
+    } else {
+      extras.gather_empty = true;
+    }
+  }
+
+  private professionActionKey(move: PlannedMove): string {
+    const params = move.params ?? {};
+    if (move.action === "smith_item") {
+      const recipe = typeof params.recipe_slug === "string" ? params.recipe_slug : "";
+      return `smith_item:${recipe}`;
+    }
+    if (move.action === "craft_rune") {
+      const recipe = typeof params.recipe === "string" ? params.recipe : typeof params.recipe_slug === "string" ? params.recipe_slug : "";
+      return `craft_rune:${recipe}`;
+    }
+    if (move.action === "enchant_item") {
+      return `enchant_item:${String(params.item_slug ?? "")}:${String(params.rune_slug ?? "")}:${String(params.slot ?? "")}`;
+    }
+    if (move.action === "disenchant_item") {
+      return `disenchant_item:${String(params.item_slug ?? "")}:${String(params.slot ?? "")}`;
+    }
+    if (move.action === "transfer_rune") {
+      return `transfer_rune:${String(params.from_slug ?? "")}:${String(params.to_slug ?? "")}:${String(params.slot ?? "")}`;
+    }
+    if (move.action === "brew_potion" || move.action === "craft_at_station") {
+      const ingredients = Array.isArray(params.ingredients)
+        ? params.ingredients.filter((x): x is string => typeof x === "string").slice().sort()
+        : [];
+      const station = typeof params.station === "string" ? params.station : "";
+      return `${move.action}:${station}:${ingredients.join("+")}`;
+    }
+    if (this.interiors.isInteriorAction(move.action)) {
+      const desc = this.interiors.describeInteriorMove(move);
+      if (desc.ok && desc.kind === "interact" && desc.prop && desc.interaction) {
+        return `interior:${desc.prop.id}:${desc.interaction.action}`;
+      }
+    }
+    return move.action;
+  }
+
+  private awardProfessionXp(move: PlannedMove, def: ActionDef | null, extras: Record<string, unknown>): void {
+    if (move.action === "help_tik") return;
+    if (extras.profession_skip === true) return;
+    const actionId = this.interiors.isInteriorAction(move.action)
+      ? (() => {
+          const desc = this.interiors.describeInteriorMove(move);
+          return desc.ok && desc.kind === "interact" && desc.interaction ? desc.interaction.action : move.action;
+        })()
+      : move.action;
+    const yieldsProfession = def?.yields?.profession;
+    const profession = yieldsProfession ?? this.professions.professionForAction(actionId);
+    if (!profession) return;
+    const success = extras.brew_success === false || extras.smith_success === false ? false : true;
+    const override = typeof extras.profession_xp_override === "number" ? extras.profession_xp_override : null;
+    let baseXp = override ?? (this.professions.configFor(profession)?.xp_per_success ?? 1);
+    if (profession === "learning") {
+      const quill = this.inventory.runeEffectScale("xp_learning");
+      if (quill > 0) {
+        baseXp = Math.max(1, Math.round(baseXp * (1 + 0.1 * quill)));
+        extras.rune_quill_bonus = true;
+      }
+    }
+    const result = this.professions.addXp(profession, baseXp, {
+      day: this.day,
+      actionKey: this.professionActionKey(move),
+      newDiscovery: extras.newly_discovered === true,
+    });
+    extras.profession = result.profession;
+    extras.profession_xp = result.gained;
+    extras.profession_level = result.level;
+    if (result.leveled_up) extras.profession_level_up = true;
+    if (!success) extras.profession_failure = true;
   }
 
   private completeAction(): void {
@@ -2843,11 +3590,13 @@ export class WorldEngine implements WorldEnginePort {
           }
         }
         const note = this.helpNote(payload);
-        const template = helpCfg.memory_template_nl || "{actor} hielp me.";
-        const memoryText = template.replace(/\{actor\}/g, actor).replace(/\{note\}/g, note || "iets vriendelijks");
-        const memory = this.store.insertMemory({
+        const template = helpCfg.memory_template_nl || "{actor} helped me.";
+        let memoryText = template.replace(/\{actor\}/g, actor).replace(/\{note\}/g, note || "something kind");
+        if (isLegacyDutchText(memoryText)) memoryText = this.englishHelpMemoryText(move.help.kind, actor);
+        const memory = this.memoryManager.add({
           text: memoryText,
           kind: "social",
+          partition: "social",
           strength: 0.7,
           created_day: this.day,
           created_at: nowIso,
@@ -2957,6 +3706,13 @@ export class WorldEngine implements WorldEnginePort {
         extras.bounty_board_error = submitted.reason ?? "maker_request_rejected";
       }
     }
+    if (!move.help && def?.yields && !this.isInventoryAction(move.action)) {
+      this.applyGatherYield(move, def, extras, nowIso);
+    }
+    if (!move.help) {
+      this.awardProfessionXp(move, def, extras);
+      const worn = this.inventory.wearEquipped(1);
+      if (worn.length > 0) extras.worn_items = worn.map((w) => ({ slug: w.item_slug, durability: w.durability }));    }
     if (this.repo.available && canonicalLocationId(actionLocation) === "the_edge") {
       extras.boundary_curiosity = this.repo.addBoundaryCuriosity(1);
     }
@@ -2974,6 +3730,8 @@ export class WorldEngine implements WorldEnginePort {
             x: round3(entry.x),
             z: round3(entry.z),
           };
+          // Binnen blijft de buitenpositie staan; alleen de vloerhoogte gaat naar de kamervloer.
+          this.position = { ...this.position, y: desc.room.entry_point.y ?? 0 };
           this.alderYaw = Math.PI;
           const roomId = canonicalRoomId(desc.room.building_id);
           if (roomId) {
@@ -2997,7 +3755,11 @@ export class WorldEngine implements WorldEnginePort {
           this.location = desc.room.location_id;
           this.lastLocation = desc.room.location_id;
           const outside = this.movement.nearestFreePoint(null, desc.room.outside_door.x, desc.room.outside_door.z);
-          this.position = { x: round3(outside.x), y: desc.room.outside_door.y ?? 0, z: round3(outside.z) };
+          this.position = {
+            x: round3(outside.x),
+            y: round3(surfaceHeightAt(this.config.town, outside.x, outside.z)),
+            z: round3(outside.z),
+          };
           this.alderYaw = 0;
           this.repo.setAgentRoom(null);
           this.lastSavedRoom = null;
@@ -3150,11 +3912,7 @@ export class WorldEngine implements WorldEnginePort {
       this.continueAfterWork();
       return;
     }
-    const tempoAction =
-      move.action === "interact_with_prop" && typeof move.params?.interaction === "string"
-        ? move.params.interaction
-        : move.action;
-    this.beginPauseAfterAction(move.action, actionLocation, nowIso, tempoAction);
+    this.beginPauseAfterAction(move.action, actionLocation, nowIso);
   }
 
   /** Start na een actie een pauze (of echte rustpauze) met idlemicrogedrag. */
@@ -3792,6 +4550,25 @@ export class WorldEngine implements WorldEnginePort {
     return true;
   }
 
+  private englishHelpMemoryText(kind: HelpKind, actor: string): string {
+    switch (kind) {
+      case "food":
+        return `${actor} brought me food at the food corner. I ate.`;
+      case "gift":
+        return `${actor} gave me something to play with. It keeps me busy.`;
+      case "message":
+        return `${actor} left me a message.`;
+      case "task":
+        return `${actor} gave me a small task. It was done in no time.`;
+      case "company":
+        return `${actor} sat with me for a moment. The silence felt less empty.`;
+      case "project":
+        return `${actor} helped me with the studio project. We made progress.`;
+      default:
+        return `${actor} spent a moment with me.`;
+    }
+  }
+
   /** Verwerkt een antwoord van de Maker (granted/declined) als droge reactie, spraak en herinnering. */
   applyMakerResponse(requestId: string, status: "granted" | "declined", text: string): boolean {
     const clean = typeof text === "string" ? text.replace(/\s+/g, " ").trim().slice(0, 300) : "";
@@ -3799,9 +4576,15 @@ export class WorldEngine implements WorldEnginePort {
     this.thought = clean;
     this.setSpeech(clean, "maker_antwoord");
     try {
-      this.store.insertMemory({
-        text: clean,
+      const memoryText = isLegacyDutchText(clean)
+        ? status === "granted"
+          ? "The Maker granted my request."
+          : "The Maker declined my request."
+        : clean;
+      this.memoryManager.add({
+        text: memoryText,
         kind: "social",
+        partition: "social",
         strength: status === "granted" ? 0.75 : 0.55,
         created_day: this.day,
         meta_json: JSON.stringify({ type: "maker_response", request_id: requestId, status }),
@@ -3881,6 +4664,11 @@ export class WorldEngine implements WorldEnginePort {
       for (const def of loc.actions) {
         if (def.requires_pending_offering && pending <= 0) continue;
         if (def.requires_companion_flipped && !flipped) continue;
+        // Only offer a harvest action while its daily limit allows another yield.
+        if (def.yields) {
+          const limit = Math.max(1, Math.floor(def.yields.daily_limit ?? 1));
+          if (this.inventory.dailyYieldUsed(this.day, def.id) >= limit) continue;
+        }
         const requires = def.requires_pending_offering
           ? "pending_offering"
           : def.requires_companion_flipped
@@ -4051,6 +4839,177 @@ export class WorldEngine implements WorldEnginePort {
           kind: "special",
         });
       }
+
+      // Fase 6: only offer smithing, rune and trade actions when the engine
+      // would accept them right now (materials, level, limits, Echo open).
+      const limits = this.inventory.getCraftingLimits(this.day);
+      const flatten = (inputs: { slug: string; qty: number }[] | undefined): string[] => {
+        const out: string[] = [];
+        for (const entry of inputs ?? []) {
+          for (let i = 0; i < Math.max(1, Math.floor(entry.qty)); i += 1) out.push(entry.slug);
+        }
+        return out;
+      };
+      const satchelRows = snap.satchel;
+      const smithLevel = this.professions.level("smithing");
+      if (limits.can_craft) {
+        for (const recipe of this.inventory.getSmithRecipes()) {
+          if (recipe.min_level > smithLevel) continue;
+          if (!this.inventory.hasIngredients(flatten(recipe.inputs))) continue;
+          const name = this.inventory.getCatalogItem(recipe.output_slug)?.name ?? recipe.slug;
+          actions.push({
+            action: "smith_item",
+            label: `Forge ${name}`,
+            target: null,
+            duration_sec: Math.min(90, recipe.duration_sec ?? 60),
+            kind: "special",
+            params: { recipe_slug: recipe.slug },
+          });
+        }
+      }
+      const smithRecipes = this.inventory.getSmithRecipes();
+      const seenEquip = new Set<string>();
+      for (const row of satchelRows) {
+        if (seenEquip.has(row.item_slug)) continue;
+        seenEquip.add(row.item_slug);
+        const kind = row.item.item_kind ?? "";
+        if (!["weapon", "armor", "tool"].includes(kind)) continue;
+        if (row.equipped_slot) {
+          actions.push({
+            action: "unequip_item",
+            label: `Put ${row.item.name} back in the satchel`,
+            target: null,
+            duration_sec: 5,
+            kind: "special",
+            params: { item_slug: row.item_slug },
+          });
+        } else {
+          actions.push({
+            action: "equip_item",
+            label: `Equip ${row.item.name}`,
+            target: null,
+            duration_sec: 5,
+            kind: "special",
+            params: { item_slug: row.item_slug },
+          });
+        }
+        const recipe = smithRecipes.find((r) => r.output_slug === row.item_slug);
+        const maxDurability = recipe?.max_durability ?? 0;
+        if (recipe && typeof row.durability === "number" && maxDurability > 0 && row.durability < maxDurability) {
+          actions.push({
+            action: "repair_item",
+            label: `Repair ${row.item.name}`,
+            target: null,
+            duration_sec: 20,
+            kind: "special",
+            params: { item_slug: row.item_slug },
+          });
+        }
+      }
+      if (satchelRows.some((row) => row.equipped_slot === "weapon" || row.item.item_kind === "weapon")) {
+        actions.push({
+          action: "spar",
+          label: "Spar with a practice dummy",
+          target: null,
+          duration_sec: 25,
+          kind: "special",
+        });
+      }
+      const runeLevel = this.professions.level("runecrafting");
+      if (limits.can_craft) {
+        for (const recipe of this.inventory.getRuneRecipes()) {
+          const minLevel = recipe.tier === 1 ? 1 : recipe.tier === 2 ? 2 : 4;
+          if (runeLevel < minLevel) continue;
+          if (!this.inventory.hasIngredients(flatten(recipe.inputs))) continue;
+          const name = this.inventory.getCatalogItem(recipe.output_slug)?.name ?? recipe.slug;
+          actions.push({
+            action: "craft_rune",
+            label: `Carve ${name}`,
+            target: null,
+            duration_sec: Math.min(45, recipe.duration_sec ?? 30),
+            kind: "special",
+            params: { recipe: recipe.slug },
+          });
+        }
+      }
+      const runeRows = satchelRows.filter((row) => row.item.item_kind === "rune");
+      const gearRows = satchelRows.filter((row) => ["weapon", "armor", "tool"].includes(row.item.item_kind ?? ""));
+      if (runeRows.length > 0 && gearRows.length > 0) {
+        for (const gearRow of gearRows.slice(0, 2)) {
+          for (const runeRow of runeRows.slice(0, 2)) {
+            actions.push({
+              action: "enchant_item",
+              label: `Set ${runeRow.item.name} into ${gearRow.item.name}`,
+              target: null,
+              duration_sec: 20,
+              kind: "special",
+              params: { item_slug: gearRow.item_slug, rune_slug: runeRow.item_slug },
+            });
+          }
+        }
+      }
+      for (const row of satchelRows) {
+        const enchantments = Array.isArray(row.enchantments) ? row.enchantments : [];
+        if (enchantments.length === 0) continue;
+        actions.push({
+          action: "disenchant_item",
+          label: `Remove a rune from ${row.item.name}`,
+          target: null,
+          duration_sec: 15,
+          kind: "special",
+          params: { item_slug: row.item_slug, slot: 0 },
+        });
+        const target = gearRows.find((gear) => gear.item_slug !== row.item_slug && !gear.equipped_slot);
+        if (target) {
+          actions.push({
+            action: "transfer_rune",
+            label: `Move a rune from ${row.item.name} to ${target.item.name}`,
+            target: null,
+            duration_sec: 25,
+            kind: "special",
+            params: { from_slug: row.item_slug, to_slug: target.item_slug, slot: 0 },
+          });
+        }
+      }
+      const echoOpen = this.echoIsOpen();
+      if (echoOpen) {
+        const tradeLevel = this.professions.level("trading");
+        const echo = this.economy.echoStatus(this.day, tradeLevel);
+        const sellable = new Set(["potion", "weapon", "armor", "tool", "rune"]);
+        const kindCount = (kind: string): number =>
+          new Set(satchelRows.filter((row) => row.item.item_kind === kind).map((row) => row.item_slug)).size;
+        const weaponCount = kindCount("weapon");
+        const toolCount = kindCount("tool");
+        for (const row of satchelRows) {
+          if (!sellable.has(row.item.item_kind ?? "")) continue;
+          if (row.equipped_slot) continue;
+          // Keep at least one weapon and one tool when Alder has them.
+          if (row.item.item_kind === "weapon" && weaponCount <= 1) continue;
+          if (row.item.item_kind === "tool" && toolCount <= 1) continue;
+          if (echo.remaining_sales <= 0 || echo.remaining_budget <= 0) break;
+          actions.push({
+            action: "sell_item",
+            label: `Sell ${row.item.name} to Echo`,
+            target: null,
+            duration_sec: 10,
+            kind: "special",
+            params: { item_slug: row.item_slug },
+          });
+        }
+        const balance = this.economy.balance();
+        for (const entry of snap.catalog ?? []) {
+          if (entry.item_kind !== "material" || entry.category !== "ingredient") continue;
+          if ((entry.base_value ?? 1) > balance) continue;
+          actions.push({
+            action: "buy_item",
+            label: `Buy ${entry.name} from Echo`,
+            target: null,
+            duration_sec: 10,
+            kind: "special",
+            params: { item_slug: entry.slug },
+          });
+        }
+      }
     }
 
     for (const nodeId of this.pathfinder.openNodeIds()) {
@@ -4180,6 +5139,25 @@ export class WorldEngine implements WorldEnginePort {
       current_beliefs: beliefs,
       missing_needs: missingNeeds(this.needs, this.config.needs),
       crafting_limits: this.inventory.available ? this.inventory.getCraftingLimits(this.day) : undefined,
+      ...(this.inventory.available
+        ? {
+            crafting_trade: (() => {
+              const tradeLevel = this.professions.level("trading");
+              const echo = this.economy.echoStatus(this.day, tradeLevel);
+              return {
+                balance: this.economy.balance(),
+                echo_open: this.echoIsOpen(),
+                echo_budget_left: echo.remaining_budget,
+                echo_sales_left: echo.remaining_sales,
+                professions: this.professions.list().map((record) => ({
+                  profession: record.profession,
+                  level: record.level,
+                  xp: record.xp,
+                })),
+              };
+            })(),
+          }
+        : {}),
       tempo: this.tempo.getContext(
         this.tempoState,
         this.simNowMs,
@@ -4418,7 +5396,13 @@ export class WorldEngine implements WorldEnginePort {
             prop_id: this.interior.prop_id,
           }
         : null,
-      ...(this.inventory.available ? { crafting_limits: this.inventory.getCraftingLimits(this.day) } : {}),
+      ...(this.inventory.available
+        ? {
+            crafting_limits: this.inventory.getCraftingLimits(this.day),
+            economy: { balance: this.economy.balance(), currency: "ember" as const },
+            professions: this.professions.list(),
+          }
+        : {}),
     };
   }
 
@@ -4527,3 +5511,4 @@ export class WorldEngine implements WorldEnginePort {
     }
   }
 }
+
