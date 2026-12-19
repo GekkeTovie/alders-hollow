@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  TERRAIN_MAX_STEP_DOWN,
+  TERRAIN_MAX_STEP_UP,
+  V21_CAMERA_EYE_HEIGHT,
+  V21_STEP_OVER_HEIGHT,
   isCircleFree,
   moveCircle,
+  moveCircleV21,
+  surfaceHeightAt,
   type Collider2D,
   type RealtimeEvent,
 } from "@alders-hollow/shared";
@@ -285,6 +291,83 @@ describe("collision-audit voor speler en Alder binnen en buiten", () => {
     }
     expect(isCircleFree(colliders, 0, 1.5, 0.34)).toBe(false);
     expect(isCircleFree(colliders, 0, 1.5, 0.5)).toBe(false);
+  });
+
+  it("houdt het nightmarket-kraampje passable voor speler en Alder", () => {
+    const colliders = interiors.exteriorCollidersFor();
+    const heightWorld = {
+      bounds: config.town.bounds,
+      water: config.town.water,
+      bridges: config.town.bridges,
+      terrain: config.town.terrain,
+    };
+    const world = {
+      bounds: config.town.bounds,
+      water: config.town.water,
+      bridges: config.town.bridges,
+      useTerrain: true,
+      heightAt: (x: number, z: number) => surfaceHeightAt(heightWorld, x, z),
+      maxStepUp: TERRAIN_MAX_STEP_UP,
+      maxStepDown: TERRAIN_MAX_STEP_DOWN,
+    };
+    const options = {
+      eyeHeight: V21_CAMERA_EYE_HEIGHT,
+      stepOverHeight: V21_STEP_OVER_HEIGHT,
+      world,
+    };
+    // Het kraam staat op (-52,-8) en is 4,4 x 2,6 m; er mag geen collider in of op staan.
+    const stall = { x: -52, z: -8, halfW: 2.2, halfD: 1.3 };
+    expect(isCircleFree(colliders, stall.x, stall.z, 0.34), "kraam middelpunt vrij").toBe(true);
+    for (const dx of [-1.8, 0, 1.8]) {
+      for (const dz of [-1, 0, 1]) {
+        expect(isCircleFree(colliders, stall.x + dx, stall.z + dz, 0.34), `kraam punt ${dx},${dz} vrij`).toBe(true);
+      }
+    }
+    expect(colliders.some((collider) => /night_market.*stall|landmark_night_market/i.test(collider.id))).toBe(false);
+    // De speler loopt dwars door het kraam heen in alle vier de richtingen.
+    const crossings = [
+      { from: [stall.x, stall.z - stall.halfD - 2.2], dir: [0, 1] },
+      { from: [stall.x, stall.z + stall.halfD + 2.2], dir: [0, -1] },
+      { from: [stall.x - stall.halfW - 2.2, stall.z], dir: [1, 0] },
+      { from: [stall.x + stall.halfW + 2.2, stall.z], dir: [-1, 0] },
+    ];
+    for (const crossing of crossings) {
+      let p = { x: crossing.from[0]!, z: crossing.from[1]! };
+      const target = { x: stall.x + crossing.dir[0]! * (stall.halfW + 0.8), z: stall.z + crossing.dir[1]! * (stall.halfD + 0.8) };
+      const total = Math.hypot(target.x - p.x, target.z - p.z);
+      const steps = Math.ceil(total / 0.08);
+      for (let i = 0; i < steps; i += 1) {
+        const moved = moveCircleV21(colliders, p.x, p.z, (crossing.dir[0]! * total) / steps, (crossing.dir[1]! * total) / steps, 0.34, options);
+        p = { x: moved.x, z: moved.z };
+      }
+      expect(Math.hypot(p.x - target.x, p.z - target.z), `speler oversteekt ${crossing.from}`).toBeLessThan(0.06);
+    }
+    // Alder loopt via de echte engine naar de markt en komt in het kraam terecht.
+    const store = new FakeBrainStore();
+    const engine = new WorldEngine(config, store, { nowMs: T0, seed: 5 });
+    engine.setCallbacks({ onDecisionNeeded: () => undefined, onEvent: () => undefined });
+    const decision = engine.applyDecision(
+      {
+        feeling_words: "rustig",
+        thought: "Naar de nachtmarkt.",
+        moves: [{ action: "walk_to", target: "night_market", params: { location: "night_market" }, why: "Even naar de markt.", speech: null }],
+      },
+      { source: "small_model" },
+    );
+    expect(decision.accepted).toBe(1);
+    let insideStall = false;
+    let reached = false;
+    for (let i = 0; i < 200; i += 1) {
+      engine.tick();
+      const alder = engine.getActorPositions().alder;
+      if (Math.abs(alder.x - stall.x) <= stall.halfW && Math.abs(alder.z - stall.z) <= stall.halfD) insideStall = true;
+      if (Math.hypot(alder.x - stall.x, alder.z - stall.z) <= 0.2) {
+        reached = true;
+        break;
+      }
+    }
+    expect(reached, "Alder bereikt het kraam").toBe(true);
+    expect(insideStall, "Alder staat in het kraam").toBe(true);
   });
 
   it("laat de gedeelde deurcolliders exact gelijk zijn aan de kamerbounds", () => {

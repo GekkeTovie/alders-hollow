@@ -1,6 +1,16 @@
 import fs from "node:fs";
 import path from "node:path";
-import { isCircleFree, moveCircle, type RealtimeEvent } from "@alders-hollow/shared";
+import {
+  TERRAIN_MAX_STEP_DOWN,
+  TERRAIN_MAX_STEP_UP,
+  V21_CAMERA_EYE_HEIGHT,
+  V21_STEP_OVER_HEIGHT,
+  isCircleFree,
+  moveCircle,
+  moveCircleV21,
+  surfaceHeightAt,
+  type RealtimeEvent,
+} from "@alders-hollow/shared";
 import { loadConfig } from "../config";
 import { InteriorSystem } from "../sim/InteriorSystem";
 import { WorldEngine } from "../sim/WorldEngine";
@@ -187,6 +197,115 @@ async function main(): Promise<void> {
     };
   });
 
+  // Nightmarket-kraampje: geen collider in de stall-footprint; speler en Alder lopen er dwars doorheen.
+  const nightMarket = config.town.locations.find((location) => location.id === "night_market")!;
+  const nightStall = { x: nightMarket.position.x, z: nightMarket.position.z, halfW: 2.2, halfD: 1.3 };
+  const heightWorld = {
+    bounds: config.town.bounds,
+    water: config.town.water,
+    bridges: config.town.bridges,
+    terrain: config.town.terrain,
+  };
+  const marketWorld = {
+    bounds: config.town.bounds,
+    water: config.town.water,
+    bridges: config.town.bridges,
+    useTerrain: true,
+    heightAt: (x: number, z: number) => surfaceHeightAt(heightWorld, x, z),
+    maxStepUp: TERRAIN_MAX_STEP_UP,
+    maxStepDown: TERRAIN_MAX_STEP_DOWN,
+  };
+  const marketOptions = {
+    eyeHeight: V21_CAMERA_EYE_HEIGHT,
+    stepOverHeight: V21_STEP_OVER_HEIGHT,
+    world: marketWorld,
+  };
+  const playerCenterFree = isCircleFree(exteriorColliders, nightStall.x, nightStall.z, 0.34);
+  const crossingDefs: Array<{ from: [number, number]; dir: [number, number] }> = [
+    { from: [nightStall.x, nightStall.z - nightStall.halfD - 2.2], dir: [0, 1] },
+    { from: [nightStall.x, nightStall.z + nightStall.halfD + 2.2], dir: [0, -1] },
+    { from: [nightStall.x - nightStall.halfW - 2.2, nightStall.z], dir: [1, 0] },
+    { from: [nightStall.x + nightStall.halfW + 2.2, nightStall.z], dir: [-1, 0] },
+  ];
+  const playerCrossings = crossingDefs.map((crossing) => {
+    let p = { x: crossing.from[0], z: crossing.from[1] };
+    const target = {
+      x: nightStall.x + crossing.dir[0] * (nightStall.halfW + 0.8),
+      z: nightStall.z + crossing.dir[1] * (nightStall.halfD + 0.8),
+    };
+    const total = Math.hypot(target.x - p.x, target.z - p.z);
+    const steps = Math.ceil(total / 0.08);
+    for (let i = 0; i < steps; i += 1) {
+      const moved = moveCircleV21(
+        exteriorColliders,
+        p.x,
+        p.z,
+        (crossing.dir[0] * total) / steps,
+        (crossing.dir[1] * total) / steps,
+        0.34,
+        marketOptions,
+      );
+      p = { x: moved.x, z: moved.z };
+    }
+    const distance = Math.hypot(p.x - target.x, p.z - target.z);
+    return {
+      from: crossing.from,
+      target: { x: target.x, z: target.z },
+      end: { x: Math.round(p.x * 1000) / 1000, z: Math.round(p.z * 1000) / 1000 },
+      distance: Math.round(distance * 1000) / 1000,
+      passable: distance < 0.06,
+    };
+  });
+  const marketEngine = new WorldEngine(config, new FakeBrainStore(), { nowMs: T0, seed: 5 });
+  marketEngine.setCallbacks({ onDecisionNeeded: () => undefined, onEvent: () => undefined });
+  const marketDecision = marketEngine.applyDecision(
+    {
+      feeling_words: "rustig",
+      thought: "Naar de nachtmarkt.",
+      moves: [
+        {
+          action: "walk_to",
+          target: "night_market",
+          params: { location: "night_market" },
+          why: "Even naar de markt.",
+          speech: null,
+        },
+      ],
+    },
+    { source: "small_model" },
+  );
+  let alderReached = false;
+  let alderInsideStall = false;
+  let alderReachedTick = -1;
+  let alderMinDist = Number.POSITIVE_INFINITY;
+  for (let i = 0; i < 200; i += 1) {
+    marketEngine.tick();
+    const alder = marketEngine.getActorPositions().alder;
+    const distance = Math.hypot(alder.x - nightStall.x, alder.z - nightStall.z);
+    alderMinDist = Math.min(alderMinDist, distance);
+    if (Math.abs(alder.x - nightStall.x) <= nightStall.halfW && Math.abs(alder.z - nightStall.z) <= nightStall.halfD) {
+      alderInsideStall = true;
+    }
+    if (distance <= 0.2) {
+      alderReached = true;
+      alderReachedTick = i;
+      break;
+    }
+  }
+  const nightMarketStall = {
+    center: { x: nightStall.x, z: nightStall.z },
+    footprint: { halfW: nightStall.halfW, halfD: nightStall.halfD },
+    player_center_free: playerCenterFree,
+    player_crossings: playerCrossings,
+    alder_decision_accepted: marketDecision.accepted > 0,
+    alder_reached_stall: alderReached,
+    alder_reached_tick: alderReachedTick,
+    alder_inside_stall: alderInsideStall,
+    alder_min_distance: Math.round(alderMinDist * 1000) / 1000,
+  };
+  const nightMarketStallOk =
+    playerCenterFree && playerCrossings.every((crossing) => crossing.passable) && alderReached && alderInsideStall;
+
   const logs = store.listActionLogs({ limit: 60 });
   const transitions = events
     .filter((event) => event.type === "interior_transition")
@@ -213,6 +332,7 @@ async function main(): Promise<void> {
       .map((log) => ({ action: log.action_type, target: log.target_location, payload: log.payload_json })),
     collision,
     exterior,
+    night_market_stall: nightMarketStall,
   };
 
   fs.mkdirSync(outDir, { recursive: true });
@@ -246,9 +366,22 @@ async function main(): Promise<void> {
     "| --- | --- | --- | --- |",
     ...exterior.map((e) => `| ${e.building} | ${e.spawnFree} | ${e.doorOpen} | ${e.wallClosed} |`),
     "",
+    "## Nightmarket-kraampje (passable)",
+    "",
+    `Kraam op (${nightStall.x}, ${nightStall.z}) met footprint ${nightStall.halfW * 2} x ${nightStall.halfD * 2} m; middelpunt vrij: **${playerCenterFree}**`,
+    "",
+    "| speler oversteekt vanaf | doel | eindpunt | afstand | passable |",
+    "| --- | --- | --- | --- | --- |",
+    ...playerCrossings.map(
+      (crossing) =>
+        `| ${JSON.stringify(crossing.from)} | ${JSON.stringify(crossing.target)} | ${JSON.stringify(crossing.end)} | ${crossing.distance} | ${crossing.passable} |`,
+    ),
+    "",
+    `Alder: beslissing geaccepteerd **${nightMarketStall.alder_decision_accepted}**, kraam bereikt **${alderReached}** op tick **${alderReachedTick}**, in kraam-footprint **${alderInsideStall}**, kleinste afstand **${nightMarketStall.alder_min_distance}**`,
+    "",
   ];
   fs.writeFileSync(path.join(outDir, "interior-portal-trace.md"), md.join("\n"));
-  const ok = reachedDoorOutside && enteredTick >= 0 && playTick >= 0 && leftTick >= 0;
+  const ok = reachedDoorOutside && enteredTick >= 0 && playTick >= 0 && leftTick >= 0 && nightMarketStallOk;
   if (!ok) process.exitCode = 1;
   console.log(
     JSON.stringify(
@@ -260,6 +393,7 @@ async function main(): Promise<void> {
         leftTick,
         collisionRoomsOk: collision.rooms.every((r) => r.wallsClosed && r.doorOpen && r.propsBlock && r.interactPointsFree),
         exteriorOk: exterior.every((e) => e.spawnFree && e.doorOpen && e.wallClosed),
+        nightMarketStallOk,
       },
       null,
       2,

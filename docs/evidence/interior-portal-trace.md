@@ -41,3 +41,16 @@ Scenario: Alder loopt van de Roost naar de Sound Corner, door de deur, naar de p
 | sound_corner | true | true | true |
 | terminal | true | true | true |
 | watchtower | true | true | true |
+
+## Nightmarket-kraampje (passable)
+
+Kraam op (-52, -8) met footprint 4.4 x 2.6 m; middelpunt vrij: **true**
+
+| speler oversteekt vanaf | doel | eindpunt | afstand | passable |
+| --- | --- | --- | --- | --- |
+| [-52,-11.5] | {"x":-52,"z":-5.9} | {"x":-52,"z":-5.9} | 0 | true |
+| [-52,-4.5] | {"x":-52,"z":-10.1} | {"x":-52,"z":-10.1} | 0 | true |
+| [-56.400000000000006,-8] | {"x":-49,"z":-8} | {"x":-49,"z":-8} | 0 | true |
+| [-47.599999999999994,-8] | {"x":-55,"z":-8} | {"x":-55,"z":-8} | 0 | true |
+
+Alder: beslissing geaccepteerd **true**, kraam bereikt **true** op tick **28**, in kraam-footprint **true**, kleinste afstand **0**

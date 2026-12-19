@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-19T12:44:50.304Z",
+  "generated_at": "2026-12-19T13:18:45.689Z",
   "scenario": "Alder loopt van de Roost naar de Sound Corner, door de deur, naar de piano, speelt en gaat naar buiten",
   "building": "sound_corner",
   "entry_walk_outside_reached_door": true,
@@ -438,5 +438,87 @@
       "doorOpen": true,
       "wallClosed": true
     }
-  ]
+  ],
+  "night_market_stall": {
+    "center": {
+      "x": -52,
+      "z": -8
+    },
+    "footprint": {
+      "halfW": 2.2,
+      "halfD": 1.3
+    },
+    "player_center_free": true,
+    "player_crossings": [
+      {
+        "from": [
+          -52,
+          -11.5
+        ],
+        "target": {
+          "x": -52,
+          "z": -5.9
+        },
+        "end": {
+          "x": -52,
+          "z": -5.9
+        },
+        "distance": 0,
+        "passable": true
+      },
+      {
+        "from": [
+          -52,
+          -4.5
+        ],
+        "target": {
+          "x": -52,
+          "z": -10.1
+        },
+        "end": {
+          "x": -52,
+          "z": -10.1
+        },
+        "distance": 0,
+        "passable": true
+      },
+      {
+        "from": [
+          -56.400000000000006,
+          -8
+        ],
+        "target": {
+          "x": -49,
+          "z": -8
+        },
+        "end": {
+          "x": -49,
+          "z": -8
+        },
+        "distance": 0,
+        "passable": true
+      },
+      {
+        "from": [
+          -47.599999999999994,
+          -8
+        ],
+        "target": {
+          "x": -55,
+          "z": -8
+        },
+        "end": {
+          "x": -55,
+          "z": -8
+        },
+        "distance": 0,
+        "passable": true
+      }
+    ],
+    "alder_decision_accepted": true,
+    "alder_reached_stall": true,
+    "alder_reached_tick": 28,
+    "alder_inside_stall": true,
+    "alder_min_distance": 0
+  }
 }
