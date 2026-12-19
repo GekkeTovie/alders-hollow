@@ -160,10 +160,120 @@
   box-shadow: 0 0 0 3px rgba(255, 184, 76, 0.16);
 }
 
+.ringWrap {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.7rem;
+  border: 1px solid rgba(232, 217, 184, 0.14);
+  border-radius: 10px;
+  background: rgba(11, 13, 18, 0.6);
+  padding: 0.55rem 0.75rem;
+}
+
+.ringArc {
+  animation: wants-ring 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes wants-ring {
+  from {
+    stroke-dashoffset: var(--ring-circ);
+  }
+  to {
+    stroke-dashoffset: var(--ring-target);
+  }
+}
+
+.legendGrid {
+  display: grid;
+  gap: 0.85rem;
+  margin-top: 0.9rem;
+}
+
+@media (min-width: 760px) {
+  .legendGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.legendItem {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  gap: 0.7rem;
+  border-top: 1px dashed rgba(232, 217, 184, 0.16);
+  padding-top: 0.85rem;
+}
+
+@media (min-width: 760px) {
+  .legendItem {
+    border-top: 0;
+    border-left: 1px dashed rgba(232, 217, 184, 0.16);
+    padding-top: 0;
+    padding-left: 0.85rem;
+  }
+  .legendItem:first-child {
+    border-left: 0;
+    padding-left: 0;
+  }
+}
+
+.legendMark {
+  display: inline-flex;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid;
+  border-radius: 8px;
+}
+
+/* Rustige live-update-overgang: alleen opacity en een kleine translate. */
+.liveFlash {
+  animation: wants-live-flash 1.15s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.flashOverlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(120deg, rgba(255, 184, 76, 0.14), transparent 55%);
+  animation: wants-live-overlay 1.15s ease-out both;
+}
+
+@keyframes wants-live-flash {
+  from {
+    transform: translateY(-3px);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes wants-live-overlay {
+  0% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .plate *,
   .sheet * {
     animation: none !important;
     transition: none !important;
+  }
+  .ringArc {
+    animation: none !important;
+  }
+  .liveFlash {
+    animation: none !important;
+  }
+  .flashOverlay {
+    display: none;
   }
 }

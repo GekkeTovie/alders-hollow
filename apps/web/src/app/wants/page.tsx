@@ -1,14 +1,17 @@
 "use client";
 
-import { WANT_KIND_META } from "@alders-hollow/shared";
-import { fetchWants } from "@/lib/api";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { WANT_KIND_META, type BountyBoardCard } from "@alders-hollow/shared";
+import { fetchBountyBoard } from "@/lib/api";
 import { usePolled } from "@/lib/hooks";
+import { buildWantsView, changedWantIds } from "@/lib/wantsView";
 import { Icon } from "@/components/Icon";
 import { CONTAINER, ErrorBlock, cn } from "@/components/Ui";
 import {
   EmptyWorkbench,
   LedgerStrip,
   RequestSheet,
+  StatusLegend,
   WorkbenchPlate,
   WorkbenchSkeleton,
 } from "@/components/WantsWorkbench";
@@ -22,7 +25,24 @@ const FORM_ACCENTS: Record<keyof typeof WANT_KIND_META, string> = {
 };
 
 export default function WantsPage() {
-  const { data, loading, error, refresh } = usePolled(fetchWants, 15000);
+  // Same endpoint as the Bounty Board: one source, no second truth for requests.
+  const { data, loading, error, refresh } = usePolled(fetchBountyBoard, 15000);
+  const view = useMemo(() => (data ? buildWantsView(data) : null), [data]);
+
+  const previousRef = useRef<BountyBoardCard[] | null>(null);
+  const [freshIds, setFreshIds] = useState<number[]>([]);
+
+  useEffect(() => {
+    if (!view) return;
+    const previous = previousRef.current;
+    previousRef.current = view.requests;
+    if (previous === null) return;
+    const changed = changedWantIds(previous, view.requests);
+    if (changed.length === 0) return;
+    setFreshIds(changed);
+    const timer = window.setTimeout(() => setFreshIds([]), 1400);
+    return () => window.clearTimeout(timer);
+  }, [view]);
 
   return (
     <div className="pb-24">
@@ -42,27 +62,21 @@ export default function WantsPage() {
             </h1>
             <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-[rgba(232,217,184,0.78)] sm:text-base">
               When a wish keeps pulling at Alder, he walks to the Bounty Board and pins a request slip: a photograph,
-              something to make, a drawing, or something else. Every slip lands on this desk. You answer it with a
-              grant or a decline and a short note for him.
+              something to make, a drawing, or something else. Every slip is the same card you see on the board. Here
+              on the workbench you answer it with a place or a take-down and a short note for him.
             </p>
             <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] text-[rgba(232,217,184,0.64)]">
               <span className="inline-flex items-center gap-2">
                 <span className="h-1.5 w-1.5 rounded-full bg-hollow-lantern" aria-hidden="true" />
                 Live · refreshes every 15 s
               </span>
-              <span>Only real requests appear here</span>
+              <span>Same data as the Bounty Board</span>
               <span>Maker decides</span>
             </div>
           </div>
           <div className="min-w-0">
-            {data ? (
-              <WorkbenchPlate
-                pending={data.pending_count}
-                requests={data.requests.length}
-                slots={data.open_slots}
-                cooldown={data.meta.cooldown_cycles}
-                canSubmit={data.can_submit}
-              />
+            {view ? (
+              <WorkbenchPlate view={view} />
             ) : (
               <div className={cn(styles.plate, "p-5")} aria-hidden="true">
                 <div className="space-y-3">
@@ -77,20 +91,21 @@ export default function WantsPage() {
       </header>
 
       <div className={cn(CONTAINER, "max-w-5xl space-y-6 pt-8")}>
-        {error && data ? (
+        {error && view ? (
           <p role="alert" className="rounded-lg border border-[#D08770]/45 bg-[#D08770]/10 px-4 py-3 text-sm text-[#f2c8b8]">
             The latest refresh failed: {error}. Showing the last answer from the server.
           </p>
         ) : null}
 
-        {!data && loading ? <WorkbenchSkeleton label="Reading Alder's wants…" /> : null}
-        {!data && error && !loading ? <ErrorBlock message={`Wants could not be read. ${error}`} onRetry={refresh} /> : null}
+        {!view && loading ? <WorkbenchSkeleton label="Reading Alder's wants…" /> : null}
+        {!view && error && !loading ? <ErrorBlock message={`Wants could not be read. ${error}`} onRetry={refresh} /> : null}
 
-        {data ? (
+        {view ? (
           <>
-            <LedgerStrip data={data} />
+            <LedgerStrip view={view} />
+            <StatusLegend view={view} />
 
-            {data.requests.length === 0 ? <EmptyWorkbench data={data} /> : null}
+            {view.isEmpty ? <EmptyWorkbench view={view} /> : null}
 
             <section className={cn(styles.sheet, "p-4 sm:p-5")} aria-labelledby="want-forms-title">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -122,7 +137,7 @@ export default function WantsPage() {
               <h2 className="font-display text-2xl text-hollow-parchment sm:text-[1.65rem]">
                 Maker desk{" "}
                 <span className="ml-1 align-middle font-mono text-[11px] font-normal uppercase tracking-[0.1em] text-[rgba(232,217,184,0.6)]">
-                  {data.requests.length} request{data.requests.length === 1 ? "" : "s"}
+                  {view.requests.length} request{view.requests.length === 1 ? "" : "s"}
                 </span>
               </h2>
               <button type="button" onClick={refresh} className="btn-ghost w-full sm:w-auto">
@@ -131,15 +146,20 @@ export default function WantsPage() {
               </button>
             </div>
 
-            {data.requests.length > 0 ? (
+            {view.requests.length > 0 ? (
               <div className="space-y-4">
-                {data.requests.map((request) => (
-                  <RequestSheet key={request.id} request={request} onUpdated={refresh} />
+                {view.requests.map((request) => (
+                  <RequestSheet
+                    key={request.id}
+                    request={request}
+                    fresh={freshIds.includes(request.id)}
+                    onUpdated={refresh}
+                  />
                 ))}
               </div>
             ) : (
               <p className="text-sm leading-relaxed text-[rgba(232,217,184,0.68)]">
-                When Alder pins his next card, the request sheet appears here with a grant and decline control.
+                When Alder pins his next card, the request sheet appears here with a place and take-down control.
               </p>
             )}
           </>

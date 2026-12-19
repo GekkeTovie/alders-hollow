@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import {
   BountySubmissionInputSchema,
   type BountiesResponse,
@@ -10,17 +10,22 @@ import {
 } from "@alders-hollow/shared";
 import styles from "@/app/bounties/bounties.module.css";
 import { ApiError, submitBounty } from "@/lib/api";
+import {
+  BOUNTY_MARK_LEGEND,
+  BOUNTY_STATUS_LEGEND,
+  BOUNTY_STATUS_META,
+  RING_CIRCUMFERENCE,
+  RING_RADIUS,
+  boardSignature,
+  countLabel,
+  deriveBoardView,
+  isExampleBounty,
+  ringProgress,
+  safeHttpUrl,
+} from "@/lib/bountyBoard";
 import { errorMessage, formatDateTime } from "@/lib/format";
 import { Icon } from "./Icon";
 import { ErrorBlock, cn } from "./Ui";
-
-const STATUS_META: Record<BountyStatus, { label: string; icon: string; stampClass: string }> = {
-  open: { label: "Open", icon: "ring", stampClass: styles.stampOpen },
-  fulfilled: { label: "Fulfilled", icon: "check", stampClass: styles.stampFulfilled },
-  closed: { label: "Closed", icon: "stop", stampClass: styles.stampClosed },
-};
-
-const STATUS_ORDER: Record<BountyStatus, number> = { open: 0, fulfilled: 1, closed: 2 };
 
 const STEPS = [
   {
@@ -43,22 +48,48 @@ const STEPS = [
   },
 ] as const;
 
-function safeHttpUrl(value: string | null | undefined): string | null {
-  if (!value) return null;
-  return /^https?:\/\//i.test(value) ? value : null;
-}
-
-function countLabel(count: number, singular: string, plural: string): string {
-  return `${count} ${count === 1 ? singular : plural}`;
-}
-
-function StatusStamp({ status }: { status: BountyStatus }) {
-  const meta = STATUS_META[status];
+function StatusStamp({ status, compact = false }: { status: BountyStatus; compact?: boolean }) {
+  const meta = BOUNTY_STATUS_META[status];
   return (
-    <span className={cn(styles.stamp, meta.stampClass)}>
+    <span className={cn(styles.stamp, compact ? styles.legendStamp : styles[meta.stampKey])}>
       <Icon name={meta.icon} className="h-3 w-3" />
       {meta.label}
     </span>
+  );
+}
+
+function BoardLegend() {
+  return (
+    <div className={styles.legend} data-testid="bounty-legend" aria-label="Board legend">
+      <span className={styles.legendTitle}>Legend</span>
+      <span className={styles.legendItem}>
+        <span className={styles.legendDot + " " + styles.legendDotOpen} aria-hidden="true" />
+        {BOUNTY_STATUS_LEGEND.find((entry) => entry.status === "open")?.meaning}
+      </span>
+      <span className={styles.legendItem}>
+        <span className={styles.legendDot + " " + styles.legendDotFulfilled} aria-hidden="true" />
+        {BOUNTY_STATUS_LEGEND.find((entry) => entry.status === "fulfilled")?.meaning}
+      </span>
+      <span className={styles.legendItem}>
+        <span className={styles.legendDot + " " + styles.legendDotClosed} aria-hidden="true" />
+        {BOUNTY_STATUS_LEGEND.find((entry) => entry.status === "closed")?.meaning}
+      </span>
+      <span className={styles.legendItem}>
+        <span className={styles.sampleTag}>
+          <Icon name="feather" className="h-3 w-3" />
+          Sample prompt
+        </span>
+        {BOUNTY_MARK_LEGEND.example}
+      </span>
+      <span className={styles.legendItem}>
+        <span className={styles.legendPinned}>
+          <Icon name="check" className="h-3 w-3" />
+          Pinned entry
+        </span>
+        {BOUNTY_MARK_LEGEND.pinned}
+      </span>
+      <span className={styles.legendItem + " " + styles.legendNote}>{BOUNTY_MARK_LEGEND.review}</span>
+    </div>
   );
 }
 
@@ -342,7 +373,7 @@ function EmptyEntriesNotice({ bounty }: { bounty: BountyWithSubmissions }) {
 function BountyNote({ bounty, onSubmitted }: { bounty: BountyWithSubmissions; onSubmitted: () => void }) {
   const approved = bounty.approved_submissions;
   const unpinned = Math.max(0, bounty.submission_count - approved.length);
-  const statusMeta = STATUS_META[bounty.status];
+  const statusMeta = BOUNTY_STATUS_META[bounty.status];
 
   return (
     <article
@@ -355,6 +386,12 @@ function BountyNote({ bounty, onSubmitted }: { bounty: BountyWithSubmissions; on
         <div className={styles.noteIdBlock}>
           <span className={styles.noteId}>Bounty #{bounty.id}</span>
           <span className={styles.postedDay}>Posted on day {bounty.created_day}</span>
+          {isExampleBounty(bounty) ? (
+            <span className={styles.sampleTag} data-testid={`bounty-sample-${bounty.id}`}>
+              <Icon name="feather" className="h-3 w-3" />
+              Sample prompt
+            </span>
+          ) : null}
         </div>
         <StatusStamp status={bounty.status} />
       </div>
@@ -510,21 +547,30 @@ export function BountyBoard({
   error: string | null;
   refresh: () => void;
 }) {
-  const items = data?.items;
-  const ordered = useMemo(() => {
-    if (!items) return [];
-    return [...items].sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || b.id - a.id);
-  }, [items]);
+  const view = useMemo(() => deriveBoardView(data, loading, error), [data, loading, error]);
+  const ordered = view.ordered;
+  const stats = view.stats;
+  const ring = ringProgress(stats.openShare);
+  const ringStyle = {
+    "--ring-circ": RING_CIRCUMFERENCE,
+    "--ring-offset": ring.dashOffset,
+  } as CSSProperties;
 
-  const stats = useMemo(() => {
-    const list = data?.items ?? [];
-    return {
-      open: list.filter((item) => item.status === "open").length,
-      fulfilled: list.filter((item) => item.status === "fulfilled").length,
-      received: list.reduce((sum, item) => sum + item.submission_count, 0),
-      pinned: list.reduce((sum, item) => sum + item.approved_submissions.length, 0),
-    };
-  }, [data]);
+  // Animate only when a live refresh actually changes what hangs on the board.
+  const signature = useMemo(() => (data ? boardSignature(data.items) : ""), [data]);
+  const previousSignature = useRef<string | null>(null);
+  const [fresh, setFresh] = useState(false);
+  useEffect(() => {
+    if (previousSignature.current === null) {
+      previousSignature.current = signature;
+      return;
+    }
+    if (previousSignature.current === signature) return;
+    previousSignature.current = signature;
+    setFresh(true);
+    const timer = window.setTimeout(() => setFresh(false), 750);
+    return () => window.clearTimeout(timer);
+  }, [signature]);
 
   const statCells: Array<{ label: string; value: string; accent?: boolean }> = [
     { label: "Open bounties", value: data ? String(stats.open) : "—", accent: true },
@@ -556,6 +602,36 @@ export function BountyBoard({
                 <p className={cn(styles.plaqueValue, cell.accent && styles.plaqueValueAccent)}>{cell.value}</p>
               </div>
             ))}
+          </div>
+          <div className={styles.ringRow} data-testid="bounty-ring">
+            <svg
+              className={styles.ringSvg}
+              viewBox="0 0 56 56"
+              role="img"
+              aria-label={`${Math.round(stats.openShare * 100)}% of prompts are still open for entries`}
+            >
+              <circle className={styles.ringTrack} cx="28" cy="28" r={RING_RADIUS} />
+              <circle
+                className={styles.ringValue}
+                cx="28"
+                cy="28"
+                r={RING_RADIUS}
+                style={ringStyle}
+              />
+              <text x="28" y="32" textAnchor="middle" className={styles.ringText}>
+                {data ? `${Math.round(stats.openShare * 100)}%` : "—"}
+              </text>
+            </svg>
+            <div className={styles.ringCopy}>
+              <p className={styles.ringTitle}>Open share</p>
+              <p className={styles.ringSub}>
+                {data
+                  ? stats.total === 0
+                    ? "No prompts on the board yet"
+                    : `${stats.open} of ${countLabel(stats.total, "prompt", "prompts")} still take entries`
+                  : "Waiting for the board"}
+              </p>
+            </div>
           </div>
           <div className={styles.plaqueFoot}>
             <p className={styles.liveNote}>
@@ -589,7 +665,7 @@ export function BountyBoard({
 
         <section className={styles.boardSection} aria-label="Bounty board">
           <div className={styles.boardFrame}>
-            <div className={styles.boardInner}>
+            <div className={cn(styles.boardInner, fresh && styles.boardFresh)}>
               <div className={styles.boardTop}>
                 <div className={styles.boardHeading}>
                   <h2 className={styles.boardTitle}>The visitor board</h2>
@@ -606,17 +682,19 @@ export function BountyBoard({
                 </span>
               </div>
 
-              {!data && loading ? <BoardSkeleton /> : null}
+              <BoardLegend />
 
-              {!data && !loading && error ? (
+              {view.state === "loading" ? <BoardSkeleton /> : null}
+
+              {view.state === "error" ? (
                 <div className={styles.emptyWrap}>
-                  <ErrorBlock message={`The bounty board could not be read. ${error}`} onRetry={refresh} />
+                  <ErrorBlock message={`The bounty board could not be read. ${error ?? "Unknown error"}`} onRetry={refresh} />
                 </div>
               ) : null}
 
-              {data && data.items.length === 0 ? <EmptyBoard /> : null}
+              {view.state === "empty" ? <EmptyBoard /> : null}
 
-              {data && ordered.length > 0 ? (
+              {view.state === "filled" ? (
                 <div className={styles.notes}>
                   {ordered.map((bounty) => (
                     <BountyNote key={bounty.id} bounty={bounty} onSubmitted={refresh} />

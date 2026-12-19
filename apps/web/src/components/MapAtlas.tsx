@@ -4,51 +4,24 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { town as staticTown } from "@/lib/config";
 import { INTERIOR_ROOMS } from "@/lib/interiorsConfig";
+import {
+  buildBuildings,
+  buildCallout,
+  buildPois,
+  buildSummary,
+  cleanCoordinate,
+  groupPoisByKind,
+  placeDescription,
+  placeName,
+  projectToPercent,
+  zoneName,
+  type AtlasData,
+  type LayoutLite,
+  type RoomLite,
+} from "@/lib/mapAtlas";
 import { Icon } from "./Icon";
 import { CONTAINER, cn } from "./Ui";
 import styles from "@/app/map/map.module.css";
-
-interface PlaceLite {
-  id: string;
-  name_nl?: string;
-  name?: string;
-  description_nl?: string;
-  description?: string;
-  position: { x: number; z: number };
-  zone?: string | null;
-}
-
-interface ZoneLite {
-  id: string;
-  name_nl?: string;
-  name?: string;
-}
-
-interface BoundsLite {
-  minX: number;
-  maxX: number;
-  minZ: number;
-  maxZ: number;
-}
-
-interface LayoutLite {
-  bounds: BoundsLite;
-  locations: PlaceLite[];
-  zones?: ZoneLite[];
-}
-
-interface RoomLite {
-  building_id: string;
-  location_id?: string;
-  name_nl?: string;
-  room_bounds?: { minX: number; maxX: number; minZ: number; maxZ: number };
-  props?: unknown[];
-}
-
-interface AtlasData {
-  layout: LayoutLite;
-  interiors: RoomLite[];
-}
 
 type PlaceFilter = "all" | "interior" | "outdoor";
 
@@ -57,31 +30,6 @@ const FALLBACK_LAYOUT = staticTown as unknown as LayoutLite;
 
 const AVIF_SRC_SET = "/assets/map/hollow-map-800.avif 800w, /assets/map/hollow-map-1600.avif 1600w";
 const WEBP_SRC_SET = "/assets/map/hollow-map-800.webp 800w, /assets/map/hollow-map-1600.webp 1600w";
-
-function clampPercent(value: number): number {
-  return Math.max(1.5, Math.min(98.5, value));
-}
-
-function cleanCoordinate(value: number): string {
-  return Number.isFinite(value) ? value.toFixed(1) : "—";
-}
-
-function placeName(place: PlaceLite): string {
-  const name = place.name_nl ?? place.name;
-  return typeof name === "string" && name.trim() ? name.trim() : place.id.replace(/[_-]+/g, " ");
-}
-
-function placeDescription(place: PlaceLite): string {
-  return (place.description_nl ?? place.description ?? "").trim();
-}
-
-function zoneName(zones: ZoneLite[], zoneId: string | null | undefined): string {
-  if (!zoneId) return "Uncharted ground";
-  const zone = zones.find((item) => item.id === zoneId);
-  const name = zone?.name_nl ?? zone?.name;
-  if (typeof name === "string" && name.trim()) return name.trim();
-  return zoneId.replace(/[_-]+/g, " ").replace(/^\w/, (char) => char.toUpperCase());
-}
 
 /** Reads the live layout from the API; throws when the response is unusable so the caller can fall back. */
 async function fetchAtlasLayout(): Promise<AtlasData> {
@@ -112,7 +60,10 @@ async function fetchAtlasLayout(): Promise<AtlasData> {
     layout: {
       bounds,
       locations: layout.locations,
-      zones: Array.isArray(layout.zones) ? (layout.zones as ZoneLite[]) : [],
+      zones: Array.isArray(layout.zones) ? layout.zones : [],
+      waypoints: Array.isArray(layout.waypoints) ? layout.waypoints : [],
+      bridges: Array.isArray(layout.bridges) ? layout.bridges : [],
+      water: Array.isArray(layout.water) ? layout.water : [],
     },
     interiors: Array.isArray(raw.interiors) ? (raw.interiors as RoomLite[]) : [],
   };
@@ -145,6 +96,8 @@ export function MapAtlas() {
   const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [filter, setFilter] = useState<PlaceFilter>("all");
+  const [showPois, setShowPois] = useState(true);
+  const [showCallout, setShowCallout] = useState(true);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -181,8 +134,10 @@ export function MapAtlas() {
     return map;
   }, [data]);
 
-  const locations = data?.layout.locations ?? [];
-  const zones = data?.layout.zones ?? [];
+  const layout = data?.layout ?? FALLBACK_LAYOUT;
+  const locations = layout.locations ?? [];
+  const zones = layout.zones ?? [];
+  const interiors = data?.interiors ?? FALLBACK_ROOMS;
 
   useEffect(() => {
     if (selectedId && locations.some((place) => place.id === selectedId)) return;
@@ -194,26 +149,28 @@ export function MapAtlas() {
     setSelectedId(firstWithRoom?.id ?? null);
   }, [locations, roomsByPlace, selectedId]);
 
-  const bounds = data?.layout.bounds ?? FALLBACK_LAYOUT.bounds;
-  const spanX = Math.max(1, bounds.maxX - bounds.minX);
-  const spanZ = Math.max(1, bounds.maxZ - bounds.minZ);
+  const bounds = layout.bounds;
+  const pois = useMemo(() => buildPois(layout), [layout]);
+  const poiGroups = useMemo(() => groupPoisByKind(pois), [pois]);
+  const buildings = useMemo(() => buildBuildings(layout, interiors), [layout, interiors]);
+  const summary = useMemo(() => buildSummary(layout, interiors), [layout, interiors]);
+  const callout = useMemo(() => buildCallout(layout, interiors, selectedId, zones), [layout, interiors, selectedId, zones]);
 
   const markers = useMemo(
     () =>
       locations.map((place, index) => {
-        const x = Number.isFinite(place.position?.x) ? place.position.x : bounds.minX;
-        const z = Number.isFinite(place.position?.z) ? place.position.z : bounds.minZ;
+        const point = projectToPercent(bounds, place.position?.x ?? bounds.minX, place.position?.z ?? bounds.minZ);
         const room = roomsByPlace.get(place.id) ?? null;
         return {
           place,
           index,
           number: index + 1,
           room,
-          left: clampPercent(((x - bounds.minX) / spanX) * 100),
-          top: clampPercent(((z - bounds.minZ) / spanZ) * 100),
+          left: point.left,
+          top: point.top,
         };
       }),
-    [locations, roomsByPlace, bounds, spanX, spanZ],
+    [locations, roomsByPlace, bounds],
   );
 
   const interiorCount = markers.filter((marker) => marker.room).length;
@@ -254,8 +211,8 @@ export function MapAtlas() {
             </h1>
             <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-[rgba(232,217,184,0.78)] sm:text-base">
               One plate for the whole valley: the lantern paths, the water, the hills, and every place where Alder
-              stops to work or rest. Diamonds mark the rooms you can step into; circles mark open landmarks and
-              outdoor places.
+              stops to work or rest. Circles mark open places, diamonds mark the rooms you can step into, and small
+              brass marks follow the surveyed waypoints between them.
             </p>
           </div>
           <div className="flex flex-wrap gap-2.5">
@@ -312,14 +269,58 @@ export function MapAtlas() {
                   <Icon name="map" className="h-4 w-4" />
                   Plate I: Alder&apos;s Hollow
                 </h2>
-                <p className={styles.plateMeta}>
-                  {locations.length} surveyed places
-                  <span aria-hidden="true"> · </span>
-                  {interiorCount} inner rooms
-                  <span aria-hidden="true"> · </span>
-                  bounds {cleanCoordinate(bounds.minX)}…{cleanCoordinate(bounds.maxX)} east,{" "}
-                  {cleanCoordinate(bounds.minZ)}…{cleanCoordinate(bounds.maxZ)} north
-                </p>
+                <div className={styles.plateHeadActions}>
+                  <p className={styles.plateMeta}>
+                    {summary.places} places
+                    <span aria-hidden="true"> · </span>
+                    {summary.interiors} rooms
+                    <span aria-hidden="true"> · </span>
+                    {summary.waypoints} waypoints
+                    <span aria-hidden="true"> · </span>
+                    {summary.zones} zones
+                  </p>
+                  <button
+                    type="button"
+                    onClick={retry}
+                    disabled={loading}
+                    className={styles.refreshBtn}
+                    aria-label="Refresh survey data"
+                  >
+                    <Icon name="refresh" className={cn("h-4 w-4", loading && styles.spin)} />
+                    {loading ? "Surveying…" : "Refresh"}
+                  </button>
+                </div>
+              </div>
+
+              <div className={styles.layerBar} role="group" aria-label="Map layers">
+                <button
+                  type="button"
+                  onClick={() => setShowPois((value) => !value)}
+                  aria-pressed={showPois}
+                  className={cn(styles.chip, showPois && styles.chipActive)}
+                  data-testid="map-toggle-pois"
+                >
+                  <span className={styles.legendDot} aria-hidden="true">
+                    ·
+                  </span>
+                  POIs &amp; waypoints {summary.waypoints}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowCallout((value) => !value)}
+                  aria-pressed={showCallout}
+                  className={cn(styles.chip, showCallout && styles.chipActive)}
+                  data-testid="map-toggle-callout"
+                >
+                  <span className={cn(styles.legendDot, styles.legendDiamond)} aria-hidden="true">
+                    <span>i</span>
+                  </span>
+                  Callout
+                </button>
+                <span className={styles.layerHint}>
+                  {summary.lanternPois} lantern waypoints · {summary.bridges} bridge ·{" "}
+                  {summary.lockedZones === 1 ? "1 zone still locked" : `${summary.lockedZones} zones still locked`}
+                </span>
               </div>
 
               <div className={styles.scrollArea}>
@@ -339,12 +340,31 @@ export function MapAtlas() {
                     />
                   </picture>
 
-                  <div className={styles.markerLayer} role="group" aria-label="Places on the map">
+                  {showPois ? (
+                    <div className={styles.poiLayer} aria-hidden="true" data-testid="map-poi-layer">
+                      {pois.map((poi) => (
+                        <span
+                          key={poi.id}
+                          className={styles.poiDot}
+                          data-kind={poi.kind}
+                          data-lantern={poi.lantern ? "true" : "false"}
+                          style={{ left: `${poi.left}%`, top: `${poi.top}%` }}
+                          title={`${poi.name} · ${poi.kindLabel}${poi.lantern ? " · lantern" : ""}`}
+                        />
+                      ))}
+                    </div>
+                  ) : null}
+
+                  <div
+                    key={`markers-${attempt}`}
+                    className={cn(styles.markerLayer, "atlas-ink-in")}
+                    role="group"
+                    aria-label="Places on the map"
+                  >
                     {markers.map((marker) => {
                       const isSelected = marker.place.id === selectedId;
                       const name = placeName(marker.place);
-                      const dimmed =
-                        filter !== "all" && (filter === "interior") !== Boolean(marker.room);
+                      const dimmed = filter !== "all" && (filter === "interior") !== Boolean(marker.room);
                       return (
                         <button
                           key={marker.place.id}
@@ -369,6 +389,53 @@ export function MapAtlas() {
                       );
                     })}
                   </div>
+
+                  {showCallout && callout ? (
+                    <>
+                      <svg
+                        className={styles.leaderSvg}
+                        viewBox="0 0 100 100"
+                        preserveAspectRatio="none"
+                        aria-hidden="true"
+                        data-testid="map-leader-line"
+                      >
+                        <path
+                          key={callout.placeId}
+                          className={styles.leaderPath}
+                          pathLength={1}
+                          d={`M ${callout.left} ${callout.top} L ${callout.anchorX} ${callout.anchorY}`}
+                        />
+                        <circle
+                          key={`dot-${callout.placeId}`}
+                          className={styles.leaderDot}
+                          cx={callout.anchorX}
+                          cy={callout.anchorY}
+                          r="0.7"
+                        />
+                      </svg>
+                      <div
+                        key={callout.placeId}
+                        className={styles.mapCallout}
+                        style={{ left: `${callout.calloutLeft}%`, top: `${callout.calloutTop}%` }}
+                        data-testid="map-callout"
+                      >
+                        <span className={styles.calloutKicker}>
+                          {callout.isInterior
+                            ? `Room ${String(selected?.number ?? "").padStart(2, "0")}`
+                            : `Place ${String(selected?.number ?? "").padStart(2, "0")}`}
+                        </span>
+                        <strong className={styles.calloutName}>{callout.name}</strong>
+                        <span className={styles.calloutMeta}>
+                          {callout.zoneName}
+                          {callout.isInterior
+                            ? ` · ${callout.propCount} props`
+                            : callout.zoneUnlocked === false
+                              ? " · locked"
+                              : ""}
+                        </span>
+                      </div>
+                    </>
+                  ) : null}
                 </div>
               </div>
 
@@ -377,13 +444,17 @@ export function MapAtlas() {
                   <span className={styles.legendDot} aria-hidden="true">
                     <span>1</span>
                   </span>
-                  Outdoor place or landmark
+                  Open place or landmark
                 </span>
                 <span className={styles.legendItem}>
                   <span className={cn(styles.legendDot, styles.legendDiamond)} aria-hidden="true">
                     <span>2</span>
                   </span>
-                  Enterable interior
+                  Building · enterable room
+                </span>
+                <span className={styles.legendItem}>
+                  <span className={styles.legendPoi} aria-hidden="true" />
+                  Waypoint / POI (lantern, bridge, gate)
                 </span>
                 <span className={styles.legendItem}>
                   <span
@@ -393,10 +464,12 @@ export function MapAtlas() {
                   >
                     ✓
                   </span>
-                  Selected place
+                  Selected place &amp; callout
                 </span>
               </div>
-              <p className={styles.panHint}>Swipe the plate sideways to pan across all {locations.length} markers.</p>
+              <p className={styles.panHint}>
+                Swipe the plate sideways to pan across all {locations.length} markers and {summary.waypoints} waypoints.
+              </p>
             </section>
 
             <div className="grid gap-5 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:items-start">
@@ -439,10 +512,13 @@ export function MapAtlas() {
                       </div>
                       <div>
                         <dt>Region</dt>
-                        <dd>{zoneName(zones, selected.place.zone)}</dd>
+                        <dd>
+                          {zoneName(zones, selected.place.zone)}
+                          {callout?.zoneUnlocked === false ? " (locked)" : callout?.zoneUnlocked === true ? " (open)" : ""}
+                        </dd>
                       </div>
                       <div>
-                        <dt>Room</dt>
+                        <dt>Building / room</dt>
                         <dd>
                           {selectedRoom
                             ? selectedRoom.name_nl ?? `${placeName(selected.place)} interior`
@@ -450,14 +526,52 @@ export function MapAtlas() {
                         </dd>
                       </div>
                       <div>
-                        <dt>Furnishings</dt>
+                        <dt>Room size</dt>
                         <dd>
-                          {selectedRoom
-                            ? `${Array.isArray(selectedRoom.props) ? selectedRoom.props.length : 0} props in the room`
+                          {callout?.roomSize
+                            ? `${callout.roomSize}${callout.wallHeight ? ` · ${callout.wallHeight.toFixed(1)} m high` : ""}`
                             : "—"}
                         </dd>
                       </div>
+                      <div>
+                        <dt>Furnishings</dt>
+                        <dd>{selectedRoom ? `${callout?.propCount ?? 0} props in the room` : "—"}</dd>
+                      </div>
+                      <div>
+                        <dt>Lights</dt>
+                        <dd>{selectedRoom ? `${callout?.lightCount ?? 0} lamps` : "—"}</dd>
+                      </div>
                     </dl>
+
+                    {callout && callout.nearbyPois.length > 0 ? (
+                      <div className="border-b border-[rgba(232,217,184,0.14)] px-4 py-4 sm:px-5">
+                        <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-hollow-lantern">
+                          Waypoints &amp; POIs here
+                        </p>
+                        <ul className={styles.detailPoiList}>
+                          {callout.nearbyPois.map((poi) => (
+                            <li key={poi.id} className={styles.detailPoiItem}>
+                              <span className={styles.poiKindTag}>{poi.kindLabel}</span>
+                              <span className="min-w-0 break-words">{poi.name}</span>
+                              {poi.lantern ? <Icon name="spark" className="h-3.5 w-3.5 shrink-0 text-hollow-lantern" /> : null}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ) : null}
+
+                    {callout && callout.actions.length > 0 ? (
+                      <div className="border-b border-[rgba(232,217,184,0.14)] px-4 py-4 sm:px-5">
+                        <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-hollow-lantern">
+                          Alder&apos;s actions here
+                        </p>
+                        <ul className={styles.detailActionList}>
+                          {callout.actions.map((action) => (
+                            <li key={action}>{action}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    ) : null}
 
                     <div className="flex flex-wrap items-center gap-2.5 px-4 py-4 sm:px-5">
                       <Link href="/" className="btn-primary !min-h-[44px]">
@@ -476,8 +590,8 @@ export function MapAtlas() {
                       Pick a place on the plate
                     </h2>
                     <p className="mt-2 text-sm leading-relaxed text-[rgba(232,217,184,0.72)]">
-                      Choose a numbered marker or a row in the index to read its field note, coordinates and room
-                      details.
+                      Choose a numbered marker or a row in the index to read its field note, coordinates, room details
+                      and nearby waypoints.
                     </p>
                   </div>
                 )}
@@ -520,7 +634,11 @@ export function MapAtlas() {
 
                 {filteredMarkers.length === 0 ? (
                   <p className="mt-4 rounded-lg border border-dashed border-[rgba(232,217,184,0.24)] px-4 py-6 text-center text-sm text-[rgba(232,217,184,0.66)]">
-                    No places match this filter. Choose <button type="button" className="underline decoration-hollow-lantern/50 underline-offset-2" onClick={() => setFilter("all")}>All {locations.length}</button> to see the whole survey.
+                    No places match this filter. Choose{" "}
+                    <button type="button" className="underline decoration-hollow-lantern/50 underline-offset-2" onClick={() => setFilter("all")}>
+                      All {locations.length}
+                    </button>{" "}
+                    to see the whole survey.
                   </p>
                 ) : (
                   <ul className={cn(styles.indexList, "mt-3")}>
@@ -548,7 +666,7 @@ export function MapAtlas() {
                                 {description ? ` — ${description}` : ""}
                               </span>
                             </span>
-                            <span className={styles.indexTag}>{marker.room ? "Room" : "Open"}</span>
+                            <span className={styles.indexTag}>{marker.room ? "Building" : "Open"}</span>
                           </button>
                         </li>
                       );
@@ -560,6 +678,95 @@ export function MapAtlas() {
                   Positions come from the live layout of the valley. The plate is drawn from the surveyed terrain and
                   lantern paths; hills and water are illustrative, not a navigation grid.
                 </p>
+              </section>
+            </div>
+
+            <div className="grid gap-5 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:items-start">
+              <section className={cn(styles.sheet, "min-w-0 p-4 sm:p-5")} aria-labelledby="buildings-title">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <div>
+                    <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-hollow-lantern">
+                      Buildings &amp; rooms
+                    </p>
+                    <h2 id="buildings-title" className="mt-1.5 font-display text-2xl text-hollow-parchment">
+                      {buildings.length} rooms you can enter
+                    </h2>
+                  </div>
+                  <span className="text-[11px] text-[rgba(232,217,184,0.62)]">From the interior layout</span>
+                </div>
+                {buildings.length === 0 ? (
+                  <p className="mt-4 rounded-lg border border-dashed border-[rgba(232,217,184,0.24)] px-4 py-6 text-center text-sm text-[rgba(232,217,184,0.66)]">
+                    The layout has no interior rooms yet.
+                  </p>
+                ) : (
+                  <div className={styles.buildingGrid}>
+                    {buildings.map((building) => {
+                      const isSelected = building.placeId === selectedId;
+                      return (
+                        <button
+                          key={building.id}
+                          type="button"
+                          data-testid={`map-building-${building.id}`}
+                          onClick={() => choose(building.placeId)}
+                          aria-pressed={isSelected}
+                          className={cn(styles.buildingCard, isSelected && styles.buildingCardActive)}
+                        >
+                          <span className={styles.buildingName}>{building.name}</span>
+                          <span className={styles.buildingMeta}>
+                            {building.roomWidth && building.roomDepth
+                              ? `${building.roomWidth} × ${building.roomDepth} m`
+                              : "Room bounds unlisted"}
+                            {building.wallHeight ? ` · ${building.wallHeight.toFixed(1)} m high` : ""}
+                          </span>
+                          <span className={styles.buildingMeta}>
+                            {building.propCount} props · {building.lightCount} lamps
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+
+              <section className={cn(styles.sheet, "min-w-0 p-4 sm:p-5")} aria-labelledby="pois-title">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <div>
+                    <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-hollow-lantern">
+                      Waypoints &amp; POIs
+                    </p>
+                    <h2 id="pois-title" className="mt-1.5 font-display text-2xl text-hollow-parchment">
+                      {summary.waypoints} surveyed waypoints
+                    </h2>
+                  </div>
+                  <span className="text-[11px] text-[rgba(232,217,184,0.62)]">{summary.lanternPois} with a lantern</span>
+                </div>
+                <div className={styles.poiKindRow}>
+                  {poiGroups.map((group) => (
+                    <span key={group.kind} className={styles.poiKindTag}>
+                      {group.label} {group.count}
+                    </span>
+                  ))}
+                </div>
+                <details className={styles.poiDetails} open>
+                  <summary className={styles.poiSummary}>
+                    <span>Show all {pois.length} waypoints</span>
+                    <Icon name="map" className="h-4 w-4" />
+                  </summary>
+                  <ul className={styles.poiGrid} data-testid="map-poi-list">
+                    {pois.map((poi) => (
+                      <li key={poi.id} className={styles.poiItem}>
+                        <span className={cn(styles.legendPoi, styles.legendPoiSmall)} aria-hidden="true" />
+                        <span className="min-w-0">
+                          <span className={styles.poiListName}>{poi.name}</span>
+                          <span className={styles.poiListMeta}>
+                            {poi.kindLabel}
+                            {poi.lantern ? " · lantern" : ""} · E {cleanCoordinate(poi.x)}, N {cleanCoordinate(poi.z)}
+                          </span>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
               </section>
             </div>
           </>
