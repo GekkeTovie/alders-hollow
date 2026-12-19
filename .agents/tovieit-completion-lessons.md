@@ -220,3 +220,8 @@
 ## 2026-12-18 Fase 6 LLM-gedrag en spicy lore
 - Server-vitest met `tenDays` gaf na een volledig groene run (48 bestanden, 337 tests) exit 1 door `vitest-worker: Timeout calling "onTaskUpdate"` bij de standaard forks-pool. Draai de suite in één keer met `--pool=threads --maxWorkers=4 --testTimeout=120000 --reporter=dot` voor een schone exit 0; `extraLimitsInteriors` heeft een eigen 180s-timeout nodig naast de Tempo-pauzes.
 - Bewijs/referentie: commit `8c525d4` (merge `main` Tempo/leerlijn met Fase 6); shared 47/47, server 337/337 exit 0, web 142/142, builds groen; live `/api/v1/now`, `/api/v1/crafting` (5/12/6 recepten), `/api/v1/economy` en health 200, md5 757/757 vóór remote build, DB-backup `backups/alders-hollow-20261218-222344-pre-merge.db`.
+
+## 2026-12-19 Interieurkwaliteitsronde Alder's Hollow
+- **Trigger:** je vervangt of beoordeelt interieurprops en tekstborden op assets die alleen op maat, telling en tests groen zijn.
+- **Les:** bekijk elke gewijzigde kamer in de echte runtime vanaf de deur (voor/na-screenshot) voordat je groen verklaart: een TRELLIS-GLB die exact de collidermaat haalt kan alsnog een verkeerd leesbaar object zijn (het groene bureel-Paneel van `terminal_computer_desk`), en een CanvasTexture-bord knipt tekst af als het canvasaspect en de tekstbreedte niet meeschalen. Vervang zo'n prop liever door een procedurele GLB en laat bordtekst automatisch passen op de canvasbreedte en het bordaspect.
+- **Bewijs/referentie:** screenshots `docs/screenshots/interiors-20261219/before|after/`; `apps/web/src/scene/InteriorWorld.ts` (`makeSignTexture`, `addWallSign`); server `interiors.test.ts` + `interiorPortal.test.ts` 22/22, web 147/147, web build exit 0 na de visuele correcties.
