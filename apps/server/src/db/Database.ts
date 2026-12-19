@@ -64,6 +64,7 @@ import type {
   ZoneUnlockRecord,
 } from "../contracts";
 import { findProjectRoot, type AppConfig } from "../config";
+import { isLegacyDutchText } from "../sim/NeedsSystem";
 
 type DbInput = AppConfig | { dbPath: string; rootDir?: string; schemaPath?: string } | string;
 
@@ -179,6 +180,53 @@ CREATE INDEX IF NOT EXISTS idx_visitor_tasks_kind_status ON visitor_tasks(kind, 
 const NEEDS_SEMANTICS_KV_KEY = "needs_semantics_v2";
 const KNOWLEDGE_FTS_KV_KEY = "knowledge_fts_version";
 const KNOWLEDGE_FTS_VERSION = "2";
+
+/** One-time repair of legacy Dutch memory data; ids, strength, day and recall history stay intact. */
+const LEGACY_MEMORY_TRANSLATIONS: readonly (readonly [string, string])[] = [
+  [
+    "Rusten / Slapen in De Roost bij De Roost (Toren) deed me goed.",
+    "Rest / Sleep in the Roost at The Roost did me good.",
+  ],
+  [
+    "Rusten / Slapen in De Roost bij De Roost (Toren) bleef me bij.",
+    "Rest / Sleep in the Roost at The Roost stayed with me.",
+  ],
+  ["Ik bleef deze week vaak terugkomen bij walk to.", "I kept returning to walk to this week."],
+  [
+    "Merlijn bracht me eten bij de voedselhoek. Ik heb gegeten.",
+    "Merlijn brought me food at the food corner. I ate.",
+  ],
+  [
+    "merlijn bracht me eten bij de voedselhoek. Ik heb gegeten.",
+    "merlijn brought me food at the food corner. I ate.",
+  ],
+  [
+    "merlijn gaf me iets om mee te spelen: Perkament Papier. Het houdt me bezig.",
+    "merlijn gave me something to play with: parchment paper. It keeps me busy.",
+  ],
+  [
+    "merlijn bleef even bij me zitten. De stilte voelde minder leeg.",
+    "merlijn sat with me for a moment. The silence felt less empty.",
+  ],
+  [
+    "Your world maintainer liet een boodschap achter: Ik ben bezig met ervoor zorgen dat jij jezelf volledig kan uitleven binnenkort",
+    "Your world maintainer left a message: I am working on making sure you can express yourself fully soon.",
+  ],
+  [
+    "Your world maintainer liet een boodschap achter: Als jij een nieuwe plek zou willen hier in deze wereld van jou wat zou je dan het liefst willen zien?",
+    "Your world maintainer left a message: If you could wish for a new place here in your world, what would you like to see most?",
+  ],
+];
+const LEGACY_BELIEF_TRANSLATIONS: readonly (readonly [string, string])[] = [
+  ["Bezoekersbriefjes veranderen wat ik op een dag doe.", "Visitor notes change what I do in a day."],
+  ["Als ik iets maak, wordt mijn hoofd stiller.", "When I make something, my head grows quieter."],
+];
+const LEGACY_CAUSAL_TRANSLATIONS: readonly (readonly [string, string])[] = [
+  [
+    "Antwoorden op een bezoekersbriefje bij Het Offer-Altaar (Shrine): tilt mijn stemming omhoog (+0.065), verandert mijn energie nauwelijks (+0).",
+    "Answering a visitor note at The Offering Altar (Shrine): lifts Alder's mood (+0.065), barely changes Alder's energy (+0).",
+  ],
+];
 const KNOWLEDGE_KINDS: KnowledgeKind[] = ["memory", "sheet", "belief", "causal", "interest"];
 
 /** Terugval als het migratiebestand niet naast schema.sql staat (bijv. in de gebouwde bundel). */
@@ -650,6 +698,97 @@ export class AppDatabase implements WorldStore, V21Store {
       CREATE UNIQUE INDEX IF NOT EXISTS idx_artifacts_wall_slot_unique ON artifacts(wall_slot) WHERE wall_slot IS NOT NULL;
       CREATE INDEX IF NOT EXISTS idx_offerings_sorter ON shrine_offerings(sorter_status, status);
     `);
+
+    this.repairMemoryQuality();
+  }
+
+  /**
+   * Meaning-preserving cleanup for pre-English memory rows:
+   * - translate known Dutch memories, beliefs and causal summaries;
+   * - archive any other Dutch active memory (history stays in the archive);
+   * - make recalled equal the daily recall ledger so counters match the strips.
+   */
+  private repairMemoryQuality(): void {
+    let changed = 0;
+    const tx = this.raw.transaction(() => {
+      const updateMemoryText = this.raw.prepare("UPDATE memories SET text = ? WHERE text = ?");
+      for (const [from, to] of LEGACY_MEMORY_TRANSLATIONS) {
+        changed += Number(updateMemoryText.run(to, from).changes ?? 0);
+      }
+      const updateBeliefText = this.raw.prepare("UPDATE beliefs SET text = ? WHERE text = ?");
+      const findBelief = this.raw.prepare("SELECT id, confidence, evidence FROM beliefs WHERE text = ? COLLATE NOCASE LIMIT 1");
+      const deleteBelief = this.raw.prepare("DELETE FROM beliefs WHERE id = ?");
+      const mergeBelief = this.raw.prepare("UPDATE beliefs SET confidence = ?, evidence = ? WHERE id = ?");
+      for (const [from, to] of LEGACY_BELIEF_TRANSLATIONS) {
+        const sources = this.raw.prepare("SELECT id, confidence, evidence FROM beliefs WHERE text = ?").all(from) as Row[];
+        if (sources.length === 0) continue;
+        const existing = findBelief.get(to) as Row | undefined;
+        if (existing) {
+          const evidence = Math.max(0, Number(existing.evidence ?? 0)) + sources.reduce((sum, row) => sum + Math.max(0, Number(row.evidence ?? 0)), 0);
+          const confidence = Math.max(Number(existing.confidence ?? 0), ...sources.map((row) => Number(row.confidence ?? 0)));
+          mergeBelief.run(confidence, evidence, Number(existing.id));
+          for (const row of sources) {
+            deleteBelief.run(Number(row.id));
+            changed += 1;
+          }
+        } else {
+          changed += Number(updateBeliefText.run(to, from).changes ?? 0);
+        }
+      }
+      const updateCausalText = this.raw.prepare("UPDATE causal_learnings SET effect_summary = ? WHERE effect_summary = ?");
+      for (const [from, to] of LEGACY_CAUSAL_TRANSLATIONS) {
+        changed += Number(updateCausalText.run(to, from).changes ?? 0);
+      }
+      // Translation can make a belief equal to an existing English belief; merge evidence once.
+      const beliefRows = this.raw.prepare("SELECT id, text, confidence, evidence FROM beliefs ORDER BY id ASC").all() as Row[];
+      const beliefGroups = new Map<string, Row[]>();
+      for (const row of beliefRows) {
+        const key = String(row.text ?? "").trim().toLowerCase();
+        const group = beliefGroups.get(key) ?? [];
+        group.push(row);
+        beliefGroups.set(key, group);
+      }
+      for (const group of beliefGroups.values()) {
+        if (group.length < 2) continue;
+        const sorted = [...group].sort(
+          (a, b) => Number(b.evidence ?? 0) - Number(a.evidence ?? 0) || Number(b.confidence ?? 0) - Number(a.confidence ?? 0) || Number(a.id) - Number(b.id),
+        );
+        const keeper = sorted[0]!;
+        const evidence = group.reduce((sum, row) => sum + Math.max(0, Number(row.evidence ?? 0)), 0);
+        const confidence = Math.max(...group.map((row) => Number(row.confidence ?? 0)));
+        this.raw.prepare("UPDATE beliefs SET evidence = ?, confidence = ? WHERE id = ?").run(evidence, confidence, Number(keeper.id));
+        for (const row of sorted.slice(1)) {
+          this.raw.prepare("DELETE FROM beliefs WHERE id = ?").run(Number(row.id));
+          changed += 1;
+        }
+      }
+      const active = this.raw
+        .prepare("SELECT id, text, kind, COALESCE(partition, kind) AS partition, created_day FROM memories WHERE archived = 0")
+        .all() as Row[];
+      for (const row of active) {
+        if (!isLegacyDutchText(String(row.text ?? ""))) continue;
+        const now = nowIso();
+        const memoryId = Number(row.id);
+        this.raw.prepare("UPDATE memories SET archived = 1, archived_at = ? WHERE id = ?").run(now, memoryId);
+        this.raw
+          .prepare(
+            `INSERT INTO memory_evictions (evicted_memory_id, partition, evicted_text, final_score, replaced_by_memory_id, world_day, evicted_at)
+             VALUES (?, ?, ?, 0, NULL, ?, ?)`,
+          )
+          .run(memoryId, String(row.partition ?? "episodic"), String(row.text ?? ""), Math.max(1, Number(row.created_day ?? 1)), now);
+        changed += 1;
+      }
+      const recallChanged = this.raw
+        .prepare(
+          `UPDATE memories
+           SET recalled = COALESCE((SELECT SUM(r.recall_count) FROM memory_recalls_daily r WHERE r.memory_id = memories.id), 0)
+           WHERE recalled <> COALESCE((SELECT SUM(r.recall_count) FROM memory_recalls_daily r WHERE r.memory_id = memories.id), 0)`,
+        )
+        .run().changes;
+      changed += Number(recallChanged ?? 0);
+    });
+    tx();
+    if (changed > 0) this.rebuildKnowledgeIndex();
   }
 
   private migrateMakerRequestsContract(): void {

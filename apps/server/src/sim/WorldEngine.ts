@@ -35,6 +35,7 @@ import {
   type TempoRuntimeState,
 } from "@alders-hollow/shared";
 import { MakerProtocolManager } from "../brain/MakerProtocolManager";
+import { MemoryManager } from "../brain/MemoryManager";
 import type { AppConfig } from "../config";
 import type {
   ActionLogInput,
@@ -425,6 +426,7 @@ export class WorldEngine implements WorldEnginePort {
   private readonly repo: V21Repository;
   private readonly worldSpace: WorldSpaceManager;
   private readonly makerProtocol: MakerProtocolManager;
+  private readonly memoryManager: MemoryManager;
   private readonly companionGiftSim = new SeededRng(0x71c6a17f);
   private readonly movement: MovementSystem;
   private ambientPulse: AmbientPulse | null = null;
@@ -474,6 +476,10 @@ export class WorldEngine implements WorldEnginePort {
       cooldownCycles: makerCfg?.cooldown_cycles ?? 1,
       maxOpenRequests: makerCfg?.max_open_requests ?? 6,
     });
+    this.memoryManager = new MemoryManager(store, config.character.evolution_rules.max_long_term_memories, {
+      nowMs: () => this.simNowMs,
+    });
+    this.memoryManager.reconcileLimits();
 
     for (const loc of config.town.locations) this.locations.set(loc.id, loc);
     this.roostId = this.locations.has("roost") ? "roost" : config.town.spawn_location;
@@ -3505,11 +3511,13 @@ export class WorldEngine implements WorldEnginePort {
           }
         }
         const note = this.helpNote(payload);
-        const template = helpCfg.memory_template_nl || "{actor} hielp me.";
-        const memoryText = template.replace(/\{actor\}/g, actor).replace(/\{note\}/g, note || "iets vriendelijks");
-        const memory = this.store.insertMemory({
+        const template = helpCfg.memory_template_nl || "{actor} helped me.";
+        let memoryText = template.replace(/\{actor\}/g, actor).replace(/\{note\}/g, note || "something kind");
+        if (isLegacyDutchText(memoryText)) memoryText = this.englishHelpMemoryText(move.help.kind, actor);
+        const memory = this.memoryManager.add({
           text: memoryText,
           kind: "social",
+          partition: "social",
           strength: 0.7,
           created_day: this.day,
           created_at: nowIso,
@@ -4244,6 +4252,25 @@ export class WorldEngine implements WorldEnginePort {
     return true;
   }
 
+  private englishHelpMemoryText(kind: HelpKind, actor: string): string {
+    switch (kind) {
+      case "food":
+        return `${actor} brought me food at the food corner. I ate.`;
+      case "gift":
+        return `${actor} gave me something to play with. It keeps me busy.`;
+      case "message":
+        return `${actor} left me a message.`;
+      case "task":
+        return `${actor} gave me a small task. It was done in no time.`;
+      case "company":
+        return `${actor} sat with me for a moment. The silence felt less empty.`;
+      case "project":
+        return `${actor} helped me with the studio project. We made progress.`;
+      default:
+        return `${actor} spent a moment with me.`;
+    }
+  }
+
   /** Verwerkt een antwoord van de Maker (granted/declined) als droge reactie, spraak en herinnering. */
   applyMakerResponse(requestId: string, status: "granted" | "declined", text: string): boolean {
     const clean = typeof text === "string" ? text.replace(/\s+/g, " ").trim().slice(0, 300) : "";
@@ -4251,9 +4278,15 @@ export class WorldEngine implements WorldEnginePort {
     this.thought = clean;
     this.setSpeech(clean, "maker_antwoord");
     try {
-      this.store.insertMemory({
-        text: clean,
+      const memoryText = isLegacyDutchText(clean)
+        ? status === "granted"
+          ? "The Maker granted my request."
+          : "The Maker declined my request."
+        : clean;
+      this.memoryManager.add({
+        text: memoryText,
         kind: "social",
+        partition: "social",
         strength: status === "granted" ? 0.75 : 0.55,
         created_day: this.day,
         meta_json: JSON.stringify({ type: "maker_response", request_id: requestId, status }),

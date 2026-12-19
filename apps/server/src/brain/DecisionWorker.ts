@@ -297,6 +297,8 @@ export class DecisionWorker implements DecisionWorkerPort {
     const memoryManager = new MemoryManager(this.store, this.config.character.evolution_rules.max_long_term_memories, {
       nowMs: this.nowMs,
     });
+    // Reconcile once at startup so legacy/direct rows never boot over the cap.
+    memoryManager.reconcileLimits();
     if (options.sleepConsolidator) {
       this.consolidator = options.sleepConsolidator;
     } else {

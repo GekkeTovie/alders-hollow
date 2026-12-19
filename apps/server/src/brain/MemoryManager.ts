@@ -170,6 +170,38 @@ export class MemoryManager {
     })[0];
   }
 
+  /**
+   * Enforce the v2.1 partition and global slot limits on all active rows.
+   * Legacy rows or direct store writes can leave a partition above its cap;
+   * this archives the weakest rows with an eviction log entry and keeps history.
+   */
+  reconcileLimits(currentDay?: number): number {
+    const day =
+      currentDay ??
+      Math.max(1, ...this.activeMemories().map((memory) => Math.max(1, Math.trunc(memory.created_day))));
+    let evicted = 0;
+    for (const partition of MEMORY_PARTITIONS) {
+      const limit = MEMORY_PARTITION_LIMITS[partition];
+      let active = this.listPartition(partition);
+      while (active.length > limit) {
+        const lowest = this.lowestIn(active, day);
+        if (!lowest) break;
+        this.evict(lowest, day, null);
+        evicted += 1;
+        active = active.filter((memory) => memory.id !== lowest.id);
+      }
+    }
+    let active = this.activeMemories();
+    while (active.length > this.maxMemories) {
+      const lowest = this.lowestIn(active, day);
+      if (!lowest) break;
+      this.evict(lowest, day, null);
+      evicted += 1;
+      active = active.filter((memory) => memory.id !== lowest.id);
+    }
+    return evicted;
+  }
+
   add(input: MemoryInput): MemoryRecord {
     const text = input.text.replace(/\s+/g, " ").trim().slice(0, 240);
     if (!text) throw new Error("memory text must not be empty");
@@ -182,6 +214,8 @@ export class MemoryManager {
     const strength = clampStrength(input.strength);
     const limit = MEMORY_PARTITION_LIMITS[partition];
     const store = v21(this.store);
+    // Trim any legacy overflow first, even when the candidate later loses.
+    this.reconcileLimits(createdDay);
     const existingPartition = this.listPartition(partition);
     let victim: MemoryRecordV21 | undefined;
 
