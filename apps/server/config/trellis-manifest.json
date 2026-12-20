@@ -1050,6 +1050,431 @@
       },
       "interactable_actions": [],
       "glb_path": "assets/trellis/landmark_old_bridge.glb"
+    },
+    {
+      "id": "building_smithy",
+      "target_type": "building",
+      "prompt": "smithy",
+      "target_building": "smithy",
+      "anchor_transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "interactable_actions": [],
+      "glb_path": "assets/trellis/building_smithy.glb"
+    },
+    {
+      "id": "easel",
+      "target_type": "prop",
+      "prompt": "Ezel met doek",
+      "target_building": null,
+      "anchor_transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "interactable_actions": [],
+      "glb_path": "assets/trellis/easel.glb"
+    },
+    {
+      "id": "art_wall",
+      "target_type": "prop",
+      "prompt": "Kunstmuur met schetsen",
+      "target_building": null,
+      "anchor_transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "interactable_actions": [],
+      "glb_path": "assets/trellis/art_wall.glb"
+    },
+    {
+      "id": "drawing_table",
+      "target_type": "prop",
+      "prompt": "Tekentafel met papier",
+      "target_building": null,
+      "anchor_transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "interactable_actions": [],
+      "glb_path": "assets/trellis/drawing_table.glb"
+    },
+    {
+      "id": "kalimba",
+      "target_type": "prop",
+      "prompt": "Kalimba",
+      "target_building": null,
+      "anchor_transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "interactable_actions": [],
+      "glb_path": "assets/trellis/kalimba.glb"
+    },
+    {
+      "id": "handpan",
+      "target_type": "prop",
+      "prompt": "Handpan",
+      "target_building": null,
+      "anchor_transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "interactable_actions": [],
+      "glb_path": "assets/trellis/handpan.glb"
+    },
+    {
+      "id": "frame_drum",
+      "target_type": "prop",
+      "prompt": "Framedrum",
+      "target_building": null,
+      "anchor_transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "interactable_actions": [],
+      "glb_path": "assets/trellis/frame_drum.glb"
+    },
+    {
+      "id": "ocarina",
+      "target_type": "prop",
+      "prompt": "Ocarina",
+      "target_building": null,
+      "anchor_transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "interactable_actions": [],
+      "glb_path": "assets/trellis/ocarina.glb"
+    },
+    {
+      "id": "bookcase",
+      "target_type": "prop",
+      "prompt": "Uilenboekenkast",
+      "target_building": null,
+      "anchor_transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "interactable_actions": [],
+      "glb_path": "assets/trellis/bookcase.glb"
+    },
+    {
+      "id": "reading_desk",
+      "target_type": "prop",
+      "prompt": "Leesplank met boeken en pennen",
+      "target_building": null,
+      "anchor_transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "interactable_actions": [],
+      "glb_path": "assets/trellis/reading_desk.glb"
+    },
+    {
+      "id": "owl_library",
+      "target_type": "prop",
+      "prompt": "Uilen-bibliotheek",
+      "target_building": null,
+      "anchor_transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "interactable_actions": [],
+      "glb_path": "assets/trellis/owl_library.glb"
+    },
+    {
+      "id": "scenery_lookout_rail",
+      "target_type": "prop",
+      "prompt": "lookout",
+      "target_building": null,
+      "anchor_transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "interactable_actions": [],
+      "glb_path": "assets/trellis/scenery_lookout_rail.glb"
+    },
+    {
+      "id": "harp",
+      "target_type": "prop",
+      "prompt": "Kleine harp",
+      "target_building": null,
+      "anchor_transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "interactable_actions": [],
+      "glb_path": "assets/trellis/harp.glb"
+    },
+    {
+      "id": "canvas_stack",
+      "target_type": "prop",
+      "prompt": "Canvassen in rek",
+      "target_building": null,
+      "anchor_transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "interactable_actions": [],
+      "glb_path": "assets/trellis/canvas_stack.glb"
+    },
+    {
+      "id": "inkwell_set",
+      "target_type": "prop",
+      "prompt": "Inktstel met ganzenveer",
+      "target_building": null,
+      "anchor_transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "interactable_actions": [],
+      "glb_path": "assets/trellis/inkwell_set.glb"
+    },
+    {
+      "id": "scenery_bounty_board",
+      "target_type": "prop",
+      "prompt": "bounty_board",
+      "target_building": null,
+      "anchor_transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "interactable_actions": [],
+      "glb_path": "assets/trellis/scenery_bounty_board.glb"
+    },
+    {
+      "id": "glockenspiel",
+      "target_type": "prop",
+      "prompt": "Glockenspiel",
+      "target_building": null,
+      "anchor_transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "interactable_actions": [],
+      "glb_path": "assets/trellis/glockenspiel.glb"
     }
   ]
 }

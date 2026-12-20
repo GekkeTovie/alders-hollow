@@ -1,0 +1,13 @@
+
+[1m[46m RUN [49m[22m [36mv3.2.7 [39m[90mC:/Users/TovieIT/Projects/alders-hollow/apps/server[39m
+
+ [32m✓[39m test/assetsManifest.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 148[2mms[22m[39m
+ [32m✓[39m test/interiors.test.ts [2m([22m[2m15 tests[22m[2m)[22m[33m 4484[2mms[22m[39m
+   [33m[2m✓[22m[39m Alder in en om gebouwen[2m > [22mloopt naar binnen, interageert met een prop en gaat weer naar buiten [33m 1916[2mms[22m[39m
+   [33m[2m✓[22m[39m Alder in en om gebouwen[2m > [22mvalt terug op de autopilot met geldige binnen-acties [33m 2528[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m2 passed[39m[22m[90m (2)[39m
+[2m      Tests [22m [1m[32m19 passed[39m[22m[90m (19)[39m
+[2m   Start at [22m 09:18:51
+[2m   Duration [22m 6.29s[2m (transform 467ms, setup 0ms, collect 1.50s, tests 4.63s, environment 0ms, prepare 545ms)[22m
+

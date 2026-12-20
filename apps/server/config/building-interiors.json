@@ -3360,13 +3360,13 @@
       "building_asset": {
         "id": "building_smithy",
         "file": "assets/trellis/building_smithy.glb",
-        "triangles": null,
+        "triangles": 7112,
         "dimensions_m": {
-          "x": 10,
-          "y": 6,
-          "z": 9
+          "x": 10.0,
+          "y": 6.5,
+          "z": 9.0
         },
-        "live_in_manifest": false
+        "live_in_manifest": true
       },
       "exterior": {
         "width_m": 10,

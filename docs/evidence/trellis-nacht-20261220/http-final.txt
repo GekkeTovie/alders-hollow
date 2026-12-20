@@ -1,0 +1,19 @@
+# HTTP-controle 2026-12-20 09:19:39    
+building_smithy glb=200 preview=200
+easel glb=200 preview=200
+art_wall glb=200 preview=200
+drawing_table glb=200 preview=200
+kalimba glb=200 preview=200
+handpan glb=200 preview=200
+frame_drum glb=200 preview=200
+glockenspiel glb=200 preview=200
+ocarina glb=200 preview=200
+bookcase glb=200 preview=200
+reading_desk glb=200 preview=200
+owl_library glb=200 preview=200
+scenery_bounty_board glb=200 preview=200
+scenery_lookout_rail glb=200 preview=200
+harp glb=200 preview=200
+canvas_stack glb=200 preview=200
+inkwell_set glb=200 preview=200
+home=200 health=200

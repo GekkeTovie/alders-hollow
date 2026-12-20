@@ -373,7 +373,8 @@ describe("koppelbestand building-interiors.json", () => {
     }
     expect(link.audit.placement_fixes.length).toBeGreaterThanOrEqual(3);
     const ids = manifest.assets.map((x: { id: string }) => x.id);
-    expect(ids).toHaveLength(42);
+    expect(ids.length).toBeGreaterThanOrEqual(42);
+    expect(new Set(ids).size).toBe(ids.length);
     for (const slug of LANDMARKS) {
       expect(link.landmarks[slug]?.live_in_manifest, `${slug} staat in manifest`).toBe(true);
       expect(ids).toContain(slug);

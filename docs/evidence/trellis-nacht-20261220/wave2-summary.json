@@ -1,0 +1,16 @@
+{
+  "generated_at": "2026-12-20T09:18:21+01:00",
+  "night": "trellis-nacht-20261220-wave2",
+  "hard_stop": "2026-12-20T10:00:00+01:00",
+  "planned": [
+    "scenery_bounty_board",
+    "glockenspiel"
+  ],
+  "done": [
+    "scenery_bounty_board",
+    "glockenspiel"
+  ],
+  "failed": [],
+  "open": [],
+  "note": "Item-forge jobs run in a separate worker (start-item-forge-worker) and are logged in %TEMP%/alder-item-forge; this summary covers the night queue only."
+}

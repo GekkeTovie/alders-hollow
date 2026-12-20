@@ -1,0 +1,33 @@
+{
+  "night": "trellis-nacht-20261220-wave2",
+  "note": "Golf 2 na de hoofdwachtrij: verbeterde glockenspiel + eventuele extra aanvragen.",
+  "hard_stop": "2026-12-20T10:00:00+01:00",
+  "models": [
+    {
+      "slug": "scenery_bounty_board",
+      "kind": "building",
+      "name": "Bounty Board",
+      "server_name": "bounty_board",
+      "prompt": "Low-poly stylized wooden notice board filled with pinned paper notes: a wide flat corkboard in a thick oak frame standing on two short wooden posts, many small paper notes pinned across it with brass pins, warm lantern glow, matte hand-painted dusk palette, warm copper accents.",
+      "width_m": 3.0,
+      "height_m": 2.8,
+      "depth_m": 0.56,
+      "budget": 7900,
+      "est_min": 20,
+      "location": "bounty_board",
+      "notes": "Golf 2: opnieuw met vlak prikbord-silhouet (v1 werd een huisje met dak)."
+    },
+    {
+      "slug": "glockenspiel",
+      "kind": "prop",
+      "name": "Glockenspiel",
+      "prompt": "Low-poly stylized small wooden glockenspiel xylophone on a low wooden table: one flat horizontal row of six broad brass keys laid side by side on a dark wooden box, two wooden mallets resting next to the keys, short four-legged wooden table, matte hand-painted dusk palette, warm copper accents.",
+      "width_m": 0.6,
+      "height_m": 0.9,
+      "depth_m": 0.55,
+      "budget": 3000,
+      "est_min": 12,
+      "notes": "Golf 2: opnieuw met duidelijker xylofoon-silhouet (v1 had verticale buizen/kooi)."
+    }
+  ]
+}
