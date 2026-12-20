@@ -110,8 +110,16 @@ export class DrawingPlanner implements DrawingPlannerPort {
         const parsed = DrawingPlanSchema.safeParse(raw);
         if (parsed.success) {
           plan = { ...parsed.data, style: parsed.data.style ?? styleHint };
+        } else {
+          console.warn(
+            "[drawing] plan invalid:",
+            parsed.error.issues.slice(0, 3).map((issue) => `${issue.path.join(".")}: ${issue.message}`).join("; "),
+            "raw:",
+            result.content.slice(0, 220).replace(/\s+/g, " "),
+          );
         }
-      } catch {
+      } catch (error) {
+        console.warn("[drawing] plan parse failed:", error instanceof Error ? error.message : String(error), "raw:", result.content.slice(0, 220).replace(/\s+/g, " "));
         plan = null;
       }
       return {
