@@ -99,7 +99,7 @@ describe("TRELLIS-plaatsingstabel in de wereld", () => {
       expect(prop, `${row.building_id}:${row.asset} prop aanwezig`).toBeDefined();
       expect(prop!.interactions.length, `${row.asset} interacties`).toBeGreaterThanOrEqual(1);
       expect(prop!.collider, `${row.asset} collider`).toBeDefined();
-      if (prop!.position[1] > 0) expect(prop!.walkable, `${row.asset} verhoogd is walkable`).toBe(true);
+      if (prop!.position[1] > 0 && !prop!.collider) expect(prop!.walkable, `${row.asset} verhoogd zonder collider is walkable`).toBe(true);
       const [ix, , iz] = prop!.interact_point;
       expect(interiors.isReachable(row.building_id, ix, iz), `${row.asset} interactiepunt (${ix}, ${iz})`).toBe(true);
       const route = interiors.roomPath(

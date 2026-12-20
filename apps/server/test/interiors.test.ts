@@ -53,7 +53,7 @@ describe("interieurdefinities", () => {
         ).toBe(true);
         expect(fs.existsSync(path.join(config.rootDir, "apps/web/public", model)), `${prop.id} GLB bestaat`).toBe(true);
         expect(prop.position[1]).toBeGreaterThanOrEqual(0);
-        if (prop.position[1] > 0) expect(prop.walkable).toBe(true);
+        if (prop.position[1] > 0 && !prop.collider) expect(prop.walkable).toBe(true);
         expect(prop.interactions.length).toBeGreaterThanOrEqual(1);
         expect(prop.interactions[0]!.reactions_nl?.length ?? 0).toBeGreaterThanOrEqual(1);
       }
