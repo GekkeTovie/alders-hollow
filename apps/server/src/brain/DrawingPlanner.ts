@@ -28,6 +28,28 @@ const PLAN_SYSTEM_PROMPT = [
   'Example door op list: {"bg":"night","style":"frontal door","ops":[{"t":"brush","k":"rect","p":[24,14,52,72],"f":true,"c":"stone"},{"t":"brush","k":"rect","p":[27,18,46,64],"f":true,"c":"wood"},{"t":"ink","k":"rect","p":[27,18,46,64],"c":"copper","s":4},{"t":"ink","k":"line","p":[50,20,50,80],"c":"ink","s":4},{"t":"ink","k":"line","p":[46,36,56,44],"c":"lantern","s":6},{"t":"ink","k":"line","p":[56,36,46,44],"c":"lantern","s":6},{"t":"ink","k":"line","p":[50,32,50,52],"c":"lantern","s":6},{"t":"ink","k":"circle","p":[66,56,2],"c":"brass","s":3,"f":true},{"t":"charcoal","k":"rect","p":[0,86,100,14],"f":true,"c":"ink"}]}',
 ].join("\n");
 
+/** Recover a truncated drawing plan by closing it at the last complete op. */
+function salvagePlanObject(text: string): unknown | null {
+  const start = text.indexOf("{");
+  if (start < 0) return null;
+  const slice = text.slice(start);
+  let end = slice.lastIndexOf("}");
+  for (let tries = 0; end > 0 && tries < 80; tries += 1) {
+    const prefix = slice.slice(0, end + 1);
+    const opens = (prefix.match(/\[/g) ?? []).length - (prefix.match(/\]/g) ?? []).length;
+    const braces = (prefix.match(/\{/g) ?? []).length - (prefix.match(/\}/g) ?? []).length;
+    if (opens >= 0 && braces >= 0 && opens <= 2 && braces <= 2) {
+      try {
+        return JSON.parse(prefix + "]".repeat(opens) + "}".repeat(braces));
+      } catch {
+        // try a shorter prefix at the previous complete object
+      }
+    }
+    end = slice.lastIndexOf("}", end - 1);
+  }
+  return null;
+}
+
 export interface DrawingPlanRequest {
   motif: string;
   seed: number;
@@ -101,26 +123,28 @@ export class DrawingPlanner implements DrawingPlannerPort {
           { role: "system", content: PLAN_SYSTEM_PROMPT },
           { role: "user", content: JSON.stringify(userPayload) },
         ],
-        maxTokens: 700,
+        maxTokens: 1000,
         temperature: 0.55,
       });
       let plan: DrawingPlan | null = null;
+      let raw: unknown = null;
+      let parseError: string | null = null;
       try {
-        const raw = extractJsonObject(result.content);
-        const parsed = DrawingPlanSchema.safeParse(raw);
-        if (parsed.success) {
-          plan = { ...parsed.data, style: parsed.data.style ?? styleHint };
-        } else {
-          console.warn(
-            "[drawing] plan invalid:",
-            parsed.error.issues.slice(0, 3).map((issue) => `${issue.path.join(".")}: ${issue.message}`).join("; "),
-            "raw:",
-            result.content.slice(0, 220).replace(/\s+/g, " "),
-          );
-        }
+        raw = extractJsonObject(result.content);
       } catch (error) {
-        console.warn("[drawing] plan parse failed:", error instanceof Error ? error.message : String(error), "raw:", result.content.slice(0, 220).replace(/\s+/g, " "));
-        plan = null;
+        parseError = error instanceof Error ? error.message : String(error);
+        raw = salvagePlanObject(result.content);
+      }
+      const parsed = raw !== null ? DrawingPlanSchema.safeParse(raw) : null;
+      if (parsed?.success) {
+        plan = { ...parsed.data, style: parsed.data.style ?? styleHint };
+      } else {
+        console.warn(
+          "[drawing] plan invalid:",
+          parsed ? parsed.error.issues.slice(0, 3).map((issue) => `${issue.path.join(".")}: ${issue.message}`).join("; ") : parseError,
+          "raw:",
+          result.content.slice(0, 220).replace(/\s+/g, " "),
+        );
       }
       return {
         plan,
