@@ -550,6 +550,18 @@ export class PromptBuilder {
         action: entry.action,
         ...(entry.params && Object.keys(entry.params).length > 0 ? { params: entry.params } : {}),
       }));
+    const currentPlaceId = canonicalPlace(context.location) ?? "roost";
+    const hereActions = Array.from(
+      new Set(
+        offered
+          .filter((entry) => {
+            if (entry.kind === "global") return true;
+            const target = entry.target ? canonicalPlace(entry.target) : null;
+            return target === currentPlaceId;
+          })
+          .map((entry) => entry.action),
+      ),
+    ).slice(0, 8);
     const availableActions = [
       ...new Set<string>([
         "walk_to_room",
@@ -575,6 +587,7 @@ export class PromptBuilder {
         "paint_wall_glyph",
         "post_bounty",
         ...craftingTradeIds,
+        ...hereActions,
       ]),
     ];
 
