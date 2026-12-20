@@ -3371,7 +3371,7 @@
       "exterior": {
         "width_m": 10,
         "depth_m": 9,
-        "height_m": 6,
+        "height_m": 6.5,
         "footprint_world": {
           "minX": -5,
           "maxX": 5,

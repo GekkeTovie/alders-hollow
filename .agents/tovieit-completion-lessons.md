@@ -235,3 +235,8 @@
 - **Trigger:** je deployt een commit met `git archive HEAD | tar xz` naar de live VPS nadat een eerdere deploy bestanden had toegevoegd die in de nieuwe commit zijn verwijderd (bijv. wees-GLB's en previews).
 - **Les:** `tar` overschrijft alleen en verwijdert niets. Zoek vóór of na extract welke tracked bestanden sinds de live deploy zijn verwijderd (`git diff --diff-filter=D --name-only <vorige-live>..HEAD`), verwijder die paden expliciet op de VPS, en controleer met HEAD-checks via de publieke proxy dat ze 404 geven en de nieuwe aantallen kloppen (hier 42 GLB's 200, 4 orphans 404).
 - **Bewijs/referentie:** deploy van main `9bcc688` op 20 december 2026; vier orphan-GLB's en previews met `rm -f` verwijderd; `livecheck-sessieB.mjs` gaf 54/54 pass.
+
+## 2026-12-20 — Alder's Hollow: TRELLIS-golf 2 opnieuw maken zonder v1-terugval
+- **Trigger:** je wilt een afgekeurd TRELLIS-model met een nieuwe prompt opnieuw maken met dezelfde checkpoint-runner (aparte golf-queue).
+- **Les:** de runner slaat bron en mesh over als `raw/<slug>/source.png` of `raw/<slug>/model.glb` nog bestaat en exporteert dan in ±1 s het oude v1-resultaat opnieuw. Back-up v1, verwijder `raw/<slug>` en de golf-`state.json` vóór de herstart, en bekijk het SDXL-bronbeeld in het 40 s-venster vóór de mesh start: een verkeerd begrepen sleutelwoord in de prompt ("notice board with a little roof, two wooden posts" werd een huisje) kost anders 10–13 min mesh.
+- **Bewijs/referentie:** `scenery_bounty_board` v1 (7323 tris, huisje) en `glockenspiel` v1 (kooi) afgekeurd na bron/preview-controle; golf 2 leverde v2 (7241 en 2819 tris), livecheck 59 assets 0 fouten; back-ups in `D:/alder-assets/backups/*_v1/`; `D:/alder-assets/tools/night_batch.py` (`--dry-export`).

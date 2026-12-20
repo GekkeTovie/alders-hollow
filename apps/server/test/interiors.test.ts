@@ -338,6 +338,14 @@ describe("koppelbestand building-interiors.json", () => {
       expect(b.building_asset.live_in_manifest, `${room.building_id} live_in_manifest klopt met manifest en schijf`).toBe(
         Boolean(assetEntry) && fs.existsSync(assetFile),
       );
+      expect(assetEntry, `${room.building_id} staat in het webmanifest`).toBeTruthy();
+      expect(b.building_asset.triangles, `${room.building_id} triangles gelijk aan manifest`).toBe(assetEntry.triangles);
+      expect(b.building_asset.dimensions_m.x, `${room.building_id} breedte gelijk aan manifest`).toBeCloseTo(assetEntry.dimensions.x, 2);
+      expect(b.building_asset.dimensions_m.y, `${room.building_id} hoogte gelijk aan manifest`).toBeCloseTo(assetEntry.dimensions.y, 2);
+      expect(b.building_asset.dimensions_m.z, `${room.building_id} diepte gelijk aan manifest`).toBeCloseTo(assetEntry.dimensions.z, 2);
+      expect(b.exterior.width_m, `${room.building_id} exterior breedte gelijk aan model`).toBeCloseTo(b.building_asset.dimensions_m.x, 2);
+      expect(b.exterior.height_m, `${room.building_id} exterior hoogte gelijk aan model`).toBeCloseTo(b.building_asset.dimensions_m.y, 2);
+      expect(b.exterior.depth_m, `${room.building_id} exterior diepte gelijk aan model`).toBeCloseTo(b.building_asset.dimensions_m.z, 2);
       expect(b.style.materials.length).toBeGreaterThan(5);
       expect(b.style.measured_texture_palette.length).toBeGreaterThan(0);
       expect(b.counts.props_total).toBe(room.props.length);

@@ -1,6 +1,6 @@
 # TRELLIS nachtronde 20 december 2026 - eindrapport (Deel A)
 
-Gegenereerd: 2026-12-20T09:21:12+01:00. Harde stop: 2026-12-20T10:00:00+01:00.
+Gegenereerd: 2026-12-20T09:26:37+01:00. Harde stop: 2026-12-20T10:00:00+01:00.
 
 ## Samenvatting
 
@@ -68,6 +68,7 @@ Gegenereerd: 2026-12-20T09:21:12+01:00. Harde stop: 2026-12-20T10:00:00+01:00.
 | 07:04 | bookcase | 52 | `~/backups/trellis-night-20261220-20261220-070418` | 1 asset, 52=52, 0 fouten |
 | 07:27 | reading_desk, owl_library | 54 | `~/backups/trellis-night-20261220-20261220-072742` | 2 assets, 54=54, 0 fouten |
 | 09:18 | scenery_lookout_rail, harp, canvas_stack, inkwell_set, scenery_bounty_board (v2), glockenspiel (v2) | 59 | `~/backups/trellis-night-20261220-20261220-091857` | 6 assets, 59=59, 0 fouten; volledige livecheck 59 assets, 0 fouten |
+| 09:26 | config-only: building-interiors.json (smithy exterior.height_m 6 -> 6.5) + invariant test | 59 | `~/backups/trellis-night-20261220-20261220-092555` | 1 asset, 59=59, 0 fouten; volledige livecheck 59 assets, 0 fouten |
 
 - Livecheck eindstand: zie `livecheck-final.txt` (alle assets 200, 0 fouten).
 - Tests eindstand: zie `tests-final.txt` (`assetsManifest.test.ts` + `interiors.test.ts`).
@@ -77,6 +78,7 @@ Gegenereerd: 2026-12-20T09:21:12+01:00. Harde stop: 2026-12-20T10:00:00+01:00.
 
 - Props zonder vaste locatie (ezel, art_wall, drawing_table, kalimba, handpan, frame_drum, glockenspiel, ocarina, bookcase, reading_desk, owl_library, harp, canvas_stack, inkwell_set) staan in manifest en servermanifest, maar verschijnen pas in de wereld als de app/Deel B ze op een locatie plaatst.
 - `building_smithy` (locatie smithy), `scenery_bounty_board` (bounty_board) en `scenery_lookout_rail` (lookout) matchen op locatie en verschijnen automatisch via `TrellisAssets.ts`.
+- `building_smithy`: `exterior.height_m` bijgewerkt van 6 naar 6,5 zodat exterior, manifest en `building_asset` exact gelijk zijn; `interiors.test.ts` controleert nu voor alle kamers dat `building_asset` (tris en maten) gelijk is aan het webmanifest en aan `exterior`.
 - Alle 7 gebouwen hebben nu een TRELLIS-model; de wereldkaart was al 3200x2320, dus hogere-resolutie kaartwerk was niet nodig.
 - De Alder-sessie vroeg bij de controles (07:04, 07:27 en 09:20) geen extra props voor tekenen of muziek: 0 open maker-requests en geen verwijzingen naar deze prop-ids in hun wijzigingen.
 - ComfyUI crashte om 06:30:50, 06:43:42 en 06:59; de game-watcher startte hem elke keer opnieuw en de runner pakte de taak automatisch weer op.
