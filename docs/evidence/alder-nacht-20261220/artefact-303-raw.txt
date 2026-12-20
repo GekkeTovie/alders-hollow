@@ -1,0 +1,25 @@
+        id = 303
+      kind = music_patch
+     title = Sound patch: a small lullaby for the quiet hour
+created_at = 2026-12-20T06:23:04.573Z
+ world_day = 10
+   content = {"v":1,"type":"music_patch","name":"a small lullaby for the quiet hour","description":"A short piece on glockenspiel in G major pentatonic, 58 bpm, sine wave, filtered at 2492 Hz.","bpm":58,"root":"G","scale":"major pentatonic","wave":"sine","filterHz":2492,"notes":[{"step":0,"freq":293.66,"duration":1.72,"velocity":0.68},{"step":1,"freq":293.66,"duration":2.11,"velocity":0.53},{"step":3,"freq":246.94,"duration":2.45,"velocity":0.47},{"step":4,"freq":293.66,"duration":2.57,"velocity":0.67},{"step":5,"freq":220,"duration":1.4,"velocity":0.57},{"step":7,"freq":392,"duration":1.49,"velocity":0.69},{"step":9,"freq":220,"duration":2.44,"velocity":0.54},{"step":10,"freq":246.94,"duration":2.46,"velocity":0.75},{"step":11,"freq":220,"duration":1.45,"velocity":0.74},{"step":12,"freq":196,"duration":2.18,"velocity":0.49},{"step":13,"freq":392,"duration":2.51,"velocity":0.49},{"step":14,"freq":246.94,"duration":1.17,"velocity":0.78}],"instrument":"glockenspiel"}
+LLM | 2728 | 2026-12-20T06:21:09.528Z | small | inkling-2-mini-sq-10 | invalid_output | 0 | 2931 | 198 | 4345
+LLM | 2729 | 2026-12-20T06:21:09.528Z | small | inkling-2-mini-sq-10 | lookup_requested | 1 | 3168 | 189 | 6748
+LLM | 2730 | 2026-12-20T06:21:09.528Z | small | inkling-2-mini-sq-10 | accepted | 1 | 2787 | 261 | 8825
+ACT | 4673 | 2026-12-20T06:23:04.573Z | small_model | compose_small_song | sound_corner | expression with an existing gift | {"outcome":{"mood_before":0.6805767811064871,"energy_before":0.4458959999995029,"mood_after":0.7091412674045041,"energy_after":0.4458959999995029},"needs_before":{"rest":0.7229479999997515,"curiosity":0.9679647976399659,"social":0.5672438485601548,"expression":0.984137500000006,"quiet":0.9922449999999968,"food":0.40606806495987136,"stimulation":0.9152306452601926},"needs_after":{"rest":0.7229479999997515,"curiosity":1,"social":0.5672438485601548,"expression":1,"quiet":1,"food":0.40606806495987136,"stimulation":0.9152306452601926},"artifact_id":303,"artifact_kind":"music_patch"}
+       'ACT_FULL' = ACT_FULL
+               id = 4673
+        world_day = 10
+     world_minute = 1384.7530832976
+      action_type = compose_small_song
+  target_location = sound_corner
+     payload_json = {"outcome":{"mood_before":0.6805767811064871,"energy_before":0.4458959999995029,"mood_after":0.7091412674045041,"energy_after":0.4458959999995029},"needs_before":{"rest":0.7229479999997515,"curiosity":0.9679647976399659,"social":0.5672438485601548,"expression":0.984137500000006,"quiet":0.9922449999999968,"food":0.40606806495987136,"stimulation":0.9152306452601926},"needs_after":{"rest":0.7229479999997515,"curiosity":1,"social":0.5672438485601548,"expression":1,"quiet":1,"food":0.40606806495987136,"stimulation":0.9152306452601926},"artifact_id":303,"artifact_kind":"music_patch"}
+       reason_why = expression with an existing gift
+           speech = The night hums. I'll write it once, then stop.
+  decision_source = small_model
+       model_name = inkling-2-mini-sq-10
+    prompt_tokens = 2787
+completion_tokens = 261
+       latency_ms = 8825
+       created_at = 2026-12-20T06:23:04.573Z
