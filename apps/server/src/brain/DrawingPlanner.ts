@@ -15,7 +15,7 @@ const PLAN_SYSTEM_PROMPT = [
   "Reply with ONLY one compact JSON object, no markdown and no prose:",
   '{"bg":"night|dusk|day|lantern|copper|brass|parchment|ink|wood|stone|moss|lake","style":"short composition name","ops":[...]}',
   "Rules:",
-  "- 6 to 16 ops, painted back to front. Keep every shape inside x,y 4..96.",
+  "- 5 to 9 ops, painted back to front, compact JSON with no spaces. Keep every shape inside x,y 4..96.",
   "- Coordinates are 0..100 (x right, y down) on a square canvas.",
   "- Every op: t=tool, k=shape kind, p=points, c=colour key, s=size 1..20, o=opacity 0.1..1, f=fill true/false.",
   "- t: pencil (sketch), ink (crisp outline), brush (thick paint/fill), charcoal (soft shading), marker (flat bold line), stipple (dotted texture), eraser (cuts back to background).",
@@ -101,7 +101,7 @@ export class DrawingPlanner implements DrawingPlannerPort {
           { role: "system", content: PLAN_SYSTEM_PROMPT },
           { role: "user", content: JSON.stringify(userPayload) },
         ],
-        maxTokens: 460,
+        maxTokens: 700,
         temperature: 0.55,
       });
       let plan: DrawingPlan | null = null;
