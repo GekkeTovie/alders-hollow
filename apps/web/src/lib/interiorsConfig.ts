@@ -1,7 +1,9 @@
 import {
   buildExteriorColliders,
+  applyTrellisPlacements,
   buildRoomColliders,
   parseInteriorRoom,
+  parseTrellisPlacements,
   type Collider2D,
   type DoorTrigger,
   type ExteriorCollisionConfig,
@@ -17,7 +19,10 @@ import watchtowerJson from "../../../server/config/interiors/watchtower.json";
 import soundCornerJson from "../../../server/config/interiors/sound_corner.json";
 import museumNewsstandJson from "../../../server/config/interiors/museum_newsstand.json";
 import smithyJson from "../../../server/config/interiors/smithy.json";
+import trellisPlacementsJson from "../../../server/config/trellis-placements.json";
 import { town } from "./config";
+
+const TRELLIS_PLACEMENTS = parseTrellisPlacements(trellisPlacementsJson);
 
 /**
  * Gedeelde collision- en interieurdata voor de browser.
@@ -41,7 +46,7 @@ export const INTERIOR_ROOMS: InteriorRoomDef[] = [
   soundCornerJson,
   museumNewsstandJson,
   smithyJson,
-].map((raw) => parseInteriorRoom(raw));
+].map((raw) => parseInteriorRoom(applyTrellisPlacements(parseInteriorRoom(raw), TRELLIS_PLACEMENTS)));
 
 export const INTERIORS_BY_BUILDING: Record<string, InteriorRoomDef> = Object.fromEntries(
   INTERIOR_ROOMS.map((room) => [room.building_id, room]),

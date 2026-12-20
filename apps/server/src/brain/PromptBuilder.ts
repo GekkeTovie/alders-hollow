@@ -586,7 +586,7 @@ export class PromptBuilder {
       hereActions.length === 0 && Number(needs.expression ?? 0) >= 0.85
         ? "Expression is high: walk_to atelier and do draw_in_atelier (stamp/marker), or sound_corner for play_*/compose_small_song (with = second instrument)."
         : hereActions.includes("compose_small_song") || hereActions.includes("record_melody")
-          ? "Duet: set with to a second instrument (piano, kalimba, handpan, ocarina, frame_drum, glockenspiel)."
+          ? "Duet: set with to a second instrument (piano, kalimba, handpan, ocarina, frame_drum, glockenspiel, harp) or tik so Tik follows."
           : hereActions.includes("draw_in_atelier") || hereActions.includes("draw_small_sketch")
             ? "Drawing: use tool stamp (sym moon/owl/leaf/lantern/star) or marker/stipple in params."
             : null;

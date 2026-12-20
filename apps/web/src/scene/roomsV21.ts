@@ -1,9 +1,11 @@
 import {
+  applyTrellisPlacements,
   buildDoorwayPortals,
   buildV21Collision,
   canonicalizeLocationId,
   canonicalizeRoomId,
   parseInteriorRoom,
+  parseTrellisPlacements,
   type DoorwayPortal,
   type ExteriorCollisionConfig,
   type InteriorRoomDef,
@@ -20,6 +22,9 @@ import watchtowerJson from "../../../server/config/interiors/watchtower.json";
 import soundCornerJson from "../../../server/config/interiors/sound_corner.json";
 import museumNewsstandJson from "../../../server/config/interiors/museum_newsstand.json";
 import smithyJson from "../../../server/config/interiors/smithy.json";
+import trellisPlacementsJson from "../../../server/config/trellis-placements.json";
+
+const TRELLIS_PLACEMENTS = parseTrellisPlacements(trellisPlacementsJson);
 
 /**
  * v2.1 scene collision data: canonical rooms, doorway portals and the full
@@ -38,7 +43,7 @@ export const SCENE_ROOMS: InteriorRoomDef[] = [
   soundCornerJson,
   museumNewsstandJson,
   smithyJson,
-].map((raw) => parseInteriorRoom(raw));
+].map((raw) => parseInteriorRoom(applyTrellisPlacements(parseInteriorRoom(raw), TRELLIS_PLACEMENTS)));
 
 let cachedBundle: V21CollisionBundle | null = null;
 

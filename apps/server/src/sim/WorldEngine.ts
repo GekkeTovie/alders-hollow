@@ -49,8 +49,15 @@ import type {
   WorldStore,
 } from "../contracts";
 import { Autopilot } from "./Autopilot";
-import { createArtifactDraft, seedForArtifact, type CreativeArtifactKind } from "./ArtifactGenerator";
+import {
+  createArtifactDraft,
+  isCompanionDuetPartner,
+  normalizeInstrument,
+  seedForArtifact,
+  type CreativeArtifactKind,
+} from "./ArtifactGenerator";
 import { CompanionNpc } from "./CompanionNpc";
+import { MusicReservations, type MusicReservationSnapshot } from "./MusicReservations";
 import {
   actionRelief,
   applyActionNeedDeltas,
@@ -378,6 +385,25 @@ function isConcreteRequest(message: string): boolean {
  * Deterministische 1Hz-wereldmotor voor Alder's Hollow.
  * Geen LLM-calls in de tick: alleen tijdsverloop, needs, beweging, acties, Tik en validatie.
  */
+const PLAY_MUSIC_ACTION = /^play_(kalimba|glockenspiel|handpan|ocarina|frame_drum|piano|harp)$/;
+const COMPOSE_MUSIC_ACTIONS = new Set(["compose_small_song", "record_melody", "write_lullaby"]);
+
+function effectiveMusicAction(move: { action: string; params?: Record<string, unknown> }): string {
+  if (move.action === "interact_with_prop" && typeof move.params?.interaction === "string") {
+    return move.params.interaction;
+  }
+  return move.action;
+}
+
+function isMusicActionId(action: string): boolean {
+  return PLAY_MUSIC_ACTION.test(action) || COMPOSE_MUSIC_ACTIONS.has(action) || action === "patch_synth";
+}
+
+function musicBpm(value: unknown): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) return 84;
+  return Math.round(Math.max(50, Math.min(110, value)));
+}
+
 export class WorldEngine implements WorldEnginePort {
   private readonly config: AppConfig;
   private readonly store: WorldStore;
@@ -457,6 +483,18 @@ export class WorldEngine implements WorldEnginePort {
   private readonly makerProtocol: MakerProtocolManager;
   private readonly memoryManager: MemoryManager;
   private readonly companionGiftSim = new SeededRng(0x71c6a17f);
+  private readonly musicReservations = new MusicReservations();
+  private activeMusic: {
+    action: string;
+    instrument: string;
+    duet: boolean;
+    with: string | null;
+    follower: string | null;
+    follower_offset_ms: number;
+    bpm: number;
+    started_at_ms: number;
+    ends_at_ms: number;
+  } | null = null;
   private readonly movement: MovementSystem;
   private lastSavedRoom: string | null | undefined = undefined;
   private motionTimer: ReturnType<typeof setInterval> | null = null;
@@ -1995,6 +2033,7 @@ export class WorldEngine implements WorldEnginePort {
     if (this.focus && (this.sleeping || this.simNowMs >= this.focus.endsAtMs)) this.focus = null;
     if (this.sleeping) {
       this.queue = [];
+      this.releaseActiveMusic();
       this.active = null;
       this.walking = null;
       this.interior = null;
@@ -2408,6 +2447,7 @@ export class WorldEngine implements WorldEnginePort {
     }
     this.sleeping = true;
     this.queue = [];
+    this.releaseActiveMusic();
     this.active = null;
     this.walking = null;
     this.interior = null;
@@ -2439,6 +2479,7 @@ export class WorldEngine implements WorldEnginePort {
   private enterWake(): void {
     this.sleeping = false;
     this.queue = [];
+    this.releaseActiveMusic();
     this.active = null;
     this.walking = null;
     this.interior = null;
@@ -2875,6 +2916,7 @@ export class WorldEngine implements WorldEnginePort {
   /** Start een geplande move: wandel eerst (indien nodig) en voer daarna de actie uit. */
   private dispatchMove(move: PlannedMove): boolean {
     if (this.sleeping) return false;
+    if (this.musicBlocked(move)) return false;
     if (move.help) {
       const cfg = this.helpCfg(move.help.kind);
       const stored = this.store.getHelpAction(move.help.id);
@@ -3295,6 +3337,8 @@ export class WorldEngine implements WorldEnginePort {
       move.speech = effectiveSpeech;
     }
 
+    this.beginMusicAction(move, startedAtMs, endsAtMs);
+
     this.emit("action_started", {
       action: move.action,
       location: locationId,
@@ -3302,6 +3346,7 @@ export class WorldEngine implements WorldEnginePort {
       ends_at: isoFromMs(endsAtMs),
       why: move.why,
       source: move.source,
+      ...(this.activeMusic ? { music: { ...this.activeMusic } } : {}),
     });
     this.setSpeech(effectiveSpeech, move.action);
   }
@@ -3470,6 +3515,9 @@ export class WorldEngine implements WorldEnginePort {
   private completeAction(): void {
     const active = this.active;
     if (!active) return;
+    const music = this.activeMusic;
+    if (music) this.musicReservations.release(music.instrument, "alder");
+    this.activeMusic = null;
     if (this.sleeping) {
       this.active = null;
       this.currentAction = null;
@@ -3769,12 +3817,14 @@ export class WorldEngine implements WorldEnginePort {
     }
 
     // An instrument Alder picks himself leaves a playable piece; autopilot practice does not.
-    const playedInstrument = /^play_(kalimba|glockenspiel|handpan|ocarina|frame_drum|piano)$/.test(move.action)
-      ? move.action.slice("play_".length)
-      : null;
+    const effectiveAction = effectiveMusicAction(move);
+    const namedActionDef = findActionDef(this.config.town, effectiveAction);
+    const playedInstrument = PLAY_MUSIC_ACTION.test(effectiveAction) ? effectiveAction.slice("play_".length) : null;
     const chosenMusicArtifact = playedInstrument !== null && move.source === "small_model";
     const artifactKind =
-      (def?.creates_artifact as CreativeArtifactKind | undefined) ?? (chosenMusicArtifact ? "music_patch" : null);
+      (def?.creates_artifact as CreativeArtifactKind | undefined) ??
+      (namedActionDef?.creates_artifact as CreativeArtifactKind | undefined) ??
+      (chosenMusicArtifact ? "music_patch" : null);
     if (artifactKind) {
       const kind = artifactKind;
       const params: Record<string, unknown> = { ...(move.params ?? {}) };
@@ -3807,20 +3857,17 @@ export class WorldEngine implements WorldEnginePort {
             return [artifact.title.replace(/^(Klankpatch|Sound patch):\s*/i, "").trim()];
           })
           .filter((token) => token.length > 0);
-        if (move.action.startsWith("play_")) {
-          if (!params.instrument) params.instrument = move.action.slice("play_".length);
-        } else if (move.action === "patch_synth" && !params.instrument) {
+        if (PLAY_MUSIC_ACTION.test(effectiveAction)) {
+          if (!params.instrument) params.instrument = effectiveAction.slice("play_".length);
+        } else if (effectiveAction === "patch_synth" && !params.instrument) {
           params.instrument = "synth";
-        } else if (
-          (move.action === "compose_small_song" || move.action === "record_melody" || move.action === "write_lullaby") &&
-          !params.instrument
-        ) {
+        } else if (COMPOSE_MUSIC_ACTIONS.has(effectiveAction) && !params.instrument) {
           const lastUsed = new Set(
             avoidMotifs
               .filter((token) => token.startsWith("instrument:"))
               .map((token) => token.slice("instrument:".length)),
           );
-          const choices = ["kalimba", "glockenspiel", "handpan", "ocarina", "frame_drum", "piano"].filter(
+          const choices = ["kalimba", "glockenspiel", "handpan", "ocarina", "frame_drum", "piano", "harp"].filter(
             (name) => !lastUsed.has(name),
           );
           params.instrument = choices.length > 0 ? choices[(this.day + Math.round(this.minute)) % choices.length]! : "kalimba";
@@ -3892,6 +3939,28 @@ export class WorldEngine implements WorldEnginePort {
       extras.focus_started_at = isoFromMs(this.focus.startedAtMs);
     }
     if (typeof move.params?.interaction === "string") extras.interaction = move.params.interaction;
+    if (music) {
+      extras.music = {
+        action: music.action,
+        instrument: music.instrument,
+        role: "leader",
+        duet: music.duet,
+        with: music.with,
+        follower: music.follower,
+        follower_role: music.follower ? "follower" : null,
+        follower_offset_ms: music.follower_offset_ms,
+        follower_starts_at_ms: music.follower ? music.started_at_ms + music.follower_offset_ms : null,
+        bpm: music.bpm,
+        started_at_ms: music.started_at_ms,
+        ends_at_ms: music.ends_at_ms,
+        reservation: {
+          instrument: music.instrument,
+          leader: "alder",
+          follower: music.follower,
+          released_at_completion: true,
+        },
+      };
+    }
 
     const isQueued = move.source === "queued";
     const logInput: ActionLogInput = {
@@ -3926,6 +3995,7 @@ export class WorldEngine implements WorldEnginePort {
       offering_id: extras.offering_id ?? null,
       help_action_id: extras.help_action_id ?? null,
       help_kind: extras.help_kind ?? null,
+      ...(extras.music ? { music: extras.music } : {}),
     });
     this.emit("action_toast", {
       icon: ACTION_TOAST_ICONS[move.action] ?? (def?.creates_artifact ? "spark" : "gear"),
@@ -4241,6 +4311,7 @@ export class WorldEngine implements WorldEnginePort {
   private dispatchInteriorMove(move: PlannedMove): boolean {
     const desc = this.interiors.describeInteriorMove(move);
     if (!desc.ok) return false;
+    if (this.musicBlocked(move)) return false;
     const room = desc.room;
     const building = room.building_id;
 
@@ -5490,6 +5561,153 @@ export class WorldEngine implements WorldEnginePort {
     const state = this.companion.getState();
     if (helped) this.emit("companion", { companion: state, reason: "helped" });
     return state;
+  }
+
+  /** Current instrument reservation (for tests, API diagnostics and live evidence). */
+  getMusicReservation(instrument: string): MusicReservationSnapshot | null {
+    this.musicReservations.sweep(this.simNowMs);
+    return this.musicReservations.get(instrument);
+  }
+
+  getMusicReservations(): MusicReservationSnapshot[] {
+    this.musicReservations.sweep(this.simNowMs);
+    return this.musicReservations.list();
+  }
+
+  /** Tik's active duet role (follower, staggered start), or null. */
+  getCompanionDuet(): ReturnType<CompanionNpc["getDuet"]> {
+    return this.companion.getDuet();
+  }
+
+  /** Reserve an instrument for a visitor so Alder and other actors cannot take it meanwhile. */
+  reserveMusicForVisitor(actor: string, instrument: string, durationMs: number): { ok: boolean; reason?: string; holder?: string } {
+    const key = normalizeInstrument(instrument) ?? instrument.trim().toLowerCase();
+    const result = this.musicReservations.reserve({
+      instrument: key,
+      actor,
+      action: "visitor_music",
+      startedAtMs: this.simNowMs,
+      endsAtMs: this.simNowMs + Math.max(1000, Math.round(durationMs)),
+    });
+    if (!result.ok) return { ok: false, reason: result.reason, holder: result.holder };
+    return { ok: true };
+  }
+
+  releaseMusicForVisitor(actor: string, instrument: string): boolean {
+    const key = normalizeInstrument(instrument) ?? instrument.trim().toLowerCase();
+    return this.musicReservations.release(key, actor);
+  }
+
+  private releaseActiveMusic(): void {
+    if (this.activeMusic) {
+      this.musicReservations.release(this.activeMusic.instrument, "alder");
+      this.activeMusic = null;
+    }
+  }
+
+  private musicRequest(action: string, params: Record<string, unknown>): { instrument: string; rawWith: string } | null {
+    let instrument: string | null = null;
+    if (PLAY_MUSIC_ACTION.test(action)) {
+      instrument = normalizeInstrument(action.slice("play_".length)) ?? action.slice("play_".length);
+    } else if (action === "patch_synth") {
+      instrument = normalizeInstrument(params.instrument) ?? "synth";
+    } else if (COMPOSE_MUSIC_ACTIONS.has(action)) {
+      instrument = normalizeInstrument(params.instrument) ?? "piano";
+    }
+    if (!instrument) return null;
+    if (!PLAY_MUSIC_ACTION.test(action) && !params.instrument) params.instrument = instrument;
+    const rawWith = typeof params.with === "string" ? params.with.trim() : "";
+    return { instrument, rawWith };
+  }
+
+  private musicBlocked(move: { action: string; params?: Record<string, unknown> }): boolean {
+    const action = effectiveMusicAction(move);
+    if (!isMusicActionId(action)) return false;
+    const request = this.musicRequest(action, move.params ?? {});
+    if (!request) return false;
+    this.musicReservations.sweep(this.simNowMs);
+    return this.musicReservations.isBusy(request.instrument, "alder");
+  }
+
+  private beginMusicAction(move: { action: string; params?: Record<string, unknown> }, startedAtMs: number, endsAtMs: number): void {
+    const params = move.params ?? {};
+    const action = effectiveMusicAction(move);
+    if (!isMusicActionId(action)) return;
+    const request = this.musicRequest(action, params);
+    if (!request) return;
+    this.releaseActiveMusic();
+    const reserved = this.musicReservations.reserve({
+      instrument: request.instrument,
+      actor: "alder",
+      action,
+      startedAtMs,
+      endsAtMs,
+    });
+    if (!reserved.ok) return;
+    let withPartner: string | null = null;
+    let companionPartner = false;
+    let secondInstrument: string | null = null;
+    if (request.rawWith) {
+      if (isCompanionDuetPartner(request.rawWith)) {
+        companionPartner = true;
+        withPartner = "tik";
+      }
+      for (const token of request.rawWith.toLowerCase().split(/[\s,+&/]+/).filter(Boolean)) {
+        if (isCompanionDuetPartner(token)) {
+          companionPartner = true;
+          withPartner = "tik";
+          continue;
+        }
+        const candidate = normalizeInstrument(token);
+        if (candidate && candidate !== request.instrument) {
+          secondInstrument = candidate;
+          if (!companionPartner) withPartner = candidate;
+          break;
+        }
+      }
+    }
+    const bpm = musicBpm(params.bpm ?? params.tempo);
+    let follower: string | null = null;
+    let followerOffsetMs = 0;
+    if (withPartner && !this.companion.isFlipped()) {
+      followerOffsetMs = Math.round((2 * 60_000) / bpm);
+      const joined = this.companion.startDuet(request.instrument, followerOffsetMs, Math.max(1000, endsAtMs - startedAtMs));
+      if (joined) {
+        this.musicReservations.joinFollower(request.instrument, "tik", followerOffsetMs);
+        follower = "tik";
+      }
+    }
+    if (withPartner && companionPartner) params.with = "tik";
+    else if (withPartner && secondInstrument) params.with = secondInstrument;
+    this.activeMusic = {
+      action,
+      instrument: request.instrument,
+      duet: follower !== null,
+      with: withPartner,
+      follower,
+      follower_offset_ms: follower ? followerOffsetMs : 0,
+      bpm,
+      started_at_ms: startedAtMs,
+      ends_at_ms: endsAtMs,
+    };
+    if (follower) {
+      this.emit("companion", {
+        companion: this.companion.getState(),
+        reason: "duet_started",
+        duet: {
+          instrument: request.instrument,
+          with: withPartner,
+          leader: "alder",
+          leader_role: "leader",
+          follower,
+          follower_role: "follower",
+          follower_offset_ms: followerOffsetMs,
+          bpm,
+          started_at_ms: startedAtMs,
+          ends_at_ms: endsAtMs,
+        },
+      });
+    }
   }
 
   /* --------------------------------- persistie -------------------------------- */

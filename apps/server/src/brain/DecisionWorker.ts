@@ -932,12 +932,14 @@ export class DecisionWorker implements DecisionWorkerPort {
     params.motif = motif;
     if (this.drawingPlanner) {
       try {
+        const preferredTool = typeof params.tool === "string" && params.tool.trim() ? params.tool.trim().toLowerCase() : undefined;
         const result = await this.drawingPlanner.plan({
           motif,
           seed,
           recentMotifs,
           recentStyles,
           interest,
+          preferredTool,
           palette: this.config.town.palette,
         });
         if (result.attempted) {

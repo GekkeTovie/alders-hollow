@@ -625,6 +625,14 @@ export interface DrawingContent {
   style?: string;
   /** Where the composition came from. Legacy drawings have no value. */
   planner?: "small_model" | "fallback";
+  /** Chosen drawing tool from the sketch title/action (stamp, marker, stipple...). */
+  tool?: string;
+  /** Honest label when no model plan could be made and the procedural fallback stays. */
+  fallback_label?: string;
+  /** Snapshot of the procedural fallback content before a successful re-plan. */
+  fallback_archive?: { archived_at?: string; previous_planner?: string; batch_id?: string; content: Record<string, unknown> };
+  /** When a fallback drawing was upgraded from Alder's own drawing plan. */
+  replanned_at?: string;
 }
 
 export type DrawingBrush = "pencil" | "ink" | "brush" | "charcoal" | "marker" | "stipple" | "eraser";

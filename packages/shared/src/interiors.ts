@@ -223,6 +223,74 @@ export function parseInteriorRoom(raw: unknown): InteriorRoomDef {
   return InteriorRoomSchema.parse(raw) as unknown as InteriorRoomDef;
 }
 
+/** One row of the data-driven TRELLIS placement table for interior rooms. */
+export interface TrellisPlacementDef {
+  asset: string;
+  building_id: string;
+  mode: "add" | "replace";
+  /** Existing prop id when mode is "replace". */
+  prop_id?: string;
+  /** New prop definition when mode is "add"; model is filled from asset. */
+  prop?: Omit<InteriorPropDef, "model">;
+}
+
+const PlacementPropSchema = PropSchema.omit({ model: true });
+const TrellisPlacementSchema = z
+  .object({
+    asset: z.string().trim().regex(/^[a-z0-9_]+$/),
+    building_id: z.string().trim().min(1).max(60),
+    mode: z.enum(["add", "replace"]).default("add"),
+    prop_id: z.string().trim().min(1).max(60).optional(),
+    prop: PlacementPropSchema.optional(),
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    if (value.mode === "replace" && !value.prop_id) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "replace placement needs prop_id" });
+    }
+    if (value.mode === "add" && !value.prop) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "add placement needs prop" });
+    }
+  });
+
+export const TrellisPlacementsFileSchema = z
+  .object({
+    version: z.number(),
+    note: z.string().optional(),
+    placements: z.array(TrellisPlacementSchema),
+  })
+  .strict();
+
+/** Validate the placement table (config JSON) and return typed rows. */
+export function parseTrellisPlacements(raw: unknown): TrellisPlacementDef[] {
+  return TrellisPlacementsFileSchema.parse(raw).placements as unknown as TrellisPlacementDef[];
+}
+
+/**
+ * Merge the TRELLIS placement table into a room: "replace" swaps the model of an
+ * existing prop (keeping its collider and interactions), "add" appends a new prop
+ * backed by assets/trellis/<asset>.glb. Server and web use this same function.
+ */
+export function applyTrellisPlacements(
+  room: InteriorRoomDef,
+  placements: readonly TrellisPlacementDef[],
+): InteriorRoomDef {
+  const own = placements.filter((row) => row.building_id === room.building_id);
+  if (own.length === 0) return room;
+  const props: InteriorPropDef[] = room.props.map((prop) => ({ ...prop }));
+  for (const row of own) {
+    const model = `assets/trellis/${row.asset}.glb`;
+    if (row.mode === "replace") {
+      const index = props.findIndex((prop) => prop.id === row.prop_id);
+      if (index >= 0) props[index] = { ...props[index]!, model };
+      continue;
+    }
+    if (!row.prop || props.some((prop) => prop.id === row.prop!.id)) continue;
+    props.push({ ...row.prop, model });
+  }
+  return { ...room, props };
+}
+
 /* ------------------------------- Hulpberekeningen ------------------------------ */
 
 export function interiorDoorTrigger(room: InteriorRoomDef): DoorTrigger {

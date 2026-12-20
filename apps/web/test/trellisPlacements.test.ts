@@ -11,12 +11,15 @@ import archiveJson from "../../server/config/interiors/archive.json";
 import watchtowerJson from "../../server/config/interiors/watchtower.json";
 import soundCornerJson from "../../server/config/interiors/sound_corner.json";
 import museumNewsstandJson from "../../server/config/interiors/museum_newsstand.json";
+import trellisPlacementsJson from "../../server/config/trellis-placements.json";
 import {
+  applyTrellisPlacements,
   buildExteriorColliders,
   buildRoomColliders,
   isCircleFree,
   isWalkable,
   parseInteriorRoom,
+  parseTrellisPlacements,
   pointInWater,
   type ExteriorCollisionConfig,
   type InteriorRoomDef,
@@ -33,6 +36,7 @@ const REVAMP_LOCATIONS = new Set(
 const manifest = JSON.parse(fs.readFileSync(path.join(TRELLIS_DIR, "manifest.json"), "utf8")) as {
   assets: Array<{ id: string; file: string; location?: string; dimensions: { x: number; y: number; z: number } }>;
 };
+const TRELLIS_PLACEMENTS = parseTrellisPlacements(trellisPlacementsJson);
 const rooms: InteriorRoomDef[] = [
   roostJson,
   atelierJson,
@@ -41,7 +45,7 @@ const rooms: InteriorRoomDef[] = [
   watchtowerJson,
   soundCornerJson,
   museumNewsstandJson,
-].map(parseInteriorRoom);
+].map((raw) => parseInteriorRoom(applyTrellisPlacements(parseInteriorRoom(raw), TRELLIS_PLACEMENTS)));
 
 function distanceToSegment(px: number, pz: number, ax: number, az: number, bx: number, bz: number): number {
   const dx = bx - ax;
@@ -98,7 +102,7 @@ function baseRoomColliders(room: InteriorRoomDef) {
 const DIMENSIONS = new Map(manifest.assets.map((asset) => [asset.id, asset.dimensions]));
 
 describe("TRELLIS-decorplacements in de wereld en kamers", () => {
-  it("plaatst elk manifest-asset (29 extra props, oude locatie-assets en D2 building_*/landmark_*-assets) minstens op één plek en elk GLB bestaat", () => {
+  it("plaatst elk manifest-asset (43 extra props inclusief TRELLIS-plaatsingstabel, locatie-assets en building_*/landmark_*-assets) minstens op één plek", () => {
     const placed = new Set<string>();
     // Bestaande P0-koppelingen via location/prop_style.
     for (const entry of parseTrellisManifest(manifest)) {
@@ -112,17 +116,18 @@ describe("TRELLIS-decorplacements in de wereld en kamers", () => {
     const revampIds = manifest.assets
       .filter((asset) => /^(building_|landmark_)/.test(asset.id))
       .map((asset) => asset.id);
-    // 29 extra props zonder location, de (nog niet vervangen) oude locatie-assets en de D2-gebouwen/landmarks.
+    // Extra props zonder location (decor + TRELLIS-plaatsingstabel), locatie-assets en de D2-gebouwen/landmarks.
     const p0 = new Set(
       manifest.assets
         .filter((a) => Boolean(a.location) && !/^(building_|landmark_)/.test(a.id))
         .map((a) => a.id),
     );
+    for (const row of TRELLIS_PLACEMENTS) placed.add(row.asset);
     const extras = allIds.filter((id) => !p0.has(id) && !revampIds.includes(id));
-    expect(extras).toHaveLength(29);
-    expect(allIds).toHaveLength(42);
-    // Elke basislocatie heeft een oud locatie-asset of een vervangend D2-asset.
-    expect(p0.size + revampIds.length).toBe(13);
+    expect(extras).toHaveLength(43);
+    expect(allIds).toHaveLength(59);
+    // Elke basislocatie heeft een locatie-asset of een vervangend D2-asset.
+    expect(p0.size + revampIds.length).toBe(16);
     for (const slug of ["landmark_shrine", "landmark_night_market", "landmark_payphone", "landmark_old_bridge"]) {
       expect(allIds).toContain(slug);
     }

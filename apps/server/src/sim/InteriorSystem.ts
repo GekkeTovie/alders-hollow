@@ -3,6 +3,8 @@ import path from "node:path";
 import {
   INTERIOR_ACTION_IDS,
   NavGrid,
+  applyTrellisPlacements,
+  parseTrellisPlacements,
   buildExteriorColliders,
   buildRoomColliders,
   parseInteriorRoom,
@@ -85,6 +87,8 @@ export class InteriorSystem {
       if (!trigger.inside) this.exteriorByBuilding.set(trigger.building_id, trigger);
     }
 
+    const placementsPath = path.join(configDir, "trellis-placements.json");
+    const trellisPlacements = fs.existsSync(placementsPath) ? parseTrellisPlacements(readJson(placementsPath)) : [];
     const interiorsDir = path.join(configDir, "interiors");
     if (fs.existsSync(interiorsDir)) {
       const files = fs
@@ -94,7 +98,7 @@ export class InteriorSystem {
       for (const file of files) {
         const raw = readJson(path.join(interiorsDir, file));
         if (!isRecord(raw) || raw.has_interior === false) continue;
-        const room = parseInteriorRoom(raw);
+        const room = parseInteriorRoom(applyTrellisPlacements(parseInteriorRoom(raw), trellisPlacements));
         const colliders = buildRoomColliders(room);
         const nav = new NavGrid({
           bounds: room.room_bounds,

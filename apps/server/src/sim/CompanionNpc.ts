@@ -73,6 +73,7 @@ export class CompanionNpc {
   private moving = false;
   private lastX = 0;
   private lastZ = 0;
+  private duet: { instrument: string; offsetMs: number; remainingMs: number } | null = null;
 
   constructor(config: AppConfig, rng: RngSource, saved?: CompanionState | null, options: CompanionOptions = {}) {
     this.rng = typeof rng === "function" ? rng : () => rng.next();
@@ -168,6 +169,35 @@ export class CompanionNpc {
 
   isFlipped(): boolean {
     return this.state.mode === "flipped";
+  }
+
+  /** Tik joins a duet as follower on the given instrument. Flipped beetles stay down. */
+  startDuet(instrument: string, offsetMs: number, durationMs: number): { instrument: string; offset_ms: number; duration_ms: number } | null {
+    if (this.state.mode === "flipped") return null;
+    const offset = Math.max(0, Math.round(offsetMs));
+    const duration = Math.max(1000, Math.round(durationMs));
+    this.duet = { instrument, offsetMs: offset, remainingMs: duration + offset };
+    this.targetPoint = null;
+    this.route = null;
+    this.routeIndex = 1;
+    this.moving = false;
+    this.stuckMs = 0;
+    return { instrument, offset_ms: offset, duration_ms: duration };
+  }
+
+  getDuet(): { instrument: string; role: "follower"; offset_ms: number; remaining_ms: number; playing: boolean } | null {
+    if (!this.duet) return null;
+    return {
+      instrument: this.duet.instrument,
+      role: "follower",
+      offset_ms: this.duet.offsetMs,
+      remaining_ms: Math.max(0, this.duet.remainingMs),
+      playing: this.duet.offsetMs === 0 && this.duet.remainingMs > 0,
+    };
+  }
+
+  isInDuet(): boolean {
+    return this.duet !== null;
   }
 
   distanceTo(position: Vec3): number {
@@ -403,6 +433,14 @@ export class CompanionNpc {
         this.recoverUp();
         recoveredNow = true;
       }
+      return { flippedNow, recoveredNow, moved: false, state: this.getState() };
+    }
+
+    if (this.duet) {
+      this.duet.remainingMs -= dtMs;
+      this.duet.offsetMs = Math.max(0, this.duet.offsetMs - dtMs);
+      this.moving = false;
+      if (this.duet.remainingMs <= 0) this.duet = null;
       return { flippedNow, recoveredNow, moved: false, state: this.getState() };
     }
 

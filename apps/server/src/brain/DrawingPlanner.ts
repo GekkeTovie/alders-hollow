@@ -25,6 +25,7 @@ const PLAN_SYSTEM_PROMPT = [
   "- c: night, dusk, day, lantern, copper, brass, parchment, ink, wood, stone, moss, lake.",
   "- Use brush with f=true for big filled areas; ink for clear outlines; pencil or charcoal for texture; eraser only for a gap or highlight.",
   "- Make the main subject large and central enough to read at a glance. Include a short label only if it helps.",
+  "- If preferred_tool is stamp, include at least one stamp op whose sym matches the motif; if it is marker, stipple, pencil or charcoal, use that brush for the main lines.",
   "- Vary the composition from the style hint and recent motifs; keep the motif's subject exact.",
   'Example door op list: {"bg":"night","style":"frontal door","ops":[{"t":"brush","k":"rect","p":[24,14,52,72],"f":true,"c":"stone"},{"t":"brush","k":"rect","p":[27,18,46,64],"f":true,"c":"wood"},{"t":"ink","k":"rect","p":[27,18,46,64],"c":"copper","s":4},{"t":"ink","k":"line","p":[50,20,50,80],"c":"ink","s":4},{"t":"ink","k":"line","p":[46,36,56,44],"c":"lantern","s":6},{"t":"ink","k":"line","p":[56,36,46,44],"c":"lantern","s":6},{"t":"ink","k":"line","p":[50,32,50,52],"c":"lantern","s":6},{"t":"ink","k":"circle","p":[66,56,2],"c":"brass","s":3,"f":true},{"t":"charcoal","k":"rect","p":[0,86,100,14],"f":true,"c":"ink"}]}',
 ].join("\n");
@@ -69,6 +70,8 @@ export interface DrawingPlanRequest {
   recentMotifs?: string[];
   recentStyles?: string[];
   interest?: string | null;
+  /** Tool Alder chose for this sketch (stamp, marker, stipple...); a hint, not a hard rule. */
+  preferredTool?: string;
   palette?: AppConfig["town"]["palette"];
 }
 
@@ -122,6 +125,7 @@ export class DrawingPlanner implements DrawingPlannerPort {
     const userPayload = {
       motif: request.motif,
       interest: request.interest ?? "drawing",
+      ...(request.preferredTool ? { preferred_tool: request.preferredTool } : {}),
       style_hint: styleHint,
       recent_motifs: (request.recentMotifs ?? []).slice(0, 5),
       recent_styles: (request.recentStyles ?? []).slice(0, 3),

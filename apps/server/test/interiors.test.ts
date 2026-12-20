@@ -18,6 +18,11 @@ import { FakeBrainStore } from "./helpers/brainFakeStore";
 
 const config = loadConfig({ env: { LLM_ENABLED: "false" }, doNotLoadEnvFile: true });
 const interiors = new InteriorSystem(config);
+const trellisPlacementModels = new Set(
+  (JSON.parse(fs.readFileSync(`${config.rootDir}/apps/server/config/trellis-placements.json`, "utf8")) as {
+    placements: Array<{ asset: string }>;
+  }).placements.map((row) => `assets/trellis/${row.asset}.glb`),
+);
 const T0 = Date.UTC(2026, 11, 16, 19, 0, 0);
 const BUILDINGS = ["roost", "atelier", "terminal", "archive", "watchtower"];
 const CANONICAL_NEW_ROOMS = ["sound_corner", "museum_newsstand", "smithy"];
@@ -41,7 +46,12 @@ describe("interieurdefinities", () => {
       expect(room.exit_trigger.radius).toBeGreaterThan(0.4);
       expect(room.entry_point.y).toBe(0);
       for (const prop of room.props) {
-        expect(prop.model).toBe(`assets/models/interiors/${room.building_id}/${prop.id}.glb`);
+        const model = prop.model;
+        expect(
+          model === `assets/models/interiors/${room.building_id}/${prop.id}.glb` || trellisPlacementModels.has(model),
+          `${room.building_id}:${prop.id} model ${model}`,
+        ).toBe(true);
+        expect(fs.existsSync(path.join(config.rootDir, "apps/web/public", model)), `${prop.id} GLB bestaat`).toBe(true);
         expect(prop.position[1]).toBeGreaterThanOrEqual(0);
         if (prop.position[1] > 0) expect(prop.walkable).toBe(true);
         expect(prop.interactions.length).toBeGreaterThanOrEqual(1);
@@ -348,7 +358,7 @@ describe("koppelbestand building-interiors.json", () => {
       expect(b.exterior.depth_m, `${room.building_id} exterior diepte gelijk aan model`).toBeCloseTo(b.building_asset.dimensions_m.z, 2);
       expect(b.style.materials.length).toBeGreaterThan(5);
       expect(b.style.measured_texture_palette.length).toBeGreaterThan(0);
-      expect(b.counts.props_total).toBe(room.props.length);
+      expect(b.counts.props_total).toBe(b.props.length);
       expect(b.counts.glb_present).toBe(b.props.length);
       expect(b.counts.fits_room).toBe(b.props.length);
       expect(b.counts.reviewed_ok + b.counts.replaced + b.counts.new).toBe(b.props.length);

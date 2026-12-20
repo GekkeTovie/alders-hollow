@@ -1060,6 +1060,7 @@ export const MUSIC_INSTRUMENTS = [
   "ocarina",
   "frame_drum",
   "piano",
+  "harp",
   "synth",
 ] as const;
 export type MusicInstrument = (typeof MUSIC_INSTRUMENTS)[number];
@@ -1078,6 +1079,7 @@ const MUSIC_TONES: Record<MusicInstrument, MusicTone> = {
   ocarina: { wave: "sine", bpm: [64, 80], notes: [7, 11], filter: [700, 1400] },
   frame_drum: { wave: "triangle", bpm: [56, 72], notes: [6, 9], filter: [300, 800] },
   piano: { wave: "triangle", bpm: [64, 84], notes: [10, 15], filter: [720, 1900] },
+  harp: { wave: "triangle", bpm: [58, 74], notes: [7, 11], filter: [700, 1600] },
   synth: { wave: "square", bpm: [68, 92], notes: [10, 15], filter: [720, 1900] },
 };
 
@@ -1121,11 +1123,19 @@ export function normalizeInstrument(raw: unknown): MusicInstrument | null {
     drum: "frame_drum",
     piano: "piano",
     keys: "piano",
+    harp: "harp",
+    lyre: "harp",
     synth: "synth",
     synthesizer: "synth",
   };
   if ((MUSIC_INSTRUMENTS as readonly string[]).includes(clean)) return clean as MusicInstrument;
   return aliases[clean] ?? null;
+}
+
+/** True when a duet partner name asks for Tik, the wind-up companion, instead of a second instrument. */
+export function isCompanionDuetPartner(raw: unknown): boolean {
+  const clean = safeText(raw, 28).toLowerCase().replace(/[\s-]+/g, "_");
+  return clean === "tik" || clean === "beetle" || clean === "kever" || clean === "companion" || clean === "tik_beat";
 }
 
 function clampBpm(value: unknown, fallback: number): number {
@@ -1253,10 +1263,14 @@ export function generateMusicPatchContent(args: ArtifactGenerationArgs): MusicPa
     const choices = MUSIC_INSTRUMENTS.filter((name) => !avoidedInstruments.has(name));
     if (choices.length > 0) instrument = rng.pick(choices as MusicInstrument[]);
   }
-  // Combine two instruments only when the model asks for a different second voice.
+  // Combine two instruments when the model asks for a different second voice,
+  // or let Tik join as follower on the same instrument when it names the companion.
   let second: MusicInstrument | null = null;
+  let companionDuet = false;
   if (args.params?.with !== undefined && args.params?.with !== null && safeText(args.params?.with, 40)) {
-    const tokens = safeText(args.params?.with, 40)
+    const rawWith = safeText(args.params?.with, 40);
+    if (isCompanionDuetPartner(rawWith)) companionDuet = true;
+    const tokens = rawWith
       .toLowerCase()
       .split(/[\s,+&/]+/)
       .filter(Boolean);
@@ -1272,6 +1286,11 @@ export function generateMusicPatchContent(args: ArtifactGenerationArgs): MusicPa
     const choices = MUSIC_INSTRUMENTS.filter((name) => name !== second && !avoidedInstruments.has(name));
     instrument = (choices.length > 0 ? choices : MUSIC_INSTRUMENTS.filter((name) => name !== second))[0] ?? null;
   }
+  if (companionDuet && !instrument) {
+    const choices = MUSIC_INSTRUMENTS.filter((name) => !avoidedInstruments.has(name));
+    instrument = (choices.length > 0 ? choices : MUSIC_INSTRUMENTS)[0] ?? null;
+  }
+  if (companionDuet && instrument === second) second = null;
   const freshNames = MUSIC_NAME_POOL.filter((name) => !isAvoided(name, avoid));
   const nameFromSeed = rng.pick(freshNames.length > 0 ? freshNames : MUSIC_NAME_POOL);
   const name = idea && !isAvoided(idea, avoid) ? idea : nameFromSeed;
@@ -1307,31 +1326,40 @@ export function generateMusicPatchContent(args: ArtifactGenerationArgs): MusicPa
   });
   let layers: MusicPatchContent["layers"];
   let secondFilter: number | null = null;
-  if (second && instrument) {
-    const secondTone = MUSIC_TONES[second];
+  const accompanimentInstrument = second ?? (companionDuet ? instrument : null);
+  if (accompanimentInstrument) {
+    const secondTone = second ? MUSIC_TONES[second] : tone;
     const secondRng = new SeededRng(seed ^ 0x51f1e2);
-    secondFilter = Math.round(secondRng.range(secondTone.filter[0], secondTone.filter[1]));
+    secondFilter = second ? Math.round(secondRng.range(secondTone.filter[0], secondTone.filter[1])) : filterHz;
     const secondUniverse = { ...universe };
     const secondNotes = buildMusicNotes(secondRng, secondUniverse, secondTone, {
       noteCount: Math.max(4, Math.round(secondRng.int(secondTone.notes[0], secondTone.notes[1]) * 0.6)),
-      stepOffset: second === "frame_drum" ? 0 : 2,
+      stepOffset: accompanimentInstrument === "frame_drum" ? 0 : 2,
       velocity: [0.32, 0.6],
       octaveChance: 0.12,
-      octaveDown: second === "frame_drum" ? 12 : /handpan|piano/.test(second) ? 12 : 0,
+      octaveDown: accompanimentInstrument === "frame_drum" ? 12 : /handpan|piano|harp/.test(accompanimentInstrument) ? 12 : 0,
       degreeStart: 0,
       slow: true,
       duration: [1.4, 3.2],
     });
     layers = [
-      { instrument, wave, filterHz, notes, role: "lead" },
-      { instrument: second, wave: secondTone.wave, filterHz: secondFilter, notes: secondNotes, role: "accompaniment" },
+      { instrument: instrument ?? accompanimentInstrument, wave, filterHz, notes, role: "lead" },
+      {
+        instrument: accompanimentInstrument,
+        wave: secondTone.wave,
+        filterHz: secondFilter,
+        notes: secondNotes,
+        role: "accompaniment",
+      },
     ];
   }
   const leadLabel = instrument ? instrument.replace(/_/g, " ") : "soft synth";
   const secondLabel = second ? second.replace(/_/g, " ") : "";
-  const description = second
-    ? `A short duet on ${leadLabel} with ${secondLabel} in ${universe.root} ${universe.scaleName}, ${bpm} bpm, ${wave} lead and ${MUSIC_TONES[second].wave} accompaniment.`
-    : `A short piece on ${leadLabel} in ${universe.root} ${universe.scaleName}, ${bpm} bpm, ${wave} wave, filtered at ${filterHz} Hz.`;
+  const description = companionDuet
+    ? `A short duet on ${leadLabel} with Tik joining in ${universe.root} ${universe.scaleName}, ${bpm} bpm, ${wave} lead and ${wave} follower.`
+    : second
+      ? `A short duet on ${leadLabel} with ${secondLabel} in ${universe.root} ${universe.scaleName}, ${bpm} bpm, ${wave} lead and ${MUSIC_TONES[second].wave} accompaniment.`
+      : `A short piece on ${leadLabel} in ${universe.root} ${universe.scaleName}, ${bpm} bpm, ${wave} wave, filtered at ${filterHz} Hz.`;
   return {
     v: 1,
     type: "music_patch",
@@ -1345,6 +1373,7 @@ export function generateMusicPatchContent(args: ArtifactGenerationArgs): MusicPa
     notes,
     ...(instrument ? { instrument } : {}),
     ...(second ? { with: second } : {}),
+    ...(companionDuet ? { with: "tik" } : {}),
     ...(layers ? { layers } : {}),
   };
 }
