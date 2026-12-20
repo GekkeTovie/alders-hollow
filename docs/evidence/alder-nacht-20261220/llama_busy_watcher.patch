@@ -1,0 +1,89 @@
+--- /d/inkling-llama/tools/llama_busy_watcher.py.bak-20261220	2026-12-19 20:38:22.805272800 +0100
++++ /d/inkling-llama/tools/llama_busy_watcher.py	2026-12-20 05:14:09.103866500 +0100
+@@ -51,6 +51,11 @@
+ API = f"http://127.0.0.1:{PORT}"
+ COMFY_PORT = 8188
+ COMFY_MARK = "--port 8188"
++# Coexist with ComfyUI when its own VRAM use leaves room for llama + headroom.
++COMFY_COEXIST = os.environ.get("LLAMA_GUARD_COMFY_COEXIST", "1") == "1"
++COMFY_MIN_HEADROOM_MB = int(os.environ.get("LLAMA_GUARD_COMFY_HEADROOM_MB", "3500"))
++LLAMA_VRAM_MB = int(os.environ.get("LLAMA_GUARD_LLAMA_VRAM_MB", "9000"))
++COMFY_STATS_URL = f"http://127.0.0.1:{COMFY_PORT}/system_stats"
+ START_SCRIPT = "C:/Users/TovieIT/Projects/alders-hollow/scripts/start-alder-model.ps1"
+ ALIAS = "inkling-2-mini-sq-10"
+ PROC_MARK = f"--port {LLAMA_PORT}"
+@@ -401,6 +406,44 @@
+     return False
+ 
+ 
++_COMFY_FREE_CACHE = {"t": 0.0, "mb": None}
++
++
++def comfy_vram_free_mb():
++    """Free VRAM reported by ComfyUI (/system_stats), or None when it does not answer.
++    Bypasses proxy env vars and keeps the last reading for 20 s when a sample fails."""
++    try:
++        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
++        with opener.open(COMFY_STATS_URL, timeout=5) as r:
++            d = json.loads(r.read().decode("utf-8", "replace"))
++        dev = (d.get("devices") or [{}])[0]
++        mb = int(dev.get("vram_free", 0) / 1048576)
++        _COMFY_FREE_CACHE.update({"t": time.time(), "mb": mb})
++        return mb
++    except Exception:
++        if time.time() - _COMFY_FREE_CACHE["t"] < 20.0:
++            return _COMFY_FREE_CACHE["mb"]
++        return None
++
++
++def comfy_pressure():
++    """(yield_to_comfy, reason): ComfyUI (TRELLIS) only wins when Alder would not fit."""
++    if not comfy_active():
++        return False, ""
++    if not COMFY_COEXIST:
++        return True, "ComfyUI actief (TRELLIS); Alder wijkt"
++    free = comfy_vram_free_mb()
++    if free is None:
++        return True, "ComfyUI actief en VRAM niet meetbaar; Alder wijkt"
++    alder_running = bool(llama_procs() or proxy_procs())
++    # free is measured with llama already loaded; add it back to predict headroom.
++    predicted_free = free if alder_running else free - LLAMA_VRAM_MB
++    if predicted_free < COMFY_MIN_HEADROOM_MB:
++        return True, (f"ComfyUI onder VRAM-druk (vrij {free} MB, ruimte na Alder {predicted_free} MB "
++                      f"< {COMFY_MIN_HEADROOM_MB} MB); Alder wijkt")
++    return False, ""
++
++
+ def llama_procs():
+     out = []
+     for p in psutil.process_iter(["pid", "name", "cmdline"]):
+@@ -536,8 +579,9 @@
+             self.last_app_t = t
+         idle = input_idle_s()
+         reasons = []
+-        if comfy_active():
+-            reasons.append("ComfyUI actief (TRELLIS); Alder wijkt")
++        yield_comfy, comfy_reason = comfy_pressure()
++        if yield_comfy:
++            reasons.append(comfy_reason)
+         if heavy:
+             names = ", ".join(f"{g['name']} ({g['reason']})" for g in heavy.values())
+             reasons.append(f"game/app: {names}")
+@@ -697,6 +741,8 @@
+             "lichte_games": [g["name"] for g in light],
+             "lichte_games_bestand": LIGHT_GAMES_FILE,
+             "comfyui_actief": comfy_active(),
++            "comfyui_vram_vrij_mb": comfy_vram_free_mb(),
++            "comfyui_drukt": comfy_pressure()[0],
+             "llama_server": [{"pid": p.pid} for p in llama_procs()],
+             "llama_prioriteit": llama_priority(),
+             "throttle_proxy": [{"pid": p.pid} for p in proxy_procs()],
+@@ -704,7 +750,7 @@
+             "llama_poort_open": port_open(LLAMA_PORT),
+             "health_ok": health_ok(),
+             "modellen": model_names()[:3],
+-            "bezig": comfy_active() or bool(heavy) or (not light and idle < IDLE_GRACE_S),
++            "bezig": comfy_pressure()[0] or bool(heavy) or (not light and idle < IDLE_GRACE_S),
+         }
+         print(json.dumps(out, indent=2, ensure_ascii=False))
+         return 0
