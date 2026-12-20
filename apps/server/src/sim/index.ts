@@ -54,7 +54,6 @@ export {
 export { SeededRng, hashSeed } from "./rng";
 export { InventoryEngine, visualFxForItem, type BrewResult, type InventorySnapshot } from "./v21/InventoryEngine";
 export { V21Repository } from "./v21/V21Repository";
-export { AmbientPulse, moodModifierForCode, weatherLabelForCode, type AmbientSnapshot } from "./v21/AmbientPulse";
 export { buildBrainMri, brainMriTickFromPayload, type BrainMriPayload } from "./v21/BrainMri";
 export { buildWorldLayout, type WorldLayoutPayload } from "./v21/WorldLayout";
 export { SEED_ITEMS, FOOD_DRINK_SLUGS, SCAVENGE_SLUGS, TRINKET_SLUGS } from "./v21/seedCatalog";

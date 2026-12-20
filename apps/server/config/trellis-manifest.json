@@ -1,0 +1,1055 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "id": "vegetable_garden_bed",
+      "target_type": "prop",
+      "prompt": "Moestuinbed met groenten",
+      "target_building": null,
+      "anchor_transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "interactable_actions": [],
+      "glb_path": "assets/trellis/vegetable_garden_bed.glb"
+    },
+    {
+      "id": "dark_grove_gate",
+      "target_type": "prop",
+      "prompt": "Poort naar donker bosje",
+      "target_building": null,
+      "anchor_transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "interactable_actions": [],
+      "glb_path": "assets/trellis/dark_grove_gate.glb"
+    },
+    {
+      "id": "mushroom_cluster",
+      "target_type": "prop",
+      "prompt": "Paddenstoelengroep",
+      "target_building": null,
+      "anchor_transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "interactable_actions": [],
+      "glb_path": "assets/trellis/mushroom_cluster.glb"
+    },
+    {
+      "id": "reed_clump",
+      "target_type": "prop",
+      "prompt": "Rietpol",
+      "target_building": null,
+      "anchor_transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "interactable_actions": [],
+      "glb_path": "assets/trellis/reed_clump.glb"
+    },
+    {
+      "id": "bush",
+      "target_type": "prop",
+      "prompt": "Struik",
+      "target_building": null,
+      "anchor_transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "interactable_actions": [],
+      "glb_path": "assets/trellis/bush.glb"
+    },
+    {
+      "id": "small_tree",
+      "target_type": "prop",
+      "prompt": "Kleine boom",
+      "target_building": null,
+      "anchor_transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "interactable_actions": [],
+      "glb_path": "assets/trellis/small_tree.glb"
+    },
+    {
+      "id": "ivy",
+      "target_type": "prop",
+      "prompt": "Klimop",
+      "target_building": null,
+      "anchor_transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "interactable_actions": [],
+      "glb_path": "assets/trellis/ivy.glb"
+    },
+    {
+      "id": "stone_bench",
+      "target_type": "prop",
+      "prompt": "Stenen bankje",
+      "target_building": null,
+      "anchor_transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "interactable_actions": [],
+      "glb_path": "assets/trellis/stone_bench.glb"
+    },
+    {
+      "id": "lamp_post",
+      "target_type": "prop",
+      "prompt": "Lantaarnpaal",
+      "target_building": null,
+      "anchor_transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "interactable_actions": [],
+      "glb_path": "assets/trellis/lamp_post.glb"
+    },
+    {
+      "id": "wooden_signpost",
+      "target_type": "prop",
+      "prompt": "Houten wijzerbord",
+      "target_building": null,
+      "anchor_transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "interactable_actions": [],
+      "glb_path": "assets/trellis/wooden_signpost.glb"
+    },
+    {
+      "id": "crate",
+      "target_type": "prop",
+      "prompt": "Krat",
+      "target_building": null,
+      "anchor_transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "interactable_actions": [],
+      "glb_path": "assets/trellis/crate.glb"
+    },
+    {
+      "id": "milk_can",
+      "target_type": "prop",
+      "prompt": "Melkbus",
+      "target_building": null,
+      "anchor_transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "interactable_actions": [],
+      "glb_path": "assets/trellis/milk_can.glb"
+    },
+    {
+      "id": "toolbox",
+      "target_type": "prop",
+      "prompt": "Gereedschapskist",
+      "target_building": null,
+      "anchor_transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "interactable_actions": [],
+      "glb_path": "assets/trellis/toolbox.glb"
+    },
+    {
+      "id": "barrel",
+      "target_type": "prop",
+      "prompt": "Ton",
+      "target_building": null,
+      "anchor_transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "interactable_actions": [],
+      "glb_path": "assets/trellis/barrel.glb"
+    },
+    {
+      "id": "clothesline",
+      "target_type": "prop",
+      "prompt": "Waslijn met doek",
+      "target_building": null,
+      "anchor_transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "interactable_actions": [],
+      "glb_path": "assets/trellis/clothesline.glb"
+    },
+    {
+      "id": "extra_candles",
+      "target_type": "prop",
+      "prompt": "Extra kaarsen",
+      "target_building": null,
+      "anchor_transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "interactable_actions": [],
+      "glb_path": "assets/trellis/extra_candles.glb"
+    },
+    {
+      "id": "offering_bowl",
+      "target_type": "prop",
+      "prompt": "Offerkom",
+      "target_building": null,
+      "anchor_transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "interactable_actions": [],
+      "glb_path": "assets/trellis/offering_bowl.glb"
+    },
+    {
+      "id": "stone_side_table",
+      "target_type": "prop",
+      "prompt": "Stenen tafeltje",
+      "target_building": null,
+      "anchor_transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "interactable_actions": [],
+      "glb_path": "assets/trellis/stone_side_table.glb"
+    },
+    {
+      "id": "brush_pot",
+      "target_type": "prop",
+      "prompt": "Kwastpot",
+      "target_building": null,
+      "anchor_transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "interactable_actions": [],
+      "glb_path": "assets/trellis/brush_pot.glb"
+    },
+    {
+      "id": "paper_roll",
+      "target_type": "prop",
+      "prompt": "Rol papier",
+      "target_building": null,
+      "anchor_transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "interactable_actions": [],
+      "glb_path": "assets/trellis/paper_roll.glb"
+    },
+    {
+      "id": "lectern",
+      "target_type": "prop",
+      "prompt": "Lessenaar",
+      "target_building": null,
+      "anchor_transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "interactable_actions": [],
+      "glb_path": "assets/trellis/lectern.glb"
+    },
+    {
+      "id": "floppy_box",
+      "target_type": "prop",
+      "prompt": "Floppy-doos",
+      "target_building": null,
+      "anchor_transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "interactable_actions": [],
+      "glb_path": "assets/trellis/floppy_box.glb"
+    },
+    {
+      "id": "keyboard",
+      "target_type": "prop",
+      "prompt": "Toetsenbord",
+      "target_building": null,
+      "anchor_transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "interactable_actions": [],
+      "glb_path": "assets/trellis/keyboard.glb"
+    },
+    {
+      "id": "cable_reel",
+      "target_type": "prop",
+      "prompt": "Kabelrol",
+      "target_building": null,
+      "anchor_transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "interactable_actions": [],
+      "glb_path": "assets/trellis/cable_reel.glb"
+    },
+    {
+      "id": "music_stand",
+      "target_type": "prop",
+      "prompt": "Muziekstandaard",
+      "target_building": null,
+      "anchor_transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "interactable_actions": [],
+      "glb_path": "assets/trellis/music_stand.glb"
+    },
+    {
+      "id": "loose_synth",
+      "target_type": "prop",
+      "prompt": "Losse synthesizer",
+      "target_building": null,
+      "anchor_transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "interactable_actions": [],
+      "glb_path": "assets/trellis/loose_synth.glb"
+    },
+    {
+      "id": "headphone_hook",
+      "target_type": "prop",
+      "prompt": "Koptelefoonhaak",
+      "target_building": null,
+      "anchor_transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "interactable_actions": [],
+      "glb_path": "assets/trellis/headphone_hook.glb"
+    },
+    {
+      "id": "bread_basket",
+      "target_type": "prop",
+      "prompt": "Broodmand",
+      "target_building": null,
+      "anchor_transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "interactable_actions": [],
+      "glb_path": "assets/trellis/bread_basket.glb"
+    },
+    {
+      "id": "water_bucket",
+      "target_type": "prop",
+      "prompt": "Wateremmer",
+      "target_building": null,
+      "anchor_transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "interactable_actions": [],
+      "glb_path": "assets/trellis/water_bucket.glb"
+    },
+    {
+      "id": "apple_crate",
+      "target_type": "prop",
+      "prompt": "Appelkist",
+      "target_building": null,
+      "anchor_transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "interactable_actions": [],
+      "glb_path": "assets/trellis/apple_crate.glb"
+    },
+    {
+      "id": "herb_pots",
+      "target_type": "prop",
+      "prompt": "Kruidenpotjes",
+      "target_building": null,
+      "anchor_transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "interactable_actions": [],
+      "glb_path": "assets/trellis/herb_pots.glb"
+    },
+    {
+      "id": "building_roost",
+      "target_type": "building",
+      "prompt": "roost",
+      "target_building": "roost",
+      "anchor_transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "interactable_actions": [],
+      "glb_path": "assets/trellis/building_roost.glb"
+    },
+    {
+      "id": "building_atelier",
+      "target_type": "building",
+      "prompt": "atelier",
+      "target_building": "atelier",
+      "anchor_transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "interactable_actions": [],
+      "glb_path": "assets/trellis/building_atelier.glb"
+    },
+    {
+      "id": "building_terminal",
+      "target_type": "building",
+      "prompt": "terminal",
+      "target_building": "terminal",
+      "anchor_transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "interactable_actions": [],
+      "glb_path": "assets/trellis/building_terminal.glb"
+    },
+    {
+      "id": "building_archive",
+      "target_type": "building",
+      "prompt": "archive",
+      "target_building": "archive",
+      "anchor_transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "interactable_actions": [],
+      "glb_path": "assets/trellis/building_archive.glb"
+    },
+    {
+      "id": "building_watchtower",
+      "target_type": "building",
+      "prompt": "watchtower",
+      "target_building": "watchtower",
+      "anchor_transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "interactable_actions": [],
+      "glb_path": "assets/trellis/building_watchtower.glb"
+    },
+    {
+      "id": "building_sound_corner",
+      "target_type": "building",
+      "prompt": "sound_corner",
+      "target_building": "sound_corner",
+      "anchor_transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "interactable_actions": [],
+      "glb_path": "assets/trellis/building_sound_corner.glb"
+    },
+    {
+      "id": "building_museum_newsstand",
+      "target_type": "building",
+      "prompt": "museum_newsstand",
+      "target_building": "museum_newsstand",
+      "anchor_transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "interactable_actions": [],
+      "glb_path": "assets/trellis/building_museum_newsstand.glb"
+    },
+    {
+      "id": "landmark_shrine",
+      "target_type": "prop",
+      "prompt": "shrine",
+      "target_building": null,
+      "anchor_transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "interactable_actions": [],
+      "glb_path": "assets/trellis/landmark_shrine.glb"
+    },
+    {
+      "id": "landmark_night_market",
+      "target_type": "prop",
+      "prompt": "night_market",
+      "target_building": null,
+      "anchor_transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "interactable_actions": [],
+      "glb_path": "assets/trellis/landmark_night_market.glb"
+    },
+    {
+      "id": "landmark_payphone",
+      "target_type": "prop",
+      "prompt": "payphone",
+      "target_building": null,
+      "anchor_transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "interactable_actions": [],
+      "glb_path": "assets/trellis/landmark_payphone.glb"
+    },
+    {
+      "id": "landmark_old_bridge",
+      "target_type": "prop",
+      "prompt": "old_bridge",
+      "target_building": null,
+      "anchor_transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "interactable_actions": [],
+      "glb_path": "assets/trellis/landmark_old_bridge.glb"
+    }
+  ]
+}

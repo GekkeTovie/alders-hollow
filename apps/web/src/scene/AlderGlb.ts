@@ -171,6 +171,8 @@ export function createAlderGlbController(root: THREE.Group, options: AlderGlbOpt
   const actions = new Map<AlderClipName, THREE.AnimationAction>();
   let activeClip: AlderClipName | null = null;
   let activeAction: THREE.AnimationAction | null = null;
+  // After wave/hop finishes, rest in idle until the greeting window closes.
+  let finishedOneShot: AlderClipName | null = null;
 
   const canLoad =
     typeof options.load === "function" ||
@@ -267,9 +269,14 @@ export function createAlderGlbController(root: THREE.Group, options: AlderGlbOpt
         elapsed,
       });
       // If a one-shot greeting/hop already finished, rest in idle while the window closes.
+      const oneShot = wanted === "wave" || wanted === "hop";
       let target = wanted;
-      if ((wanted === "wave" || wanted === "hop") && activeClip === wanted && activeAction && !activeAction.isRunning()) {
+      if (oneShot && activeClip === wanted && activeAction && !activeAction.isRunning()) {
+        finishedOneShot = wanted;
         target = "idle";
+      } else if (finishedOneShot !== null) {
+        if (wanted === finishedOneShot) target = "idle";
+        else finishedOneShot = null;
       }
       playClip(target);
       const step = Math.max(0, Math.min(Number.isFinite(dt) ? dt : 0, 0.1));
@@ -284,6 +291,7 @@ export function createAlderGlbController(root: THREE.Group, options: AlderGlbOpt
       mixer = null;
       activeAction = null;
       activeClip = null;
+      finishedOneShot = null;
       if (model) {
         disposeObject(model);
         anchor.remove(model);

@@ -98,8 +98,8 @@ describe("v2.1 English character-core Maker blocks", () => {
     expect(character.curiosity_engine?.interest_evolution.discovery_rule).toContain("new interests");
 
     expect(character.maker_protocol?.address_as).toBe("the Maker");
-    expect(character.maker_protocol?.cooldown_cycles).toBe(1);
-    expect(character.maker_protocol?.max_open_requests).toBe(6);
+    expect(character.maker_protocol?.cooldown_cycles).toBe(5);
+    expect(character.maker_protocol?.max_open_requests).toBe(2);
     expect(character.maker_protocol?.required_fields.join(" ")).toContain("first_experiment");
   });
 });
@@ -207,8 +207,9 @@ describe("PromptBuilder and DecisionWorker: anti-repetition and Maker Protocol",
       expect(payload.reflectie.latent_sparks).toContain("cartography and mapmaking");
       expect(payload.reflectie.last_three.length).toBeGreaterThan(0);
       expect(payload.maker.open).toBe(1);
-      expect(payload.maker.can_submit).toBe(true);
-      expect(payload.maker.cooldown_remaining_cycles).toBe(0);
+      // Contract 5/2: one open request from day 2 keeps the cooldown active on day 3.
+      expect(payload.maker.can_submit).toBe(false);
+      expect(payload.maker.cooldown_remaining_cycles).toBe(4);
       expect(payload.maker.pending_requests[0]).toMatchObject({ title: "The Glasshouse" });
     } finally {
       cleanup();

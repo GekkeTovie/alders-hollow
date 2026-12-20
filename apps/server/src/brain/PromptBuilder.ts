@@ -104,7 +104,7 @@ const SLEEP_SCHEMA_TEXT = `{
 }`;
 
 const ACTION_GUIDE =
-  "walk_to_room(room_id); walk_to(target); roam(x,z); enter/exit_building(target); interact_prop(prop_id); reply_offering(offering_id); submit_maker_request(fields); sleep_roost; brew_potion(ingredients,station); craft_at_station(station,ingredients); smith_item(recipe_slug); craft_rune(recipe); sell_item/buy_item(item_slug); or any id in available_actions.";
+  "walk_to_room(room_id); walk_to(target); roam(x,z); enter/exit_building(target); interact_prop(prop_id); reply_offering(id); submit_maker_request(fields); sleep_roost; brew_potion(ingredients,station); craft_at_station(station,ingredients); smith_item(slug); craft_rune(recipe); sell_item/buy_item(slug); or any id in available_actions.";
 
 /** Actions that are only listed when the engine has a valid, permitted use for them. */
 const CRAFTING_TRADE_ACTION_IDS = [
@@ -197,8 +197,8 @@ export class PromptBuilder {
     this.store = store;
     const extended = config.character as CharacterCoreWithExtensions;
     this.maker = new MakerProtocolManager(store, {
-      cooldownCycles: Math.max(0, Math.floor(extended.maker_protocol?.cooldown_cycles ?? 1)),
-      maxOpenRequests: extended.maker_protocol?.max_open_requests ?? 6,
+      cooldownCycles: Math.max(0, Math.floor(extended.maker_protocol?.cooldown_cycles ?? 5)),
+      maxOpenRequests: extended.maker_protocol?.max_open_requests ?? 2,
     });
     this.hobby = new HobbySkillManager(store);
     this.interests = new InterestManager(store, { library: config.interestLibrary ?? [] });
@@ -267,34 +267,34 @@ export class PromptBuilder {
       "Tone only; never rules, prices or stats.",
       "## CRAFTING & TRADE",
       ...CRAFTING_TRADE_RULES,
-      "## Sheet (locked + adaptive; adaptive needs 6 cycles, prunes after 30)",
+      "## Sheet",
       sheet,
       "## Rhythm & sleep",
       "Awake 16:00-09:00; sleep 09:00-16:00 in roost; near dawn return, speech=null.",
       "",
       "## Tempo",
-      "Slow; pause after each action; rest when rest_due; learning_path. Focus block (alchemy/music): params.focus_minutes 10-60 + params.focus_goal on first action; no pauses, only urgent needs interrupt.",
+      "Slow; pause after each action; rest when rest_due; learning_path. Focus: params.focus_minutes 10-60 + params.focus_goal; only urgent needs interrupt.",
       "",
       "## Free roaming",
-      "No fixed routine: choose place/action from map/available_actions; use 1-2 props, leave.",
+      "No fixed routine: pick place/action from map; use 1-2 props, leave.",
       "",
       "## Canonical places (English only)",
       `${CANONICAL_LOCATIONS.map((l) => l.id).join(", ")}.`,
       "## Actions (ids in available_actions)",
       ACTION_GUIDE,
       "## Interests",
-      "interest_library lists candidates (id+summary). Follow one via interest_choice; avoid repeating a medium. lookup i:<id> or summary ref for detail.",
+      "interest_library lists candidates (id+summary). Follow one via interest_choice; avoid repeating a medium. lookup i:<id> for detail.",
       "",
       "## Craft, repetition & Maker",
-      `Inspect recent_creations and reflectie. ${antiRepetitionRule} If saturated: ${boredomResponse}`,
-      `Address ${makerConfig?.address_as ?? "the Maker"} dryly. Submit only if maker.can_submit: maker_request fields request_type (photo|make|draw|something_else), title, channel bounty_board, reason_boredom, first_experiment, world_fit; pin via post_bounty. React to maker.recent_answers.`,
+      `Check recent_creations and reflectie. ${antiRepetitionRule} If saturated: ${boredomResponse}`,
+      `Address ${makerConfig?.address_as ?? "the Maker"} dryly. Submit only if maker.can_submit: maker_request with request_type, title, channel bounty_board, reason_boredom, first_experiment, world_fit; pin via post_bounty. React to maker.recent_answers.`,
       "Latent sparks: reflectie.latent_sparks.",
-      "At 0 brew_left/craft_left/new_left_today: stop making and say so dryly.",
+      "At 0 brew_left/craft_left/new_left_today: stop and say so.",
       "",
       "## Output",
       "Respond ONLY with one compact JSON object in English (never Dutch), no markdown: ",
       DECISION_SCHEMA_TEXT,
-      "moves 1-3; why short; speech optional, null near sleep. lookup max 3 (m:12, c:action@location, i:interest_id).",
+      "moves 1-3; why short; speech optional, null near sleep. lookup max 3 (m:12, i:interest_id).",
     ].join("\n");
   }
 
@@ -762,6 +762,36 @@ export class PromptBuilder {
         delete payload.inventory_summary;
         delete payload.active_effects;
         delete payload.nearby_props;
+      },
+      () => {
+        // Keep the action list compact before dropping memory, reflection or Maker context.
+        payload.available_actions = [
+          "walk_to_room",
+          "walk_to",
+          "roam",
+          "enter_building",
+          "exit_building",
+          "walk_to_prop",
+          "interact_prop",
+          "interact_with_prop",
+          "reply_offering",
+          "submit_maker_request",
+          "sleep_roost",
+          "inspect_inventory",
+          "use_item",
+          "eat_drink_item",
+          "brew_potion",
+          "craft_at_station",
+          ...craftingTradeIds,
+        ];
+        if (payload.crafting_trade && typeof payload.crafting_trade === "object") {
+          const trade = payload.crafting_trade as Record<string, unknown>;
+          if (Array.isArray(trade.offers)) trade.offers = (trade.offers as unknown[]).slice(0, 2);
+        }
+        if (Array.isArray(payload.interest_library)) payload.interest_library = (payload.interest_library as unknown[]).slice(0, 2);
+      },
+      () => {
+        if (Array.isArray(payload.interest_library)) payload.interest_library = (payload.interest_library as unknown[]).slice(0, 1);
       },
       () => {
         if (Array.isArray(payload.interest_library)) {

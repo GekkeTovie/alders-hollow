@@ -21,30 +21,62 @@ interface GltfJson {
   nodes?: Array<{ name?: string; mesh?: number; skin?: number; camera?: number }>;
   meshes?: Array<{ name?: string; primitives?: Array<{ attributes?: Record<string, number>; indices?: number }> }>;
   skins?: Array<{ joints?: number[] }>;
-  animations?: Array<{ name?: string; channels?: unknown[]; samplers?: unknown[] }>;
-  accessors?: Array<{ type?: string; count?: number; min?: number[]; max?: number[] }>;
+  animations?: Array<{
+    name?: string;
+    channels?: Array<{ sampler?: number; target?: { node?: number; path?: string } }>;
+    samplers?: Array<{ input?: number; output?: number }>;
+  }>;
+  accessors?: Array<{ type?: string; count?: number; min?: number[]; max?: number[]; bufferView?: number; componentType?: number; byteOffset?: number }>;
+  bufferViews?: Array<{ buffer?: number; byteOffset?: number; byteLength?: number; byteStride?: number }>;
   materials?: Array<{ name?: string }>;
   cameras?: unknown[];
   extensions?: Record<string, unknown>;
 }
 
-function readGlb(file: string): { json: GltfJson; binLength: number; fileLength: number; magic: string; version: number } {
+function readGlb(file: string): { json: GltfJson; bin: Buffer; binLength: number; fileLength: number; magic: string; version: number } {
   const buf = fs.readFileSync(file);
   const magic = buf.toString("utf8", 0, 4);
   const version = buf.readUInt32LE(4);
   const fileLength = buf.readUInt32LE(8);
   let off = 12;
   let json: GltfJson | null = null;
+  let bin = Buffer.alloc(0);
   let binLength = 0;
   while (off < fileLength) {
     const chunkLength = buf.readUInt32LE(off);
     const chunkType = buf.toString("utf8", off + 4, off + 8);
     if (chunkType === "JSON") json = JSON.parse(buf.toString("utf8", off + 8, off + 8 + chunkLength)) as GltfJson;
-    if (chunkType === "BIN\0") binLength = chunkLength;
+    if (chunkType === "BIN\0") {
+      bin = buf.subarray(off + 8, off + 8 + chunkLength);
+      binLength = chunkLength;
+    }
     off += 8 + chunkLength;
   }
   if (!json) throw new Error("GLB has no JSON chunk");
-  return { json, binLength, fileLength, magic, version };
+  return { json, bin, binLength, fileLength, magic, version };
+}
+
+function readAccessor(json: GltfJson, bin: Buffer, index: number): number[] | number[][] {
+  const accessor = json.accessors?.[index];
+  const view = accessor?.bufferView !== undefined ? json.bufferViews?.[accessor.bufferView] : undefined;
+  if (!accessor || !view) throw new Error(`accessor ${index} missing`);
+  const comps = ({ SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 } as Record<string, number>)[accessor.type ?? ""] ?? 1;
+  const bytes = ({ 5126: 4, 5123: 2, 5121: 1, 5125: 4 } as Record<number, number>)[accessor.componentType ?? 5126] ?? 4;
+  const stride = view.byteStride || comps * bytes;
+  const base = (view.byteOffset ?? 0) + (accessor.byteOffset ?? 0);
+  const out: Array<number | number[]> = [];
+  for (let i = 0; i < (accessor.count ?? 0); i++) {
+    const row: number[] = [];
+    for (let c = 0; c < comps; c++) {
+      const o = base + i * stride + c * bytes;
+      if (accessor.componentType === 5126) row.push(bin.readFloatLE(o));
+      else if (accessor.componentType === 5123) row.push(bin.readUInt16LE(o));
+      else if (accessor.componentType === 5121) row.push(bin.readUInt8(o));
+      else row.push(bin.readUInt32LE(o));
+    }
+    out.push(comps === 1 ? row[0]! : row);
+  }
+  return out as number[] | number[][];
 }
 
 function makeNow(over: Record<string, unknown> = {}) {
@@ -96,6 +128,59 @@ describe("Alder rigged GLB asset", () => {
     expect(json.cameras).toBeUndefined();
     expect(json.extensions?.KHR_lights_punctual).toBeUndefined();
     expect(json.materials?.length ?? 0).toBeGreaterThanOrEqual(10);
+  });
+
+  it("animeert de juiste botten en verplaatst de heup op de verticale as", () => {
+    const { json, bin } = readGlb(GLB_PATH);
+    expect(JSON.stringify(json)).not.toContain("ground_shadow");
+    const nodeName = (index: number | undefined) => json.nodes?.[index ?? -1]?.name ?? "";
+    const rotationValues = (clip: string, bone: string) => {
+      const animation = (json.animations ?? []).find((a) => a.name === clip);
+      const channel = animation?.channels?.find((c) => c.target?.path === "rotation" && nodeName(c.target?.node) === bone);
+      const sampler = channel?.sampler !== undefined ? animation?.samplers?.[channel.sampler] : undefined;
+      return readAccessor(json, bin, sampler!.output!) as number[][];
+    };
+    const translationValues = (clip: string, bone: string) => {
+      const animation = (json.animations ?? []).find((a) => a.name === clip);
+      const channel = animation?.channels?.find((c) => c.target?.path === "translation" && nodeName(c.target?.node) === bone);
+      const sampler = channel?.sampler !== undefined ? animation?.samplers?.[channel.sampler] : undefined;
+      return readAccessor(json, bin, sampler!.output!) as number[][];
+    };
+    const maxAngle = (quats: number[][]) => {
+      let max = 0;
+      for (let i = 1; i < quats.length; i++) {
+        const a = quats[0]!;
+        const b = quats[i]!;
+        const dot = Math.abs(a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]! + a[3]! * b[3]!);
+        max = Math.max(max, (2 * Math.acos(Math.min(1, dot)) * 180) / Math.PI);
+      }
+      return max;
+    };
+    const range = (values: number[][], axis: number) => {
+      const list = values.map((v) => v[axis]!);
+      return Math.max(...list) - Math.min(...list);
+    };
+
+    // call opens the beak and gestures with the right wing; play taps both wings.
+    expect(maxAngle(rotationValues("call", "beak_lower"))).toBeGreaterThan(10);
+    expect(maxAngle(rotationValues("call", "wing_R"))).toBeGreaterThan(5);
+    expect(maxAngle(rotationValues("play", "wing_L"))).toBeGreaterThan(5);
+    expect(maxAngle(rotationValues("play", "wing_R"))).toBeGreaterThan(5);
+
+    // hop, walk and sit move the hips along glTF Y (up); X and Z stay constant.
+    for (const [clip, minY, maxY] of [
+      ["hop", 0.2, 0.4],
+      ["walk", 0.03, 0.08],
+      ["sit", 0.005, 0.2],
+    ] as const) {
+      const hips = translationValues(clip, "hips");
+      expect(range(hips, 1), `${clip} hips Y`).toBeGreaterThan(minY);
+      expect(range(hips, 1), `${clip} hips Y`).toBeLessThan(maxY);
+      expect(range(hips, 0), `${clip} hips X`).toBeLessThan(0.001);
+      expect(range(hips, 2), `${clip} hips Z`).toBeLessThan(0.001);
+    }
+    const sit = translationValues("sit", "hips");
+    expect(Math.max(...sit.map((v) => v[1]!))).toBeLessThan(0.62);
   });
 
   it("heeft de juiste maat, staat op de grond en kijkt naar +Z", () => {
@@ -181,6 +266,22 @@ describe("Alder clip-mapping en controller", () => {
     expect(controller.currentClip()).toBe("call");
     controller.update(makeNow({ world: { ...makeNow().world, sleeping: true } }), 0.016, 0.3);
     expect(controller.currentClip()).toBe("sleep");
+
+    // A finished one-shot (wave) rests in idle for the rest of its window and can play again later.
+    controller.dispose();
+    const greetRoot = new THREE.Group();
+    const greeting = createAlderGlbController(greetRoot, { load: async () => ({ scene, animations }) });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const happyNow = makeNow({ feeling: { mood: 0.8, energy: 0.7, words: "" } });
+    for (let i = 0; i < 12; i++) greeting.update(happyNow, 0.1, 0.5);
+    expect(greeting.currentClip()).toBe("idle");
+    greeting.update(happyNow, 0.1, 0.6);
+    expect(greeting.currentClip()).toBe("idle");
+    greeting.update(happyNow, 0.1, 4.0);
+    expect(greeting.currentClip()).toBe("think");
+    greeting.update(happyNow, 0.1, 16.5);
+    expect(greeting.currentClip()).toBe("wave");
+    greeting.dispose();
     controller.dispose();
     expect(root.getObjectByName("alder-glb")).toBeUndefined();
     expect(controller.isLoaded()).toBe(false);

@@ -156,3 +156,37 @@ describe("WorldEngine weather state", () => {
     expect(context.temperature_c).toBe(world.temperature_c);
   });
 });
+
+describe("geen externe ambient pulse", () => {
+  it("houdt de config vrij van AmbientPulse/Open-Meteo, ook met oude env-vlag", () => {
+    expect(config).not.toHaveProperty("ambientPulse");
+    const legacy = loadConfig({
+      env: { LLM_ENABLED: "false", AMBIENT_PULSE_ENABLED: "true", AMBIENT_PULSE_URL: "https://example.invalid/weather" },
+      doNotLoadEnvFile: true,
+    });
+    expect(legacy).not.toHaveProperty("ambientPulse");
+    expect(JSON.stringify(legacy)).not.toContain("open-meteo");
+  });
+
+  it("start de engine zonder externe puls en houdt de stemming op de lokale weercyclus", () => {
+    const engine = new WorldEngine(config, makeStore(config), {
+      nowMs: Date.UTC(2026, 11, 16, 17, 0, 0),
+      tickMs: 1000,
+      seed: 1,
+    });
+    expect("ambientPulse" in engine).toBe(false);
+    expect("ambientSnapshot" in engine).toBe(false);
+    expect(typeof (engine as unknown as Record<string, unknown>).setAmbientSnapshot).toBe("undefined");
+    expect(typeof (engine as unknown as Record<string, unknown>).getAmbientSnapshot).toBe("undefined");
+    engine.start();
+    engine.stop();
+    engine.advance(1);
+    const now = engine.getNow();
+    // TimeSystem schaalt de weerduur mee met de wereldklok (3x).
+    const expected = new WeatherSystem(config.weather, 3).weatherFor(now.world.day, now.world.minute);
+    expect(now.world.weather).toBe(expected.label);
+    expect(now.world.weather_kind).toBe(expected.kind);
+    expect(now.world.weather_prev).toBe(expected.prevKind);
+    expect(now.world.temperature_c).toBe(expected.temperatureC);
+  });
+});

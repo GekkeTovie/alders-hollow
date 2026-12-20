@@ -196,7 +196,7 @@ async function setup(options: {
   const readyRef = { value: true };
   const makerRequests = new MakerRequestStore({
     filePath: path.join(tmpDir, "maker-requests.json"),
-    limits: { cooldownCycles: 1, maxOpenRequests: 6 },
+    limits: { cooldownCycles: 5, maxOpenRequests: 2 },
   });
   const deps: BuildServerDeps = {
     config,
@@ -714,13 +714,13 @@ describe("REST API /api/v1", () => {
     expect(empty.headers["cache-control"]).toBe("no-store");
     expect(json(empty)).toMatchObject({
       v: 1,
-      meta: { last_request_cycle: 0, cooldown_cycles: 1, max_open_requests: 6 },
+      meta: { last_request_cycle: 0, cooldown_cycles: 5, max_open_requests: 2 },
       requests: [],
       pending_count: 0,
       unacknowledged_count: 0,
       can_submit: true,
       cooldown_remaining_cycles: 0,
-      open_slots: 6,
+      open_slots: 2,
     });
 
     const submitted = h.makerRequests.submitRequest(
@@ -744,8 +744,9 @@ describe("REST API /api/v1", () => {
     expect(body.requests[0]).toMatchObject({ id: "req-001", title: "De Glazen Kas", status: "granted", maker_note: "De kas staat klaar." });
     expect(body.pending_count).toBe(0);
     expect(body.unacknowledged_count).toBe(1);
-    expect(body.can_submit).toBe(true);
-    expect(body.cooldown_remaining_cycles).toBe(0);
+    // Contract 5/2: submitted on cycle 2, so cycle 3 still has four cooldown cycles left.
+    expect(body.can_submit).toBe(false);
+    expect(body.cooldown_remaining_cycles).toBe(4);
 
     const posted = await h.app.inject({ method: "POST", url: "/api/v1/maker/requests", payload: {} });
     expect(posted.statusCode).toBe(404);

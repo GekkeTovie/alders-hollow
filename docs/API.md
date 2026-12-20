@@ -7,10 +7,11 @@ De server draait standaard op `http://127.0.0.1:8787`. De browser praat via Next
 - **Envelope:** elk JSON-antwoord bevat `"v": 1` en `"at": "<ISO-8601 UTC>"`, plus de velden hieronder.
 - **Fouten:** `{ "v": 1, "at": "...", "error": { "code": "...", "message": "...", "issues"?: [...] } }`.
 - **CORS:** alleen geconfigureerde `WEB_ORIGIN`-origin(s) (komma-gescheiden) en `http://localhost:3000` / `http://127.0.0.1:3000`.
-- **Bodylimiet:** 32 kB. `Content-Type: application/json` voor POST.
+- **Bodylimiet:** 32 kB (behalve `POST /api/v1/trellis/jobs/:id/complete`: 64 MB voor de GLB en preview). `Content-Type: application/json` voor POST.
 - **Rate limit POST:** briefjes 5 per minuut en 20 per dag per IP; hulpacties 30 per minuut en 300 per dag per IP (plus per-soort cooldown en een wachtrijlimiet van 5). Bij overschrijding: `429 RATE_LIMITED` met `Retry-After` (seconden).
 - **Herstartmodus:** als het brein start op of herstart, geven alle `/api/v1/*`-routes behalve `/api/v1/health` tijdelijk `503 BRAIN_RESTARTING` met `Retry-After: 2`. Als Alder slaapt is dat géén 503: `/now` geeft dan `world.sleeping: true`.
-- **Schrijfacties:** `POST /api/v1/shrine/offerings`, `POST /api/v1/shrine/offerings/:id/like`, `POST /api/v1/help/actions`, `POST /api/v1/bounties/:id/submit`, `POST /api/v1/admin/wants/:id`, `POST /api/v1/vending/gift`, `POST /api/v1/economy/sell`, `POST /api/v1/economy/buy` en de TRELLIS-jobroutes (`POST /api/v1/trellis/jobs/:id/complete`). De GET-routes zijn read-only.
+- **Schrijfacties:** `POST /api/v1/shrine/offerings`, `POST /api/v1/shrine/offerings/:id/like`, `POST /api/v1/help/actions`, `POST /api/v1/bounties/:id/submit`, `POST /api/v1/admin/wants/:id`, `POST /api/v1/vending/gift`, `POST /api/v1/economy/sell`, `POST /api/v1/economy/buy` en `POST /api/v1/trellis/jobs/:id/complete`. De GET-routes zijn read-only.
+- **Worker-token:** `POST /api/v1/economy/sell`, `POST /api/v1/economy/buy`, `GET /api/v1/trellis/jobs`, `GET /api/v1/trellis/jobs/next` en `POST /api/v1/trellis/jobs/:id/complete` vereisen `Authorization: Bearer <TRELLIS_WORKER_TOKEN>`; zonder geldig token volgt `401 UNAUTHORIZED` met `WWW-Authenticate: Bearer`.
 - **Tijd:** wereldtijd is `world.day` (vanaf 1) en `world.minute` (0–1440, 1080 = 18:00). `clock` is `UU:MM` in wereldtijd, niet de klok in Europe/Amsterdam. De wereldklok loopt **3×** (`day_length_sec: 28800`, `world.time_scale: 3`): één werelddag duurt 8 echte uren en één wereldminuut 20 echte seconden. `active_time_scale` (4,7) en `sleep_time_scale` (30) schalen alleen de behoefte-daling per echte seconde. De klok hervat na een herstart op de bewaarde dag en minuut. Alder wordt rond 16:00 (wereldtijd) wakker, wordt in de schemering en nacht actiever en slaapt van 09:00 tot 16:00; tijdens slaap is `world.sleeping` dus `true` en blijven hulpacties in de wachtrij staan.
 
 ## Endpoints
@@ -83,6 +84,7 @@ Huidige toestand van Alder. Antwoord header: `Cache-Control: public, max-age=15`
 - `need_meta` bevat alle zeven needs in vaste volgorde met `label`, `short`, `percent` (`Math.round(clamp01 × 100)`), `threshold`, `missing` en de tekort-zin `speech`.
 - `missing` bevat alleen behoeften onder hun drempel, gesorteerd op grootste tekort (`shortage = threshold − value`).
 - `help_actions` bevat de actieve en wachtende hulpacties (`queued`/`active`), maximaal 10.
+- `tempo`, `focus`, `interior`, `crafting_limits`, `economy` en `professions` geven de actuele tempo-/focusstatus, de kamer, de ambachtlimieten, de Ember-samenvatting en de beroepsniveaus. `world` bevat daarnaast `weather_kind`, `weather_prev`, `weather_blend` en `temperature_c`.
 
 ### GET `/api/v1/feed?limit=20`
 
@@ -169,7 +171,7 @@ Header: `Cache-Control: public, max-age=300`.
 }
 ```
 
-`long` bevat alleen actieve herinneringen (max 50), gesorteerd op strength, dan recente dag. `kind` is `episodic`, `social`, `creation` of `discovery`.
+`long` bevat alleen actieve herinneringen (max 50), gesorteerd op strength, dan recente dag. `kind` is `episodic`, `social`, `creation` of `discovery`; de partitiegrenzen en retentie staan in `packages/shared/src/v21/core.ts` (episodic 15, social 10, creation 10, discovery 10, maker_interaction 5).
 
 ### GET `/api/v1/who`
 
@@ -178,14 +180,16 @@ Header: `Cache-Control: public, max-age=300`.
   "v": 1,
   "at": "...",
   "name": "Alder",
-  "species": "Alchemie-Uil",
+  "species": "Alchemy Owl",
+  "professions": [{ "profession": "alchemy", "label": "Alchemy", "level": 4, "xp": 156 }],
+  "balance": 37,
   "core": ["Je bent Alder, een kleine alchemie-uil die woont in Alder's Hollow, ..."],
   "sheet_locked": [{ "id": 1, "section": "core", "text": "..." }],
   "sheet_self_added": [{ "id": 9, "text": "...", "evidence_nights": 6, "last_confirmed_day": 8, "created_at": "..." }]
 }
 ```
 
-`sheet_locked` bevat alle gelockte regels uit `character-core.json` (secties `core`, `drives`, `quirks`, `fears`). `sheet_self_added` bevat alleen actieve, niet-gelockte regels.
+`sheet_locked` bevat alle gelockte regels uit `character-core.json` (secties `core`, `drives`, `quirks`, `fears`). `sheet_self_added` bevat alleen actieve, niet-gelockte regels. `professions` toont de beroepsniveaus en `balance` het Ember-saldo.
 
 ### GET `/api/v1/facts`
 
@@ -227,6 +231,7 @@ Header: `Cache-Control: public, max-age=300`.
 - `tokens_today` telt vandaag (huidige `world_day`); `decision_sources_24h` kijkt 24 uur terug op `created_at` van acties.
 - `zero_llm_share_24h` = aandeel acties met bron anders dan `small_model`/`big_model`.
 - `endpoint_host` bevat nooit een sleutel of query; alleen host en poort.
+- `crafting` en `economy` geven een korte samenvatting van de ambachtlimieten en het Ember-saldo/de dagtotalen.
 
 ### GET `/api/v1/artifacts?kind=&limit=20`
 
@@ -423,23 +428,25 @@ Naast de hierboven uitgewerkte routes kent de server deze actieve endpoints (zie
 
 | Methode | Pad | Inhoud |
 |---|---|---|
-| GET | `/api/v1/learning` | Zelf toegevoegde regels en leerhistorie |
-| GET | `/api/v1/maker/requests` | Maker-verzoeken (wants) voor Alder |
+| GET | `/api/v1/learning` | Leerpaden: `data` met tracks (voortgang, tier, huidige stage/titel) en self-efficacyregels |
+| GET | `/api/v1/maker/requests` | Legacy bestandslog (`maker-requests.json`) met `meta` (5/2), `requests`, `pending_count`, `unacknowledged_count`, `can_submit`, `cooldown_remaining_cycles` en `open_slots`; de levende bord-/Wants-spiegel gebruikt SQLite via `/api/v1/wants` en `/api/v1/bounty-board` |
 | GET | `/api/v1/brain/mri` | Live MRI-snapshot: ringen, knopen, vitals, geheugenpartities, verdringingslog |
-| GET | `/api/v1/wants` | Wants met status, notitie en open slots |
-| POST | `/api/v1/admin/wants/:id` | Maker beslist: grant of decline (`status`, `maker_note`) |
-| GET | `/api/v1/bounty-board` | Bounties zoals ze op het bord in de wereld staan |
-| GET | `/api/v1/bounties` | Bounties met goedgekeurde inzendingen en reacties |
-| POST | `/api/v1/bounties/:id/submit` | Inzending toevoegen (`visitor_name`, `image_url`, `caption`) |
-| GET | `/api/v1/world/space` | Actuele wereldruimte en zones |
-| GET | `/api/v1/world/layout` | Locaties, colliders en posities |
-| GET | `/api/v1/inventory` | Buidel, plank, atelierbank en werelditems |
-| GET | `/api/v1/crafting` | Recepten per ambacht en daglimieten |
-| GET | `/api/v1/economy` | Ember-saldo, laatste 50 mutaties en dagtotalen |
-| POST | `/api/v1/economy/sell`, `/api/v1/economy/buy` | Verkopen en kopen op de nachtmarkt |
-| POST | `/api/v1/vending/gift` | Item aan Alder geven via de automaat |
-| GET | `/api/v1/trellis/jobs`, `/api/v1/trellis/jobs/next` | TRELLIS-item-forge wachtrij |
-| POST | `/api/v1/trellis/jobs/:id/complete` | Item-forge levert GLB en preview (bodylimiet 64 MB) |
+| GET | `/api/v1/wants` | Maker-verzoeken met `meta` (`cooldown_cycles: 5`, `max_open_requests: 2`), `requests`, `pending_count`, `open_slots` en `can_submit` |
+| POST | `/api/v1/admin/wants/:id` | Maker beslist: body `{ "status": "granted" of "declined", "maker_note"?: string }` (max 600 tekens); antwoord `{ request }`, `404` bij onbekende id |
+| GET | `/api/v1/bounty-board` | Bounty Board zoals op locatie `bounty_board`: positie, `capacity`, `occupied` en `cards` (Maker-verzoeken) |
+| GET | `/api/v1/bounties` | Bounties met goedgekeurde inzendingen en reacties (`items`, `count`) |
+| POST | `/api/v1/bounties/:id/submit` | Inzending toevoegen: body `{ "visitor_name", "image_url", "caption"? }` (http(s)-URL max 500, caption max 300); `201 { submission }`, `404` bij onbekende bounty |
+| GET | `/api/v1/world/space` | Actuele wereldruimte: stations (capaciteit, gebruikt, vrij), wereldgrid, bounds en `expanded` |
+| GET | `/api/v1/world/layout` | `layout` (17 locaties, 24 waypoints, bounds, zones, waypoint_graph), `interiors`, `colliders` en `trellis_manifest` |
+| GET | `/api/v1/inventory` | Buidel, plank, atelierbank en werelditems, recepten, actieve effecten, uitrusting, beroepen en daglimieten |
+| GET | `/api/v1/crafting` | Recepten per ambacht (`alchemy`, `smithing`, `runecrafting`), beroepen en daglimieten |
+| GET | `/api/v1/economy` | Ember-saldo, laatste 50 ledgerregels, dagtotalen en Echo's dagstatus |
+| POST | `/api/v1/economy/sell` | Worker-token. Body `{ "item_slug", "quantity"?: 1–3 }`; verkoop aan Echo na donker, anders `409 ECHO_CLOSED` |
+| POST | `/api/v1/economy/buy` | Worker-token. Body `{ "item_slug", "quantity"?: 1–2 }`; koop van Echo na donker, anders `409 ECHO_CLOSED` |
+| POST | `/api/v1/vending/gift` | Body `{ "visitor_name", "item_slug", "note"?: string }` (note max 160); geeft één catalogusitem aan Alder: `201 { granted, guaranteed_drop, catalog_item, inventory_item, vending_event_id }`, `404 ITEM_NOT_FOUND` bij onbekende slug |
+| GET | `/api/v1/trellis/jobs/next` | Worker-token. Claimt de volgende taak voor `worker_id` (query of `x-worker-id`-header); antwoord `{ job }` of `{ job: null }` |
+| GET | `/api/v1/trellis/jobs` | Worker-token. Taken met `counts`; query `status` (`queued`, `claimed`, `processing`, `completed`, `failed`) en `limit` (1–200, standaard 50) |
+| POST | `/api/v1/trellis/jobs/:id/complete` | Worker-token. Body `{ "worker_id", "status": "completed" of "failed", "glb_base64", "photo_base64", "photo_mime"?, "error_msg"? }`; bodylimiet 64 MB; `completed` vereist beide base64-bestanden |
 
 ## Realtime
 
@@ -456,8 +463,10 @@ Elk event heeft de vorm `{ "type": "...", "at": "<ISO>", "data": ... }`:
 
 | Type | `data` |
 |---|---|
-| `hello` | `NowResponse`-snapshot |
-| `state` | `NowResponse` (elke simulatetick / toestandswijziging) |
+| `hello` | `NowResponse`-snapshot (bij verbinden en na `subscribe`) |
+| `state` | `NowResponse` bij een toestandswijziging |
+| `world_tick` | `alder` (positie, locatie, kamer, actie, spraak, sleeping), `tik`, `time` (day/minute/clock/phase) en `weather` (weather, kind, prev, blend, temperature_c, mood_modifier) |
+| `actor_positions` | actuele posities van Alder en Tik |
 | `action_started`, `action_completed` | actie-uitvoering en locatie |
 | `decision` | gekozen beslissing, bron, gedachte/gevoel |
 | `speech` | korte uitspraak van Alder (met `expires_at` en wereldtijd) |
@@ -466,6 +475,18 @@ Elk event heeft de vorm `{ "type": "...", "at": "<ISO>", "data": ... }`:
 | `sleep` | slaap/wakker-overgang |
 | `artifact` | nieuw artefact (tekening, code, muziekpatch, dagboek, kompas) |
 | `companion` | Tik-positie of flip/help |
+| `brain_mri_tick` | MRI-tick: `ring_stage`, `active_nodes`, `edges`, `mode`, callout en `mind_fullness` |
+| `action_toast` | korte toast (`icon`, `label`, `world_time`, `action`, `expires_at`) |
+| `vending_jam` | automaat: `item_slug`, `buyer_type`, `buyer_name`, `stuck`, `shaken_count`, `message` |
+| `companion_gift` | Tik brengt iets: `item_name`, `item_slug`, `found_location`, `gifted_at` |
+| `interior_transition` | Alder gaat naar binnen of buiten: `building_id`, `location_id`, `room_id`, `direction`, `position` |
+| `wall_art_updated` | kunstmuur: `artifact_id`, `wall_slot`, `title`, `image_url`, `archived_to_ruins` |
+| `inventory_updated` | `reason`, `item_slug`, `quantity`, `storage_slot`, `source` |
+| `effect_started` | actief effect: `effect_key`, `source_item_slug`, `label`, `visual_fx`, `started_at`, `expires_at` |
+| `item_asset_ready` | `item_slug`, `target_type`, `model_glb_url`, `photo_url`, `asset_status` |
+| `economy_updated` | `balance`, `delta`, `kind`, `item_slug` |
+| `bounty_board_updated` | volledige `board`-payload (positie, capaciteit, kaarten) |
+| `world_space_updated` | volledige `space`-staat |
 | `pong` | antwoord op ping |
 
 ### SSE `/api/v1/stream`
@@ -483,21 +504,61 @@ Heartbeat elke 15 seconden. Stuur `Accept: text/event-stream`; achter Caddy is b
 
 ## Curl-voorbeelden
 
+Alle onderstaande GET- en POST-voorbeelden zijn tegen de echte server gecontroleerd. Vul voor `<id>` een bestaande id in uit de bijbehorende lijst; de worker-routes vragen `Authorization: Bearer $TRELLIS_WORKER_TOKEN`.
+
 ```bash
 BASE=http://127.0.0.1:8787
+# Lezen
 curl -fsS "$BASE/api/v1/health"
 curl -fsS "$BASE/api/v1/now"
+curl -fsS "$BASE/api/v1/state"
 curl -fsS "$BASE/api/v1/feed?limit=5"
 curl -fsS "$BASE/api/v1/mind"
-curl -fsS "$BASE/api/v1/facts"
-curl -fsS "$BASE/api/v1/who"
-curl -fsS "$BASE/api/v1/artifacts?kind=drawing&limit=5"
 curl -fsS "$BASE/api/v1/memories"
+curl -fsS "$BASE/api/v1/who"
+curl -fsS "$BASE/api/v1/learning"
+curl -fsS "$BASE/api/v1/facts"
+curl -fsS "$BASE/api/v1/artifacts?kind=drawing&limit=5"
+curl -fsS "$BASE/api/v1/shrine/offerings?limit=5"
 curl -fsS "$BASE/api/v1/help/actions"
+curl -fsS "$BASE/api/v1/brain/mri"
+curl -fsS "$BASE/api/v1/inventory"
+curl -fsS "$BASE/api/v1/crafting"
+curl -fsS "$BASE/api/v1/economy"
+curl -fsS "$BASE/api/v1/world/layout"
+curl -fsS "$BASE/api/v1/world/space"
+curl -fsS "$BASE/api/v1/wants"
+curl -fsS "$BASE/api/v1/bounty-board"
+curl -fsS "$BASE/api/v1/bounties"
+curl -fsS "$BASE/api/v1/maker/requests"
+# Schrijven (open routes)
+curl -fsS -X POST "$BASE/api/v1/shrine/offerings" \
+  -H 'Content-Type: application/json' \
+  -d '{"visitor_name":"Merlijn","message":"Kun je een tekening van de maan boven de vijver maken?"}'
 curl -fsS -X POST "$BASE/api/v1/help/actions" \
   -H 'Content-Type: application/json' \
   -d '{"kind":"food","payload":{"note":"een warm brood"},"idempotency_key":"curl-demo-0001","visitor_id":"Merlijn"}'
 curl -fsS "$BASE/api/v1/help/actions/<id>"
+curl -fsS -X POST "$BASE/api/v1/bounties/<id>/submit" \
+  -H 'Content-Type: application/json' \
+  -d '{"visitor_name":"Merlijn","image_url":"https://example.com/bounty.webp","caption":"A moonlit sketch"}'
+curl -fsS -X POST "$BASE/api/v1/admin/wants/<id>" \
+  -H 'Content-Type: application/json' \
+  -d '{"status":"granted","maker_note":"Added to the atelier."}'
+curl -fsS -X POST "$BASE/api/v1/vending/gift" \
+  -H 'Content-Type: application/json' \
+  -d '{"visitor_name":"Merlijn","item_slug":"<catalog-slug>","note":"For your next brew."}'
+curl -fsS -X POST "$BASE/api/v1/shrine/offerings/<id>/like"
+# Worker-routes (bearer token)
+curl -fsS -H "Authorization: Bearer $TRELLIS_WORKER_TOKEN" "$BASE/api/v1/trellis/jobs"
+curl -fsS -H "Authorization: Bearer $TRELLIS_WORKER_TOKEN" "$BASE/api/v1/trellis/jobs/next?worker_id=item-forge"
+curl -fsS -X POST -H "Authorization: Bearer $TRELLIS_WORKER_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"item_slug":"<slug>","quantity":1}' "$BASE/api/v1/economy/sell"
+curl -fsS -X POST -H "Authorization: Bearer $TRELLIS_WORKER_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"item_slug":"<slug>","quantity":1}' "$BASE/api/v1/economy/buy"
+curl -fsS -X POST -H "Authorization: Bearer $TRELLIS_WORKER_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"worker_id":"item-forge","status":"failed","error_msg":"example"}' "$BASE/api/v1/trellis/jobs/<id>/complete"
+# Live stream
 curl -fsS -N "$BASE/api/v1/stream"      # SSE; Ctrl+C om te stoppen
 ```
 
@@ -506,8 +567,9 @@ curl -fsS -N "$BASE/api/v1/stream"      # SSE; Ctrl+C om te stoppen
 Er zijn **geen nieuwe endpoints** en geen wijzigingen aan de request/response-contracten van `/now`, `/state`, `/help/actions` of de realtime-kanalen. De tweede uitbreiding is intern:
 
 - `/api/v1/now` (en alias `/state`) blijft de bron voor de wereldklok (`world.clock`, wereldtijd op 3× tempo), `world.sleeping`, `phase`, de zeven needs met `need_meta` en `missing`, `help_actions` en `doing.progress_percent`.
-- De wereldconfig (`town-layout.json`) bevat nu 200 × 145 bounds, 19 waypoints, 44 paden en 5 zones. Afgesloten zones leveren geen acties of `walk_to`-doelen; de engine weigert ze met `Afgesloten zone: <id>`.
-- In de derde uitbreiding verandert het publieke API-contract niet. Het ritmeverschil (wakker rond 16:00, actiever in de nacht, slaap 09:00–16:00 wereldtijd) komt uit `config` en `world.sleeping`; de prompt bevat intern `ritme` met fase/activiteit. De vijf interieurdeuren gebruiken dezelfde buiten-/binnenmaten in de configuratie, maar er komt geen nieuw interieur-endpoint.
+- De wereldconfig (`town-layout.json`) bevat 200 × 145 bounds, 17 locaties, 24 waypoints, 41 knopen, 56 paden en 5 zones. Afgesloten zones leveren geen acties of `walk_to`-doelen; de engine weigert ze met `Afgesloten zone: <id>`.
+- In de derde uitbreiding verandert het publieke API-contract niet. Het ritmeverschil (wakker rond 16:00, actiever in de nacht, slaap 09:00–16:00 wereldtijd) komt uit `config` en `world.sleeping`; de prompt bevat intern `ritme` met fase/activiteit. De acht interieurgebouwen (54 props) gebruiken dezelfde buiten-/binnenmaten in de configuratie, maar er komt geen nieuw interieur-endpoint.
+- De webpagina's zijn `/`, `/map` (kaart, gelinkt in de footer), `/brain`, `/memories`, `/wants`, `/bounties`, `/admin` en `/developers`; `/facts` stuurt met `307` door naar `/`.
 - Het brein gebruikt intern `lookup` (max 3 refs) in het beslisschema; dit is geen publiek API-veld. Retrieval loopt via de lokale SQLite FTS5-index `knowledge_fts` (migratie `20261217_retrieval_fts.sql`, automatisch en idempotent). Er komen geen extra services of poorten bij.
 
 ## Configuratie en beveiliging

@@ -7,13 +7,16 @@ Korte gids voor de uitgebreide wereld (17 december 2026). De site staat live op 
 - De home opent direct in **eerste persoon**: je staat zelf op ooghoogte bij Alder in de wereld. Bewegen gaat met **WASD of de pijltjestoetsen** (Shift is sneller) of met de **touch-joystick** op mobiel. Slepen met muis of vinger laat je rondkijken.
 - **E** opent het object of de locatie waar je dichtbij staat. Klikken op een locatie werkt ook. **Rechtsklik** (of de **Menuknop** op mobiel) opent het contextmenu met de panelen.
 - Camera wisselen: **C** of `1` (eerste persoon), `2` (volg Alder), `3` (overzicht). **F** of de knop **Scherm** opent volledig scherm; **H** verbergt de UI; **M** opent de mini-kaart. De spel-UI blijft als overlay over de wereld staan, ook in volledig scherm.
-- Je kunt niet door het water van de vijver lopen; de **oude brug** is de enige oversteek. De wereld meet nu **200 × 145**; de afstanden tussen de gebouwen en waypoints zijn 2,5× groter dan in de vorige ronde. De 14 locaties bestaan uit de acht oude en deze zes nieuwere plekken:
+- Je kunt niet door het water van de vijver lopen; de **oude brug** is de enige oversteek. De wereld meet nu **200 × 145**; de afstanden tussen de gebouwen en waypoints zijn 2,5× groter dan in de vorige ronde. De 17 locaties bestaan uit de acht oude, deze zes nieuwere plekken en drie latere plekken:
   - **Nachtmarkt** (noordwest): kraampjes, lantaarns, zeil.
   - **Oude brug** (over de vijver): uitzicht op het water.
   - **Moestuin en voedselhoek** (noordoost): hier eet Alder en kun je eten brengen.
   - **Nachtarchief** (west): boeken, paperassen, patronen.
   - **Houten uitkijktoren** (oost): sterren en horizon.
   - **Donker bosje** (zuid): uilen, stilte en een poort.
+  - **Bounty Board** (west): het bord waar Alder zijn kaarten voor de Maker ophangt.
+  - **The Smithy** (oostrand): oven, aambeeld en blusbak voor het smeden.
+  - **Micro-Museum & Newsstand** (oude marktrij): boeken, verhalen en een verlicht prikbord.
 
 ## Klok: wereldtijd
 
@@ -23,7 +26,7 @@ Korte gids voor de uitgebreide wereld (17 december 2026). De site staat live op 
 ## Sfeerlicht en gebouwen
 
 - Elke locatie heeft eigen sfeerlicht: warme lantaarns bij de markt, groen en vuurlicht bij het atelier, CRT-groen bij de terminal, zachte kaarsen bij altaar en telefooncel, schemerlicht bij vijver en brug en kleine lichtpunten langs de randen. De effecten zijn vooral emissive markers en grondpoelen; alleen de drie dichtstbijzijnde echte lichten volgen je camera en gaan overdag uit.
-- De vijf gebouwen met een binnenkamer hebben nu een buitenmaat die bij hun kamer hoort. De deuropening is 2,25 hoog en gebruikt dezelfde breedte en trigger als het interieur. De placeholders van meubels gebruiken de collidermaten totdat de 30 interieur-GLB's klaar zijn.
+- De acht gebouwen met een binnenkamer (54 props) hebben een buitenmaat die bij hun kamer hoort. De deuropening is 2,25 hoog en gebruikt dezelfde breedte en trigger als het interieur. De placeholders van meubels gebruiken de collidermaten totdat een interieur-GLB beschikbaar is.
 
 ## Behoeften in procenten en wat Alder mist
 
@@ -77,7 +80,7 @@ Via rechtsklik, de Menuknop of `E` bij een locatie open je panelen terwijl je in
 - **Karakterblad** — zijn vaste kern, drijfveren, eigenaardigheden, angsten en zelf toegevoegde regels.
 - **Feiten** — live cijfers over het brein en de wereld.
 
-Naast de panelen in de wereld zijn er weer aparte pagina's: `/brain` (Brain MRI), `/memories` (Memories), `/wants` (Wants), `/bounties` (Bounties), `/admin` (ruwe data: alle JSON, herinneringen, feed, feiten en hulpacties) en `/developers` (API-uitleg). De header en footer linken ze allemaal; alleen `/facts` stuurt door naar `/`. De world-pagina (`/`) is schermvullend en verbergt de header en footer.
+Naast de panelen in de wereld zijn er weer aparte pagina's: `/map` (kaart, in de footer), `/brain` (Brain MRI), `/memories` (Memories), `/wants` (Wants), `/bounties` (Bounties), `/admin` (ruwe data: alle JSON, herinneringen, feed, feiten en hulpacties) en `/developers` (API-uitleg). De header en footer linken de pagina's; alleen `/facts` stuurt door naar `/`. De world-pagina (`/`) is schermvullend en verbergt de header en footer.
 
 ## Tekeningen en variatie
 
@@ -89,9 +92,9 @@ De nieuwe locaties en decoraties gebruiken nu procedurele low-poly placeholders 
 
 ## Meer te doen en vrij rondlopen
 
-Alder heeft op elke plek nu vijf of zes dingen te doen (samen tachtig locatieacties), plus zes algemene acties zoals zijn vleugels strekken, zachtjes neuriën of zijn buidel ordenen. Hij hoeft niet meer alleen van locatie naar locatie te gaan: hij kent de hele kaart met alle paden en waypoints en kan naar elk open punt lopen. Onderweg beslist hij zelf of hij doorloopt of iets gaat doen. De automatische piloot gebruikt hij alleen als het model niet antwoordt.
+Alder heeft op elke plek nu tussen de 2 en 14 dingen te doen (samen 109 locatieacties), plus zes algemene acties zoals zijn vleugels strekken, zachtjes neuriën of zijn buidel ordenen. Hij hoeft niet meer alleen van locatie naar locatie te gaan: hij kent de hele kaart met alle paden en waypoints en kan naar elk open punt lopen. Onderweg beslist hij zelf of hij doorloopt of iets gaat doen. De automatische piloot gebruikt hij alleen als het model niet antwoordt.
 
-De wereld is ruim twee keer zo groot als bij de vorige uitbreiding: 80 × 58 in plaats van 44 × 39. Je kunt verder naar het westen, noorden, oosten en zuiden wandelen; de veertien plekken staan op hun oude plek.
+De wereld groeide van 44 × 39 naar 80 × 58 en daarna naar 200 × 145. Je kunt verder naar het westen, noorden, oosten en zuiden wandelen; de veertien plekken uit die ronde staan op hun oude plek en drie latere plekken (Bounty Board, The Smithy en Micro-Museum & Newsstand) kwamen erbij.
 
 ## Zones die later opengaan
 

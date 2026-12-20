@@ -74,7 +74,6 @@ import { ProfessionManager } from "./ProfessionManager";
 import { InteriorSystem, type InteriorState } from "./InteriorSystem";
 import { SeededRng } from "./rng";
 import { TempoController } from "./TempoController";
-import { AmbientPulse, type AmbientSnapshot } from "./v21/AmbientPulse";
 import { buildBountyBoardPayload } from "./v21/BountyBoard";
 import { brainMriTickFromPayload, buildBrainMri } from "./v21/BrainMri";
 import { InventoryEngine, visualFxForItem } from "./v21/InventoryEngine";
@@ -459,8 +458,6 @@ export class WorldEngine implements WorldEnginePort {
   private readonly memoryManager: MemoryManager;
   private readonly companionGiftSim = new SeededRng(0x71c6a17f);
   private readonly movement: MovementSystem;
-  private ambientPulse: AmbientPulse | null = null;
-  private ambientSnapshot: AmbientSnapshot | null = null;
   private lastSavedRoom: string | null | undefined = undefined;
   private motionTimer: ReturnType<typeof setInterval> | null = null;
   private lastMotionAt = 0;
@@ -503,8 +500,8 @@ export class WorldEngine implements WorldEnginePort {
       maker_protocol?: { cooldown_cycles?: number; max_open_requests?: number };
     }).maker_protocol;
     this.makerProtocol = new MakerProtocolManager(store, {
-      cooldownCycles: makerCfg?.cooldown_cycles ?? 1,
-      maxOpenRequests: makerCfg?.max_open_requests ?? 6,
+      cooldownCycles: makerCfg?.cooldown_cycles ?? 5,
+      maxOpenRequests: makerCfg?.max_open_requests ?? 2,
     });
     this.memoryManager = new MemoryManager(store, config.character.evolution_rules.max_long_term_memories, {
       nowMs: () => this.simNowMs,
@@ -532,15 +529,6 @@ export class WorldEngine implements WorldEnginePort {
 
   private currentWeather() {
     return this.time.weatherFor(this.day, this.minute);
-  }
-
-  setAmbientSnapshot(snapshot: AmbientSnapshot | null): void {
-    this.ambientSnapshot = snapshot;
-    this.refreshWeather();
-  }
-
-  getAmbientSnapshot(): AmbientSnapshot | null {
-    return this.ambientSnapshot;
   }
 
   private inventoryStationFor(action: string, params: Record<string, unknown>): CraftingStation | null {
@@ -2274,10 +2262,6 @@ export class WorldEngine implements WorldEnginePort {
     if (this.motionTimer) {
       clearInterval(this.motionTimer);
       this.motionTimer = null;
-    }
-    if (this.ambientPulse) {
-      this.ambientPulse.stop();
-      this.ambientPulse = null;
     }
     this.persistState();
   }

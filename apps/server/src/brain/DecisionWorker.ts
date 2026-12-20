@@ -304,8 +304,9 @@ export class DecisionWorker implements DecisionWorkerPort {
     this.makerProtocol = new MakerProtocolManager(
       this.store,
       {
-        cooldownCycles: Math.max(0, Math.floor(extendedCharacter.maker_protocol?.cooldown_cycles ?? 1)),
-        maxOpenRequests: extendedCharacter.maker_protocol?.max_open_requests ?? 6,      },
+        cooldownCycles: Math.max(0, Math.floor(extendedCharacter.maker_protocol?.cooldown_cycles ?? 5)),
+        maxOpenRequests: extendedCharacter.maker_protocol?.max_open_requests ?? 2,
+      },
       { nowMs: this.nowMs },
     );
     this.hobby = new HobbySkillManager(this.store, { nowMs: this.nowMs });

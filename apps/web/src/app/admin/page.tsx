@@ -19,7 +19,7 @@ const API_BASE = (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/+$/, "");
 const SOURCES = [
   { key: "now", label: "Now snapshot", path: "/api/v1/now" },
   { key: "help", label: "Visitor actions", path: "/api/v1/help/actions" },
-  { key: "maker", label: "Maker requests", path: "/api/v1/maker/requests" },
+  { key: "maker", label: "Maker requests (legacy file)", path: "/api/v1/maker/requests" },
   { key: "mind", label: "Brain", path: "/api/v1/mind" },
   { key: "memories", label: "Memories", path: "/api/v1/memories" },
   { key: "artifacts", label: "Drawings & creations", path: "/api/v1/artifacts?limit=100" },

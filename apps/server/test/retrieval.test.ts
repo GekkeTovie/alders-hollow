@@ -248,6 +248,35 @@ describe("kennis-index (FTS5) en ContextRetriever", () => {
     expect(retriever.expand([`m:${shortMemory.id}`])).toEqual([]);
   });
 
+  it("houdt de standaardretrieval op maximaal 4 korte herinneringen en 5 korte feiten", () => {
+    for (let i = 0; i < 12; i += 1) {
+      db.insertMemory({
+        text: `Night market lantern memory ${i} with a long tail of words about the stalls and the rain.`,
+        kind: "social",
+        strength: 0.6,
+        created_day: 4,
+      });
+    }
+    for (let i = 0; i < 8; i += 1) {
+      db.upsertBelief({ text: `Night market belief ${i} about warm lanterns and quiet rain.`, confidence: 0.5 + i * 0.01, evidenceDelta: 1 });
+    }
+    const retriever = new ContextRetriever(config, db);
+    const ctx = makeContext(config, {
+      location: "night_market",
+      nearby: ["market_junction", "night_market"],
+      recent_moves: [],
+      active_requests: [],
+      world_day: 5,
+    });
+    const result = retriever.retrieve(ctx);
+    expect(result.memories.length).toBeGreaterThan(0);
+    expect(result.memories.length).toBeLessThanOrEqual(4);
+    expect(result.facts.length).toBeGreaterThan(0);
+    expect(result.facts.length).toBeLessThanOrEqual(5);
+    for (const memory of result.memories) expect(memory.summary.length).toBeLessThanOrEqual(140);
+    for (const fact of result.facts) expect(fact.summary.length).toBeLessThanOrEqual(140);
+  });
+
   it("werkt met een terugval zonder FTS-methoden op de store", () => {
     const { relevantIds } = seedMemories();
     db.insertSheetLine({ section: "self_added", text: "Ik voel me thuis bij koperen lampen.", active: true });

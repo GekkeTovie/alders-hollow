@@ -341,7 +341,7 @@ De uitbreiding (grotere wereld, zeven needs, hulpacties, first person/spel-UI, a
 
 - **Database-migratie:** bij de eerste start voegt de server automatisch de nieuwe kolommen (`need_food`, `need_stimulation`, `speech_expires_at`, `memories.meta_json`) en tabellen (`help_actions`, `help_effects`, `visitor_tasks`) toe via `apps/server/src/db/migrations/20261217_help_and_needs.sql` en `Database.ts`. De vijf oude need-waarden worden eenmalig omgeklapt (`1 − waarde`) onder de vlag `kv.needs_semantics_v2`; de migratie is idempotent. Maak vóór de deploy een backup (`node scripts/backup-sqlite.mjs` of de bestaande backuptimer).
 - **Klok:** de wereldklok loopt 3× (`day_length_sec: 28800`, 8 echte uren per werelddag) en is een eigen wereldtijd, niet gelijk aan de lokale tijd in Europe/Amsterdam. De engine hervat na een herstart op de bewaarde dag en minuut. Tijdens de slaap (09:00–16:00 wereldtijd) blijven hulpacties in de wachtrij staan tot 16:00; dat is verwacht gedrag. Controleer na deploy: `GET /api/v1/now` → `world.time_scale: 3`, `world.clock` als wereldtijd en `world.sleeping` passend bij `world.minute` (slaap 09:00–16:00).
-- **Routes:** de home `/` is de full-viewport world game-shell; `/brain`, `/memories`, `/wants`, `/bounties`, `/admin` en `/developers` zijn pagina's met header en footer; alleen `/facts` redirect naar `/`. De webapp moet dus opnieuw gebouwd en gedeployed worden (`pnpm -r build`), net als de server.
+- **Routes:** de home `/` is de full-viewport world game-shell; `/brain`, `/memories`, `/wants`, `/bounties`, `/admin` en `/developers` zijn pagina's met header en footer, `/map` staat in de footer; alleen `/facts` redirect naar `/`. De webapp moet dus opnieuw gebouwd en gedeployed worden (`pnpm -r build`), net als de server.
 - **TRELLIS-assets:** `apps/web/public/assets/trellis/` is exclusief eigendom van de TRELLIS-sessie. De app leest daar alleen `manifest.json` en GLB's en valt stil terug op placeholders als ze ontbreken; neem de map niet ongevraagd leeg of overschrijf hem niet bij een deploy.
 - **Nacontrole na herstart:**
   ```bash
@@ -359,19 +359,19 @@ De uitbreiding (grotere wereld, zeven needs, hulpacties, first person/spel-UI, a
 
 ## 10. Tweede uitbreiding 2026-12-17: vrij lopen, zones, FTS5-retrieval
 
-Deze ronde (80 × 58-wereld, 19 waypoints, 5 zones, 80 + 6 acties, vrije loop, `lookup` en FTS5-retrieval) gebruikt **geen nieuwe env-variabelen, poorten of services**. De modelconfiguratie en het llama.cpp-endpoint zijn niet gewijzigd.
+Deze ronde (toen 80 × 58, 19 waypoints, 5 zones en 80 + 6 acties; inmiddels 200 × 145 met 17 locaties, 24 waypoints, 41 knopen, 56 paden en 109 + 6 acties, plus vrije loop, `lookup` en FTS5-retrieval) gebruikt **geen nieuwe env-variabelen, poorten of services**. De modelconfiguratie en het llama.cpp-endpoint zijn niet gewijzigd.
 
 - **Database:** `AppDatabase` maakt bij de eerste start automatisch de FTS5-tabel `knowledge_fts` aan (in `schema.sql` en `migrations/20261217_retrieval_fts.sql`) en vult die eenmalig vanuit bestaande herinneringen, karakterregels, overtuigingen en causale lessen (vlag `kv.knowledge_fts_version`). Daarna blijft de index synchroon bij mutaties; gearchiveerde herinneringen verdwijnen eruit. Geen handmatige stap nodig. Maak vóór de deploy een backup van `data/*.db*`.
 - **Deploy:** dezelfde tar-over-ssh-methode als sectie 8, maar sluit nu ook `apps/web/public/assets/trellis` uit als de TRELLIS-sessie die map beheert (of laat de bestaande map op de VPS ongemoeid). De voorbeeldcommando's in sectie 8 bouwen remote met `npx --yes pnpm@10.34.10 -r build` en herstarten daarna `systemctl --user restart alders-hollow-server alders-hollow-web`.
-- **Nacontrole:** `GET /api/v1/now` → `world.time_scale: 3`, `world.clock` als wereldtijd, `world.sleeping` passend bij 09:00–16:00 (wereldtijd), 7 needs, `help_actions`; `GET /api/v1/help/actions` → 6 acties; home + `/admin` 200; `journalctl --user -u alders-hollow-server -n 80` zonder migratie- of FTS-fouten. Op de home toont de scèneklok dezelfde tijd als `/now` (niet de oude terugval `Dag 1 · 18:00`). Zones zijn dicht (4 afgesloten zones, 29 open knopen van de 33).
+- **Nacontrole:** `GET /api/v1/now` → `world.time_scale: 3`, `world.clock` als wereldtijd, `world.sleeping` passend bij 09:00–16:00 (wereldtijd), 7 needs, `help_actions`; `GET /api/v1/help/actions` → 6 acties; home + `/admin` 200; `journalctl --user -u alders-hollow-server -n 80` zonder migratie- of FTS-fouten. Op de home toont de scèneklok dezelfde tijd als `/now` (niet de oude terugval `Dag 1 · 18:00`). Zones zijn dicht (4 afgesloten zones, 37 open knopen van de 41).
 - **Terugrollen:** zet de vorige code terug en herstel de backup. De FTS5-tabel is additief en onschadelijk voor oudere code.
 
 ## 11. Derde uitbreiding 2026-12-17: ritme, licht en interieurschaal
 
 Deze ronde gebruikt geen nieuwe env-variabelen, poorten of services en verandert de modelconfiguratie of het llama.cpp-endpoint niet. Deploy met `git archive --format=tar.gz <commit>` uit een schone commit; de TRELLIS-map van de andere sessie hoort niet in dat archief. Maak vóór uitpakken opnieuw een backup van `data/*.db*`.
 
-- **Nieuwe controle:** de wereld is 200 × 145, met 14 locaties, 19 waypoints, 44 paden en dezelfde zones. `/api/v1/now` moet wakker zijn vanaf ongeveer 16:00 en slapen 09:00–16:00 (wereldtijd); de wereldklok loopt 3× (`world.time_scale: 3`) en is niet gelijk aan de klok in Europe/Amsterdam.
-- **Interieurs:** de vijf footprints volgen exact `room_bounds`. Deurhoogte is 2,25; de buiten- en binnentrigger hebben straal 0,85. Oude opgeslagen posities worden bij de herstart op de nieuwe Roost-positie (0, −30) gezet; hulp/needs blijven behouden.
+- **Nieuwe controle:** de wereld is 200 × 145, met 17 locaties, 24 waypoints, 41 knopen, 56 paden en 5 zones. `/api/v1/now` moet wakker zijn vanaf ongeveer 16:00 en slapen 09:00–16:00 (wereldtijd); de wereldklok loopt 3× (`world.time_scale: 3`) en is niet gelijk aan de klok in Europe/Amsterdam.
+- **Interieurs:** de acht footprints (54 props) volgen exact `room_bounds`. Deurhoogte is 2,25; de buiten- en binnentrigger hebben straal 0,85. Oude opgeslagen posities worden bij de herstart op de nieuwe Roost-positie (0, −30) gezet; hulp/needs blijven behouden.
 - **Licht en prestaties:** de scène gebruikt emissive markers en poelen; er zijn maximaal 3 echte point lights dicht bij de camera. De procedurele terugval blijft werken wanneer TRELLIS-assets nog ontbreken.
 
 ## 9. Beveiligingschecklist vóór publieke livegang

@@ -323,9 +323,9 @@ def build_geometry():
         z = 1.50 - t * 0.58
         box(f"strap_{i}", (x, y, z), (0.12, 0.035, 0.16), "chest", "leather", rot=(0, 0.42, 0.12))
 
-    # Shadow blob stays on the ground as part of the root.
-    disc = sphere("ground_shadow", (0, 0, 0.012), (0.78, 0.62, 0.006), "root", "pupil", 20, 6)
-    return disc
+    # The viewer draws its own ground shadow (alder-shadow); a disc baked into the
+    # single skinned mesh could not be hidden there and doubled the shadow.
+    return None
 
 
 def build_armature():
@@ -470,7 +470,7 @@ def build_actions(arm):
                 "foot_R": (-14 * max(0, -s), 0, 0),
                 "tail": (0, 0, 6 * s),
             },
-            loc={"hips": (0, 0, 0.05 * abs(s))},
+            loc={"hips": (0, 0.05 * abs(s), 0)},
         )
     actions["walk"] = make_action(arm, "walk", 20, walk)
 
@@ -506,9 +506,9 @@ def build_actions(arm):
         "sit",
         48,
         {
-            0: pose(rot={"hips": (-10, 0, 0), "chest": (4, 0, 0), "head": (-4, 0, 0), "leg_L": (-55, 0, 0), "leg_R": (-55, 0, 0), "foot_L": (40, 0, 0), "foot_R": (40, 0, 0), "wing_L": (6, 0, 0), "wing_R": (6, 0, 0)}, loc={"hips": (0, 0, -0.20)}),
-            24: pose(rot={"hips": (-10, 0, 0), "chest": (6, 0, 0), "head": (-3, 2, 1), "leg_L": (-55, 0, 0), "leg_R": (-55, 0, 0), "foot_L": (40, 0, 0), "foot_R": (40, 0, 0), "wing_L": (7, 0, 0), "wing_R": (7, 0, 0)}, loc={"hips": (0, 0, -0.21)}),
-            48: pose(rot={"hips": (-10, 0, 0), "chest": (4, 0, 0), "head": (-4, 0, 0), "leg_L": (-55, 0, 0), "leg_R": (-55, 0, 0), "foot_L": (40, 0, 0), "foot_R": (40, 0, 0), "wing_L": (6, 0, 0), "wing_R": (6, 0, 0)}, loc={"hips": (0, 0, -0.20)}),
+            0: pose(rot={"hips": (-10, 0, 0), "chest": (4, 0, 0), "head": (-4, 0, 0), "leg_L": (-55, 0, 0), "leg_R": (-55, 0, 0), "foot_L": (40, 0, 0), "foot_R": (40, 0, 0), "wing_L": (6, 0, 0), "wing_R": (6, 0, 0)}, loc={"hips": (0, -0.15, 0)}),
+            24: pose(rot={"hips": (-10, 0, 0), "chest": (6, 0, 0), "head": (-3, 2, 1), "leg_L": (-55, 0, 0), "leg_R": (-55, 0, 0), "foot_L": (40, 0, 0), "foot_R": (40, 0, 0), "wing_L": (7, 0, 0), "wing_R": (7, 0, 0)}, loc={"hips": (0, -0.16, 0)}),
+            48: pose(rot={"hips": (-10, 0, 0), "chest": (4, 0, 0), "head": (-4, 0, 0), "leg_L": (-55, 0, 0), "leg_R": (-55, 0, 0), "foot_L": (40, 0, 0), "foot_R": (40, 0, 0), "wing_L": (6, 0, 0), "wing_R": (6, 0, 0)}, loc={"hips": (0, -0.15, 0)}),
         },
     )
 
@@ -518,10 +518,10 @@ def build_actions(arm):
         ph = t * 2 * math.pi
         call[f] = pose(
             rot={
-                "beak_lower": (8 + abs(math.sin(ph * 2)) * 14, 0, 0),
+                "beak_lower": (8 + (0.5 - 0.5 * math.cos(ph * 2)) * 14, 0, 0),
                 "head": (math.sin(ph) * 4, math.sin(ph) * 6, 2 * math.sin(ph)),
                 "chest": (2 * math.sin(ph), 0, 0),
-                "wing_R": (-50, 0, 30 + math.sin(ph * 2) * 15),
+                "wing_R": (-50, 0, 30 + math.sin(ph) * 15),
                 "wing_L": (0, 0, 0),
                 "hat": (0, 0, math.sin(ph) * 3),
             }
@@ -578,7 +578,7 @@ def build_actions(arm):
     for i in range(5):
         f = round(i / 4 * 30)
         ph = i / 4 * 2 * math.pi
-        tap = math.sin(ph * 2)
+        tap = math.sin(ph)
         play[f] = pose(
             rot={
                 "chest": (6, 0, 0),
@@ -671,7 +671,7 @@ def build_actions(arm):
                 "tail": (-10 * max(0, math.sin(ph)), 0, 0),
                 "head": (-4 * max(0, math.sin(ph)), 0, 0),
             },
-            loc={"hips": (0, 0, lift)},
+            loc={"hips": (0, lift, 0)},
         )
     actions["hop"] = make_action(arm, "hop", 20, hop)
 

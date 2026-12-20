@@ -150,8 +150,9 @@ export function registerV21Routes(app: FastifyInstance, deps: V21RouteDeps): voi
     const requestExt = config.character as unknown as {
       maker_protocol?: { cooldown_cycles?: number; max_open_requests?: number };
     };
-    const cooldown = Math.max(0, Math.floor(requestExt.maker_protocol?.cooldown_cycles ?? 1));
-    const maxOpen = Math.max(1, Math.floor(requestExt.maker_protocol?.max_open_requests ?? 6));    const requests = repository.listMakerRequests();
+    const cooldown = Math.max(0, Math.floor(requestExt.maker_protocol?.cooldown_cycles ?? 5));
+    const maxOpen = Math.max(1, Math.floor(requestExt.maker_protocol?.max_open_requests ?? 2));
+    const requests = repository.listMakerRequests();
     const pending = requests.filter((r) => r.status === "pending").length;
     const lastCycle = repository.lastWantDay();
     const openSlots = Math.max(0, maxOpen - pending);

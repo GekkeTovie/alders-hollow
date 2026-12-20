@@ -220,8 +220,8 @@
     "address_as": "the Maker",
     "channel": "Walk to the Bounty Board and pin a card there. The Wants page shows the same cards for the Maker.",
     "tone": "Dry, polite, curious, and lightly philosophical. No whining; present it as a logical alchemical proposal.",
-    "cooldown_cycles": 1,
-    "max_open_requests": 6,
+    "cooldown_cycles": 5,
+    "max_open_requests": 2,
     "interior_requests": "Use request_type make for a new piece of furniture or decorative item in one of your rooms; name the building and the spot in world_fit.",
     "required_fields": [
       "request_type (photo | make | draw | something_else)",

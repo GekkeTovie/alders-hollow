@@ -21,32 +21,42 @@ interface EndpointDoc {
  * with docs/API.md when routes, methods or cache headers change.
  */
 const ENDPOINTS: EndpointDoc[] = [
-  { method: "GET", path: "/api/v1/health", summary: "Health", detail: "Quick status check: ok, readiness and whether the brain is reachable." },
-  { method: "GET", path: "/api/v1/now", summary: "Current state", detail: "What Alder is doing, thinking, feeling and needs: seven needs (0 = urgent, 1 = fulfilled) with need_meta, missing, help_actions, speech with speech_expires_at, position, world clock (runs 3×: one world day is 8 real hours), Tik and waiting notes. Cache: 15 seconds." },
+  { method: "GET", path: "/api/v1/health", summary: "Health", detail: "Quick status check: ok, readiness and whether the brain is reachable. Always answers, even while the brain restarts." },
+  { method: "GET", path: "/api/v1/now", summary: "Current state", detail: "What Alder is doing, thinking, feeling and needs: seven needs (0 = urgent, 1 = fulfilled) with need_meta, missing, help_actions, speech with speech_expires_at, position, world clock (runs 3×: one world day is 8 real hours), Tik, tempo, focus, interior, crafting_limits, economy and professions. Cache: 15 seconds." },
   { method: "GET", path: "/api/v1/state", summary: "Alias of now", detail: "Same NowResponse as /api/v1/now, but without cache (no-store). Useful for dashboards and the admin view." },
   { method: "GET", path: "/api/v1/feed?limit=20", summary: "Chronicle", detail: "Latest actions with text, reason (why), source, world day and world minute. limit: 1–100." },
   { method: "GET", path: "/api/v1/mind", summary: "Brain", detail: "Thought, waiting room, beliefs, compass, interests, causal model, self-added rules and recent notes." },
   { method: "GET", path: "/api/v1/memories", summary: "Memories", detail: "Beliefs and active long-term memories (max. 50) plus the archived count. Cache: 300 seconds." },
-  { method: "GET", path: "/api/v1/who", summary: "Character sheet", detail: "Name, species, core and all locked rules plus the self-added rules with evidence nights." },
-  { method: "GET", path: "/api/v1/facts", summary: "Telemetry", detail: "Model calls and tokens today, source mix 24 hours, LLM router status, world counters and uptime." },
-  { method: "GET", path: "/api/v1/artifacts?kind=&limit=20", summary: "Creations", detail: "Latest drawings, code, sound patches, diaries and compasses. kind is optional; limit: 1–100." },
+  { method: "GET", path: "/api/v1/who", summary: "Character sheet", detail: "Name, species, professions, Ember balance, core and all locked rules plus the self-added rules with evidence nights." },
+  { method: "GET", path: "/api/v1/learning", summary: "Learning path", detail: "Learning tracks with progress, tier, current stage and title, plus self-efficacy lines." },
+  { method: "GET", path: "/api/v1/facts", summary: "Telemetry", detail: "Model calls and tokens today, source mix 24 hours, LLM router status, world counters, crafting and economy summary." },
+  { method: "GET", path: "/api/v1/artifacts?kind=&limit=20", summary: "Creations", detail: "Latest drawings, code, music patches, diaries and compasses. kind is optional; limit: 1–100." },
   { method: "GET", path: "/api/v1/artifacts/:id", summary: "One artifact", detail: "Full content of one creation, including the JSON payload for drawings, code and sound." },
   { method: "GET", path: "/api/v1/shrine/offerings?limit=20", summary: "Notes", detail: "Recent offerings at the Offering Altar, optionally filtered by status (pending, kept, rejected)." },
   { method: "POST", path: "/api/v1/shrine/offerings", summary: "Leave a note", detail: "Validates with Zod, rejects unknown fields and creates a pending offering. Gives priority to a new brain decision. Rate limit: 5 per minute and 20 per day per IP." },
-  { method: "POST", path: "/api/v1/shrine/offerings/:id/like", summary: "Like a note", detail: "Leaves a heart on an offering and returns the new like_count." },
+  { method: "POST", path: "/api/v1/shrine/offerings/:id/like", summary: "Like a note", detail: "Leaves a heart on an offering and returns the new like_count. Unknown id: 404 NOT_FOUND." },
   { method: "GET", path: "/api/v1/help/actions", summary: "Visitor actions", detail: "Six help options (food, gift, message, task, company, project) with effects, cooldown, availability, tasks, project progress, recent actions, queue and what Alder is missing right now." },
   { method: "POST", path: "/api/v1/help/actions", summary: "Send a visitor action", detail: "Body: kind, payload and idempotency_key. Validates per kind; creates a help action (201) or repeats an existing idempotent call (200). 409 on cooldown or full queue, 429 on too many calls. Rate limit: 30 per minute and 300 per day per IP." },
   { method: "GET", path: "/api/v1/help/actions/:id", summary: "Visitor action status", detail: "One help action with status (queued, active, completed, expired, cancelled), applied effects and the linked visitor task or project progress." },
   { method: "GET", path: "/api/v1/brain/mri", summary: "Live brain MRI", detail: "Live MRI snapshot: ten ring stages, twelve nodes, encoded synapses, vitals (including how full his mind is), memory partitions with 30-day recall strips, eviction log, threads and promises." },
-  { method: "GET", path: "/api/v1/inventory", summary: "Inventory & grimoire", detail: "Satchel, roost shelf, atelier bench and world-placed items, alchemy recipes, active effects and studio photos, each with source and asset status." },
+  { method: "GET", path: "/api/v1/inventory", summary: "Inventory & grimoire", detail: "Satchel, roost shelf, atelier bench and world-placed items, alchemy recipes, active effects, equipped items, professions and daily limits, each with source and asset status." },
   { method: "GET", path: "/api/v1/crafting", summary: "Crafting", detail: "Recipes per craft (Alchemy, Smithing, Runecrafting), profession progress and daily yield limits." },
-  { method: "GET", path: "/api/v1/economy", summary: "Ember economy", detail: "The Ember balance, latest 50 ledger rows, day totals and Echo night-market sales limit and purse. POST /api/v1/economy/sell and /buy trade with Echo while the night market is open (worker token)." },
-  { method: "GET", path: "/api/v1/world/layout", summary: "World layout", detail: "Locations, collision rooms, obstacles, decor and props used by the 3D world, with their coordinates." },
-  { method: "GET", path: "/api/v1/wants", summary: "Maker wants", detail: "Maker requests from Alder with status, note and open slots. POST /api/v1/admin/wants/:id grants or declines a request." },
-  { method: "GET", path: "/api/v1/bounties", summary: "Visitor bounties", detail: "Open and closed bounties with approved submissions and reactions. POST /api/v1/bounties/:id/submit adds an entry." },
-  { method: "GET", path: "/api/v1/maker/requests", summary: "Maker requests", detail: "The Maker request cards Alder pinned at the Bounty Board, with their status and Maker note." },
-  { method: "POST", path: "/api/v1/vending/gift", summary: "Vending gift", detail: "Gift an inventory item to Alder through the vending contraption. Returns the response and any guaranteed drop." },
-  { method: "WS", path: "/ws/world", summary: "Live world", detail: "WebSocket that sends a hello snapshot on connect, then state ticks and events (including brain_mri_tick, inventory_updated and item_asset_ready). Fallback: SSE or polling." },
+  { method: "GET", path: "/api/v1/economy", summary: "Ember economy", detail: "The Ember balance, latest 50 ledger rows, day totals and Echo night-market sales limit and purse." },
+  { method: "POST", path: "/api/v1/economy/sell", summary: "Sell to Echo", detail: "Worker-only (Authorization: Bearer <TRELLIS_WORKER_TOKEN>). Body: item_slug and optional quantity (1–3). Echo only buys after dark at the night market; otherwise 409 ECHO_CLOSED. The sale lands in the Ember ledger." },
+  { method: "POST", path: "/api/v1/economy/buy", summary: "Buy from Echo", detail: "Worker-only (same bearer token). Body: item_slug and optional quantity (1–2). Only open while Echo trades at night; otherwise 409 ECHO_CLOSED." },
+  { method: "GET", path: "/api/v1/world/layout", summary: "World layout", detail: "Locations, waypoints, bounds, zones and waypoint graph of the town layout (17 locations, 24 waypoints), plus interior rooms, colliders and the TRELLIS manifest." },
+  { method: "GET", path: "/api/v1/world/space", summary: "World space", detail: "Stations (roost shelf, atelier bench, world-placed grid) with capacity, used and free slots, plus bounds and expanded state." },
+  { method: "GET", path: "/api/v1/wants", summary: "Maker wants", detail: "Maker requests from Alder with meta (cooldown_cycles 5, max_open_requests 2), requests, pending_count, open_slots and can_submit." },
+  { method: "POST", path: "/api/v1/admin/wants/:id", summary: "Decide a Maker want", detail: "Maker review: body { status: 'granted' | 'declined', maker_note? } (max. 600 characters). Returns the updated request; 404 when the id does not exist." },
+  { method: "GET", path: "/api/v1/bounties", summary: "Visitor bounties", detail: "Open and closed bounties with approved submissions and reactions." },
+  { method: "POST", path: "/api/v1/bounties/:id/submit", summary: "Submit a bounty entry", detail: "Body { visitor_name, image_url (http(s), max. 500), caption? (max. 300) }. Rate-limited; returns 201 with the pending submission, 404 when the bounty does not exist." },
+  { method: "GET", path: "/api/v1/maker/requests", summary: "Maker requests (legacy file)", detail: "Legacy file-based Maker log from maker-requests.json with meta, pending_count, unacknowledged_count, can_submit, cooldown_remaining_cycles and open_slots. The live board and Wants mirror use SQLite through /api/v1/wants and /api/v1/bounty-board." },
+  { method: "GET", path: "/api/v1/bounty-board", summary: "Bounty board", detail: "The in-world Bounty Board at bounty_board: position, capacity, occupied slots and pinned cards (Maker requests)." },
+  { method: "POST", path: "/api/v1/vending/gift", summary: "Vending gift", detail: "Body { visitor_name, item_slug, note? (max. 160) }. Adds one catalog item to Alder's satchel and returns 201 with { granted, guaranteed_drop, catalog_item, inventory_item, vending_event_id }. Rate-limited; 404 ITEM_NOT_FOUND for an unknown slug." },
+  { method: "GET", path: "/api/v1/trellis/jobs/next", summary: "TRELLIS next job", detail: "Worker-only (Authorization: Bearer <TRELLIS_WORKER_TOKEN>). Claims the next queued item job for worker_id (query or x-worker-id header) and returns { job } or { job: null }." },
+  { method: "GET", path: "/api/v1/trellis/jobs", summary: "TRELLIS jobs", detail: "Worker-only. Lists jobs with counts; query status (queued, claimed, processing, completed, failed) and limit (1–200, default 50)." },
+  { method: "POST", path: "/api/v1/trellis/jobs/:id/complete", summary: "Complete a TRELLIS job", detail: "Worker-only. Body { worker_id, status: 'completed' | 'failed', glb_base64, photo_base64, photo_mime?, error_msg? }. Completed jobs require both base64 files; body limit 64 MB." },
+  { method: "WS", path: "/ws/world", summary: "Live world", detail: "WebSocket that sends a hello snapshot on connect, then world_tick, state and v2.1 events (including brain_mri_tick, inventory_updated and item_asset_ready). Fallback: SSE or polling." },
   { method: "SSE", path: "/api/v1/stream", summary: "Live stream", detail: "Server-Sent Events with the same events as the WebSocket, plus a heartbeat." },
 ];
 
@@ -59,14 +69,24 @@ const EVENTS = [
   "speech",
   "offering",
   "help",
-  "help_completed",
   "sleep",
   "artifact",
   "companion",
+  "pong",
+  "world_tick",
+  "actor_positions",
   "brain_mri_tick",
-  "inventory_updated",
-  "item_asset_ready",
   "action_toast",
+  "vending_jam",
+  "companion_gift",
+  "interior_transition",
+  "wall_art_updated",
+  "inventory_updated",
+  "effect_started",
+  "item_asset_ready",
+  "economy_updated",
+  "bounty_board_updated",
+  "world_space_updated",
 ];
 
 type Filter = "all" | "read" | "write" | "live";
@@ -249,7 +269,8 @@ export default function DevelopersPage() {
             <h1 className={styles.title}>Build along the edge</h1>
             <p className={styles.lead}>
               Everything the Hollow knows is readable through a small, predictable JSON API. Writing is possible in a few
-              places: a note at the Offering Altar, a visitor action for Alder, a bounty entry or a vending gift.
+              places: a note at the Offering Altar, a visitor action for Alder, a bounty entry, a vending gift, a Maker
+              decision on a want or a trade with Echo. Worker routes need a bearer token.
             </p>
             <div className={styles.statusRow}>
               <span className={styles.statusChip} data-testid="api-status">
@@ -482,6 +503,11 @@ export default function DevelopersPage() {
                   <CodeBlock title="Read the live brain MRI">
                     {`curl -s ${origin ?? "https://alders-hollow.example"}/api/v1/brain/mri \\
   -H "Accept: application/json"`}
+                  </CodeBlock>
+                  <CodeBlock title="Submit a bounty entry">
+                    {`curl -s -X POST ${origin ?? "https://alders-hollow.example"}/api/v1/bounties/1/submit \\
+  -H "Content-Type: application/json" \\
+  -d '{"visitor_name":"Merlijn","image_url":"https://example.com/bounty.webp","caption":"A moonlit sketch"}'`}
                   </CodeBlock>
                   <p className={cn(styles.smallNote, "text-[13px]")}>
                     A note is at most 500 characters. An optional <code className={styles.mono}>attachment_url</code> must

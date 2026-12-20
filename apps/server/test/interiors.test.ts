@@ -333,7 +333,11 @@ describe("koppelbestand building-interiors.json", () => {
       expect(b.door.width_m).toBeGreaterThan(0.8);
       expect(b.door.height_m).toBeGreaterThan(1.8);
       expect(b.exterior.width_m).toBeGreaterThan(3);
-      expect(b.building_asset.live_in_manifest).toBe(true);
+      const assetEntry = manifest.assets.find((x: { id: string }) => x.id === b.building_asset.id);
+      const assetFile = path.join(root, "apps/web/public", b.building_asset.file);
+      expect(b.building_asset.live_in_manifest, `${room.building_id} live_in_manifest klopt met manifest en schijf`).toBe(
+        Boolean(assetEntry) && fs.existsSync(assetFile),
+      );
       expect(b.style.materials.length).toBeGreaterThan(5);
       expect(b.style.measured_texture_palette.length).toBeGreaterThan(0);
       expect(b.counts.props_total).toBe(room.props.length);

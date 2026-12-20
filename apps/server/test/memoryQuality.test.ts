@@ -93,6 +93,88 @@ describe("memory quality migration", () => {
     expect(db.listMemoryEvictions(10).some((e) => e.evicted_memory_id === unknown.id)).toBe(true);
   });
 
+  it("houdt alle vijf partities binnen hun budget en de 50-slot grens na opschonen", () => {
+    const seeds: Array<{ partition: "episodic" | "social" | "creation" | "discovery" | "maker_interaction"; kind: "episodic" | "social" | "creation" | "discovery"; count: number }> = [
+      { partition: "episodic", kind: "episodic", count: 18 },
+      { partition: "social", kind: "social", count: 12 },
+      { partition: "creation", kind: "creation", count: 11 },
+      { partition: "discovery", kind: "discovery", count: 13 },
+      { partition: "maker_interaction", kind: "discovery", count: 7 },
+    ];
+    for (const seed of seeds) {
+      for (let i = 0; i < seed.count; i += 1) {
+        db.insertMemory({
+          text: `${seed.partition} memory number ${i} from the old world.`,
+          kind: seed.kind,
+          partition: seed.partition,
+          strength: 0.4 + (i % 5) * 0.05,
+          created_day: 2,
+        });
+      }
+    }
+    expect(db.getMemories().length).toBe(61);
+    const manager = new MemoryManager(db, 50);
+    expect(manager.reconcileLimits(8)).toBe(11);
+    const counts = manager.partitionCounts();
+    expect(counts.episodic).toBe(15);
+    expect(counts.social).toBe(10);
+    expect(counts.creation).toBe(10);
+    expect(counts.discovery).toBe(10);
+    expect(counts.maker_interaction).toBe(5);
+    expect(db.getMemories().length).toBe(50);
+    expect(db.getMemories({ includeArchived: true }).length).toBe(61);
+    expect(db.listMemoryEvictions(20)).toHaveLength(11);
+  });
+
+  it("houdt recalled gelijk aan het recall-dagboek bij recall en na een herstart", () => {
+    const memory = db.insertMemory({
+      text: "The pond was quiet tonight.",
+      kind: "discovery",
+      strength: 0.6,
+      created_day: 3,
+    });
+    const stamp = new Date().toISOString();
+    const manager = new MemoryManager(db, 50, { nowMs: () => Date.parse(stamp) });
+    manager.recall([memory.id], stamp, 4);
+    manager.recall([memory.id], stamp, 4);
+    manager.recall([memory.id], stamp, 5);
+    const ledger = (id: number): number =>
+      Number(
+        (db.raw.prepare("SELECT COALESCE(SUM(recall_count), 0) AS total FROM memory_recalls_daily WHERE memory_id = ?").get(id) as { total: number })
+          .total,
+      );
+    expect(ledger(memory.id)).toBe(3);
+    expect(db.getMemories().find((m) => m.id === memory.id)!.recalled).toBe(ledger(memory.id));
+    db.raw.prepare("UPDATE memories SET recalled = 77 WHERE id = ?").run(memory.id);
+    db.close();
+    db = new AppDatabase(config);
+    expect(db.getMemories().find((m) => m.id === memory.id)!.recalled).toBe(ledger(memory.id));
+  });
+
+  it("laat na migratie geen actieve Nederlandse herinnering of overtuiging achter", () => {
+    db.insertMemory({
+      text: "Rusten / Slapen in De Roost bij De Roost (Toren) bleef me bij.",
+      kind: "episodic",
+      strength: 0.6,
+      created_day: 3,
+    });
+    db.insertMemory({
+      text: "Een onbekende Nederlandse droom over de vijver.",
+      kind: "episodic",
+      strength: 0.6,
+      created_day: 4,
+    });
+    db.upsertBelief({ text: "Als ik iets maak, wordt mijn hoofd stiller.", confidence: 0.5, evidenceDelta: 1 });
+    db.close();
+    db = new AppDatabase(config);
+    const active = db.getMemories();
+    expect(active.every((m) => !/\b(ik|het|een|niet|van|mijn|wordt|bleef|droom)\b/i.test(m.text))).toBe(true);
+    expect(active.map((m) => m.text)).toContain("Rest / Sleep in the Roost at The Roost stayed with me.");
+    const beliefs = db.getBeliefs();
+    expect(beliefs.every((b) => !/\b(ik|het|een|niet|van|mijn|wordt)\b/i.test(b.text))).toBe(true);
+    expect(beliefs.map((b) => b.text)).toContain("When I make something, my head grows quieter.");
+  });
+
   it("begrenst een overvolle partitie na directe inserts tot het budget en bewaart de rest gearchiveerd", () => {
     for (let i = 0; i < 15; i += 1) {
       db.insertMemory({
