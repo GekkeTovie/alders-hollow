@@ -680,6 +680,7 @@ export class PromptBuilder {
       ...(weatherTemp !== null ? { temperature_c: weatherTemp } : {}),
       current_location: currentLocation,
       indoor_room_or_outdoor: roomOrOutdoor,
+      ...(context.interior ? { indoor_hint: "You are inside: call exit_building first, then town actions like play_*/draw_*." } : {}),
       nearby_props: nearby,
       ...(hereActions.length > 0 ? { hereActions } : {}),
       tik_status: `${context.companion.mode} at ${canonicalPlace(context.companion.location) ?? "unknown"}`,
