@@ -551,17 +551,40 @@ export class PromptBuilder {
         ...(entry.params && Object.keys(entry.params).length > 0 ? { params: entry.params } : {}),
       }));
     const currentPlaceId = canonicalPlace(context.location) ?? "roost";
-    const hereActions = Array.from(
+    const creativeFirst = [
+      "compose_small_song",
+      "record_melody",
+      "draw_in_atelier",
+      "draw_small_sketch",
+      "ink_sketch",
+      "play_piano",
+      "patch_synth",
+      "tune_strings",
+      "hum_with_synth",
+      "write_lullaby",
+      "tap_rhythm",
+      "play_kalimba",
+      "play_glockenspiel",
+      "play_handpan",
+      "play_ocarina",
+      "play_frame_drum",
+      "tune_instrument",
+    ];
+    const placeActions = Array.from(
       new Set(
         offered
-          .filter((entry) => {
-            if (entry.kind === "global") return true;
-            const target = entry.target ? canonicalPlace(entry.target) : null;
-            return target === currentPlaceId;
-          })
+          .filter((entry) => entry.kind !== "global" && (entry.target ? canonicalPlace(entry.target) : null) === currentPlaceId)
           .map((entry) => entry.action),
       ),
-    ).slice(0, 8);
+    ).sort((a, b) => {
+      const ia = creativeFirst.indexOf(a);
+      const ib = creativeFirst.indexOf(b);
+      return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib);
+    });
+    const globalActions = Array.from(
+      new Set(offered.filter((entry) => entry.kind === "global").map((entry) => entry.action)),
+    );
+    const hereActions = [...new Set([...placeActions, ...globalActions])].slice(0, 8);
     const availableActions = [
       ...new Set<string>([
         "walk_to_room",
