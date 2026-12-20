@@ -5,10 +5,12 @@ import {
   NavEdgeSchema,
   NavNodeSchema,
   TrellisManifestEntrySchema,
+  applyTrellisPlacements,
   buildExteriorColliders,
   buildRoomColliders,
   interiorDoorTrigger,
   parseInteriorRoom,
+  parseTrellisPlacements,
   type Collider2D,
   type DoorTrigger,
   type ExteriorCollisionConfig,
@@ -45,6 +47,8 @@ function clampRadius(value: number, min = 0.3, max = 3.5): number {
 function loadInteriors(configDir: string): InteriorRoomDef[] {
   const dir = path.join(configDir, "interiors");
   if (!fs.existsSync(dir)) return [];
+  const rawPlacements = readJsonFile(path.join(configDir, "trellis-placements.json"));
+  const placements = rawPlacements ? parseTrellisPlacements(rawPlacements) : [];
   const out: InteriorRoomDef[] = [];
   try {
     const files = fs
@@ -55,7 +59,7 @@ function loadInteriors(configDir: string): InteriorRoomDef[] {
       const raw = readJsonFile(path.join(dir, file));
       if (!isRecord(raw) || raw.has_interior === false) continue;
       try {
-        out.push(parseInteriorRoom(raw));
+        out.push(parseInteriorRoom(applyTrellisPlacements(parseInteriorRoom(raw), placements)));
       } catch {
         // Ongeldige interieurdefinitie overslaan; bestaande runtime blijft leidend.
       }

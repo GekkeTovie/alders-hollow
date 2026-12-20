@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { applyTrellisPlacements, parseInteriorRoom, parseTrellisPlacements } from "@alders-hollow/shared";
 import { loadConfig } from "../src/config";
 import { InteriorSystem } from "../src/sim/InteriorSystem";
+import { buildWorldLayout } from "../src/sim/v21/WorldLayout";
 import { WorldEngine } from "../src/sim/WorldEngine";
 import { FakeBrainStore } from "./helpers/brainFakeStore";
 
@@ -178,6 +179,20 @@ describe("TRELLIS-plaatsingstabel in de wereld", () => {
             action.params?.interaction === probe.interaction,
         ),
         `${probe.prop} in available_actions`,
+      ).toBe(true);
+    }
+  });
+
+  it("publiceert de gemergede TRELLIS-props en interacties in /api/v1/world/layout", () => {
+    const layout = buildWorldLayout(config);
+    const allProps = layout.interiors.flatMap((room) => room.props);
+    const decor = new Set<string>();
+    for (const room of layout.interiors) for (const item of room.decor ?? []) decor.add(item.asset);
+    for (const loc of layout.layout.locations) for (const item of loc.decor ?? []) decor.add(item.asset);
+    for (const asset of unlocated) {
+      expect(
+        allProps.some((prop) => prop.model === `assets/trellis/${asset.id}.glb`) || decor.has(asset.id),
+        `${asset.id} staat in world/layout`,
       ).toBe(true);
     }
   });
