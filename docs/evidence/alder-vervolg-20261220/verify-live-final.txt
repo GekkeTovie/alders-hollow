@@ -1,0 +1,79 @@
+PASS /api/v1/world/layout 200 — status 200
+PASS API prop easel — in atelier; collider=true; interactions=sketch_at_easel
+PASS prop easel heeft collision — 1/1
+PASS prop easel heeft interactiepunt — 1/1 met interactie
+PASS API prop art_wall — in atelier; collider=true; interactions=study_art_wall
+PASS prop art_wall heeft collision — 1/1
+PASS prop art_wall heeft interactiepunt — 1/1 met interactie
+PASS API prop drawing_table — in atelier; collider=true; interactions=draw_small_sketch/ink_sketch/sign_drawing
+PASS prop drawing_table heeft collision — 1/1
+PASS prop drawing_table heeft interactiepunt — 1/1 met interactie
+PASS API prop canvas_stack — in atelier; collider=true; interactions=pick_canvas
+PASS prop canvas_stack heeft collision — 1/1
+PASS prop canvas_stack heeft interactiepunt — 1/1 met interactie
+PASS API prop inkwell_set — in atelier; collider=true; interactions=dip_pen
+PASS prop inkwell_set heeft collision — 1/1
+PASS prop inkwell_set heeft interactiepunt — 1/1 met interactie
+PASS API prop kalimba — in sound_corner; collider=true; interactions=play_kalimba
+PASS prop kalimba heeft collision — 1/1
+PASS prop kalimba heeft interactiepunt — 1/1 met interactie
+PASS API prop handpan — in sound_corner; collider=true; interactions=play_handpan
+PASS prop handpan heeft collision — 1/1
+PASS prop handpan heeft interactiepunt — 1/1 met interactie
+PASS API prop frame_drum — in sound_corner; collider=true; interactions=play_frame_drum
+PASS prop frame_drum heeft collision — 1/1
+PASS prop frame_drum heeft interactiepunt — 1/1 met interactie
+PASS API prop glockenspiel — in sound_corner; collider=true; interactions=play_glockenspiel
+PASS prop glockenspiel heeft collision — 1/1
+PASS prop glockenspiel heeft interactiepunt — 1/1 met interactie
+PASS API prop ocarina — in sound_corner; collider=true; interactions=play_ocarina
+PASS prop ocarina heeft collision — 1/1
+PASS prop ocarina heeft interactiepunt — 1/1 met interactie
+PASS API prop harp — in sound_corner; collider=true; interactions=play_harp
+PASS prop harp heeft collision — 1/1
+PASS prop harp heeft interactiepunt — 1/1 met interactie
+PASS API prop bookcase — in archive; collider=true; interactions=browse_bookcase
+PASS prop bookcase heeft collision — 1/1
+PASS prop bookcase heeft interactiepunt — 1/1 met interactie
+PASS API prop reading_desk — in roost; collider=true; interactions=inspect_notes/write_note
+PASS prop reading_desk heeft collision — 1/1
+PASS prop reading_desk heeft interactiepunt — 1/1 met interactie
+PASS API prop owl_library — in roost; collider=true; interactions=browse_parchment
+PASS prop owl_library heeft collision — 1/1
+PASS prop owl_library heeft interactiepunt — 1/1 met interactie
+PASS kamer archive (desktop) betreden — Alder's Hollow — live 3D world of an alchemy owl at the edge of the internet THE
+PASS kamer archive (desktop) geen overloop — {"innerWidth":1440,"scrollWidth":1440,"bodyScrollWidth":1440,"overflow":false}
+PASS kamer archive (desktop) nieuwe props geladen — geladen bookcase; ontbreekt niets
+PASS kamer atelier (desktop) betreden — Alder's Hollow — live 3D world of an alchemy owl at the edge of the internet ALC
+PASS kamer atelier (desktop) geen overloop — {"innerWidth":1440,"scrollWidth":1440,"bodyScrollWidth":1440,"overflow":false}
+PASS kamer atelier (desktop) nieuwe props geladen — geladen drawing_table,easel,art_wall,canvas_stack,inkwell_set; ontbreekt niets
+PASS kamer roost (desktop) betreden — Alder's Hollow — live 3D world of an alchemy owl at the edge of the internet THE
+PASS kamer roost (desktop) geen overloop — {"innerWidth":1440,"scrollWidth":1440,"bodyScrollWidth":1440,"overflow":false}
+PASS kamer roost (desktop) nieuwe props geladen — geladen reading_desk,owl_library; ontbreekt niets
+PASS kamer sound_corner (desktop) betreden — Alder's Hollow — live 3D world of an alchemy owl at the edge of the internet SOU
+PASS kamer sound_corner (desktop) geen overloop — {"innerWidth":1440,"scrollWidth":1440,"bodyScrollWidth":1440,"overflow":false}
+PASS kamer sound_corner (desktop) nieuwe props geladen — geladen harp,glockenspiel,kalimba,handpan,frame_drum,ocarina; ontbreekt niets
+PASS Art Wall (desktop) opent
+PASS Art Wall tekening (desktop) — Schets: de oude stenen brug
+PASS Art Wall muziek (desktop) — {"title":true,"bpm":true,"play":true,"instruments":[]}
+PASS Art Wall (desktop) geen overloop — {"innerWidth":1440,"scrollWidth":1440,"overflow":false}
+PASS kamer archive (mobile) betreden — Alder's Hollow — live 3D world of an alchemy owl at the edge of the internet THE
+PASS kamer archive (mobile) geen overloop — {"innerWidth":390,"scrollWidth":390,"bodyScrollWidth":390,"overflow":false}
+PASS kamer archive (mobile) nieuwe props geladen — geladen bookcase; ontbreekt niets
+PASS kamer atelier (mobile) betreden — Alder's Hollow — live 3D world of an alchemy owl at the edge of the internet ALC
+PASS kamer atelier (mobile) geen overloop — {"innerWidth":390,"scrollWidth":390,"bodyScrollWidth":390,"overflow":false}
+PASS kamer atelier (mobile) nieuwe props geladen — geladen drawing_table,easel,art_wall,canvas_stack,inkwell_set; ontbreekt niets
+PASS kamer roost (mobile) betreden — Alder's Hollow — live 3D world of an alchemy owl at the edge of the internet THE
+PASS kamer roost (mobile) geen overloop — {"innerWidth":390,"scrollWidth":390,"bodyScrollWidth":390,"overflow":false}
+PASS kamer roost (mobile) nieuwe props geladen — geladen reading_desk,owl_library; ontbreekt niets
+PASS kamer sound_corner (mobile) betreden — Alder's Hollow — live 3D world of an alchemy owl at the edge of the internet SOU
+PASS kamer sound_corner (mobile) geen overloop — {"innerWidth":390,"scrollWidth":390,"bodyScrollWidth":390,"overflow":false}
+PASS kamer sound_corner (mobile) nieuwe props geladen — geladen harp,glockenspiel,kalimba,handpan,frame_drum,ocarina; ontbreekt niets
+PASS Art Wall (mobile) opent
+PASS Art Wall tekening (mobile) — Schets: de oude stenen brug
+PASS Art Wall muziek (mobile) — {"title":true,"bpm":true,"play":true,"instruments":[]}
+PASS Art Wall (mobile) geen overloop — {"innerWidth":390,"scrollWidth":390,"overflow":false}
+PASS geen page errors — 0 fouten
+PASS geen onverwachte console errors — 0 van 10
+SUMMARY 77/77 pass, 0 fail
+REPORT C:\Users\TovieIT\Projects\alders-hollow\docs\evidence\alder-vervolg-20261220\report.json

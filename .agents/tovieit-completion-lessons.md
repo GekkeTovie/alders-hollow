@@ -240,3 +240,9 @@
 - **Trigger:** je wilt een afgekeurd TRELLIS-model met een nieuwe prompt opnieuw maken met dezelfde checkpoint-runner (aparte golf-queue).
 - **Les:** de runner slaat bron en mesh over als `raw/<slug>/source.png` of `raw/<slug>/model.glb` nog bestaat en exporteert dan in ±1 s het oude v1-resultaat opnieuw. Back-up v1, verwijder `raw/<slug>` en de golf-`state.json` vóór de herstart, en bekijk het SDXL-bronbeeld in het 40 s-venster vóór de mesh start: een verkeerd begrepen sleutelwoord in de prompt ("notice board with a little roof, two wooden posts" werd een huisje) kost anders 10–13 min mesh.
 - **Bewijs/referentie:** `scenery_bounty_board` v1 (7323 tris, huisje) en `glockenspiel` v1 (kooi) afgekeurd na bron/preview-controle; golf 2 leverde v2 (7241 en 2819 tris), livecheck 59 assets 0 fouten; back-ups in `D:/alder-assets/backups/*_v1/`; `D:/alder-assets/tools/night_batch.py` (`--dry-export`).
+
+## 2026-12-20 — Alder's Hollow: TRELLIS-plaatsing in alle laders en op de publieke API
+
+- **Trigger:** je voegt een gedeelde data-gedreven placement-tabel toe en merget die in de kamerlader (`InteriorSystem`) en de webconfig, terwijl de unittests op die lader groen zijn.
+- **Les:** zoek alle consumenten die dezelfde config apart inlezen (hier `sim/v21/WorldLayout.ts` naast `InteriorSystem`) en neem de merge daar ook op; test de publieke payload (`/api/v1/world/layout`) en draai daarna de live smoke-check. Anders staan de props wel in de runtime en in de browser, maar niet in het layout-endpoint.
+- **Bewijs/referentie:** `apps/server/config/trellis-placements.json`, `applyTrellisPlacements` in `packages/shared/src/interiors.ts`, merge in `WorldLayout.ts` (commit `d24dd47`); vóór de fix 27/49 live checks, na de fix + API-test 77/77 (`docs/evidence/alder-vervolg-20261220/verify-live-final.txt`, `report.json`).

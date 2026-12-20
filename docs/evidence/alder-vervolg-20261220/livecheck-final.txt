@@ -1,0 +1,46 @@
+PASS pagina /developers — status 200
+PASS pagina /map — status 200
+PASS pagina /admin — status 200
+PASS pagina /wants — status 200
+PASS pagina /bounties — status 200
+PASS pagina / — status 200
+PASS health ok+ready — {"v":1,"at":"2026-12-20T22:26:05.718Z","ok":true,"ready":true,"service":"alders-hollow","world_day":12}
+PASS GET /api/v1/now — status 200
+PASS GET /api/v1/state — status 200
+PASS GET /api/v1/feed?limit=5 — status 200
+PASS GET /api/v1/mind — status 200
+PASS GET /api/v1/memories — status 200
+PASS GET /api/v1/who — status 200
+PASS GET /api/v1/facts — status 200
+PASS GET /api/v1/artifacts — status 200
+PASS GET /api/v1/learning — status 200
+PASS GET /api/v1/brain/mri — status 200
+PASS GET /api/v1/shrine/offerings — status 200
+PASS GET /api/v1/help/actions — status 200
+PASS GET /api/v1/maker/requests — status 200
+PASS GET /api/v1/wants — status 200
+PASS GET /api/v1/bounty-board — status 200
+PASS GET /api/v1/bounties — status 200
+PASS GET /api/v1/world/layout — status 200
+PASS GET /api/v1/world/space — status 200
+PASS GET /api/v1/inventory — status 200
+PASS GET /api/v1/crafting — status 200
+PASS GET /api/v1/economy — status 200
+PASS GET /api/v1/stream?once=1 — status 200
+PASS POST /api/v1/shrine/offerings validatie 4xx — status 400
+PASS POST /api/v1/help/actions validatie 4xx — status 400
+PASS POST /api/v1/admin/wants/1 validatie 4xx — status 400
+PASS POST /api/v1/bounties/1/submit validatie 4xx — status 400
+PASS POST /api/v1/vending/gift validatie 4xx — status 400
+PASS GET /api/v1/trellis/jobs zonder token 401 — status 401
+PASS GET /api/v1/trellis/jobs/next zonder token 401 — status 401
+PASS POST /api/v1/economy/sell zonder token 401 — status 401
+PASS POST /api/v1/economy/buy zonder token 401 — status 401
+PASS POST /api/v1/trellis/jobs/1/complete zonder token 401 — status 401
+PASS /api/v1/world/layout 200
+PASS manifest GLB's HTTP 200 — 59/59 
+PASS alder_rigged.glb 200 — status 200
+PASS /artifacts drawing 200 met items — items 1
+PASS /artifacts music_patch 200 met items — items 1
+
+SUMMARY 44/44 pass, 0 fail

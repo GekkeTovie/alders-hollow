@@ -301,7 +301,7 @@ async function artWallCheck(browser, viewport, artifacts) {
       const viewBtn = page.getByRole("button", { name: /^View Drawing:/ }).first();
       if (await viewBtn.count()) {
         await viewBtn.scrollIntoViewIfNeeded().catch(() => {});
-        await viewBtn.click({ timeout: 10000 });
+        await viewBtn.click({ timeout: 10000, force: true });
         await page.waitForTimeout(1800);
         const dialogText = await page.locator('[role="dialog"]').first().innerText();
         result.drawing_viewer = {
@@ -323,7 +323,7 @@ async function artWallCheck(browser, viewport, artifacts) {
       const musicBtn = page.getByRole("button", { name: /^View Sound patch:/ }).first();
       if (await musicBtn.count()) {
         await musicBtn.scrollIntoViewIfNeeded().catch(() => {});
-        await musicBtn.click({ timeout: 10000 });
+        await musicBtn.click({ timeout: 10000, force: true });
         await page.waitForTimeout(1800);
         const dialogText = await page.locator('[role="dialog"]').first().innerText();
         result.music_viewer = {

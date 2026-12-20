@@ -1,0 +1,1479 @@
+{
+  "generated_at": "2026-12-20T22:19:10.820Z",
+  "base": "https://alder.tovie.it.com",
+  "new_props_expected": [
+    "easel",
+    "art_wall",
+    "drawing_table",
+    "canvas_stack",
+    "inkwell_set",
+    "kalimba",
+    "handpan",
+    "frame_drum",
+    "glockenspiel",
+    "ocarina",
+    "harp",
+    "bookcase",
+    "reading_desk",
+    "owl_library"
+  ],
+  "api": {
+    "layout_status": 200,
+    "interiors_status": 404,
+    "rooms": [
+      {
+        "building_id": "archive",
+        "name_nl": "The Ruins / Old Cellar",
+        "props": 7,
+        "new_props": [
+          "bookcase"
+        ]
+      },
+      {
+        "building_id": "atelier",
+        "name_nl": "Alchemy Atelier",
+        "props": 13,
+        "new_props": [
+          "drawing_table",
+          "easel",
+          "art_wall",
+          "canvas_stack",
+          "inkwell_set"
+        ]
+      },
+      {
+        "building_id": "museum_newsstand",
+        "name_nl": "Micro-Museum & Newsstand",
+        "props": 6,
+        "new_props": []
+      },
+      {
+        "building_id": "roost",
+        "name_nl": "The Roost",
+        "props": 6,
+        "new_props": [
+          "reading_desk",
+          "owl_library"
+        ]
+      },
+      {
+        "building_id": "smithy",
+        "name_nl": "The Smithy",
+        "props": 6,
+        "new_props": []
+      },
+      {
+        "building_id": "sound_corner",
+        "name_nl": "Sound Corner",
+        "props": 14,
+        "new_props": [
+          "harp",
+          "glockenspiel",
+          "kalimba",
+          "handpan",
+          "frame_drum",
+          "ocarina"
+        ]
+      },
+      {
+        "building_id": "terminal",
+        "name_nl": "The Old Terminal",
+        "props": 7,
+        "new_props": []
+      },
+      {
+        "building_id": "watchtower",
+        "name_nl": "Wooden Watchtower",
+        "props": 6,
+        "new_props": []
+      }
+    ],
+    "props": {
+      "bookcase": {
+        "asset": "bookcase",
+        "rooms": [
+          {
+            "building_id": "archive",
+            "asset": "bookcase",
+            "prop_id": "archive_bookcase",
+            "model": "assets/trellis/bookcase.glb",
+            "has_collider": true,
+            "interactions": [
+              "browse_bookcase"
+            ],
+            "interact_point": [
+              -2.4,
+              0,
+              -3
+            ],
+            "position": [
+              -2.4,
+              0,
+              -4
+            ],
+            "placement": "prop"
+          }
+        ]
+      },
+      "drawing_table": {
+        "asset": "drawing_table",
+        "rooms": [
+          {
+            "building_id": "atelier",
+            "asset": "drawing_table",
+            "prop_id": "atelier_drawing_table",
+            "model": "assets/trellis/drawing_table.glb",
+            "has_collider": true,
+            "interactions": [
+              "draw_small_sketch",
+              "ink_sketch",
+              "sign_drawing"
+            ],
+            "interact_point": [
+              2.6,
+              0,
+              2.7
+            ],
+            "position": [
+              2.6,
+              0,
+              1.8
+            ],
+            "placement": "prop"
+          }
+        ]
+      },
+      "easel": {
+        "asset": "easel",
+        "rooms": [
+          {
+            "building_id": "atelier",
+            "asset": "easel",
+            "prop_id": "atelier_easel",
+            "model": "assets/trellis/easel.glb",
+            "has_collider": true,
+            "interactions": [
+              "sketch_at_easel"
+            ],
+            "interact_point": [
+              -1.4,
+              0,
+              1.3
+            ],
+            "position": [
+              -1.4,
+              0,
+              0.4
+            ],
+            "placement": "prop"
+          }
+        ]
+      },
+      "art_wall": {
+        "asset": "art_wall",
+        "rooms": [
+          {
+            "building_id": "atelier",
+            "asset": "art_wall",
+            "prop_id": "atelier_art_wall",
+            "model": "assets/trellis/art_wall.glb",
+            "has_collider": true,
+            "interactions": [
+              "study_art_wall"
+            ],
+            "interact_point": [
+              -4.4,
+              0,
+              1
+            ],
+            "position": [
+              -5.28,
+              0.8,
+              1
+            ],
+            "placement": "prop"
+          }
+        ]
+      },
+      "canvas_stack": {
+        "asset": "canvas_stack",
+        "rooms": [
+          {
+            "building_id": "atelier",
+            "asset": "canvas_stack",
+            "prop_id": "atelier_canvas_stack",
+            "model": "assets/trellis/canvas_stack.glb",
+            "has_collider": true,
+            "interactions": [
+              "pick_canvas"
+            ],
+            "interact_point": [
+              -1.8,
+              0,
+              2.9
+            ],
+            "position": [
+              -1.8,
+              0,
+              3.6
+            ],
+            "placement": "prop"
+          }
+        ]
+      },
+      "inkwell_set": {
+        "asset": "inkwell_set",
+        "rooms": [
+          {
+            "building_id": "atelier",
+            "asset": "inkwell_set",
+            "prop_id": "atelier_inkwell_set",
+            "model": "assets/trellis/inkwell_set.glb",
+            "has_collider": true,
+            "interactions": [
+              "dip_pen"
+            ],
+            "interact_point": [
+              2.6,
+              0,
+              2.7
+            ],
+            "position": [
+              2.2,
+              1,
+              1.8
+            ],
+            "placement": "prop"
+          }
+        ]
+      },
+      "reading_desk": {
+        "asset": "reading_desk",
+        "rooms": [
+          {
+            "building_id": "roost",
+            "asset": "reading_desk",
+            "prop_id": "roost_desk",
+            "model": "assets/trellis/reading_desk.glb",
+            "has_collider": true,
+            "interactions": [
+              "inspect_notes",
+              "write_note"
+            ],
+            "interact_point": [
+              -2.6,
+              0,
+              -2.9
+            ],
+            "position": [
+              -2.6,
+              0,
+              -3.8
+            ],
+            "placement": "prop"
+          }
+        ]
+      },
+      "owl_library": {
+        "asset": "owl_library",
+        "rooms": [
+          {
+            "building_id": "roost",
+            "asset": "owl_library",
+            "prop_id": "roost_bookshelf",
+            "model": "assets/trellis/owl_library.glb",
+            "has_collider": true,
+            "interactions": [
+              "browse_parchment"
+            ],
+            "interact_point": [
+              1.4,
+              0,
+              -3.2
+            ],
+            "position": [
+              1.4,
+              0,
+              -4
+            ],
+            "placement": "prop"
+          }
+        ]
+      },
+      "harp": {
+        "asset": "harp",
+        "rooms": [
+          {
+            "building_id": "sound_corner",
+            "asset": "harp",
+            "prop_id": "sound_corner_harp",
+            "model": "assets/trellis/harp.glb",
+            "has_collider": true,
+            "interactions": [
+              "play_harp"
+            ],
+            "interact_point": [
+              -3.2,
+              0,
+              2.9
+            ],
+            "position": [
+              -4,
+              0,
+              3.55
+            ],
+            "placement": "prop"
+          }
+        ]
+      },
+      "glockenspiel": {
+        "asset": "glockenspiel",
+        "rooms": [
+          {
+            "building_id": "sound_corner",
+            "asset": "glockenspiel",
+            "prop_id": "sound_corner_glockenspiel",
+            "model": "assets/trellis/glockenspiel.glb",
+            "has_collider": true,
+            "interactions": [
+              "play_glockenspiel"
+            ],
+            "interact_point": [
+              1.2,
+              0,
+              -3
+            ],
+            "position": [
+              1.2,
+              0,
+              -3.85
+            ],
+            "placement": "prop"
+          }
+        ]
+      },
+      "kalimba": {
+        "asset": "kalimba",
+        "rooms": [
+          {
+            "building_id": "sound_corner",
+            "asset": "kalimba",
+            "prop_id": "sound_corner_kalimba",
+            "model": "assets/trellis/kalimba.glb",
+            "has_collider": true,
+            "interactions": [
+              "play_kalimba"
+            ],
+            "interact_point": [
+              -3.2,
+              0,
+              2.6
+            ],
+            "position": [
+              -2.75,
+              0,
+              3.35
+            ],
+            "placement": "prop"
+          }
+        ]
+      },
+      "handpan": {
+        "asset": "handpan",
+        "rooms": [
+          {
+            "building_id": "sound_corner",
+            "asset": "handpan",
+            "prop_id": "sound_corner_handpan",
+            "model": "assets/trellis/handpan.glb",
+            "has_collider": true,
+            "interactions": [
+              "play_handpan"
+            ],
+            "interact_point": [
+              -1.2,
+              0,
+              1.65
+            ],
+            "position": [
+              -1.2,
+              0,
+              2.4
+            ],
+            "placement": "prop"
+          }
+        ]
+      },
+      "frame_drum": {
+        "asset": "frame_drum",
+        "rooms": [
+          {
+            "building_id": "sound_corner",
+            "asset": "frame_drum",
+            "prop_id": "sound_corner_frame_drum",
+            "model": "assets/trellis/frame_drum.glb",
+            "has_collider": true,
+            "interactions": [
+              "play_frame_drum"
+            ],
+            "interact_point": [
+              -1.9,
+              0,
+              1.9
+            ],
+            "position": [
+              -1.9,
+              0,
+              2.8
+            ],
+            "placement": "prop"
+          }
+        ]
+      },
+      "ocarina": {
+        "asset": "ocarina",
+        "rooms": [
+          {
+            "building_id": "sound_corner",
+            "asset": "ocarina",
+            "prop_id": "sound_corner_ocarina",
+            "model": "assets/trellis/ocarina.glb",
+            "has_collider": true,
+            "interactions": [
+              "play_ocarina"
+            ],
+            "interact_point": [
+              -1.35,
+              0,
+              3.9
+            ],
+            "position": [
+              -2.15,
+              0,
+              3.75
+            ],
+            "placement": "prop"
+          }
+        ]
+      }
+    },
+    "missing_props": [],
+    "artifacts": {
+      "drawings": 30,
+      "music": 25,
+      "latest_drawing": "Schets: de oude stenen brug",
+      "latest_music": "Sound patch: Alchemist's Step"
+    }
+  },
+  "checks": [
+    {
+      "name": "/api/v1/world/layout 200",
+      "pass": true,
+      "detail": "status 200"
+    },
+    {
+      "name": "API prop easel",
+      "pass": true,
+      "detail": "in atelier; collider=true; interactions=sketch_at_easel"
+    },
+    {
+      "name": "prop easel heeft collision",
+      "pass": true,
+      "detail": "1/1"
+    },
+    {
+      "name": "prop easel heeft interactiepunt",
+      "pass": true,
+      "detail": "1/1 met interactie"
+    },
+    {
+      "name": "API prop art_wall",
+      "pass": true,
+      "detail": "in atelier; collider=true; interactions=study_art_wall"
+    },
+    {
+      "name": "prop art_wall heeft collision",
+      "pass": true,
+      "detail": "1/1"
+    },
+    {
+      "name": "prop art_wall heeft interactiepunt",
+      "pass": true,
+      "detail": "1/1 met interactie"
+    },
+    {
+      "name": "API prop drawing_table",
+      "pass": true,
+      "detail": "in atelier; collider=true; interactions=draw_small_sketch/ink_sketch/sign_drawing"
+    },
+    {
+      "name": "prop drawing_table heeft collision",
+      "pass": true,
+      "detail": "1/1"
+    },
+    {
+      "name": "prop drawing_table heeft interactiepunt",
+      "pass": true,
+      "detail": "1/1 met interactie"
+    },
+    {
+      "name": "API prop canvas_stack",
+      "pass": true,
+      "detail": "in atelier; collider=true; interactions=pick_canvas"
+    },
+    {
+      "name": "prop canvas_stack heeft collision",
+      "pass": true,
+      "detail": "1/1"
+    },
+    {
+      "name": "prop canvas_stack heeft interactiepunt",
+      "pass": true,
+      "detail": "1/1 met interactie"
+    },
+    {
+      "name": "API prop inkwell_set",
+      "pass": true,
+      "detail": "in atelier; collider=true; interactions=dip_pen"
+    },
+    {
+      "name": "prop inkwell_set heeft collision",
+      "pass": true,
+      "detail": "1/1"
+    },
+    {
+      "name": "prop inkwell_set heeft interactiepunt",
+      "pass": true,
+      "detail": "1/1 met interactie"
+    },
+    {
+      "name": "API prop kalimba",
+      "pass": true,
+      "detail": "in sound_corner; collider=true; interactions=play_kalimba"
+    },
+    {
+      "name": "prop kalimba heeft collision",
+      "pass": true,
+      "detail": "1/1"
+    },
+    {
+      "name": "prop kalimba heeft interactiepunt",
+      "pass": true,
+      "detail": "1/1 met interactie"
+    },
+    {
+      "name": "API prop handpan",
+      "pass": true,
+      "detail": "in sound_corner; collider=true; interactions=play_handpan"
+    },
+    {
+      "name": "prop handpan heeft collision",
+      "pass": true,
+      "detail": "1/1"
+    },
+    {
+      "name": "prop handpan heeft interactiepunt",
+      "pass": true,
+      "detail": "1/1 met interactie"
+    },
+    {
+      "name": "API prop frame_drum",
+      "pass": true,
+      "detail": "in sound_corner; collider=true; interactions=play_frame_drum"
+    },
+    {
+      "name": "prop frame_drum heeft collision",
+      "pass": true,
+      "detail": "1/1"
+    },
+    {
+      "name": "prop frame_drum heeft interactiepunt",
+      "pass": true,
+      "detail": "1/1 met interactie"
+    },
+    {
+      "name": "API prop glockenspiel",
+      "pass": true,
+      "detail": "in sound_corner; collider=true; interactions=play_glockenspiel"
+    },
+    {
+      "name": "prop glockenspiel heeft collision",
+      "pass": true,
+      "detail": "1/1"
+    },
+    {
+      "name": "prop glockenspiel heeft interactiepunt",
+      "pass": true,
+      "detail": "1/1 met interactie"
+    },
+    {
+      "name": "API prop ocarina",
+      "pass": true,
+      "detail": "in sound_corner; collider=true; interactions=play_ocarina"
+    },
+    {
+      "name": "prop ocarina heeft collision",
+      "pass": true,
+      "detail": "1/1"
+    },
+    {
+      "name": "prop ocarina heeft interactiepunt",
+      "pass": true,
+      "detail": "1/1 met interactie"
+    },
+    {
+      "name": "API prop harp",
+      "pass": true,
+      "detail": "in sound_corner; collider=true; interactions=play_harp"
+    },
+    {
+      "name": "prop harp heeft collision",
+      "pass": true,
+      "detail": "1/1"
+    },
+    {
+      "name": "prop harp heeft interactiepunt",
+      "pass": true,
+      "detail": "1/1 met interactie"
+    },
+    {
+      "name": "API prop bookcase",
+      "pass": true,
+      "detail": "in archive; collider=true; interactions=browse_bookcase"
+    },
+    {
+      "name": "prop bookcase heeft collision",
+      "pass": true,
+      "detail": "1/1"
+    },
+    {
+      "name": "prop bookcase heeft interactiepunt",
+      "pass": true,
+      "detail": "1/1 met interactie"
+    },
+    {
+      "name": "API prop reading_desk",
+      "pass": true,
+      "detail": "in roost; collider=true; interactions=inspect_notes/write_note"
+    },
+    {
+      "name": "prop reading_desk heeft collision",
+      "pass": true,
+      "detail": "1/1"
+    },
+    {
+      "name": "prop reading_desk heeft interactiepunt",
+      "pass": true,
+      "detail": "1/1 met interactie"
+    },
+    {
+      "name": "API prop owl_library",
+      "pass": true,
+      "detail": "in roost; collider=true; interactions=browse_parchment"
+    },
+    {
+      "name": "prop owl_library heeft collision",
+      "pass": true,
+      "detail": "1/1"
+    },
+    {
+      "name": "prop owl_library heeft interactiepunt",
+      "pass": true,
+      "detail": "1/1 met interactie"
+    },
+    {
+      "name": "kamer archive (desktop) betreden",
+      "pass": true,
+      "detail": "Alder's Hollow — live 3D world of an alchemy owl at the edge of the internet THE"
+    },
+    {
+      "name": "kamer archive (desktop) geen overloop",
+      "pass": true,
+      "detail": "{\"innerWidth\":1440,\"scrollWidth\":1440,\"bodyScrollWidth\":1440,\"overflow\":false}"
+    },
+    {
+      "name": "kamer archive (desktop) nieuwe props geladen",
+      "pass": true,
+      "detail": "geladen bookcase; ontbreekt niets"
+    },
+    {
+      "name": "kamer atelier (desktop) betreden",
+      "pass": true,
+      "detail": "Alder's Hollow — live 3D world of an alchemy owl at the edge of the internet ALC"
+    },
+    {
+      "name": "kamer atelier (desktop) geen overloop",
+      "pass": true,
+      "detail": "{\"innerWidth\":1440,\"scrollWidth\":1440,\"bodyScrollWidth\":1440,\"overflow\":false}"
+    },
+    {
+      "name": "kamer atelier (desktop) nieuwe props geladen",
+      "pass": true,
+      "detail": "geladen drawing_table,easel,art_wall,canvas_stack,inkwell_set; ontbreekt niets"
+    },
+    {
+      "name": "kamer roost (desktop) betreden",
+      "pass": true,
+      "detail": "Alder's Hollow — live 3D world of an alchemy owl at the edge of the internet THE"
+    },
+    {
+      "name": "kamer roost (desktop) geen overloop",
+      "pass": true,
+      "detail": "{\"innerWidth\":1440,\"scrollWidth\":1440,\"bodyScrollWidth\":1440,\"overflow\":false}"
+    },
+    {
+      "name": "kamer roost (desktop) nieuwe props geladen",
+      "pass": true,
+      "detail": "geladen reading_desk,owl_library; ontbreekt niets"
+    },
+    {
+      "name": "kamer sound_corner (desktop) betreden",
+      "pass": true,
+      "detail": "Alder's Hollow — live 3D world of an alchemy owl at the edge of the internet SOU"
+    },
+    {
+      "name": "kamer sound_corner (desktop) geen overloop",
+      "pass": true,
+      "detail": "{\"innerWidth\":1440,\"scrollWidth\":1440,\"bodyScrollWidth\":1440,\"overflow\":false}"
+    },
+    {
+      "name": "kamer sound_corner (desktop) nieuwe props geladen",
+      "pass": true,
+      "detail": "geladen harp,glockenspiel,kalimba,handpan,frame_drum,ocarina; ontbreekt niets"
+    },
+    {
+      "name": "Art Wall (desktop) opent",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Art Wall tekening (desktop)",
+      "pass": true,
+      "detail": "Schets: de oude stenen brug"
+    },
+    {
+      "name": "Art Wall muziek (desktop)",
+      "pass": true,
+      "detail": "{\"title\":true,\"bpm\":true,\"play\":true,\"instruments\":[]}"
+    },
+    {
+      "name": "Art Wall (desktop) geen overloop",
+      "pass": true,
+      "detail": "{\"innerWidth\":1440,\"scrollWidth\":1440,\"overflow\":false}"
+    },
+    {
+      "name": "kamer archive (mobile) betreden",
+      "pass": true,
+      "detail": "Alder's Hollow — live 3D world of an alchemy owl at the edge of the internet THE"
+    },
+    {
+      "name": "kamer archive (mobile) geen overloop",
+      "pass": true,
+      "detail": "{\"innerWidth\":390,\"scrollWidth\":390,\"bodyScrollWidth\":390,\"overflow\":false}"
+    },
+    {
+      "name": "kamer archive (mobile) nieuwe props geladen",
+      "pass": true,
+      "detail": "geladen bookcase; ontbreekt niets"
+    },
+    {
+      "name": "kamer atelier (mobile) betreden",
+      "pass": true,
+      "detail": "Alder's Hollow — live 3D world of an alchemy owl at the edge of the internet ALC"
+    },
+    {
+      "name": "kamer atelier (mobile) geen overloop",
+      "pass": true,
+      "detail": "{\"innerWidth\":390,\"scrollWidth\":390,\"bodyScrollWidth\":390,\"overflow\":false}"
+    },
+    {
+      "name": "kamer atelier (mobile) nieuwe props geladen",
+      "pass": true,
+      "detail": "geladen drawing_table,easel,art_wall,canvas_stack,inkwell_set; ontbreekt niets"
+    },
+    {
+      "name": "kamer roost (mobile) betreden",
+      "pass": true,
+      "detail": "Alder's Hollow — live 3D world of an alchemy owl at the edge of the internet THE"
+    },
+    {
+      "name": "kamer roost (mobile) geen overloop",
+      "pass": true,
+      "detail": "{\"innerWidth\":390,\"scrollWidth\":390,\"bodyScrollWidth\":390,\"overflow\":false}"
+    },
+    {
+      "name": "kamer roost (mobile) nieuwe props geladen",
+      "pass": true,
+      "detail": "geladen reading_desk,owl_library; ontbreekt niets"
+    },
+    {
+      "name": "kamer sound_corner (mobile) betreden",
+      "pass": true,
+      "detail": "Alder's Hollow — live 3D world of an alchemy owl at the edge of the internet SOU"
+    },
+    {
+      "name": "kamer sound_corner (mobile) geen overloop",
+      "pass": true,
+      "detail": "{\"innerWidth\":390,\"scrollWidth\":390,\"bodyScrollWidth\":390,\"overflow\":false}"
+    },
+    {
+      "name": "kamer sound_corner (mobile) nieuwe props geladen",
+      "pass": true,
+      "detail": "geladen harp,glockenspiel,kalimba,handpan,frame_drum,ocarina; ontbreekt niets"
+    },
+    {
+      "name": "Art Wall (mobile) opent",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Art Wall tekening (mobile)",
+      "pass": true,
+      "detail": "Schets: de oude stenen brug"
+    },
+    {
+      "name": "Art Wall muziek (mobile)",
+      "pass": true,
+      "detail": "{\"title\":true,\"bpm\":true,\"play\":true,\"instruments\":[]}"
+    },
+    {
+      "name": "Art Wall (mobile) geen overloop",
+      "pass": true,
+      "detail": "{\"innerWidth\":390,\"scrollWidth\":390,\"overflow\":false}"
+    },
+    {
+      "name": "geen page errors",
+      "pass": true,
+      "detail": "0 fouten"
+    },
+    {
+      "name": "geen onverwachte console errors",
+      "pass": true,
+      "detail": "0 van 10"
+    }
+  ],
+  "screenshots": [
+    "screenshots/archive-desktop.png",
+    "screenshots/atelier-desktop.png",
+    "screenshots/roost-desktop.png",
+    "screenshots/sound_corner-desktop.png",
+    "screenshots/artwall-drawing-desktop.png",
+    "screenshots/artwall-music-desktop.png",
+    "screenshots/archive-mobile.png",
+    "screenshots/atelier-mobile.png",
+    "screenshots/roost-mobile.png",
+    "screenshots/sound_corner-mobile.png",
+    "screenshots/artwall-drawing-mobile.png",
+    "screenshots/artwall-music-mobile.png"
+  ],
+  "browser": {
+    "console_errors": [
+      {
+        "label": "archive:desktop",
+        "text": "Failed to load resource: the server responded with a status of 404 ()"
+      },
+      {
+        "label": "atelier:desktop",
+        "text": "Failed to load resource: the server responded with a status of 404 ()"
+      },
+      {
+        "label": "roost:desktop",
+        "text": "Failed to load resource: the server responded with a status of 404 ()"
+      },
+      {
+        "label": "sound_corner:desktop",
+        "text": "Failed to load resource: the server responded with a status of 404 ()"
+      },
+      {
+        "label": "artwall:desktop",
+        "text": "Failed to load resource: the server responded with a status of 404 ()"
+      },
+      {
+        "label": "archive:mobile",
+        "text": "Failed to load resource: the server responded with a status of 404 ()"
+      },
+      {
+        "label": "atelier:mobile",
+        "text": "Failed to load resource: the server responded with a status of 404 ()"
+      },
+      {
+        "label": "roost:mobile",
+        "text": "Failed to load resource: the server responded with a status of 404 ()"
+      },
+      {
+        "label": "sound_corner:mobile",
+        "text": "Failed to load resource: the server responded with a status of 404 ()"
+      },
+      {
+        "label": "artwall:mobile",
+        "text": "Failed to load resource: the server responded with a status of 404 ()"
+      }
+    ],
+    "page_errors": [],
+    "failed_requests": [],
+    "target_rooms": [
+      "archive",
+      "atelier",
+      "roost",
+      "sound_corner"
+    ]
+  },
+  "summary": {
+    "pass": 77,
+    "fail": 0
+  },
+  "rooms": [
+    {
+      "room": "archive",
+      "viewport": "desktop",
+      "entered": true,
+      "screenshot": "screenshots/archive-desktop.png",
+      "overflow": {
+        "innerWidth": 1440,
+        "scrollWidth": 1440,
+        "bodyScrollWidth": 1440,
+        "overflow": false
+      },
+      "hud_text": "Alder's Hollow — live 3D world of an alchemy owl at the edge of the internet THE RUINS / OLD CELLAR Walk to the door to go back outside. Day 12 22:00 Night Overcast · 5°C ☾ Pace ×3 · 8 h/day Live Alder is doing The Ruins / Old Cellar Standing at the door Progress 38% Tempo: Attentive · 48/5 actions this hour First person Leave a note at the altar Needs All steady Rest 99% Curiosity 100% Social 98% Expression 96% Quiet 100% Food 86% Stimulation 91% Day 12 · 22:00 Thinks The air has turned cold en",
+      "glb_loaded": {
+        "apple_crate": 200,
+        "barrel": 200,
+        "bookcase": 200,
+        "bread_basket": 200,
+        "building_archive": 200,
+        "building_atelier": 200,
+        "building_museum_newsstand": 200,
+        "building_roost": 200,
+        "building_smithy": 200,
+        "building_sound_corner": 200,
+        "building_terminal": 200,
+        "building_watchtower": 200,
+        "bush": 200,
+        "clothesline": 200,
+        "crate": 200,
+        "dark_grove_gate": 200,
+        "extra_candles": 200,
+        "herb_pots": 200,
+        "ivy": 200,
+        "lamp_post": 200,
+        "landmark_night_market": 200,
+        "landmark_old_bridge": 200,
+        "landmark_payphone": 200,
+        "landmark_shrine": 200,
+        "milk_can": 200,
+        "mushroom_cluster": 200,
+        "offering_bowl": 200,
+        "paper_roll": 200,
+        "reed_clump": 200,
+        "scenery_bounty_board": 200,
+        "scenery_lookout_rail": 200,
+        "small_tree": 200,
+        "stone_bench": 200,
+        "stone_side_table": 200,
+        "toolbox": 200,
+        "vegetable_garden_bed": 200,
+        "water_bucket": 200,
+        "wooden_signpost": 200
+      },
+      "props_loaded": [
+        "bookcase"
+      ],
+      "props_missing_glb": []
+    },
+    {
+      "room": "atelier",
+      "viewport": "desktop",
+      "entered": true,
+      "screenshot": "screenshots/atelier-desktop.png",
+      "overflow": {
+        "innerWidth": 1440,
+        "scrollWidth": 1440,
+        "bodyScrollWidth": 1440,
+        "overflow": false
+      },
+      "hud_text": "Alder's Hollow — live 3D world of an alchemy owl at the edge of the internet ALCHEMY ATELIER Walk to the door to go back outside. Day 12 22:00 Night Overcast · 5°C ☾ Pace ×3 · 8 h/day Live Alder is doing Alchemy Atelier Standing at the door Progress 38% Tempo: Attentive · 48/5 actions this hour First person Leave a note at the altar Needs All steady Rest 99% Curiosity 100% Social 98% Expression 96% Quiet 100% Food 86% Stimulation 91% Day 12 · 22:00 Thinks The air has turned cold enough to bite m",
+      "glb_loaded": {
+        "apple_crate": 200,
+        "art_wall": 200,
+        "barrel": 200,
+        "bread_basket": 200,
+        "brush_pot": 200,
+        "building_archive": 200,
+        "building_atelier": 200,
+        "building_museum_newsstand": 200,
+        "building_roost": 200,
+        "building_smithy": 200,
+        "building_sound_corner": 200,
+        "building_terminal": 200,
+        "building_watchtower": 200,
+        "bush": 200,
+        "canvas_stack": 200,
+        "clothesline": 200,
+        "crate": 200,
+        "dark_grove_gate": 200,
+        "drawing_table": 200,
+        "easel": 200,
+        "extra_candles": 200,
+        "herb_pots": 200,
+        "inkwell_set": 200,
+        "ivy": 200,
+        "lamp_post": 200,
+        "landmark_night_market": 200,
+        "landmark_old_bridge": 200,
+        "landmark_payphone": 200,
+        "landmark_shrine": 200,
+        "lectern": 200,
+        "milk_can": 200,
+        "mushroom_cluster": 200,
+        "offering_bowl": 200,
+        "paper_roll": 200,
+        "reed_clump": 200,
+        "scenery_bounty_board": 200,
+        "scenery_lookout_rail": 200,
+        "small_tree": 200,
+        "stone_bench": 200,
+        "stone_side_table": 200,
+        "toolbox": 200,
+        "vegetable_garden_bed": 200,
+        "water_bucket": 200,
+        "wooden_signpost": 200
+      },
+      "props_loaded": [
+        "drawing_table",
+        "easel",
+        "art_wall",
+        "canvas_stack",
+        "inkwell_set"
+      ],
+      "props_missing_glb": []
+    },
+    {
+      "room": "roost",
+      "viewport": "desktop",
+      "entered": true,
+      "screenshot": "screenshots/roost-desktop.png",
+      "overflow": {
+        "innerWidth": 1440,
+        "scrollWidth": 1440,
+        "bodyScrollWidth": 1440,
+        "overflow": false
+      },
+      "hud_text": "Alder's Hollow — live 3D world of an alchemy owl at the edge of the internet THE ROOST Walk to the door to go back outside. Day 12 22:00 Night Overcast · 5°C ☾ Pace ×3 · 8 h/day Live Alder is doing The Roost Standing at the door Progress 38% Tempo: Attentive · 48/5 actions this hour First person Leave a note at the altar Needs All steady Rest 99% Curiosity 100% Social 98% Expression 96% Quiet 100% Food 86% Stimulation 91% Day 12 · 22:00 Thinks The air has turned cold enough to bite my feathers. ",
+      "glb_loaded": {
+        "apple_crate": 200,
+        "barrel": 200,
+        "bread_basket": 200,
+        "building_archive": 200,
+        "building_atelier": 200,
+        "building_museum_newsstand": 200,
+        "building_roost": 200,
+        "building_smithy": 200,
+        "building_sound_corner": 200,
+        "building_terminal": 200,
+        "building_watchtower": 200,
+        "bush": 200,
+        "clothesline": 200,
+        "crate": 200,
+        "dark_grove_gate": 200,
+        "extra_candles": 200,
+        "herb_pots": 200,
+        "ivy": 200,
+        "lamp_post": 200,
+        "landmark_night_market": 200,
+        "landmark_old_bridge": 200,
+        "landmark_payphone": 200,
+        "landmark_shrine": 200,
+        "milk_can": 200,
+        "mushroom_cluster": 200,
+        "offering_bowl": 200,
+        "owl_library": 200,
+        "reading_desk": 200,
+        "reed_clump": 200,
+        "small_tree": 200,
+        "stone_bench": 200,
+        "stone_side_table": 200,
+        "toolbox": 200,
+        "vegetable_garden_bed": 200,
+        "water_bucket": 200,
+        "wooden_signpost": 200
+      },
+      "props_loaded": [
+        "reading_desk",
+        "owl_library"
+      ],
+      "props_missing_glb": []
+    },
+    {
+      "room": "sound_corner",
+      "viewport": "desktop",
+      "entered": true,
+      "screenshot": "screenshots/sound_corner-desktop.png",
+      "overflow": {
+        "innerWidth": 1440,
+        "scrollWidth": 1440,
+        "bodyScrollWidth": 1440,
+        "overflow": false
+      },
+      "hud_text": "Alder's Hollow — live 3D world of an alchemy owl at the edge of the internet SOUND CORNER Composition desk — Compose a small song [E] Day 12 22:00 Night Overcast · 5°C ☾ Pace ×3 · 8 h/day Live Alder is doing Sound Corner Standing at the door Progress 38% Tempo: Attentive · 48/5 actions this hour First person Leave a note at the altar Needs All steady Rest 99% Curiosity 100% Social 98% Expression 96% Quiet 100% Food 86% Stimulation 91% Day 12 · 22:00 Thinks The air has turned cold enough to bite ",
+      "glb_loaded": {
+        "apple_crate": 200,
+        "barrel": 200,
+        "bread_basket": 200,
+        "building_archive": 200,
+        "building_atelier": 200,
+        "building_museum_newsstand": 200,
+        "building_roost": 200,
+        "building_smithy": 200,
+        "building_sound_corner": 200,
+        "building_terminal": 200,
+        "building_watchtower": 200,
+        "bush": 200,
+        "clothesline": 200,
+        "crate": 200,
+        "dark_grove_gate": 200,
+        "extra_candles": 200,
+        "frame_drum": 200,
+        "glockenspiel": 200,
+        "handpan": 200,
+        "harp": 200,
+        "headphone_hook": 200,
+        "herb_pots": 200,
+        "ivy": 200,
+        "kalimba": 200,
+        "lamp_post": 200,
+        "landmark_night_market": 200,
+        "landmark_old_bridge": 200,
+        "landmark_payphone": 200,
+        "landmark_shrine": 200,
+        "loose_synth": 200,
+        "milk_can": 200,
+        "mushroom_cluster": 200,
+        "music_stand": 200,
+        "ocarina": 200,
+        "offering_bowl": 200,
+        "reed_clump": 200,
+        "scenery_bounty_board": 200,
+        "scenery_lookout_rail": 200,
+        "small_tree": 200,
+        "stone_bench": 200,
+        "stone_side_table": 200,
+        "toolbox": 200,
+        "vegetable_garden_bed": 200,
+        "water_bucket": 200,
+        "wooden_signpost": 200
+      },
+      "props_loaded": [
+        "harp",
+        "glockenspiel",
+        "kalimba",
+        "handpan",
+        "frame_drum",
+        "ocarina"
+      ],
+      "props_missing_glb": []
+    },
+    {
+      "room": "archive",
+      "viewport": "mobile",
+      "entered": true,
+      "screenshot": "screenshots/archive-mobile.png",
+      "overflow": {
+        "innerWidth": 390,
+        "scrollWidth": 390,
+        "bodyScrollWidth": 390,
+        "overflow": false
+      },
+      "hud_text": "Alder's Hollow — live 3D world of an alchemy owl at the edge of the internet THE RUINS / OLD CELLAR Walk to the door to go back outside. Day 12 22:00 Night Overcast · 5°C ☾ Pace ×3 · 8 h/day Live The Ruins / Old Cellar 38% Standing at the door Rest 99% Curious 100% Social 98% Express 96% Quiet 100% Food 86% Stim 91% Thinks: The air has turned cold enough to bite my feathers. I keep to the dry side of town. 16 Now Needs Log Menu FIRST PERSON ▲ ▼ ◀ ▶ Drag to walk",
+      "glb_loaded": {
+        "apple_crate": 200,
+        "barrel": 200,
+        "bookcase": 200,
+        "bread_basket": 200,
+        "building_archive": 200,
+        "building_atelier": 200,
+        "building_museum_newsstand": 200,
+        "building_roost": 200,
+        "building_smithy": 200,
+        "building_sound_corner": 200,
+        "building_terminal": 200,
+        "building_watchtower": 200,
+        "bush": 200,
+        "clothesline": 200,
+        "crate": 200,
+        "dark_grove_gate": 200,
+        "extra_candles": 200,
+        "herb_pots": 200,
+        "ivy": 200,
+        "lamp_post": 200,
+        "landmark_night_market": 200,
+        "landmark_old_bridge": 200,
+        "landmark_payphone": 200,
+        "landmark_shrine": 200,
+        "milk_can": 200,
+        "mushroom_cluster": 200,
+        "offering_bowl": 200,
+        "paper_roll": 200,
+        "reed_clump": 200,
+        "scenery_bounty_board": 200,
+        "scenery_lookout_rail": 200,
+        "small_tree": 200,
+        "stone_bench": 200,
+        "stone_side_table": 200,
+        "toolbox": 200,
+        "vegetable_garden_bed": 200,
+        "water_bucket": 200,
+        "wooden_signpost": 200
+      },
+      "props_loaded": [
+        "bookcase"
+      ],
+      "props_missing_glb": []
+    },
+    {
+      "room": "atelier",
+      "viewport": "mobile",
+      "entered": true,
+      "screenshot": "screenshots/atelier-mobile.png",
+      "overflow": {
+        "innerWidth": 390,
+        "scrollWidth": 390,
+        "bodyScrollWidth": 390,
+        "overflow": false
+      },
+      "hud_text": "Alder's Hollow — live 3D world of an alchemy owl at the edge of the internet ALCHEMY ATELIER Walk to the door to go back outside. Day 12 22:00 Night Overcast · 5°C ☾ Pace ×3 · 8 h/day Live Alchemy Atelier 38% Standing at the door Rest 99% Curious 100% Social 98% Express 96% Quiet 100% Food 86% Stim 91% Thinks: The air has turned cold enough to bite my feathers. I keep to the dry side of town. 16 Now Needs Log Menu FIRST PERSON ▲ ▼ ◀ ▶ Drag to walk",
+      "glb_loaded": {
+        "apple_crate": 200,
+        "art_wall": 200,
+        "barrel": 200,
+        "bread_basket": 200,
+        "brush_pot": 200,
+        "building_archive": 200,
+        "building_atelier": 200,
+        "building_museum_newsstand": 200,
+        "building_roost": 200,
+        "building_smithy": 200,
+        "building_sound_corner": 200,
+        "building_terminal": 200,
+        "building_watchtower": 200,
+        "bush": 200,
+        "canvas_stack": 200,
+        "clothesline": 200,
+        "crate": 200,
+        "dark_grove_gate": 200,
+        "drawing_table": 200,
+        "easel": 200,
+        "extra_candles": 200,
+        "herb_pots": 200,
+        "inkwell_set": 200,
+        "ivy": 200,
+        "lamp_post": 200,
+        "landmark_night_market": 200,
+        "landmark_old_bridge": 200,
+        "landmark_payphone": 200,
+        "landmark_shrine": 200,
+        "lectern": 200,
+        "milk_can": 200,
+        "mushroom_cluster": 200,
+        "offering_bowl": 200,
+        "paper_roll": 200,
+        "reed_clump": 200,
+        "small_tree": 200,
+        "stone_bench": 200,
+        "stone_side_table": 200,
+        "toolbox": 200,
+        "vegetable_garden_bed": 200,
+        "water_bucket": 200,
+        "wooden_signpost": 200
+      },
+      "props_loaded": [
+        "drawing_table",
+        "easel",
+        "art_wall",
+        "canvas_stack",
+        "inkwell_set"
+      ],
+      "props_missing_glb": []
+    },
+    {
+      "room": "roost",
+      "viewport": "mobile",
+      "entered": true,
+      "screenshot": "screenshots/roost-mobile.png",
+      "overflow": {
+        "innerWidth": 390,
+        "scrollWidth": 390,
+        "bodyScrollWidth": 390,
+        "overflow": false
+      },
+      "hud_text": "Alder's Hollow — live 3D world of an alchemy owl at the edge of the internet THE ROOST Walk to the door to go back outside. Day 12 22:00 Night Overcast · 5°C ☾ Pace ×3 · 8 h/day Live The Roost 38% Standing at the door Rest 99% Curious 100% Social 98% Express 96% Quiet 100% Food 86% Stim 91% Thinks: The air has turned cold enough to bite my feathers. I keep to the dry side of town. 16 Now Needs Log Menu FIRST PERSON ▲ ▼ ◀ ▶ Drag to walk",
+      "glb_loaded": {
+        "apple_crate": 200,
+        "barrel": 200,
+        "bread_basket": 200,
+        "building_archive": 200,
+        "building_atelier": 200,
+        "building_museum_newsstand": 200,
+        "building_roost": 200,
+        "building_smithy": 200,
+        "building_sound_corner": 200,
+        "building_terminal": 200,
+        "building_watchtower": 200,
+        "bush": 200,
+        "clothesline": 200,
+        "crate": 200,
+        "dark_grove_gate": 200,
+        "extra_candles": 200,
+        "herb_pots": 200,
+        "ivy": 200,
+        "lamp_post": 200,
+        "landmark_night_market": 200,
+        "landmark_old_bridge": 200,
+        "landmark_payphone": 200,
+        "landmark_shrine": 200,
+        "milk_can": 200,
+        "mushroom_cluster": 200,
+        "offering_bowl": 200,
+        "owl_library": 200,
+        "reading_desk": 200,
+        "reed_clump": 200,
+        "scenery_bounty_board": 200,
+        "scenery_lookout_rail": 200,
+        "small_tree": 200,
+        "stone_bench": 200,
+        "stone_side_table": 200,
+        "toolbox": 200,
+        "vegetable_garden_bed": 200,
+        "water_bucket": 200,
+        "wooden_signpost": 200
+      },
+      "props_loaded": [
+        "reading_desk",
+        "owl_library"
+      ],
+      "props_missing_glb": []
+    },
+    {
+      "room": "sound_corner",
+      "viewport": "mobile",
+      "entered": true,
+      "screenshot": "screenshots/sound_corner-mobile.png",
+      "overflow": {
+        "innerWidth": 390,
+        "scrollWidth": 390,
+        "bodyScrollWidth": 390,
+        "overflow": false
+      },
+      "hud_text": "Alder's Hollow — live 3D world of an alchemy owl at the edge of the internet SOUND CORNER Composition desk — Compose a small song [E] Day 12 22:00 Night Overcast · 5°C ☾ Pace ×3 · 8 h/day Live Sound Corner 38% Standing at the door Rest 99% Curious 100% Social 98% Express 96% Quiet 100% Food 86% Stim 91% Thinks: The air has turned cold enough to bite my feathers. I keep to the dry side of town. 16 Now Needs Log Menu FIRST PERSON ▲ ▼ ◀ ▶ Drag to walk",
+      "glb_loaded": {
+        "apple_crate": 200,
+        "barrel": 200,
+        "bread_basket": 200,
+        "building_archive": 200,
+        "building_atelier": 200,
+        "building_museum_newsstand": 200,
+        "building_roost": 200,
+        "building_smithy": 200,
+        "building_sound_corner": 200,
+        "building_terminal": 200,
+        "building_watchtower": 200,
+        "bush": 200,
+        "clothesline": 200,
+        "crate": 200,
+        "dark_grove_gate": 200,
+        "extra_candles": 200,
+        "frame_drum": 200,
+        "glockenspiel": 200,
+        "handpan": 200,
+        "harp": 200,
+        "headphone_hook": 200,
+        "herb_pots": 200,
+        "ivy": 200,
+        "kalimba": 200,
+        "lamp_post": 200,
+        "landmark_night_market": 200,
+        "landmark_old_bridge": 200,
+        "landmark_payphone": 200,
+        "landmark_shrine": 200,
+        "loose_synth": 200,
+        "milk_can": 200,
+        "mushroom_cluster": 200,
+        "music_stand": 200,
+        "ocarina": 200,
+        "offering_bowl": 200,
+        "reed_clump": 200,
+        "scenery_bounty_board": 200,
+        "scenery_lookout_rail": 200,
+        "small_tree": 200,
+        "stone_bench": 200,
+        "stone_side_table": 200,
+        "toolbox": 200,
+        "vegetable_garden_bed": 200,
+        "water_bucket": 200,
+        "wooden_signpost": 200
+      },
+      "props_loaded": [
+        "harp",
+        "glockenspiel",
+        "kalimba",
+        "handpan",
+        "frame_drum",
+        "ocarina"
+      ],
+      "props_missing_glb": []
+    }
+  ],
+  "artwall": [
+    {
+      "viewport": "desktop",
+      "opened": true,
+      "drawing_viewer": {
+        "expected_title": "Schets: de oude stenen brug",
+        "title_shown": true,
+        "text": "ALDER'S HOLLOW Drawings & creations Drawings, code experiments, sound patches, diary and compass from the atelier. Select a piece to view it. DRAWING · DAY 12 Schets: de oude stenen brug DE OUDE STENEN BRUG Alder's Hollow · schets cf0351 · pond_bridge DRAWING PAD Undo Clear overlay #F0B45A LIGHT WORLD PALETTE Pencil Ink pen Brush Charcoal Marker St"
+      },
+      "music_viewer": {
+        "expected_title": "Sound patch: Alchemist's Step",
+        "title_shown": true,
+        "has_bpm": true,
+        "has_play": true,
+        "instruments": [],
+        "text": "ALDER'S HOLLOW Drawings & creations Drawings, code experiments, sound patches, diary and compass from the atelier. Select a piece to view it. SOUND PATCH · DAY 12 Sound patch: Alchemist's Step Alchemist's Step A short piece on synth in A minor pentatonic, 91 bpm, square wave, filtered at 1258 Hz. Play 91 BPM A MINOR PENTATONIC SYNTH SQUARE FILTER 1"
+      },
+      "overflow": {
+        "innerWidth": 1440,
+        "scrollWidth": 1440,
+        "overflow": false
+      },
+      "screenshots": [
+        "screenshots/artwall-drawing-desktop.png",
+        "screenshots/artwall-music-desktop.png"
+      ]
+    },
+    {
+      "viewport": "mobile",
+      "opened": true,
+      "drawing_viewer": {
+        "expected_title": "Schets: de oude stenen brug",
+        "title_shown": true,
+        "text": "ALDER'S HOLLOW Drawings & creations Drawings, code experiments, sound patches, diary and compass from the atelier. Select a piece to view it. DRAWING · DAY 12 Schets: de oude stenen brug DE OUDE STENEN BRUG Alder's Hollow · schets cf0351 · pond_bridge DRAWING PAD Undo Clear overlay #F0B45A LIGHT WORLD PALETTE Pencil Ink pen Brush Charcoal Marker St"
+      },
+      "music_viewer": {
+        "expected_title": "Sound patch: Alchemist's Step",
+        "title_shown": true,
+        "has_bpm": true,
+        "has_play": true,
+        "instruments": [],
+        "text": "ALDER'S HOLLOW Drawings & creations Drawings, code experiments, sound patches, diary and compass from the atelier. Select a piece to view it. SOUND PATCH · DAY 12 Sound patch: Alchemist's Step Alchemist's Step A short piece on synth in A minor pentatonic, 91 bpm, square wave, filtered at 1258 Hz. Play 91 BPM A MINOR PENTATONIC SYNTH SQUARE FILTER 1"
+      },
+      "overflow": {
+        "innerWidth": 390,
+        "scrollWidth": 390,
+        "overflow": false
+      },
+      "screenshots": [
+        "screenshots/artwall-drawing-mobile.png",
+        "screenshots/artwall-music-mobile.png"
+      ]
+    }
+  ]
+}

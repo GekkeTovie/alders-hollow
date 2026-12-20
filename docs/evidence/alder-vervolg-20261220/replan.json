@@ -1,0 +1,186 @@
+{
+  "started_at": "2026-12-20T22:07:14.803Z",
+  "finished_at": "2026-12-20T22:10:02.696Z",
+  "db": "C:\\Users\\TovieIT\\AppData\\Local\\Temp\\alder-local.db",
+  "dry_run": false,
+  "counts": {
+    "replanned": 5,
+    "fallback_labeled": 3,
+    "fallback_kept": 0,
+    "already_planned": 0,
+    "invalid": 0,
+    "written": 8
+  },
+  "plans": [
+    {
+      "artifact_id": 304,
+      "motif": "Schets: owl (marker)",
+      "outcome": "drawing_plan",
+      "model_name": "inkling-2-mini-sq-10",
+      "prompt_tokens": 1387,
+      "completion_tokens": 1000,
+      "latency_ms": 19834,
+      "style": "wide night scene with a large owl",
+      "ops": 18
+    },
+    {
+      "artifact_id": 305,
+      "motif": "Schets: de moestuin na regen (stamp)",
+      "outcome": "drawing_plan",
+      "model_name": "inkling-2-mini-sq-10",
+      "prompt_tokens": 1391,
+      "completion_tokens": 934,
+      "latency_ms": 35313,
+      "style": "wide night garden after rain",
+      "ops": 18
+    },
+    {
+      "artifact_id": 306,
+      "motif": "Schets: moon (stamp)",
+      "outcome": "drawing_plan",
+      "model_name": "inkling-2-mini-sq-10",
+      "prompt_tokens": 1390,
+      "completion_tokens": 529,
+      "latency_ms": 25418,
+      "style": "straight-on moon study",
+      "ops": 9
+    },
+    {
+      "artifact_id": 307,
+      "motif": "Schets: de piano in de klankhoek (stamp)",
+      "outcome": "drawing_plan",
+      "model_name": "inkling-2-mini-sq-10",
+      "prompt_tokens": 1389,
+      "completion_tokens": 831,
+      "latency_ms": 26222,
+      "style": "close-up detail of a piano in the sound",
+      "ops": 16
+    },
+    {
+      "artifact_id": 308,
+      "motif": "Schets: het offer-altaar (stamp)",
+      "outcome": "drawing_plan",
+      "model_name": "inkling-2-mini-sq-10",
+      "prompt_tokens": 1393,
+      "completion_tokens": 845,
+      "latency_ms": 32869,
+      "style": "wide night altar scene",
+      "ops": 15
+    },
+    {
+      "artifact_id": 309,
+      "motif": "Schets: a rune tablet propped against a stone (stipple)",
+      "outcome": "drawing_plan_failed",
+      "model_name": "inkling-2-mini-sq-10",
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "latency_ms": 26038,
+      "style": null,
+      "ops": 0
+    },
+    {
+      "artifact_id": 310,
+      "motif": "Schets: de rand van de wereld (stamp)",
+      "outcome": "drawing_plan_failed",
+      "model_name": "inkling-2-mini-sq-10",
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "latency_ms": 2162,
+      "style": null,
+      "ops": 0
+    },
+    {
+      "artifact_id": 312,
+      "motif": "Schets: het koperen kompas (stamp)",
+      "outcome": "drawing_plan_failed",
+      "model_name": "inkling-2-mini-sq-10",
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "latency_ms": 3,
+      "style": null,
+      "ops": 0
+    }
+  ],
+  "outcomes": [
+    {
+      "id": 304,
+      "status": "replanned",
+      "title": "Schets: owl (marker)",
+      "motif": "owl",
+      "seed": 2012635099,
+      "tool": "marker",
+      "previous_planner": "fallback",
+      "outcome": "drawing_plan"
+    },
+    {
+      "id": 305,
+      "status": "replanned",
+      "title": "Schets: de moestuin na regen (stamp)",
+      "motif": "de moestuin na regen",
+      "seed": 1299863063,
+      "tool": "stamp",
+      "previous_planner": "fallback",
+      "outcome": "drawing_plan"
+    },
+    {
+      "id": 306,
+      "status": "replanned",
+      "title": "Schets: moon (stamp)",
+      "motif": "moon",
+      "seed": 204700016,
+      "tool": "stamp",
+      "previous_planner": "fallback",
+      "outcome": "drawing_plan"
+    },
+    {
+      "id": 307,
+      "status": "replanned",
+      "title": "Schets: de piano in de klankhoek (stamp)",
+      "motif": "de piano in de klankhoek",
+      "seed": 4165372438,
+      "tool": "stamp",
+      "previous_planner": "fallback",
+      "outcome": "drawing_plan"
+    },
+    {
+      "id": 308,
+      "status": "replanned",
+      "title": "Schets: het offer-altaar (stamp)",
+      "motif": "het offer-altaar",
+      "seed": 86807947,
+      "tool": "stamp",
+      "previous_planner": "fallback",
+      "outcome": "drawing_plan"
+    },
+    {
+      "id": 309,
+      "status": "fallback_labeled",
+      "title": "Schets: a rune tablet propped against a stone (stipple)",
+      "motif": "a rune tablet propped against a stone",
+      "seed": 1027877324,
+      "tool": "stipple",
+      "previous_planner": "fallback",
+      "outcome": "drawing_plan_failed"
+    },
+    {
+      "id": 310,
+      "status": "fallback_labeled",
+      "title": "Schets: de rand van de wereld (stamp)",
+      "motif": "de rand van de wereld",
+      "seed": 3389203807,
+      "tool": "stamp",
+      "previous_planner": "fallback",
+      "outcome": "drawing_plan_failed"
+    },
+    {
+      "id": 312,
+      "status": "fallback_labeled",
+      "title": "Schets: het koperen kompas (stamp)",
+      "motif": "het koperen kompas",
+      "seed": 3748887440,
+      "tool": "stamp",
+      "previous_planner": "fallback",
+      "outcome": "drawing_plan_failed"
+    }
+  ]
+}
