@@ -1,0 +1,321 @@
+'== tables'
+== tables
+name
+action_log
+active_effects
+agent_state
+alchemy_recipes
+artifacts
+beliefs
+bounties
+bounty_submissions
+brain_threads
+causal_learnings
+character_sheet_lines
+companion_gifts
+companion_state
+craft_recipes
+daily_yields
+economy_account
+economy_ledger
+help_actions
+help_effects
+hobby_skills
+interest_library
+interests
+inventory_consumables
+inventory_items
+item_catalog
+knowledge_fts
+knowledge_fts_config
+knowledge_fts_content
+knowledge_fts_data
+knowledge_fts_docsize
+knowledge_fts_idx
+kv
+llm_calls
+maker_requests
+memories
+memory_evictions
+memory_recalls_daily
+professions
+shrine_offerings
+sqlite_sequence
+trellis_asset_jobs
+vending_events
+visitor_promises
+visitor_tasks
+waiting_room_tasks
+wishes
+zone_unlocks
+'== state'
+== state
+world_day|world_minute|is_sleeping|current_location|current_action|need_rest|need_curiosity|need_social|need_expression|need_quiet|need_food|need_stimulation|mood|energy
+10|603.470183302416|1|roost|rest_at_roost|1.0|0.753882780819985|0.536325400860355|0.778397499999967|0.865753999999972|0.636053793489867|0.816807124650002|0.634036417932097|1.0
+'== action_log source total / 24h'
+== action_log source total / 24h
+decision_source|COUNT(*)
+autopilot|696
+fallback|737
+queued|2074
+small_model|956
+decision_source|COUNT(*)
+autopilot|596
+fallback|330
+queued|663
+small_model|288
+'== action_type 24h'
+== action_type 24h
+action_type|decision_source|c
+idle_micro|autopilot|596
+walk_to|queued|279
+walk_to|small_model|110
+interact_with_prop|fallback|105
+interact_with_prop|queued|105
+exit_building|fallback|89
+inspect_inventory|queued|72
+study_interest|small_model|64
+enter_building|queued|63
+walk_to|fallback|55
+rest_at_roost|small_model|52
+inspect_inventory|small_model|50
+use_item|queued|38
+rest_at_roost|queued|28
+enter_building|fallback|23
+craft_at_station|queued|10
+enter_building|small_model|10
+use_payphone|queued|9
+brew_potion|queued|8
+browse_stall|queued|7
+sell_item|queued|7
+browse_stall|fallback|5
+collect_scrap|fallback|5
+craft_at_station|fallback|5
+exit_building|queued|5
+gather_herbs|fallback|5
+play_piano|queued|5
+collect_leaf|fallback|4
+eat_snack|fallback|4
+idle_micro|queued|4
+tend_garden|queued|4
+gather_ore|fallback|3
+gather_pond_materials|fallback|3
+help_tik|fallback|3
+play_piano|fallback|3
+sell_item|fallback|3
+brew_potion|fallback|2
+collect_dew|fallback|2
+draw_in_atelier|queued|2
+eat_snack|queued|2
+'== last 25 actions'
+== last 25 actions
+created_at|world_day|ROUND(world_minute)|action_type|decision_source|COALESCE(target_location,'')|substr(COALESCE(reason_why,''),1,70)
+2026-12-20T01:40:21.284Z|10|539.0|interact_with_prop|queued|watchtower|Something at the edge still wants a look.
+2026-12-20T01:40:04.278Z|10|538.0|idle_micro|autopilot|watchtower|Tempobudget op: echte rustpauze.
+2026-12-20T01:39:14.242Z|10|535.0|interact_with_prop|fallback|watchtower|The night feels empty; I am restless.
+2026-12-20T01:39:01.234Z|10|535.0|enter_building|queued|watchtower|Something inside is worth investigating.
+2026-12-20T01:38:55.919Z|10|534.0|walk_to|queued|watchtower|Op weg naar Wooden Watchtower voor enter_building.
+2026-12-20T01:37:46.878Z|10|531.0|walk_to|fallback|dark_grove|There is more of the Hollow to discover.
+2026-12-20T01:37:28.862Z|10|530.0|exit_building|fallback|sound_corner|The night outside is open again.
+2026-12-20T01:37:22.861Z|10|530.0|idle_micro|autopilot|sound_corner|Tempobudget op: echte rustpauze.
+2026-12-20T01:36:32.841Z|10|527.0|inspect_inventory|queued|sound_corner|A small task with what I carry.
+2026-12-20T01:36:22.838Z|10|527.0|idle_micro|autopilot|sound_corner|Tempobudget op: echte rustpauze.
+2026-12-20T01:35:32.817Z|10|524.0|interact_with_prop|queued|sound_corner|The night feels empty; I am restless.
+2026-12-20T01:34:20.778Z|10|521.0|idle_micro|autopilot|sound_corner|Tempobudget op: echte rustpauze.
+2026-12-20T01:33:30.683Z|10|518.0|interact_with_prop|fallback|sound_corner|Something at the edge still wants a look.
+2026-12-20T01:32:06.629Z|10|514.0|enter_building|queued|sound_corner|Something inside is worth investigating.
+2026-12-20T01:32:01.622Z|10|514.0|walk_to|queued|sound_corner|Op weg naar Sound Corner (Synth & Piano) voor enter_building.
+2026-12-20T01:31:35.608Z|10|512.0|walk_to|fallback|dark_grove|There is more of the Hollow to discover.
+2026-12-20T01:30:58.956Z|10|510.0|exit_building|fallback|roost|The night outside is open again.
+2026-12-20T01:30:49.344Z|10|510.0|idle_micro|autopilot|roost|Tempobudget op: echte rustpauze.
+2026-12-20T01:29:59.318Z|10|507.0|use_item|queued|roost|A small task with what I carry.
+2026-12-20T01:29:49.316Z|10|507.0|idle_micro|autopilot|roost|Tempobudget op: echte rustpauze.
+2026-12-20T01:28:59.282Z|10|504.0|interact_with_prop|queued|roost|Thoughts linger until I give them shape.
+2026-12-20T01:28:42.274Z|10|504.0|idle_micro|autopilot|roost|Tempobudget op: echte rustpauze.
+2026-12-20T01:27:52.254Z|10|501.0|interact_with_prop|fallback|roost|My eyes grow heavy; I need rest.
+2026-12-20T01:27:21.231Z|10|500.0|enter_building|queued|roost|Something inside is worth investigating.
+2026-12-20T01:27:16.227Z|10|499.0|walk_to|queued|roost|Op weg naar The Roost voor enter_building.
+'== interests'
+== interests
+topic|stage|ROUND(momentum,2)|last_touched_day
+inspect inventory|mastery|9.9|10
+crafting|mastery|8.39|10
+idle micro|mastery|8.0|10
+interior work|mastery|7.66|10
+alchemy|hobby|6.0|10
+sell item|hobby|4.58|10
+visitor notes|hobby|3.9|10
+study|hobby|3.66|10
+gather herbs|hobby|3.08|10
+study interest|hobby|3.0|8
+collect scrap|interest|2.58|10
+collect leaf|interest|2.58|10
+help tik|interest|2.5|10
+phone calls|interest|2.5|9
+gather pond materials|interest|2.29|10
+astronomy|interest|2.2|8
+calligraphy|interest|2.2|8
+riddles|interest|2.2|8
+shadows and sundials|interest|2.2|8
+scent and memory|interest|2.2|8
+light and sound mapping|interest|2.2|8
+quiet practice|interest|2.2|8
+nocturnal botany|interest|2.2|8
+cartography|interest|2.2|8
+cryptography and glyphs|interest|2.2|8
+pond ecology|interest|2.2|8
+micro-history|interest|2.2|8
+scrap alchemy|interest|2.1|8
+zine making|interest|2.1|8
+clockwork and mechanics|interest|2.1|8
+weather lore|interest|2.1|8
+bridge architecture|interest|2.1|8
+acoustic resonance|interest|2.1|8
+small instruments|interest|2.1|8
+mycology|interest|2.0|8
+collect dew|interest|2.0|10
+sound experiments|interest|1.79|8
+het kompas|faded|1.5|3
+water|faded|1.5|3
+tekenen|faded|1.5|3
+rust|faded|1.5|3
+code|faded|1.5|3
+eat snack|interest|1.45|8
+market|interest|1.45|8
+smith item|interest|1.29|10
+bezoekers|faded|1.2|3
+klank|faded|1.2|3
+piano|faded|0.82|3
+gather wood|interest|0.79|9
+gather ore|interest|0.79|9
+de rand|faded|0.08|3
+signalen|faded|0.0|2
+tik|faded|0.0|3
+rest|faded|0.0|5
+quiet observation|faded|0.0|5
+drawing|faded|0.0|5
+code alchemy|faded|0.0|5
+scavenging|faded|0.0|5
+garden|faded|0.0|5
+reading|faded|0.0|5
+help gift|faded|0.0|5
+help task|faded|0.0|5
+help company|faded|0.0|5
+boundaries|faded|0.0|5
+pond|faded|0.0|5
+draw blueprint|faded|0.0|5
+lantern making|faded|0.0|5
+owl natural history|faded|0.0|5
+paper folds|faded|0.0|5
+astronomy instruments|faded|0.0|5
+fermentation|faded|0.0|5
+herbarium|faded|0.0|5
+early computing|faded|0.0|5
+bookbinding|faded|0.0|5
+tea and infusions|faded|0.0|5
+potion lore|faded|0.0|5
+monument folklore|faded|0.0|5
+live-coded music|faded|0.0|5
+small drawings|faded|0.0|6
+glyphs and signs|faded|0.0|7
+speak aloud|faded|0.0|8
+'== artifacts'
+== artifacts
+kind|COUNT(*)
+code|85
+compass|7
+diary|7
+drawing|107
+music_patch|93
+kind|COUNT(*)|MAX(created_at)
+code|37|2026-12-19T20:46:19.216Z
+compass|5|2026-12-20T01:40:50.298Z
+diary|5|2026-12-20T01:40:50.298Z
+drawing|23|2026-12-19T22:25:57.826Z
+music_patch|50|2026-12-19T20:48:57.422Z
+'== hobby_skills'
+== hobby_skills
+topic|xp|substr(COALESCE(last_self_critique,''),1,50)|updated_at
+drawing|20.0|Next time I want make a new drawing, not a repeat |2026-12-18T08:00:06.494Z
+crafting|50.0|Next time I want make a small clockwork/glyph obje|2026-12-20T01:40:53.014Z
+code alchemy|20.0|Next time I want pivot to code instead of repeated|2026-12-18T08:00:06.495Z
+sound experiments|24.0|Next time I want make a small sound pattern rather|2026-12-19T09:39:33.902Z
+rest|10.0||2026-12-18T08:00:06.493Z
+quiet observation|10.0||2026-12-18T08:00:06.494Z
+inspect inventory|50.0||2026-12-20T01:40:53.015Z
+visitor notes|12.0||2026-12-20T01:40:53.015Z
+scavenging|10.0||2026-12-18T08:00:06.495Z
+astronomy|10.0||2026-12-18T08:00:06.495Z
+garden|10.0||2026-12-18T08:00:06.495Z
+help tik|10.0||2026-12-20T01:40:53.015Z
+eat snack|12.0||2026-12-19T09:39:33.902Z
+reading|2.0||2026-12-18T08:00:06.496Z
+help gift|2.0||2026-12-18T08:00:06.496Z
+help task|2.0||2026-12-18T08:00:06.496Z
+help company|2.0||2026-12-18T08:00:06.496Z
+boundaries|10.0||2026-12-18T08:00:06.496Z
+pond|4.0||2026-12-18T08:00:06.497Z
+market|12.0||2026-12-19T09:39:33.902Z
+draw blueprint|2.0||2026-12-18T08:00:06.497Z
+phone calls|10.0||2026-12-19T17:40:13.994Z
+alchemy|34.0|Next time I want make the mist audible to feel mor|2026-12-20T01:40:53.014Z
+idle micro|40.0||2026-12-20T01:40:53.013Z
+study interest|20.0||2026-12-19T09:39:33.902Z
+interior work|38.0||2026-12-20T01:40:53.015Z
+glyphs and signs|2.0||2026-12-19T01:39:34.857Z
+gather herbs|10.0||2026-12-20T01:40:53.014Z
+speak aloud|2.0||2026-12-19T09:39:33.902Z
+sell item|20.0||2026-12-20T01:40:53.014Z
+collect scrap|8.0||2026-12-20T01:40:53.014Z
+collect dew|4.0||2026-12-20T01:40:53.015Z
+gather wood|4.0||2026-12-19T17:40:13.991Z
+gather ore|4.0||2026-12-19T17:40:13.992Z
+gather pond materials|6.0||2026-12-20T01:40:53.014Z
+collect leaf|8.0||2026-12-20T01:40:53.015Z
+study|18.0||2026-12-20T01:40:53.015Z
+smith item|4.0||2026-12-20T01:40:53.014Z
+'== memories'
+== memories
+kind|COUNT(*)|SUM(archived=0)
+discovery|7|7
+episodic|7|7
+social|16|10
+'== interest_library rows'
+== interest_library rows
+COUNT(*)
+34
+'== maker_requests'
+== maker_requests
+status|COUNT(*)
+granted|1
+pending|1
+'== llm_calls 24h'
+== llm_calls 24h
+outcome|COUNT(*)
+accepted|207
+help_reaction|2
+http_error|1
+invalid_output|135
+lookup_requested|269
+network_error|96
+no_valid_moves|43
+repair_failed|65
+'== kv keys'
+== kv keys
+key|substr(value,1,80)
+character_sheet_version|5
+craft_limits:10|{"brewed":2,"crafted":4}
+craft_limits:7|{"brewed":3,"crafted":3}
+craft_limits:8|{"brewed":3,"crafted":3}
+craft_limits:9|{"brewed":3,"crafted":3}
+engine_runtime|{"v":1,"tickCount":262279,"rngState":3331277683,"queue":[],"active":null,"walkin
+equip_wear_counter|0
+knowledge_fts_version|2
+maker_ack_ids|[1]
+needs_semantics_v2|1
+profession_daily:10|{"xp":{"smithing":20,"alchemy":36,"trading":3,"gathering":20,"cooking":3,"learni
+profession_daily:5|{"xp":{"cooking":3},"keys":["interior:terminal_mug:sip_tea"]}
+profession_daily:6|{"xp":{"cooking":3,"learning":6,"social":3},"keys":["interior:terminal_mug:sip_t
+profession_daily:7|{"xp":{"learning":6,"alchemy":40,"gathering":8,"social":3,"cooking":6},"keys":["
+profession_daily:8|{"xp":{"learning":9,"cooking":6,"social":3,"alchemy":40,"trading":3,"gathering":
+profession_daily:9|{"xp":{"learning":6,"alchemy":40,"trading":3,"gathering":30,"cooking":6,"social"
