@@ -1,4 +1,5 @@
 import {
+  DrawingOpSchema,
   DrawingPlanSchema,
   drawingPalette,
   drawingStyleFor,
@@ -48,6 +49,17 @@ function salvagePlanObject(text: string): unknown | null {
     end = slice.lastIndexOf("}", end - 1);
   }
   return null;
+}
+
+/** Fit a small-model plan to the schema limits instead of rejecting it wholesale. */
+function fitPlanToSchema(raw: unknown): unknown {
+  if (!raw || typeof raw !== "object") return raw;
+  const obj = { ...(raw as Record<string, unknown>) };
+  if (typeof obj.style === "string") obj.style = obj.style.trim().slice(0, 40);
+  if (Array.isArray(obj.ops)) {
+    obj.ops = obj.ops.filter((op) => DrawingOpSchema.safeParse(op).success).slice(0, 18);
+  }
+  return obj;
 }
 
 export interface DrawingPlanRequest {
@@ -135,7 +147,8 @@ export class DrawingPlanner implements DrawingPlannerPort {
         parseError = error instanceof Error ? error.message : String(error);
         raw = salvagePlanObject(result.content);
       }
-      const parsed = raw !== null ? DrawingPlanSchema.safeParse(raw) : null;
+      const fitted = fitPlanToSchema(raw);
+      const parsed = fitted !== null ? DrawingPlanSchema.safeParse(fitted) : null;
       if (parsed?.success) {
         plan = { ...parsed.data, style: parsed.data.style ?? styleHint };
       } else {
