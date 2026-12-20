@@ -1277,6 +1277,207 @@
   outline-offset: 2px;
 }
 
+/* ---------- Legend, sample tag and live progress ring ---------- */
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.95rem;
+  margin: 0 0 1.3rem;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid rgba(232, 217, 184, 0.14);
+  border-radius: 8px;
+  background: rgba(14, 11, 8, 0.34);
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: rgba(232, 217, 184, 0.8);
+}
+
+.legendTitle {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #ffb84c;
+}
+
+.legendItem {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.legendDot {
+  flex-shrink: 0;
+  width: 9px;
+  height: 9px;
+  border: 1px solid rgba(0, 0, 0, 0.4);
+  border-radius: 999px;
+}
+
+.legendDotOpen {
+  background: #ffb84c;
+}
+
+.legendDotFulfilled {
+  background: #7fae7c;
+}
+
+.legendDotClosed {
+  background: #b7a27c;
+}
+
+.legendPinned {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 2px 7px;
+  border: 1px solid rgba(127, 211, 180, 0.45);
+  border-radius: 999px;
+  background: rgba(127, 211, 180, 0.12);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1.3;
+  text-transform: uppercase;
+  color: #b9efd8;
+}
+
+.legendPinned svg {
+  width: 11px;
+  height: 11px;
+}
+
+.legendNote {
+  font-family: Georgia, Cambria, serif;
+  font-style: italic;
+  color: rgba(232, 217, 184, 0.64);
+}
+
+.sampleTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  width: fit-content;
+  margin-top: 4px;
+  padding: 3px 8px;
+  border: 1px solid rgba(138, 74, 16, 0.45);
+  border-radius: 999px;
+  background: rgba(255, 184, 76, 0.2);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  line-height: 1.25;
+  text-transform: uppercase;
+  color: #6b3a0d;
+}
+
+.sampleTag svg {
+  width: 12px;
+  height: 12px;
+}
+
+.legendItem .sampleTag {
+  margin-top: 0;
+  color: #ffd79b;
+  border-color: rgba(255, 184, 76, 0.45);
+  background: rgba(255, 184, 76, 0.12);
+}
+
+.ringRow {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  margin-top: 0.9rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid rgba(232, 217, 184, 0.13);
+}
+
+.ringSvg {
+  flex-shrink: 0;
+  width: 56px;
+  height: 56px;
+}
+
+.ringTrack,
+.ringValue {
+  fill: none;
+  stroke-width: 5;
+  transform: rotate(-90deg);
+  transform-origin: 28px 28px;
+}
+
+.ringTrack {
+  stroke: rgba(232, 217, 184, 0.14);
+}
+
+.ringValue {
+  stroke: #ffb84c;
+  stroke-linecap: round;
+  stroke-dasharray: var(--ring-circ);
+  stroke-dashoffset: var(--ring-offset);
+  transition: stroke-dashoffset 0.6s ease;
+  animation: bounties-ring-in 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ringText {
+  fill: #f4e9d0;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.ringCopy {
+  min-width: 0;
+}
+
+.ringTitle {
+  margin: 0;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: rgba(232, 217, 184, 0.72);
+}
+
+.ringSub {
+  margin: 0.2rem 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: rgba(232, 217, 184, 0.7);
+}
+
+.boardFresh .note {
+  animation: bounties-live-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes bounties-ring-in {
+  from {
+    stroke-dashoffset: var(--ring-circ);
+  }
+  to {
+    stroke-dashoffset: var(--ring-offset);
+  }
+}
+
+@keyframes bounties-live-in {
+  from {
+    opacity: 0.35;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 @keyframes bounties-spin {
   to {
     transform: rotate(360deg);
@@ -1417,8 +1618,14 @@
   }
 
   .spin,
-  .skeletonNote::after {
+  .skeletonNote::after,
+  .ringValue,
+  .boardFresh .note {
     animation: none !important;
+  }
+
+  .ringValue {
+    transition: none !important;
   }
 
   .refreshBtn,

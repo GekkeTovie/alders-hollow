@@ -4,92 +4,25 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { fetchHealth } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import { usePolled } from "@/lib/hooks";
+import {
+  ENDPOINT_GROUPS,
+  ENDPOINTS,
+  ERROR_ENVELOPE_EXAMPLE,
+  EVENT_ENVELOPE_EXAMPLE,
+  EVENTS,
+  STATUS_CODES,
+  SUCCESS_ENVELOPE_EXAMPLE,
+  buildExamples,
+  endpointKind,
+  type EndpointDoc,
+  type EndpointKind,
+} from "@/lib/developerDocs";
 import { Icon } from "@/components/Icon";
 import { ApiFlowVisual } from "@/components/PageVisuals";
 import { cn, CONTAINER, Panel } from "@/components/Ui";
 import styles from "./developers.module.css";
 
-interface EndpointDoc {
-  method: "GET" | "POST" | "PATCH" | "WS" | "SSE";
-  path: string;
-  summary: string;
-  detail: string;
-}
-
-/**
- * Single source for the endpoint list on this page. Keep this array in sync
- * with docs/API.md when routes, methods or cache headers change.
- */
-const ENDPOINTS: EndpointDoc[] = [
-  { method: "GET", path: "/api/v1/health", summary: "Health", detail: "Quick status check: ok, readiness and whether the brain is reachable. Always answers, even while the brain restarts." },
-  { method: "GET", path: "/api/v1/now", summary: "Current state", detail: "What Alder is doing, thinking, feeling and needs: seven needs (0 = urgent, 1 = fulfilled) with need_meta, missing, help_actions, speech with speech_expires_at, position, world clock (runs 3×: one world day is 8 real hours), Tik, tempo, focus, interior, crafting_limits, economy and professions. Cache: 15 seconds." },
-  { method: "GET", path: "/api/v1/state", summary: "Alias of now", detail: "Same NowResponse as /api/v1/now, but without cache (no-store). Useful for dashboards and the admin view." },
-  { method: "GET", path: "/api/v1/feed?limit=20", summary: "Chronicle", detail: "Latest actions with text, reason (why), source, world day and world minute. limit: 1–100." },
-  { method: "GET", path: "/api/v1/mind", summary: "Brain", detail: "Thought, waiting room, beliefs, compass, interests, causal model, self-added rules and recent notes." },
-  { method: "GET", path: "/api/v1/memories", summary: "Memories", detail: "Beliefs and active long-term memories (max. 50) plus the archived count. Cache: 300 seconds." },
-  { method: "GET", path: "/api/v1/who", summary: "Character sheet", detail: "Name, species, professions, Ember balance, core and all locked rules plus the self-added rules with evidence nights." },
-  { method: "GET", path: "/api/v1/learning", summary: "Learning path", detail: "Learning tracks with progress, tier, current stage and title, plus self-efficacy lines." },
-  { method: "GET", path: "/api/v1/facts", summary: "Telemetry", detail: "Model calls and tokens today, source mix 24 hours, LLM router status, world counters, crafting and economy summary." },
-  { method: "GET", path: "/api/v1/artifacts?kind=&limit=20", summary: "Creations", detail: "Latest drawings, code, music patches, diaries and compasses. kind is optional; limit: 1–100." },
-  { method: "GET", path: "/api/v1/artifacts/:id", summary: "One artifact", detail: "Full content of one creation, including the JSON payload for drawings, code and sound." },
-  { method: "GET", path: "/api/v1/shrine/offerings?limit=20", summary: "Notes", detail: "Recent offerings at the Offering Altar, optionally filtered by status (pending, kept, rejected)." },
-  { method: "POST", path: "/api/v1/shrine/offerings", summary: "Leave a note", detail: "Validates with Zod, rejects unknown fields and creates a pending offering. Gives priority to a new brain decision. Rate limit: 5 per minute and 20 per day per IP." },
-  { method: "POST", path: "/api/v1/shrine/offerings/:id/like", summary: "Like a note", detail: "Leaves a heart on an offering and returns the new like_count. Unknown id: 404 NOT_FOUND." },
-  { method: "GET", path: "/api/v1/help/actions", summary: "Visitor actions", detail: "Six help options (food, gift, message, task, company, project) with effects, cooldown, availability, tasks, project progress, recent actions, queue and what Alder is missing right now." },
-  { method: "POST", path: "/api/v1/help/actions", summary: "Send a visitor action", detail: "Body: kind, payload and idempotency_key. Validates per kind; creates a help action (201) or repeats an existing idempotent call (200). 409 on cooldown or full queue, 429 on too many calls. Rate limit: 30 per minute and 300 per day per IP." },
-  { method: "GET", path: "/api/v1/help/actions/:id", summary: "Visitor action status", detail: "One help action with status (queued, active, completed, expired, cancelled), applied effects and the linked visitor task or project progress." },
-  { method: "GET", path: "/api/v1/brain/mri", summary: "Live brain MRI", detail: "Live MRI snapshot: ten ring stages, twelve nodes, encoded synapses, vitals (including how full his mind is), memory partitions with 30-day recall strips, eviction log, threads and promises." },
-  { method: "GET", path: "/api/v1/inventory", summary: "Inventory & grimoire", detail: "Satchel, roost shelf, atelier bench and world-placed items, alchemy recipes, active effects, equipped items, professions and daily limits, each with source and asset status." },
-  { method: "GET", path: "/api/v1/crafting", summary: "Crafting", detail: "Recipes per craft (Alchemy, Smithing, Runecrafting), profession progress and daily yield limits." },
-  { method: "GET", path: "/api/v1/economy", summary: "Ember economy", detail: "The Ember balance, latest 50 ledger rows, day totals and Echo night-market sales limit and purse." },
-  { method: "POST", path: "/api/v1/economy/sell", summary: "Sell to Echo", detail: "Worker-only (Authorization: Bearer <TRELLIS_WORKER_TOKEN>). Body: item_slug and optional quantity (1–3). Echo only buys after dark at the night market; otherwise 409 ECHO_CLOSED. The sale lands in the Ember ledger." },
-  { method: "POST", path: "/api/v1/economy/buy", summary: "Buy from Echo", detail: "Worker-only (same bearer token). Body: item_slug and optional quantity (1–2). Only open while Echo trades at night; otherwise 409 ECHO_CLOSED." },
-  { method: "GET", path: "/api/v1/world/layout", summary: "World layout", detail: "Locations, waypoints, bounds, zones and waypoint graph of the town layout (17 locations, 24 waypoints), plus interior rooms, colliders and the TRELLIS manifest." },
-  { method: "GET", path: "/api/v1/world/space", summary: "World space", detail: "Stations (roost shelf, atelier bench, world-placed grid) with capacity, used and free slots, plus bounds and expanded state." },
-  { method: "GET", path: "/api/v1/wants", summary: "Maker wants", detail: "Maker requests from Alder with meta (cooldown_cycles 5, max_open_requests 2), requests, pending_count, open_slots and can_submit." },
-  { method: "POST", path: "/api/v1/admin/wants/:id", summary: "Decide a Maker want", detail: "Maker review: body { status: 'granted' | 'declined', maker_note? } (max. 600 characters). Returns the updated request; 404 when the id does not exist." },
-  { method: "GET", path: "/api/v1/bounties", summary: "Visitor bounties", detail: "Open and closed bounties with approved submissions and reactions." },
-  { method: "POST", path: "/api/v1/bounties/:id/submit", summary: "Submit a bounty entry", detail: "Body { visitor_name, image_url (http(s), max. 500), caption? (max. 300) }. Rate-limited; returns 201 with the pending submission, 404 when the bounty does not exist." },
-  { method: "GET", path: "/api/v1/maker/requests", summary: "Maker requests (legacy file)", detail: "Legacy file-based Maker log from maker-requests.json with meta, pending_count, unacknowledged_count, can_submit, cooldown_remaining_cycles and open_slots. The live board and Wants mirror use SQLite through /api/v1/wants and /api/v1/bounty-board." },
-  { method: "GET", path: "/api/v1/bounty-board", summary: "Bounty board", detail: "The in-world Bounty Board at bounty_board: position, capacity, occupied slots and pinned cards (Maker requests)." },
-  { method: "POST", path: "/api/v1/vending/gift", summary: "Vending gift", detail: "Body { visitor_name, item_slug, note? (max. 160) }. Adds one catalog item to Alder's satchel and returns 201 with { granted, guaranteed_drop, catalog_item, inventory_item, vending_event_id }. Rate-limited; 404 ITEM_NOT_FOUND for an unknown slug." },
-  { method: "GET", path: "/api/v1/trellis/jobs/next", summary: "TRELLIS next job", detail: "Worker-only (Authorization: Bearer <TRELLIS_WORKER_TOKEN>). Claims the next queued item job for worker_id (query or x-worker-id header) and returns { job } or { job: null }." },
-  { method: "GET", path: "/api/v1/trellis/jobs", summary: "TRELLIS jobs", detail: "Worker-only. Lists jobs with counts; query status (queued, claimed, processing, completed, failed) and limit (1–200, default 50)." },
-  { method: "POST", path: "/api/v1/trellis/jobs/:id/complete", summary: "Complete a TRELLIS job", detail: "Worker-only. Body { worker_id, status: 'completed' | 'failed', glb_base64, photo_base64, photo_mime?, error_msg? }. Completed jobs require both base64 files; body limit 64 MB." },
-  { method: "WS", path: "/ws/world", summary: "Live world", detail: "WebSocket that sends a hello snapshot on connect, then world_tick, state and v2.1 events (including brain_mri_tick, inventory_updated and item_asset_ready). Fallback: SSE or polling." },
-  { method: "SSE", path: "/api/v1/stream", summary: "Live stream", detail: "Server-Sent Events with the same events as the WebSocket, plus a heartbeat." },
-];
-
-const EVENTS = [
-  "hello",
-  "state",
-  "action_started",
-  "action_completed",
-  "decision",
-  "speech",
-  "offering",
-  "help",
-  "sleep",
-  "artifact",
-  "companion",
-  "pong",
-  "world_tick",
-  "actor_positions",
-  "brain_mri_tick",
-  "action_toast",
-  "vending_jam",
-  "companion_gift",
-  "interior_transition",
-  "wall_art_updated",
-  "inventory_updated",
-  "effect_started",
-  "item_asset_ready",
-  "economy_updated",
-  "bounty_board_updated",
-  "world_space_updated",
-];
-
-type Filter = "all" | "read" | "write" | "live";
+type Filter = "all" | EndpointKind;
 
 const FILTERS: Array<{ key: Filter; label: string }> = [
   { key: "all", label: "All" },
@@ -106,16 +39,16 @@ const PAGE_LINKS = [
   { id: "agreements", href: "#agreements", number: "05", label: "Agreements" },
 ];
 
-function groupOf(method: string): Exclude<Filter, "all"> {
-  if (method === "WS" || method === "SSE") return "live";
-  if (method === "GET") return "read";
-  return "write";
-}
-
 function methodClass(method: string): string {
   if (method === "GET") return styles.methodGet;
-  if (method === "POST" || method === "PATCH") return styles.methodPost;
+  if (method === "POST") return styles.methodPost;
   return styles.methodLive;
+}
+
+function matchesQuery(endpoint: EndpointDoc, needle: string): boolean {
+  if (!needle) return true;
+  const haystack = `${endpoint.method} ${endpoint.path} ${endpoint.summary} ${endpoint.detail} ${endpoint.auth ?? ""}`;
+  return haystack.toLowerCase().includes(needle);
 }
 
 async function copyText(text: string): Promise<boolean> {
@@ -216,6 +149,35 @@ function SectionHead({ id, title, note }: { id?: string; title: string; note?: s
   );
 }
 
+function EndpointDetails({ endpoint }: { endpoint: EndpointDoc }) {
+  return (
+    <details className={styles.endpoint} data-testid="endpoint-row">
+      <summary className={styles.endpointSummary}>
+        <span className={cn(styles.method, methodClass(endpoint.method))}>{endpoint.method}</span>
+        <code className={styles.endpointPath}>{endpoint.path}</code>
+        <span className={styles.endpointSummaryText}>
+          {endpoint.summary}
+          {endpoint.auth === "worker" ? <span className={styles.authTag}>Worker · Bearer</span> : null}
+        </span>
+        <span className={styles.chevron} aria-hidden="true">
+          <Icon name="plus" className="h-4 w-4" />
+        </span>
+      </summary>
+      <div className={styles.endpointBody}>
+        <p className={styles.endpointDetail}>{endpoint.detail}</p>
+        <div className={styles.copyRow}>
+          <CopyButton
+            text={`${endpoint.method} ${endpoint.path}`}
+            label="Copy method and path"
+            ariaLabel={`Copy ${endpoint.method} ${endpoint.path}`}
+          />
+          <CopyButton text={endpoint.path} label="Copy path only" ariaLabel={`Copy path ${endpoint.path}`} />
+        </div>
+      </div>
+    </details>
+  );
+}
+
 export default function DevelopersPage() {
   const { data: health, error: healthError, loading: healthLoading, refresh } = usePolled(fetchHealth, 15000);
   const [origin, setOrigin] = useState<string | null>(null);
@@ -228,20 +190,24 @@ export default function DevelopersPage() {
 
   const healthOk = Boolean(health?.ok);
   const baseUrl = `${origin ?? "same origin"}/api/v1`;
+  const examples = useMemo(() => buildExamples(origin ?? "https://alders-hollow.example"), [origin]);
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return ENDPOINTS.filter((endpoint) => {
-      if (filter !== "all" && groupOf(endpoint.method) !== filter) return false;
-      if (!needle) return true;
-      return (
-        endpoint.method.toLowerCase().includes(needle) ||
-        endpoint.path.toLowerCase().includes(needle) ||
-        endpoint.summary.toLowerCase().includes(needle) ||
-        endpoint.detail.toLowerCase().includes(needle)
-      );
+      if (filter !== "all" && endpointKind(endpoint.method) !== filter) return false;
+      return matchesQuery(endpoint, needle);
     });
   }, [filter, query]);
+
+  const grouped = useMemo(
+    () =>
+      ENDPOINT_GROUPS.map((group) => ({
+        group,
+        items: filtered.filter((endpoint) => endpoint.group === group.id),
+      })).filter((entry) => entry.items.length > 0),
+    [filtered],
+  );
 
   const statusText = healthError
     ? "API not reachable"
@@ -268,12 +234,11 @@ export default function DevelopersPage() {
             <p className={styles.kicker}>Developers · API v1 field manual</p>
             <h1 className={styles.title}>Build along the edge</h1>
             <p className={styles.lead}>
-              Everything the Hollow knows is readable through a small, predictable JSON API. Writing is possible in a few
-              places: a note at the Offering Altar, a visitor action for Alder, a bounty entry, a vending gift, a Maker
-              decision on a want or a trade with Echo. Worker routes need a bearer token.
+              Everything the Hollow knows is readable through one small JSON API. Writing is possible in a few
+              places: a note at the Offering Altar, a visitor action, a bounty entry or a vending gift.
             </p>
             <div className={styles.statusRow}>
-              <span className={styles.statusChip} data-testid="api-status">
+              <span className={styles.statusChip} data-testid="api-status" aria-busy={healthLoading && !health}>
                 <span className={cn(styles.statusDot, dotClass)} aria-hidden="true" />
                 <span aria-live="polite">{statusText}</span>
               </span>
@@ -332,7 +297,8 @@ export default function DevelopersPage() {
                 </a>
               ))}
               <p className={styles.indexHint}>
-                {ENDPOINTS.length} endpoints across {FILTERS.length - 1} kinds. Reading is always open.
+                {ENDPOINTS.length} endpoints in {ENDPOINT_GROUPS.length} groups. Public reads are always open; worker
+                routes need a Bearer token.
               </p>
             </nav>
           </aside>
@@ -348,42 +314,40 @@ export default function DevelopersPage() {
                     <CopyButton text={baseUrl} label="Copy URL" ariaLabel="Copy base URL" />
                   </div>
                   <p className={cn(styles.bodyText, "mt-4")}>
-                    All responses carry an envelope with version and timestamp. The browser talks only to this server; the
-                    server talks to SQLite and the local LLM on the Maker&apos;s PC. Keys and endpoints live only in the
-                    server environment.
+                    Every response carries an envelope with a version and timestamp. The browser talks only to this
+                    server; the server talks to SQLite and the local model.
                   </p>
-                  <p className={cn(styles.bodyText, "mt-2.5")}>
-                    You can read everything raw at{" "}
-                    <a href="/admin" className={styles.link}>
-                      /admin
-                    </a>
-                    .
-                  </p>
-                  <div className={styles.copyRow}>
-                    <span className={cn(styles.statusMeta, "inline-flex items-center gap-2")}>
-                      <Icon name="info" className="h-4 w-4" />
-                      {health ? `Last checked ${formatDateTime(health.at)}` : "Health has not answered yet."}
-                    </span>
-                  </div>
+                  <ul className={styles.factList}>
+                    <li>
+                      <span className={styles.factKey}>World clock</span>
+                      <span>3× pace: one world day is 8 real hours.</span>
+                    </li>
+                    <li>
+                      <span className={styles.factKey}>Raw data</span>
+                      <span>
+                        Read every source at{" "}
+                        <a href="/admin" className={styles.link}>
+                          /admin
+                        </a>
+                        .
+                      </span>
+                    </li>
+                    <li>
+                      <span className={styles.factKey}>Last check</span>
+                      <span key={health?.at ?? "none"} className={styles.healthFlash}>
+                        {health ? formatDateTime(health.at) : "Health has not answered yet."}
+                      </span>
+                    </li>
+                  </ul>
                 </Panel>
 
                 <Panel className="min-w-0 p-5 sm:p-6">
-                  <span className={styles.label}>Success envelope</span>
+                  <span className={styles.label}>Response envelope</span>
                   <div className="mt-2.5">
-                    <CodeBlock title="JSON response">
-                      {`{
-  "v": 1,
-  "at": "2026-12-16T22:10:00.000Z",
-  "doing": { "action": "draw_in_atelier", ... },
-  "needs": { "rest": 0.62, "curiosity": 0.48, "food": 0.35, ... },
-  "need_meta": [{ "key": "food", "percent": 35, "missing": true, ... }],
-  "missing": [{ "key": "food", "label": "Food", "percent": 35, ... }]
-}`}
-                    </CodeBlock>
+                    <CodeBlock title="GET /api/v1/now (trimmed)">{SUCCESS_ENVELOPE_EXAMPLE}</CodeBlock>
                   </div>
                   <p className={cn(styles.smallNote, "mt-3")}>
-                    On error the envelope is{" "}
-                    <code className={styles.mono}>{`{ v, at, error: { code, message, issues? } }`}</code>.
+                    On error the envelope is <code className={styles.mono}>{ERROR_ENVELOPE_EXAMPLE}</code>.
                   </p>
                 </Panel>
               </div>
@@ -392,7 +356,7 @@ export default function DevelopersPage() {
             <section id="endpoints" className={styles.section} aria-label="Endpoints">
               <SectionHead
                 title="Endpoints"
-                note="Reading is always open; writing goes through the altar, visitor actions, bounties and vending"
+                note="One list, grouped by what it touches. Expand a row for the details and copy buttons."
               />
               <div className={styles.toolbar}>
                 <div className={styles.filterGroup} role="group" aria-label="Filter endpoints by kind">
@@ -400,7 +364,7 @@ export default function DevelopersPage() {
                     const count =
                       item.key === "all"
                         ? ENDPOINTS.length
-                        : ENDPOINTS.filter((endpoint) => groupOf(endpoint.method) === item.key).length;
+                        : ENDPOINTS.filter((endpoint) => endpointKind(endpoint.method) === item.key).length;
                     const active = filter === item.key;
                     return (
                       <button
@@ -432,8 +396,8 @@ export default function DevelopersPage() {
               {filtered.length === 0 ? (
                 <div className={styles.emptyFilter} role="status">
                   <p>
-                    No endpoints match{query.trim() ? ` “${query.trim()}”` : " this filter"}. Clear the search or choose
-                    another kind.
+                    No endpoints match{query.trim() ? ` “${query.trim()}”` : " this filter"}. Clear the search or
+                    choose another kind.
                   </p>
                   <button
                     type="button"
@@ -448,113 +412,92 @@ export default function DevelopersPage() {
                   </button>
                 </div>
               ) : (
-                <ul className={styles.endpointList} data-testid="endpoint-list">
-                  {filtered.map((endpoint) => (
-                    <li key={`${endpoint.method}-${endpoint.path}`}>
-                      <details className={styles.endpoint} data-testid="endpoint-row">
-                        <summary className={styles.endpointSummary}>
-                          <span className={cn(styles.method, methodClass(endpoint.method))}>{endpoint.method}</span>
-                          <code className={styles.endpointPath}>{endpoint.path}</code>
-                          <span className={styles.endpointSummaryText}>{endpoint.summary}</span>
-                          <span className={styles.chevron} aria-hidden="true">
-                            <Icon name="plus" className="h-4 w-4" />
-                          </span>
-                        </summary>
-                        <div className={styles.endpointBody}>
-                          <p className={styles.endpointDetail}>{endpoint.detail}</p>
-                          <div className={styles.copyRow}>
-                            <CopyButton
-                              text={`${endpoint.method} ${endpoint.path}`}
-                              label="Copy method and path"
-                              ariaLabel={`Copy ${endpoint.method} ${endpoint.path}`}
-                            />
-                            <CopyButton
-                              text={endpoint.path}
-                              label="Copy path only"
-                              ariaLabel={`Copy path ${endpoint.path}`}
-                            />
-                          </div>
-                        </div>
-                      </details>
-                    </li>
+                <div className={styles.groupList} data-testid="endpoint-list">
+                  {grouped.map(({ group, items }) => (
+                    <section key={group.id} className={styles.groupBlock} aria-labelledby={`group-${group.id}`}>
+                      <div className={styles.groupHead}>
+                        <h3 id={`group-${group.id}`} className={styles.groupTitle}>
+                          {group.title}
+                        </h3>
+                        <span className={styles.groupCount}>{items.length}</span>
+                        <p className={styles.groupNote}>{group.note}</p>
+                      </div>
+                      <ul className={styles.endpointList}>
+                        {items.map((endpoint) => (
+                          <li key={`${endpoint.method}-${endpoint.path}`}>
+                            <EndpointDetails endpoint={endpoint} />
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
                   ))}
-                </ul>
+                </div>
               )}
             </section>
 
-            <div className={styles.split}>
-              <section id="examples" className={styles.section} aria-label="Examples">
-                <SectionHead title="Examples" note="cURL" />
-                <div className={styles.stack}>
-                  <CodeBlock title="Fetch the current state">
-                    {`curl -s ${origin ?? "https://alders-hollow.example"}/api/v1/now \\
-  -H "Accept: application/json"`}
-                  </CodeBlock>
-                  <CodeBlock title="Leave a note">
-                    {`curl -s -X POST ${origin ?? "https://alders-hollow.example"}/api/v1/shrine/offerings \\
-  -H "Content-Type: application/json" \\
-  -d '{"visitor_name":"Merlijn","message":"Can you make a drawing of the moon?"}'`}
-                  </CodeBlock>
-                  <CodeBlock title="Send a visitor action">
-                    {`curl -s -X POST ${origin ?? "https://alders-hollow.example"}/api/v1/help/actions \\
-  -H "Content-Type: application/json" \\
-  -d '{"kind":"food","payload":{"note":"A warm bun for you."},"idempotency_key":"merlijn-20261217-01"}'`}
-                  </CodeBlock>
-                  <CodeBlock title="Read the live brain MRI">
-                    {`curl -s ${origin ?? "https://alders-hollow.example"}/api/v1/brain/mri \\
-  -H "Accept: application/json"`}
-                  </CodeBlock>
-                  <CodeBlock title="Submit a bounty entry">
-                    {`curl -s -X POST ${origin ?? "https://alders-hollow.example"}/api/v1/bounties/1/submit \\
-  -H "Content-Type: application/json" \\
-  -d '{"visitor_name":"Merlijn","image_url":"https://example.com/bounty.webp","caption":"A moonlit sketch"}'`}
-                  </CodeBlock>
-                  <p className={cn(styles.smallNote, "text-[13px]")}>
-                    A note is at most 500 characters. An optional <code className={styles.mono}>attachment_url</code> must
-                    be an http(s) link. Unknown fields are rejected. A visitor action uses an{" "}
-                    <code className={styles.mono}>idempotency_key</code> (8–80 characters): sending the same key again
-                    returns the existing action with <code className={styles.mono}>created: false</code>.
-                  </p>
-                </div>
-              </section>
+            <section id="examples" className={styles.section} aria-label="Examples">
+              <SectionHead title="Examples" note="Copy-ready cURL calls against this origin" />
+              <div className={styles.exampleGrid}>
+                {examples.map((example) => (
+                  <div key={example.title} className={styles.exampleCard}>
+                    <div className={styles.codeBlock}>
+                      <div className={styles.codeHeader}>
+                        <span className={styles.codeTitle}>{example.title}</span>
+                        <CopyButton text={example.code} ariaLabel={`Copy ${example.title} example`} />
+                      </div>
+                      <pre className={styles.codePre}>
+                        <code>{example.code}</code>
+                      </pre>
+                    </div>
+                    <p className={cn(styles.smallNote, "mt-2")}>{example.note}</p>
+                  </div>
+                ))}
+              </div>
+            </section>
 
-              <section id="realtime" className={styles.section} aria-label="Realtime">
-                <SectionHead title="Realtime" note="WebSocket and SSE" />
+            <section id="realtime" className={styles.section} aria-label="Realtime">
+              <SectionHead title="Realtime" note="WebSocket and SSE carry the same events" />
+              <div className={styles.split}>
+                <Panel className="min-w-0 p-5 sm:p-6">
+                  <p className={styles.bodyText}>
+                    Connect to <code className={styles.mono}>/ws/world</code> for a direct stream, or listen to{" "}
+                    <code className={styles.mono}>/api/v1/stream</code> as SSE. On connect you first get a{" "}
+                    <code className={styles.mono}>hello</code> snapshot.
+                  </p>
+                  <div className="mt-4">
+                    <CodeBlock title="Event envelope">{EVENT_ENVELOPE_EXAMPLE}</CodeBlock>
+                  </div>
+                  <p className={cn(styles.label, "mt-5")}>Events on the stream</p>
+                  <div className={styles.eventGrid}>
+                    {EVENTS.map((event) => (
+                      <span key={event} className={styles.eventChip}>
+                        {event}
+                      </span>
+                    ))}
+                  </div>
+                </Panel>
                 <div className={styles.stack}>
                   <Panel className="min-w-0 p-5 sm:p-6">
-                    <p className={styles.bodyText}>
-                      Connect to <code className={styles.mono}>/ws/world</code> for a direct stream, or listen to{" "}
-                      <code className={styles.mono}>/api/v1/stream</code> as SSE. On connect you first get a{" "}
-                      <code className={styles.mono}>hello</code> snapshot.
+                    <span className={styles.label}>Fallback</span>
+                    <p className={cn(styles.bodyText, "mt-2")}>
+                      If the socket closes, the page falls back to SSE and then to polling the same state endpoints.
+                      Event names stay the same across all three transports.
                     </p>
-                    <div className="mt-4">
-                      <CodeBlock title="Event envelope">
-                        {`{
-  "type": "state",
-  "at": "2026-12-16T22:10:00.000Z",
-  "data": { "v": 1, "doing": {...}, "needs": {...}, ... }
-}`}
-                      </CodeBlock>
-                    </div>
-                    <p className={cn(styles.label, "mt-5")}>Events on the stream</p>
-                    <div className={styles.eventGrid}>
-                      {EVENTS.map((event) => (
-                        <span key={event} className={styles.eventChip}>
-                          {event}
-                        </span>
-                      ))}
-                    </div>
                   </Panel>
                   <Panel className="min-w-0 p-5 sm:p-6">
-                    <span className={styles.label}>Polling fallback</span>
+                    <span className={styles.label}>Where the data comes from</span>
                     <p className={cn(styles.bodyText, "mt-2")}>
-                      If the socket closes, the page falls back to SSE and then to polling the same state endpoints. The
-                      event names above stay the same across all three transports.
+                      The API reads one SQLite database and the live world engine. The layout behind{" "}
+                      <a href="/map" className={styles.link}>
+                        /map
+                      </a>{" "}
+                      is the same response as <code className={styles.mono}>GET /api/v1/world/layout</code>; the Wants
+                      page and the Bounty Board share <code className={styles.mono}>GET /api/v1/bounty-board</code>.
                     </p>
                   </Panel>
                 </div>
-              </section>
-            </div>
+              </div>
+            </section>
 
             <section id="agreements" className={styles.section} aria-label="Agreements and status codes">
               <SectionHead title="Agreements" note="Validation, status codes and architecture" />
@@ -563,39 +506,21 @@ export default function DevelopersPage() {
                   <span className={styles.label}>Validation</span>
                   <h3 className={styles.cardTitle}>Strict but friendly</h3>
                   <p className={cn(styles.bodyText, "mt-2.5")}>
-                    The server validates input with Zod, per visitor action kind. The LLM gets a strict JSON contract and
-                    at most one repair attempt; after that the deterministic autopilot takes over. Visitor actions are
-                    carried out deterministically by the engine; the LLM only writes the reply.
+                    The server validates input with Zod and rejects unknown fields. The model gets a strict JSON
+                    contract and at most one repair attempt; after that the deterministic autopilot takes over. Visitor
+                    actions are carried out by the engine; the model only writes the reply.
                   </p>
                 </Panel>
                 <Panel className="min-w-0 p-5 sm:p-6">
                   <span className={styles.label}>Status and limits</span>
                   <h3 className={styles.cardTitle}>Predictable behaviour</h3>
                   <ul className={styles.stripList}>
-                    <li className={styles.statusItem}>
-                      <span className={styles.statusCode}>200, 201</span>
-                      <span>Request succeeded</span>
-                    </li>
-                    <li className={styles.statusItem}>
-                      <span className={styles.statusCode}>400</span>
-                      <span>Validation error with fields</span>
-                    </li>
-                    <li className={styles.statusItem}>
-                      <span className={styles.statusCode}>404</span>
-                      <span>Unknown artifact or visitor action</span>
-                    </li>
-                    <li className={styles.statusItem}>
-                      <span className={styles.statusCode}>409</span>
-                      <span>Visitor action on cooldown or queue full</span>
-                    </li>
-                    <li className={styles.statusItem}>
-                      <span className={styles.statusCode}>429</span>
-                      <span>Too many notes or visitor actions</span>
-                    </li>
-                    <li className={styles.statusItem}>
-                      <span className={styles.statusCode}>503</span>
-                      <span>Brain starting up or restarting</span>
-                    </li>
+                    {STATUS_CODES.map((item) => (
+                      <li key={item.code} className={styles.statusItem}>
+                        <span className={styles.statusCode}>{item.code}</span>
+                        <span>{item.label}</span>
+                      </li>
+                    ))}
                   </ul>
                 </Panel>
                 <Panel className="min-w-0 p-5 sm:p-6">
@@ -606,14 +531,14 @@ export default function DevelopersPage() {
                       <span className={styles.orderedIndex}>01</span>
                       <span>
                         1 Hz world engine: a world clock at 3× pace (8 real hours per world day), seven needs, waypoints
-                        and bridge, Tik and visitor actions.
+                        and bridges, Tik and visitor actions.
                       </span>
                     </li>
                     <li className={styles.orderedItem}>
                       <span className={styles.orderedIndex}>02</span>
                       <span>
-                        Event-driven brain: one LLM call at a time, timeout with fallback; speech and help replies use the
-                        same small model.
+                        Event-driven brain: one model call at a time with a timeout and fallback; speech and help
+                        replies use the same small model.
                       </span>
                     </li>
                     <li className={styles.orderedItem}>
@@ -625,7 +550,7 @@ export default function DevelopersPage() {
                     </li>
                     <li className={styles.orderedItem}>
                       <span className={styles.orderedIndex}>04</span>
-                      <span>Next.js and Three.js: first-person world, game UI, live MRI and admin page.</span>
+                      <span>Next.js and Three.js: first-person world, game UI, live MRI, map and admin page.</span>
                     </li>
                   </ol>
                 </Panel>
@@ -638,8 +563,8 @@ export default function DevelopersPage() {
                   <div className="min-w-0">
                     <span className={styles.label}>No secrets in the browser</span>
                     <p className={cn(styles.bodyText, "mt-2 max-w-2xl")}>
-                      API keys, model names and the model address live only in the server environment. This page never
-                      shows a key or a full internal URL.
+                      API keys, worker tokens, model names and the model address live only in the server environment.
+                      This page never shows a key or a full internal URL.
                     </p>
                   </div>
                   {health ? (

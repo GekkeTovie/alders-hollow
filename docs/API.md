@@ -433,8 +433,8 @@ Naast de hierboven uitgewerkte routes kent de server deze actieve endpoints (zie
 | GET | `/api/v1/brain/mri` | Live MRI-snapshot: ringen, knopen, vitals, geheugenpartities, verdringingslog |
 | GET | `/api/v1/wants` | Maker-verzoeken met `meta` (`cooldown_cycles: 5`, `max_open_requests: 2`), `requests`, `pending_count`, `open_slots` en `can_submit` |
 | POST | `/api/v1/admin/wants/:id` | Maker beslist: body `{ "status": "granted" of "declined", "maker_note"?: string }` (max 600 tekens); antwoord `{ request }`, `404` bij onbekende id |
-| GET | `/api/v1/bounty-board` | Bounty Board zoals op locatie `bounty_board`: positie, `capacity`, `occupied` en `cards` (Maker-verzoeken) |
-| GET | `/api/v1/bounties` | Bounties met goedgekeurde inzendingen en reacties (`items`, `count`) |
+| GET | `/api/v1/bounty-board` | Bounty Board zoals op locatie `bounty_board`: positie, `capacity`, `occupied`, `cards` (Maker-verzoeken), plus `requests` (alle kaarten zonder capaciteitsknip) en hetzelfde `meta`/`pending_count`/`open_slots`/`can_submit` als `/api/v1/wants`; de Wants-pagina leest deze ene bron |
+| GET | `/api/v1/bounties` | Bounties met goedgekeurde inzendingen en reacties (`items`, `count`); de drie startvragen van de wereld hebben `is_example: true`, vragen van Alder `false` |
 | POST | `/api/v1/bounties/:id/submit` | Inzending toevoegen: body `{ "visitor_name", "image_url", "caption"? }` (http(s)-URL max 500, caption max 300); `201 { submission }`, `404` bij onbekende bounty |
 | GET | `/api/v1/world/space` | Actuele wereldruimte: stations (capaciteit, gebruikt, vrij), wereldgrid, bounds en `expanded` |
 | GET | `/api/v1/world/layout` | `layout` (17 locaties, 24 waypoints, bounds, zones, waypoint_graph), `interiors`, `colliders` en `trellis_manifest` |

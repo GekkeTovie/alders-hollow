@@ -430,4 +430,407 @@
   .indexItem {
     transition: none !important;
   }
+  .leaderPath {
+    animation: none !important;
+    stroke-dashoffset: 0 !important;
+  }
+  .leaderDot,
+  .mapCallout {
+    animation: none !important;
+  }
+}
+
+/* ---------- POIs, buildings and the selected callout ---------- */
+
+.plateHeadActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.85rem;
+}
+
+.refreshBtn {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 0.4rem;
+  border: 1px solid rgba(232, 217, 184, 0.24);
+  border-radius: 8px;
+  background: rgba(232, 217, 184, 0.05);
+  padding: 0 0.85rem;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--atlas-parchment);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.refreshBtn:hover:not(:disabled) {
+  border-color: rgba(255, 184, 76, 0.55);
+  background: rgba(255, 184, 76, 0.09);
+}
+
+.refreshBtn:disabled {
+  cursor: progress;
+  opacity: 0.62;
+}
+
+.spin {
+  animation: mapSpin 1s linear infinite;
+}
+
+@keyframes mapSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.layerBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.65rem;
+  padding: 0.7rem 1rem;
+  border-bottom: 1px solid var(--atlas-line);
+}
+
+.layerHint {
+  font-size: 11px;
+  line-height: 1.45;
+  color: rgba(232, 217, 184, 0.62);
+}
+
+.poiLayer {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.poiDot {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  transform: translate(-50%, -50%) rotate(45deg);
+  border: 1px solid rgba(255, 184, 76, 0.85);
+  background: rgba(20, 15, 9, 0.92);
+  box-shadow: 0 0 0 2px rgba(11, 13, 18, 0.7);
+}
+
+.poiDot[data-kind="junction"],
+.poiDot[data-kind="crossing"],
+.poiDot[data-kind="waypoint"] {
+  width: 7px;
+  height: 7px;
+  transform: translate(-50%, -50%);
+  border-radius: 999px;
+  border-color: rgba(232, 217, 184, 0.75);
+  background: rgba(244, 233, 208, 0.85);
+}
+
+.poiDot[data-kind="bridge"] {
+  width: 14px;
+  height: 5px;
+  transform: translate(-50%, -50%);
+  border-radius: 999px;
+  border-color: rgba(193, 118, 47, 0.95);
+  background: rgba(193, 118, 47, 0.8);
+}
+
+.poiDot[data-kind="steps"] {
+  width: 11px;
+  height: 11px;
+  border-radius: 2px;
+  transform: translate(-50%, -50%);
+  background: rgba(255, 184, 76, 0.35);
+}
+
+.poiDot[data-kind="zone_gate"],
+.poiDot[data-kind="gate"] {
+  width: 12px;
+  height: 12px;
+  border-color: rgba(143, 184, 164, 0.9);
+  background: rgba(20, 34, 28, 0.95);
+}
+
+.poiDot[data-lantern="true"] {
+  box-shadow:
+    0 0 0 2px rgba(11, 13, 18, 0.7),
+    0 0 8px rgba(255, 184, 76, 0.45);
+}
+
+.leaderSvg {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.leaderPath {
+  fill: none;
+  stroke: rgba(255, 184, 76, 0.9);
+  stroke-width: 0.28;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  vector-effect: non-scaling-stroke;
+  animation: mapLeader 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.08s forwards;
+}
+
+@keyframes mapLeader {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.leaderDot {
+  fill: #ffb84c;
+  stroke: #0b0d12;
+  stroke-width: 0.25;
+  animation: mapInk 0.35s ease-out 0.55s both;
+}
+
+.mapCallout {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  width: clamp(128px, 24%, 190px);
+  flex-direction: column;
+  gap: 0.1rem;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid rgba(255, 184, 76, 0.55);
+  border-radius: 6px;
+  background: rgba(13, 12, 10, 0.94);
+  box-shadow:
+    0 8px 20px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(244, 233, 208, 0.08);
+  line-height: 1.25;
+  pointer-events: none;
+  animation: mapInk 0.4s ease-out 0.15s both;
+}
+
+@keyframes mapInk {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.calloutKicker {
+  font-family: ui-monospace, SFMono-Regular, monospace;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--atlas-amber);
+}
+
+.calloutName {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--atlas-parchment);
+}
+
+.calloutMeta {
+  font-size: 9.5px;
+  line-height: 1.3;
+  color: rgba(232, 217, 184, 0.68);
+}
+
+.legendPoi {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  flex-shrink: 0;
+  transform: rotate(45deg);
+  border: 1px solid rgba(255, 184, 76, 0.85);
+  background: rgba(20, 15, 9, 0.92);
+}
+
+.legendPoiSmall {
+  width: 8px;
+  height: 8px;
+  margin-top: 4px;
+}
+
+.detailPoiList,
+.detailActionList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin: 0.65rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.detailPoiItem {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: rgba(244, 233, 208, 0.86);
+}
+
+.detailActionList li {
+  position: relative;
+  padding-left: 0.9rem;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: rgba(244, 233, 208, 0.82);
+}
+
+.detailActionList li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.5em;
+  width: 4px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--atlas-amber);
+}
+
+.poiKindTag {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  border: 1px solid rgba(255, 184, 76, 0.35);
+  border-radius: 999px;
+  padding: 0.1rem 0.45rem;
+  font-family: ui-monospace, SFMono-Regular, monospace;
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--atlas-amber);
+  white-space: nowrap;
+}
+
+.buildingGrid {
+  display: grid;
+  gap: 0.55rem;
+  margin-top: 0.9rem;
+}
+
+@media (min-width: 640px) {
+  .buildingGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.buildingCard {
+  display: flex;
+  min-height: 44px;
+  flex-direction: column;
+  gap: 0.2rem;
+  align-items: flex-start;
+  width: 100%;
+  border: 1px solid rgba(232, 217, 184, 0.16);
+  border-radius: 8px;
+  background: rgba(232, 217, 184, 0.03);
+  padding: 0.65rem 0.75rem;
+  text-align: left;
+  color: inherit;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.buildingCard:hover {
+  border-color: rgba(255, 184, 76, 0.45);
+  background: rgba(255, 184, 76, 0.06);
+}
+
+.buildingCardActive {
+  border-color: rgba(255, 184, 76, 0.65);
+  background: rgba(255, 184, 76, 0.1);
+}
+
+.buildingName {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--atlas-parchment);
+}
+
+.buildingMeta {
+  font-size: 11px;
+  line-height: 1.4;
+  color: rgba(232, 217, 184, 0.65);
+}
+
+.poiKindRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.85rem;
+}
+
+.poiDetails {
+  margin-top: 0.85rem;
+  border-top: 1px solid var(--atlas-line);
+  padding-top: 0.7rem;
+}
+
+.poiSummary {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--atlas-parchment);
+  cursor: pointer;
+  list-style: none;
+}
+
+.poiSummary::-webkit-details-marker {
+  display: none;
+}
+
+.poiGrid {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0.35rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 640px) {
+  .poiGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.poiItem {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  min-width: 0;
+  border: 1px solid rgba(232, 217, 184, 0.1);
+  border-radius: 6px;
+  padding: 0.45rem 0.55rem;
+}
+
+.poiListName {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--atlas-parchment);
+}
+
+.poiListMeta {
+  display: block;
+  margin-top: 2px;
+  font-size: 10.5px;
+  line-height: 1.35;
+  color: rgba(232, 217, 184, 0.62);
 }

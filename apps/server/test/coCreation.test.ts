@@ -2,12 +2,14 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import Fastify from "fastify";
 import { afterEach, describe, expect, it } from "vitest";
 import { DecisionSchema, type RealtimeEvent } from "@alders-hollow/shared";
 import { loadConfig } from "../src/config";
 import type { DecisionMeta } from "../src/contracts";
 import { AppDatabase } from "../src/db/Database";
-import { buildBountyBoardPayload } from "../src/sim/v21/BountyBoard";
+import { registerV21Routes, type V21RouteDeps } from "../src/api/v21Routes";
+import { buildBountyBoardCards, buildBountyBoardPayload, buildWantsBoardMeta } from "../src/sim/v21/BountyBoard";
 import { InventoryEngine } from "../src/sim/v21/InventoryEngine";
 import { V21Repository } from "../src/sim/v21/V21Repository";
 import { WorldSpaceManager } from "../src/sim/v21/WorldSpaceManager";
@@ -184,6 +186,98 @@ describe("bounty board, display capacity and world expansion", () => {
       expect(state.bounds.width).toBe(config.town.bounds.width + config.worldSpace.world_grid.expand_bounds);
       expect(state.bounds.depth).toBe(config.town.bounds.depth + config.worldSpace.world_grid.expand_bounds);
       expect(bounds.maxX).toBeGreaterThan(config.town.bounds.maxX);
+    } finally {
+      db.close();
+    }
+  });
+
+  it("returns every request card plus the shared ledger on GET /api/v1/bounty-board", async () => {
+    const { config, db } = makeDb();
+    try {
+      const insert = db.raw.prepare(
+        "INSERT INTO maker_requests (request_type, title, channel, reason_boredom, first_experiment, world_fit, status, maker_note, escalation_level, created_day, created_at, resolved_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      );
+      insert.run("tool", "Clockwork glyph tool", "offering_altar", "Stale drawing", "Small clockwork", "Craft", "granted", "Added to the atelier", 0, 4, "2026-12-17T22:00:00.000Z", "2026-12-18T11:00:00.000Z");
+      insert.run("something_else", "Interior rain-reading corner", "bounty_board", "Rain", "Read the shelf", "Archives", "pending", "", 0, 7, "2026-12-19T05:11:49.000Z", null);
+      insert.run("draw", "Paper boat regatta", "bounty_board", "Curious", "Sketch boats", "Pond", "declined", "Too close to the old sketch", 0, 5, "2026-12-18T09:00:00.000Z", "2026-12-18T12:00:00.000Z");
+
+      const repository = new V21Repository(db);
+      const engineStub = { getWorldDay: () => 9 };
+      const app = Fastify({ logger: false });
+      const deps = {
+        config,
+        store: db,
+        engine: engineStub,
+        hub: {},
+        inventory: {},
+        repository,
+        envelope: <T extends Record<string, unknown>>(payload: T) => ({ v: 1 as const, at: "2026-12-19T12:00:00.000Z", ...payload }),
+        fail: () => undefined,
+        nowIso: () => "2026-12-19T12:00:00.000Z",
+        limiter: { check: () => ({ allowed: true, retryAfterSec: 0 }) },
+        nowMs: () => T0,
+      } as unknown as V21RouteDeps;
+      registerV21Routes(app, deps);
+      await app.ready();
+      const res = await app.inject({ method: "GET", url: "/api/v1/bounty-board" });
+      expect(res.statusCode).toBe(200);
+      expect(res.headers["cache-control"]).toBe("no-store");
+      const body = res.json() as {
+        board: { occupied: number; cards: Array<Record<string, unknown>> };
+        requests: Array<Record<string, unknown>>;
+        meta: Record<string, unknown>;
+      };
+
+      expect(body.board.occupied).toBe(3);
+      expect(body.requests).toHaveLength(3);
+      expect(body.requests.map((item) => item.status).sort()).toEqual(["declined", "granted", "pending"]);
+      expect(body.requests[0]).toMatchObject({ title: "Interior rain-reading corner", kind: "something_else", kind_label: "Something else" });
+      expect(body.requests[1]).toMatchObject({ title: "Paper boat regatta", kind: "draw", kind_label: "Draw" });
+
+      // The board cards are the same cards as the endpoint requests, only ordered for the prop.
+      for (const boardCard of body.board.cards) {
+        const match = body.requests.find((item) => item.id === boardCard.id);
+        expect(match).toBeDefined();
+        const { position_on_board: _boardPos, ...boardFields } = boardCard;
+        const { position_on_board: _requestPos, ...requestFields } = match!;
+        expect(boardFields).toEqual(requestFields);
+      }
+
+      const expectedMeta = buildWantsBoardMeta(config, repository.listMakerRequests(), 9, repository.lastWantDay());
+      expect(body.meta).toEqual(expectedMeta);
+      expect(body.meta.pending_count).toBe(1);
+      expect(body.meta.max_open_requests).toBe(expectedMeta.max_open_requests);
+      expect(body.meta.open_slots).toBe(expectedMeta.max_open_requests - 1);
+      // Contract 5/2: the latest want came on day 7, so day 9 is still inside the five-cycle cooldown.
+      expect(body.meta.can_submit).toBe(expectedMeta.can_submit);
+      expect(body.meta.cooldown_cycles).toBe(expectedMeta.cooldown_cycles);
+      expect(body.meta.cooldown_cycles).toBe(5);
+      expect(body.meta.max_open_requests).toBe(2);
+
+      // The legacy wants endpoint still answers from the same ledger helper.
+      const wants = await app.inject({ method: "GET", url: "/api/v1/wants" });
+      expect(wants.statusCode).toBe(200);
+      const wantsBody = wants.json() as { requests: Array<Record<string, unknown>>; meta: Record<string, unknown>; pending_count: number; open_slots: number; can_submit: boolean };
+      expect(wantsBody.requests).toHaveLength(3);
+      expect(wantsBody.meta).toEqual({
+        last_request_cycle: expectedMeta.last_request_cycle,
+        cooldown_cycles: expectedMeta.cooldown_cycles,
+        max_open_requests: expectedMeta.max_open_requests,
+      });
+      expect(wantsBody.pending_count).toBe(expectedMeta.pending_count);
+      expect(wantsBody.open_slots).toBe(expectedMeta.open_slots);
+      expect(wantsBody.can_submit).toBe(expectedMeta.can_submit);
+
+      // The shared mapper also keeps requests that fall outside the board capacity.
+      const many = Array.from({ length: config.worldSpace.bounty_board.capacity + 2 }, (_, index) => ({
+        ...repository.listMakerRequests()[0],
+        id: index + 1,
+      }));
+      const allCards = buildBountyBoardCards(many);
+      expect(allCards).toHaveLength(config.worldSpace.bounty_board.capacity + 2);
+      const board = buildBountyBoardPayload(config, many);
+      expect(board.board.cards).toHaveLength(config.worldSpace.bounty_board.capacity);
+      await app.close();
     } finally {
       db.close();
     }

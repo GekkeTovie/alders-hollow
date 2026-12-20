@@ -106,7 +106,7 @@ function measureWorld() {
 describe("API-documentatie en echte routes", () => {
   it("noemt elke echte route op de developers-pagina en andersom", () => {
     const actual = actualRoutes().map((route) => `${route.method} ${route.path}`);
-    const page = read("apps/web/src/app/developers/page.tsx");
+    const page = read("apps/web/src/lib/developerDocs.ts");
     const documented = documentedRoutes(page);
     const pageApi = documented
       .filter((route) => route.path.startsWith("/api/v1"))
@@ -129,9 +129,9 @@ describe("API-documentatie en echte routes", () => {
   });
 
   it("houdt de bounty-endpoint gelijk aan de echte POST-route", () => {
-    const page = read("apps/web/src/app/developers/page.tsx");
+    const page = read("apps/web/src/lib/developerDocs.ts");
     expect(page).toContain("/api/v1/bounties/:id/submit");
-    for (const file of ["apps/web/src/app/developers/page.tsx", ...API_DOCS]) {
+    for (const file of ["apps/web/src/lib/developerDocs.ts", ...API_DOCS]) {
       expect(read(file), `${file} noemt nog /submissions`).not.toMatch(/bounties\/:id\/submissions/);
     }
     const routes = actualRoutes().map((route) => `${route.method} ${route.path}`);
@@ -139,12 +139,13 @@ describe("API-documentatie en echte routes", () => {
   });
 
   it("houdt de eventlijst van de developers-pagina en docs/API.md gelijk aan de echte realtime-events", () => {
-    const page = read("apps/web/src/app/developers/page.tsx");
-    const block = page.match(/const EVENTS = \[([\s\S]*?)\];/)?.[1] ?? "";
+    const page = read("apps/web/src/lib/developerDocs.ts");
+    const block = page.match(/const EVENTS = \[([\s\S]*?)\](?:\s*as const)?;/)?.[1] ?? "";
     const pageEvents = [...block.matchAll(/"([a-z_]+)"/g)].map((match) => match[1]!).sort();
-    const expected = [...new Set([...realtimeEventTypes(), "pong"])].sort();
+    const expected = [...new Set(realtimeEventTypes())].sort();
     expect(pageEvents).toEqual(expected);
     expect(pageEvents).not.toContain("help_completed");
+    expect(pageEvents).not.toContain("pong");
 
     const apiDoc = read("docs/API.md");
     const realtimeStart = apiDoc.indexOf("## Realtime");

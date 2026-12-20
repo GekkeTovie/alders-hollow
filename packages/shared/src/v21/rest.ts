@@ -287,6 +287,8 @@ export interface Bounty {
   prompt_text: string;
   status: BountyStatus;
   created_day: number;
+  /** True for the small starter set seeded with the world; false for prompts from Alder. */
+  is_example?: boolean;
 }
 
 export interface BountyWithSubmissions extends Bounty {

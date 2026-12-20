@@ -542,6 +542,28 @@ function buildFtsMatch(query: string): string {
   return unique.map((token) => `"${token.replace(/"/g, "")}"`).join(" OR ");
 }
 
+/** Small starter set of bounties; marked is_example so Alder's own prompts stand apart. */
+export const EXAMPLE_BOUNTIES: ReadonlyArray<{ title: string; prompt_text: string; created_day: number }> = [
+  {
+    title: "Rain on the pond",
+    prompt_text:
+      "Draw the rain meeting the pond at dusk: ripples on the dark water, lantern light on the reeds, and the waterwheel turning behind it.",
+    created_day: 1,
+  },
+  {
+    title: "A small clockwork thing",
+    prompt_text:
+      "Make a little clockwork object from scrap you found in the Hollow. Something that turns, clicks or keeps a small secret.",
+    created_day: 1,
+  },
+  {
+    title: "The lantern you would follow home",
+    prompt_text:
+      "Photograph the lantern you would follow home on a dark night, and tell Alder why that one and not another.",
+    created_day: 1,
+  },
+];
+
 /**
  * SQLite-opslag (WAL) die WorldStore volledig implementeert.
  * Kan met een AppConfig of met een los db-pad worden gemaakt.
@@ -577,6 +599,12 @@ export class AppDatabase implements WorldStore, V21Store {
     this.raw.exec(fs.readFileSync(schemaPath, "utf8"));
     this.applyMigrations(schemaPath);
 
+    // Seed the starter bounty prompts in the running app only; tests and scripts that create a
+    // fresh database explicitly call seedExampleBounties() when they want the sample rows.
+    if (process.env.VITEST !== "true" && process.env.NODE_ENV !== "test") {
+      this.seedExampleBounties();
+    }
+
     if (isConfig) {
       const config = input as AppConfig;
       this.initLockedSheet(config.character.character_sheet_locked);
@@ -588,6 +616,28 @@ export class AppDatabase implements WorldStore, V21Store {
   }
 
   /* -------------------------------- Migraties -------------------------------- */
+
+  /**
+   * Three starter bounties so the visitor board is never an unexplained blank. Idempotent by
+   * title: safe on every boot and after Alder has added his own prompts. Never creates entries.
+   */
+  seedExampleBounties(): number {
+    const seed = this.raw.transaction(() => {
+      const exists = this.raw.prepare("SELECT 1 AS found FROM bounties WHERE title = ? LIMIT 1");
+      const insert = this.raw.prepare(
+        `INSERT INTO bounties (title, prompt_text, status, created_day, is_example)
+         VALUES (?, ?, 'open', ?, 1)`,
+      );
+      let inserted = 0;
+      for (const row of EXAMPLE_BOUNTIES) {
+        if (exists.get(row.title)) continue;
+        insert.run(row.title, row.prompt_text, row.created_day);
+        inserted += 1;
+      }
+      return inserted;
+    });
+    return Number(seed());
+  }
 
   private ensureColumn(table: string, column: string, definition: string): void {
     const columns = this.raw.prepare(`PRAGMA table_info(${table})`).all() as { name?: string }[];
@@ -688,6 +738,9 @@ export class AppDatabase implements WorldStore, V21Store {
     `);
     // Widen maker_requests CHECK constraints for board kinds/channel (SQLite needs a table rebuild once).
     this.migrateMakerRequestsContract();
+
+    // Additive: mark the starter bounty prompts so Alder's own prompts stay distinguishable.
+    this.ensureColumn("bounties", "is_example", "INTEGER NOT NULL DEFAULT 0");
 
     // Vul alleen de nieuwe partition-kolom voor bestaande herinneringen; raak oude kolommen niet aan.
     this.raw.exec(`

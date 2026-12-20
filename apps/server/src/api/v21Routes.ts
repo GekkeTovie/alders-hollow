@@ -29,7 +29,7 @@ import {
 } from "@alders-hollow/shared";
 import type { AppConfig } from "../config";
 import type { WorldEnginePort, WorldStore } from "../contracts";
-import { buildBountyBoardPayload } from "../sim/v21/BountyBoard";
+import { buildBountyBoardCards, buildBountyBoardPayload, buildWantsBoardMeta } from "../sim/v21/BountyBoard";
 import { buildBrainMri } from "../sim/v21/BrainMri";
 import { EconomyEngine } from "../sim/EconomyEngine";
 import { ProfessionManager } from "../sim/ProfessionManager";
@@ -146,23 +146,18 @@ export function registerV21Routes(app: FastifyInstance, deps: V21RouteDeps): voi
   /* --------------------------------- Wants --------------------------------- */
 
   app.get("/api/v1/wants", async (_request, reply) => {
-    const worldDay = engine.getWorldDay();
-    const requestExt = config.character as unknown as {
-      maker_protocol?: { cooldown_cycles?: number; max_open_requests?: number };
-    };
-    const cooldown = Math.max(0, Math.floor(requestExt.maker_protocol?.cooldown_cycles ?? 5));
-    const maxOpen = Math.max(1, Math.floor(requestExt.maker_protocol?.max_open_requests ?? 2));
     const requests = repository.listMakerRequests();
-    const pending = requests.filter((r) => r.status === "pending").length;
-    const lastCycle = repository.lastWantDay();
-    const openSlots = Math.max(0, maxOpen - pending);
-    const canSubmit = openSlots > 0 && (lastCycle === 0 || worldDay - lastCycle >= cooldown);
+    const ledger = buildWantsBoardMeta(config, requests, engine.getWorldDay(), repository.lastWantDay());
     const response: WantsResponse = envelope({
-      meta: { last_request_cycle: lastCycle, cooldown_cycles: cooldown, max_open_requests: maxOpen },
+      meta: {
+        last_request_cycle: ledger.last_request_cycle,
+        cooldown_cycles: ledger.cooldown_cycles,
+        max_open_requests: ledger.max_open_requests,
+      },
       requests,
-      pending_count: pending,
-      open_slots: openSlots,
-      can_submit: canSubmit,
+      pending_count: ledger.pending_count,
+      open_slots: ledger.open_slots,
+      can_submit: ledger.can_submit,
     });
     reply.header("Cache-Control", "no-store");
     return response;
@@ -192,8 +187,14 @@ export function registerV21Routes(app: FastifyInstance, deps: V21RouteDeps): voi
   /* ------------------------------ Bounty Board ----------------------------- */
 
   app.get("/api/v1/bounty-board", async (_request, reply) => {
-    const board = buildBountyBoardPayload(config, repository.listMakerRequests());
-    const response: BountyBoardResponse = envelope({ board: board.board });
+    const requests = repository.listMakerRequests();
+    const board = buildBountyBoardPayload(config, requests);
+    const meta = buildWantsBoardMeta(config, requests, engine.getWorldDay(), repository.lastWantDay());
+    const response: BountyBoardResponse = envelope({
+      board: board.board,
+      requests: buildBountyBoardCards(requests),
+      meta,
+    });
     reply.header("Cache-Control", "no-store");
     return response;
   });

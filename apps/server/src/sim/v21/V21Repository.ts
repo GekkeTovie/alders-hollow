@@ -106,6 +106,7 @@ export class V21Repository {
       prompt_text: str(row.prompt_text),
       status: (str(row.status, "open") as BountyStatus) || "open",
       created_day: Math.max(1, Math.floor(num(row.created_day, 1))),
+      is_example: num(row.is_example, 0) === 1,
     };
   }
 

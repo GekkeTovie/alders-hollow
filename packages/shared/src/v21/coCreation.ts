@@ -89,7 +89,22 @@ export interface BountyBoardPayload {
   };
 }
 
-export interface BountyBoardResponse extends ApiEnvelope, BountyBoardPayload {}
+/** Ledger shared by the Maker desk (/wants) and the Bounty Board endpoint. */
+export interface WantsBoardMeta {
+  last_request_cycle: number;
+  cooldown_cycles: number;
+  max_open_requests: number;
+  pending_count: number;
+  open_slots: number;
+  can_submit: boolean;
+}
+
+export interface BountyBoardResponse extends ApiEnvelope, BountyBoardPayload {
+  /** Every request as a board card, not cut off by the board capacity. */
+  requests: BountyBoardCard[];
+  /** Same ledger numbers as GET /api/v1/wants, from the same snapshot. */
+  meta: WantsBoardMeta;
+}
 
 export interface StationSpaceConfig {
   label: string;
