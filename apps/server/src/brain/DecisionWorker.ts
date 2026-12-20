@@ -162,23 +162,6 @@ const LEGACY_TO_CANONICAL_NODE: Record<string, string> = {
   old_bridge: "old_bridge",
 };
 
-const DEFAULT_ACTION_BY_CANONICAL: Record<string, { action: string; target: string }> = {
-  roost: { action: "rest_at_roost", target: "roost" },
-  atelier: { action: "mix_ink", target: "atelier" },
-  terminal_cafe: { action: "run_floppy", target: "terminal" },
-  sound_corner: { action: "play_piano", target: "sound_corner" },
-  pendulum_chamber: { action: "listen_owls", target: "dark_grove" },
-  museum_newsstand: { action: "observe_sky", target: "watchtower" },
-  ruins_archive: { action: "read_archive", target: "archive" },
-  offering_altar: { action: "inspect_shrine", target: "shrine" },
-  phone_booth: { action: "use_payphone", target: "payphone" },
-  pond: { action: "stare_at_pond", target: "pond" },
-  scrap_yard: { action: "tend_garden", target: "kitchen_garden" },
-  vending_contraption: { action: "browse_stall", target: "night_market" },
-  the_edge: { action: "observe_edge", target: "lookout" },
-  mystery_monument: { action: "map_landmarks", target: "lookout" },
-};
-
 const ENGINE_INVENTORY_ACTIONS = new Set([
   "inspect_inventory",
   "use_item",
@@ -725,14 +708,6 @@ export class DecisionWorker implements DecisionWorkerPort {
     });
   }
 
-  /** Safe English action at a canonical location; used when a mapped move would be unknown to the engine. */
-  private safeActionFor(location: string | null | undefined): { action: string; target: string } {
-    const canonical = canonicalNodeId(location);
-    const mapped = canonical ? DEFAULT_ACTION_BY_CANONICAL[canonical] : undefined;
-    if (mapped) return mapped;
-    return DEFAULT_ACTION_BY_CANONICAL.roost!;
-  }
-
   /**
    * Adapter from the v2.1 Decision contract to the engine's current action vocabulary.
    * Engine-owned legacy actions are still supported in Session 2; when the engine accepts
@@ -744,8 +719,6 @@ export class DecisionWorker implements DecisionWorkerPort {
     const params: Record<string, unknown> = { ...(raw.params ?? {}) };
     let speech: string | null = silent ? null : (raw.speech ?? null);
 
-    const currentCanonical = canonicalNodeId(context.location) ?? "roost";
-    const currentSafe = this.safeActionFor(currentCanonical);
     const reachable = new Set(context.reachable_nodes ?? []);
     const resolveNode = (id: string | null): string | null => {
       if (!id) return null;
@@ -836,16 +809,13 @@ export class DecisionWorker implements DecisionWorkerPort {
         if (location) target = location;
         else if (!ENGINE_INTERIOR_ACTIONS.has(action)) target = null;
       } else {
-        // Unknown action for the current engine: stay safe at the current location.
-        action = currentSafe.action;
-        target = currentSafe.target;
+        // Unknown action: drop it so the need-driven autopilot safety net chooses,
+        // instead of silently forcing a fixed default action for this place.
+        return null;
       }
     }
 
-    if (!this.allowedEngineActions.has(action)) {
-      action = currentSafe.action;
-      target = currentSafe.target;
-    }
+    if (!this.allowedEngineActions.has(action)) return null;
     if (!target) target = null;
     if (silent) speech = null;
     return {
@@ -890,15 +860,12 @@ export class DecisionWorker implements DecisionWorkerPort {
       const mapped = this.mapMove(raw, context, sleepSoon);
       if (mapped) moves.push(mapped);
     }
-    if (moves.length === 0) {
-      const fallback = sleepSoon
-        ? { action: "rest_at_roost", target: "roost" }
-        : this.safeActionFor(canonicalNodeId(context.location));
+    if (moves.length === 0 && sleepSoon) {
       moves.push({
-        action: fallback.action,
-        target: fallback.target,
+        action: "rest_at_roost",
+        target: "roost",
         params: {},
-        why: sleepSoon ? "Dawn is here; I go to the Roost without a word." : "I stay with what the night offers.",
+        why: "Dawn is here; I go to the Roost without a word.",
         speech: null,
       });
     }

@@ -205,6 +205,27 @@ describe("DecisionWorker", () => {
     expect(store.llmCalls[0]?.outcome).toBe("no_valid_moves");
   });
 
+  it("vervangt een onbekende actie niet door een vaste plekactie maar laat de autopiloot het vangnet zijn", async () => {
+    const llm = new FakeLlm(() =>
+      chatResult(
+        JSON.stringify({
+          feeling_words: "calm and sure",
+          thought: "I try something new.",
+          moves: [{ action: "walk_to_prop", target: null, params: {}, why: "A new idea.", speech: null }],
+        }),
+      ),
+    );
+    const { engine, store, worker } = makeWorker({ llm });
+    worker.start();
+    worker.requestDecision("startup");
+    await waitFor(() => engine.applyFallbackCalls.length === 1, 2000, "autopilot-fallback");
+    await waitFor(() => !worker.isBusy());
+    expect(engine.applyDecisionCalls.length).toBe(1);
+    expect(engine.applyDecisionCalls[0]?.decision?.moves).toEqual([]);
+    expect(engine.applyFallbackCalls[0]?.meta?.source).toBe("fallback");
+    expect(store.llmCalls[0]?.outcome).toBe("no_valid_moves");
+  });
+
   it("houdt LLM-calls single-concurrency en laat offering een wachtende routine verdringen", async () => {
     const gate = new Deferred<void>();
     const llm = new FakeLlm(async (_req, index) => {
