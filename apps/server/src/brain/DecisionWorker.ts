@@ -1041,6 +1041,14 @@ export class DecisionWorker implements DecisionWorkerPort {
     }
 
     if (applied.accepted === 0) {
+      console.warn(
+        "[decision] no valid moves:",
+        JSON.stringify({
+          trigger,
+          moves: engineDecision.moves.map((move) => ({ action: move.action, target: move.target, params: move.params })),
+          rejected: applied.rejected,
+        }).slice(0, 600),
+      );
       try {
         this.engine.applyFallback(trigger, {
           source: "fallback",
@@ -1181,6 +1189,7 @@ export class DecisionWorker implements DecisionWorkerPort {
       await this.applyStructuredDecision(structured, context, trigger, nowIso, true);
     } catch (error) {
       if (error instanceof StructuredCallError) {
+        console.warn("[decision] llm failed:", error.outcome, error.message.slice(0, 400));
         this.logAttempts(context.world_day, error.attempts, nowIso);
         // If sleep began during the failed call, do not fall back into speech either.
         let sleeping = false;
