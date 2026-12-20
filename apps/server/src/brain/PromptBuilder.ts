@@ -284,7 +284,7 @@ export class PromptBuilder {
       ACTION_GUIDE,
       "## Interests",
       "interest_library: choose one via interest_choice; avoid repeating a medium; lookup i:<id> for facts.",
-      "Draw: stamps (moon, owl, leaf, lantern) + marker/stipple; music: vary instrument/mood; with = duet.",
+      "hereActions: do one now (draw_* stamp/marker/stipple; play_*/compose_small_song with/bpm/motif), not walk_to/study_interest.",
       "",
       "## Craft, repetition & Maker",
       `Check recent_creations and reflectie. ${antiRepetitionRule} If saturated: ${boredomResponse}`,
@@ -581,10 +581,7 @@ export class PromptBuilder {
       const ib = creativeFirst.indexOf(b);
       return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib);
     });
-    const globalActions = Array.from(
-      new Set(offered.filter((entry) => entry.kind === "global").map((entry) => entry.action)),
-    );
-    const hereActions = [...new Set([...placeActions, ...globalActions])].slice(0, 8);
+    const hereActions = placeActions.filter((id) => creativeFirst.includes(id)).slice(0, 8);
     const availableActions = [
       ...new Set<string>([
         "walk_to_room",
@@ -610,7 +607,6 @@ export class PromptBuilder {
         "paint_wall_glyph",
         "post_bounty",
         ...craftingTradeIds,
-        ...hereActions,
       ]),
     ];
 
@@ -685,6 +681,7 @@ export class PromptBuilder {
       current_location: currentLocation,
       indoor_room_or_outdoor: roomOrOutdoor,
       nearby_props: nearby,
+      ...(hereActions.length > 0 ? { hereActions } : {}),
       tik_status: `${context.companion.mode} at ${canonicalPlace(context.companion.location) ?? "unknown"}`,
       pending_offerings_count: pendingOfferings,
       active_requests: (context.active_requests ?? []).slice(0, 1).map((request) => ({
