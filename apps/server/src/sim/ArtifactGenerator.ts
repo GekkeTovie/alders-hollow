@@ -82,16 +82,16 @@ export const SMALL_MOTIF_POOL: readonly string[] = [
 ];
 
 export const MUSIC_NAME_POOL: readonly string[] = [
-  "Koperen schemer",
-  "Vijverwals",
-  "Tik in dryol",
-  "Alchemisten-trap",
-  "Maanlicht-tril",
-  "Roestige veer",
-  "Brug van steen",
-  "Nachtmarkt-echo",
-  "Moestuin-miniatuur",
-  "Uilenpost",
+  "Copper Dusk",
+  "Pond Waltz",
+  "Tik in Gear",
+  "Alchemist's Step",
+  "Moonlight Trill",
+  "Rusty Spring",
+  "Bridge of Stone",
+  "Night Market Echo",
+  "Garden Miniature",
+  "Owl Post",
 ];
 
 const TEMPLATE_POOL = [
@@ -1053,71 +1053,299 @@ export function generateCodeContent(args: ArtifactGenerationArgs & { idea?: stri
   };
 }
 
+export const MUSIC_INSTRUMENTS = [
+  "kalimba",
+  "glockenspiel",
+  "handpan",
+  "ocarina",
+  "frame_drum",
+  "piano",
+  "synth",
+] as const;
+export type MusicInstrument = (typeof MUSIC_INSTRUMENTS)[number];
+
+interface MusicTone {
+  wave: "sine" | "triangle" | "square" | "sawtooth";
+  bpm: [number, number];
+  notes: [number, number];
+  filter: [number, number];
+}
+
+const MUSIC_TONES: Record<MusicInstrument, MusicTone> = {
+  kalimba: { wave: "triangle", bpm: [72, 88], notes: [8, 12], filter: [900, 1800] },
+  glockenspiel: { wave: "sine", bpm: [76, 96], notes: [8, 12], filter: [1400, 2600] },
+  handpan: { wave: "sine", bpm: [58, 74], notes: [6, 10], filter: [600, 1200] },
+  ocarina: { wave: "sine", bpm: [64, 80], notes: [7, 11], filter: [700, 1400] },
+  frame_drum: { wave: "triangle", bpm: [56, 72], notes: [6, 9], filter: [300, 800] },
+  piano: { wave: "triangle", bpm: [64, 84], notes: [10, 15], filter: [720, 1900] },
+  synth: { wave: "square", bpm: [68, 92], notes: [10, 15], filter: [720, 1900] },
+};
+
 const MUSIC_ROOTS: readonly { root: string; midi: number; scaleName: string; intervals: number[] }[] = [
-  { root: "D", midi: 50, scaleName: "mineur pentatonisch", intervals: [0, 3, 5, 7, 10, 12, 15] },
-  { root: "A", midi: 45, scaleName: "mineur pentatonisch", intervals: [0, 3, 5, 7, 10, 12, 15] },
-  { root: "E", midi: 52, scaleName: "dorisch", intervals: [0, 2, 3, 5, 7, 9, 10, 12] },
+  { root: "D", midi: 50, scaleName: "minor pentatonic", intervals: [0, 3, 5, 7, 10, 12, 15] },
+  { root: "A", midi: 45, scaleName: "minor pentatonic", intervals: [0, 3, 5, 7, 10, 12, 15] },
+  { root: "E", midi: 52, scaleName: "dorian", intervals: [0, 2, 3, 5, 7, 9, 10, 12] },
+  { root: "G", midi: 55, scaleName: "major pentatonic", intervals: [0, 2, 4, 7, 9, 12, 14] },
+  { root: "C", midi: 48, scaleName: "dorian", intervals: [0, 2, 3, 5, 7, 9, 10, 12] },
+  { root: "F", midi: 53, scaleName: "major pentatonic", intervals: [0, 2, 4, 7, 9, 12, 14] },
+];
+
+const MUSIC_MOOD_ROOTS: ReadonlyArray<{ test: RegExp; root: string; scale: string }> = [
+  { test: /calm|quiet|soft|sleep|lullaby|night/, root: "A", scale: "minor pentatonic" },
+  { test: /bright|joy|play|bell|morning|light/, root: "G", scale: "major pentatonic" },
+  { test: /dark|mystery|deep|low|drum|shadow/, root: "D", scale: "minor pentatonic" },
+  { test: /curio|wander|open|wind|strange/, root: "E", scale: "dorian" },
+  { test: /warm|home|folk|handpan|gentle/, root: "F", scale: "major pentatonic" },
 ];
 
 function midiToFreq(midi: number): number {
   return Number((440 * Math.pow(2, (midi - 69) / 12)).toFixed(2));
 }
 
-/** Compacte synth-patch met pianorol-noten voor de Klankhoek. */
-export function generateMusicPatchContent(args: ArtifactGenerationArgs): MusicPatchContent {
-  const seed = args.seed >>> 0;
-  const rng = new SeededRng(seed ^ 0xa11ce);
-  const avoid = (args.avoidMotifs ?? []).map(normalizeKey).filter(Boolean);
-  const idea = safeText(args.params?.idea ?? args.params?.name, 36);
-  const instrument = safeText(args.params?.instrument, 24).toLowerCase();
-  const freshNames = MUSIC_NAME_POOL.filter((name) => !isAvoided(name, avoid));
-  const nameFromSeed = rng.pick(freshNames.length > 0 ? freshNames : MUSIC_NAME_POOL);
-  const name = idea && !isAvoided(idea, avoid) ? idea : nameFromSeed;
-  const universe = rng.pick(MUSIC_ROOTS);
-  const instrumentTone: Record<string, { wave: "sine" | "triangle" | "square" | "sawtooth"; bpm: [number, number]; notes: [number, number]; filter: [number, number] }> = {
-    kalimba: { wave: "triangle", bpm: [72, 88], notes: [8, 12], filter: [900, 1800] },
-    glockenspiel: { wave: "sine", bpm: [76, 96], notes: [8, 12], filter: [1400, 2600] },
-    handpan: { wave: "sine", bpm: [58, 74], notes: [6, 10], filter: [600, 1200] },
-    ocarina: { wave: "sine", bpm: [64, 80], notes: [7, 11], filter: [700, 1400] },
-    frame_drum: { wave: "triangle", bpm: [56, 72], notes: [6, 9], filter: [300, 800] },
-    piano: { wave: "triangle", bpm: [64, 84], notes: [10, 15], filter: [720, 1900] },
-    synth: { wave: "square", bpm: [68, 92], notes: [10, 15], filter: [720, 1900] },
+/** Normalise an instrument name from the small model or an action id to a known instrument. */
+export function normalizeInstrument(raw: unknown): MusicInstrument | null {
+  const clean = safeText(raw, 28).toLowerCase().replace(/[\s-]+/g, "_");
+  if (!clean) return null;
+  const aliases: Record<string, MusicInstrument> = {
+    kalimba: "kalimba",
+    thumb_piano: "kalimba",
+    glockenspiel: "glockenspiel",
+    glock: "glockenspiel",
+    bells: "glockenspiel",
+    handpan: "handpan",
+    hang: "handpan",
+    pan: "handpan",
+    ocarina: "ocarina",
+    flute: "ocarina",
+    frame_drum: "frame_drum",
+    drum: "frame_drum",
+    piano: "piano",
+    keys: "piano",
+    synth: "synth",
+    synthesizer: "synth",
   };
-  const tone = instrumentTone[instrument] ?? { wave: rng.pick(["triangle", "sine", "sine", "square"] as const), bpm: [68, 92] as [number, number], notes: [10, 15] as [number, number], filter: [720, 1900] as [number, number] };
-  const bpm = rng.int(tone.bpm[0], tone.bpm[1]);
-  const wave = tone.wave;
-  const filterHz = Math.round(rng.range(tone.filter[0], tone.filter[1]));
-  const noteCount = rng.int(tone.notes[0], tone.notes[1]);
+  if ((MUSIC_INSTRUMENTS as readonly string[]).includes(clean)) return clean as MusicInstrument;
+  return aliases[clean] ?? null;
+}
+
+function clampBpm(value: unknown, fallback: number): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
+  return Math.round(Math.max(50, Math.min(110, value)));
+}
+
+function parseMotifDegrees(raw: unknown): number[] | null {
+  if (!Array.isArray(raw)) return null;
+  const nums = raw
+    .filter((value): value is number => typeof value === "number" && Number.isFinite(value))
+    .map((value) => Math.round(value));
+  if (nums.length < 3) return null;
+  return nums.slice(0, 8);
+}
+
+interface BuildNotesOptions {
+  motifDegrees?: number[] | null;
+  noteCount?: number;
+  stepOffset?: number;
+  maxStep?: number;
+  velocity: [number, number];
+  octaveChance: number;
+  octaveDown?: number;
+  degreeStart?: number;
+  slow?: boolean;
+  duration?: [number, number];
+}
+
+function buildMusicNotes(
+  rng: SeededRng,
+  universe: { root: string; midi: number; scaleName: string; intervals: number[] },
+  tone: MusicTone,
+  opts: BuildNotesOptions,
+): MusicPatchNote[] {
   const notes: MusicPatchNote[] = [];
-  let step = 0;
-  let degree = rng.int(0, universe.intervals.length - 1);
-  for (let i = 0; i < noteCount && step <= 30; i += 1) {
-    const jump = rng.pick([-2, -1, 1, 1, 2, 0]);
-    degree = Math.max(0, Math.min(universe.intervals.length - 1, degree + jump));
-    const octave = rng.chance(0.22) ? 12 : 0;
-    const midi = universe.midi + universe.intervals[degree]! + octave;
+  const maxStep = opts.maxStep ?? 30;
+  const count = Math.max(
+    1,
+    opts.noteCount ?? (opts.motifDegrees ? Math.min(24, opts.motifDegrees.length * 2) : rng.int(tone.notes[0], tone.notes[1])),
+  );
+  const len = universe.intervals.length;
+  let step = opts.stepOffset ?? 0;
+  let degree = opts.degreeStart ?? rng.int(0, len - 1);
+  const octaveDown = opts.octaveDown ?? 0;
+  const durMin = opts.duration?.[0] ?? 1;
+  const durMax = opts.duration?.[1] ?? 2.6;
+  for (let i = 0; i < count && step <= maxStep; i += 1) {
+    if (opts.motifDegrees) {
+      const raw = opts.motifDegrees[i % opts.motifDegrees.length]!;
+      degree = ((raw % len) + len) % len;
+    } else {
+      const jump = rng.pick([-2, -1, 1, 1, 2, 0]);
+      degree = Math.max(0, Math.min(len - 1, degree + jump));
+    }
+    const octave = rng.chance(opts.octaveChance) ? 12 : 0;
+    const midi = universe.midi + universe.intervals[degree]! + octave - octaveDown;
     notes.push({
       step,
       freq: midiToFreq(midi),
-      duration: Number(rng.range(1, 2.6).toFixed(2)),
-      velocity: Number(rng.range(0.42, 0.82).toFixed(2)),
+      duration: Number(rng.range(durMin, durMax).toFixed(2)),
+      velocity: Number(rng.range(opts.velocity[0], opts.velocity[1]).toFixed(2)),
     });
-    step += rng.chance(0.3) ? 2 : 1;
+    if (opts.slow) step += 2;
+    else if (opts.motifDegrees) step += i % 2 === 0 ? 2 : 1;
+    else step += rng.chance(0.3) ? 2 : 1;
   }
   if (notes.length === 0) {
-    notes.push({ step: 0, freq: midiToFreq(universe.midi), duration: 2, velocity: 0.6 });
+    notes.push({
+      step: opts.stepOffset ?? 0,
+      freq: midiToFreq(universe.midi - octaveDown),
+      duration: 2,
+      velocity: 0.6,
+    });
   }
+  return notes;
+}
+
+function comboKey(instrument: string, root: string, scaleName: string): string {
+  return `combo:${instrument}|${root}|${scaleName}`.toLowerCase();
+}
+
+function pickUniverseByMood(raw: string): { root: string; midi: number; scaleName: string; intervals: number[] } | null {
+  if (!raw) return null;
+  const rootMatch = raw.match(/\b([a-g])\b/);
+  const scaleMatch = /minor|major|dorian|pentatonic/.exec(raw);
+  if (rootMatch || scaleMatch) {
+    const root = rootMatch?.[1]?.toUpperCase();
+    const scaleWord = scaleMatch?.[0] ?? "";
+    const scale = /minor/.test(scaleWord) || /pentatonic/.test(scaleWord) && !/major/.test(raw)
+      ? "minor pentatonic"
+      : /major/.test(scaleWord) || /major/.test(raw)
+        ? "major pentatonic"
+        : /dorian/.test(raw)
+          ? "dorian"
+          : "";
+    const exact = MUSIC_ROOTS.find(
+      (u) => (!root || u.root === root) && (!scale || u.scaleName === scale || (scale === "minor pentatonic" && u.scaleName === "minor pentatonic")),
+    );
+    if (exact) return exact;
+    if (root) {
+      const byRoot = MUSIC_ROOTS.find((u) => u.root === root);
+      if (byRoot) return byRoot;
+    }
+  }
+  const mood = MUSIC_MOOD_ROOTS.find((m) => m.test.test(raw));
+  if (!mood) return null;
+  return MUSIC_ROOTS.find((u) => u.root === mood.root && u.scaleName === mood.scale) ?? null;
+}
+
+/** Compact synth patch with piano-roll notes for the Sound Corner. */
+export function generateMusicPatchContent(args: ArtifactGenerationArgs): MusicPatchContent {
+  const seed = args.seed >>> 0;
+  const rng = new SeededRng(seed ^ 0xa11ce);
+  const avoidTokens = (args.avoidMotifs ?? []).map(normalizeKey).filter(Boolean);
+  const avoid = avoidTokens;
+  const avoidedInstruments = new Set(
+    avoidTokens.filter((token) => token.startsWith("instrument:")).map((token) => token.slice("instrument:".length)),
+  );
+  const avoidedCombos = new Set(avoidTokens.filter((token) => token.startsWith("combo:")));
+  const idea = safeText(args.params?.idea ?? args.params?.name, 36);
+  const explicitInstrument = normalizeInstrument(args.params?.instrument);
+  let instrument: MusicInstrument | null = explicitInstrument;
+  if (!instrument && avoidedInstruments.size > 0) {
+    const choices = MUSIC_INSTRUMENTS.filter((name) => !avoidedInstruments.has(name));
+    if (choices.length > 0) instrument = rng.pick(choices as MusicInstrument[]);
+  }
+  // Combine two instruments only when the model asks for a different second voice.
+  let second: MusicInstrument | null = null;
+  if (args.params?.with !== undefined && args.params?.with !== null && safeText(args.params?.with, 40)) {
+    const tokens = safeText(args.params?.with, 40)
+      .toLowerCase()
+      .split(/[\s,+&/]+/)
+      .filter(Boolean);
+    for (const token of tokens) {
+      const candidate = normalizeInstrument(token);
+      if (candidate && candidate !== instrument) {
+        second = candidate;
+        break;
+      }
+    }
+  }
+  if (second && !instrument) {
+    const choices = MUSIC_INSTRUMENTS.filter((name) => name !== second && !avoidedInstruments.has(name));
+    instrument = (choices.length > 0 ? choices : MUSIC_INSTRUMENTS.filter((name) => name !== second))[0] ?? null;
+  }
+  const freshNames = MUSIC_NAME_POOL.filter((name) => !isAvoided(name, avoid));
+  const nameFromSeed = rng.pick(freshNames.length > 0 ? freshNames : MUSIC_NAME_POOL);
+  const name = idea && !isAvoided(idea, avoid) ? idea : nameFromSeed;
+  const defaultTone: MusicTone = {
+    wave: rng.pick(["triangle", "sine", "sine", "square"] as const),
+    bpm: [68, 92],
+    notes: [10, 15],
+    filter: [720, 1900],
+  };
+  const tone = instrument ? MUSIC_TONES[instrument] : defaultTone;
+  const bpm = clampBpm(args.params?.bpm ?? args.params?.tempo, rng.int(tone.bpm[0], tone.bpm[1]));
+  const wave = tone.wave;
+  const filterHz = Math.round(rng.range(tone.filter[0], tone.filter[1]));
+  const moodRaw = safeText(args.params?.mood ?? args.params?.key ?? args.params?.scale, 30).toLowerCase();
+  const preferred = pickUniverseByMood(moodRaw);
+  let universe = preferred ?? undefined;
+  if (!universe) {
+    const offset = rng.int(0, MUSIC_ROOTS.length - 1);
+    const rotated = [...MUSIC_ROOTS.slice(offset), ...MUSIC_ROOTS.slice(0, offset)];
+    universe = rotated[0]!;
+    if (instrument) {
+      universe = rotated.find((u) => !avoidedCombos.has(comboKey(instrument!, u.root, u.scaleName))) ?? universe;
+    }
+  } else if (instrument && avoidedCombos.has(comboKey(instrument, universe.root, universe.scaleName))) {
+    const alternatives = MUSIC_ROOTS.filter((u) => !avoidedCombos.has(comboKey(instrument!, u.root, u.scaleName)));
+    universe = alternatives[0] ?? universe;
+  }
+  const motifDegrees = parseMotifDegrees(args.params?.motif ?? args.params?.notes);
+  const notes = buildMusicNotes(rng, universe, tone, {
+    motifDegrees,
+    velocity: [0.42, 0.82],
+    octaveChance: 0.22,
+  });
+  let layers: MusicPatchContent["layers"];
+  let secondFilter: number | null = null;
+  if (second && instrument) {
+    const secondTone = MUSIC_TONES[second];
+    const secondRng = new SeededRng(seed ^ 0x51f1e2);
+    secondFilter = Math.round(secondRng.range(secondTone.filter[0], secondTone.filter[1]));
+    const secondUniverse = { ...universe };
+    const secondNotes = buildMusicNotes(secondRng, secondUniverse, secondTone, {
+      noteCount: Math.max(4, Math.round(secondRng.int(secondTone.notes[0], secondTone.notes[1]) * 0.6)),
+      stepOffset: second === "frame_drum" ? 0 : 2,
+      velocity: [0.32, 0.6],
+      octaveChance: 0.12,
+      octaveDown: second === "frame_drum" ? 12 : /handpan|piano/.test(second) ? 12 : 0,
+      degreeStart: 0,
+      slow: true,
+      duration: [1.4, 3.2],
+    });
+    layers = [
+      { instrument, wave, filterHz, notes, role: "lead" },
+      { instrument: second, wave: secondTone.wave, filterHz: secondFilter, notes: secondNotes, role: "accompaniment" },
+    ];
+  }
+  const leadLabel = instrument ? instrument.replace(/_/g, " ") : "soft synth";
+  const secondLabel = second ? second.replace(/_/g, " ") : "";
+  const description = second
+    ? `A short duet on ${leadLabel} with ${secondLabel} in ${universe.root} ${universe.scaleName}, ${bpm} bpm, ${wave} lead and ${MUSIC_TONES[second].wave} accompaniment.`
+    : `A short piece on ${leadLabel} in ${universe.root} ${universe.scaleName}, ${bpm} bpm, ${wave} wave, filtered at ${filterHz} Hz.`;
   return {
     v: 1,
     type: "music_patch",
     name,
-    description: `Een kort nummer${instrument ? ` op ${instrument.replace(/_/g, " ")}` : ""} in ${universe.root} ${universe.scaleName}, ${bpm} bpm, ${wave}, gefilterd op ${filterHz} Hz.`,
+    description,
     bpm,
     root: universe.root,
     scale: universe.scaleName,
     wave,
     filterHz,
     notes,
+    ...(instrument ? { instrument } : {}),
+    ...(second ? { with: second } : {}),
+    ...(layers ? { layers } : {}),
   };
 }
 
@@ -1135,7 +1363,7 @@ export function createArtifactDraft(kind: CreativeArtifactKind, args: ArtifactGe
     return { kind, title: content.title, content: JSON.stringify(content) };
   }
   const content = generateMusicPatchContent(args);
-  return { kind, title: `Klankpatch: ${content.name}`, content: JSON.stringify(content) };
+  return { kind, title: `Sound patch: ${content.name}`, content: JSON.stringify(content) };
 }
 
 export function seedForArtifact(parts: Array<string | number>): number {

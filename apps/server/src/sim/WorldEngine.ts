@@ -3768,20 +3768,77 @@ export class WorldEngine implements WorldEnginePort {
       }
     }
 
-    if (def?.creates_artifact) {
-      const kind = def.creates_artifact as CreativeArtifactKind;
-      const avoidMotifs = this.store
-        .listArtifacts({ kind: "drawing", limit: 10 })
-        .map((artifact) => {
-          try {
-            const parsed = JSON.parse(artifact.content) as { motif?: unknown };
-            if (typeof parsed.motif === "string" && parsed.motif.trim()) return parsed.motif.trim();
-          } catch {
-            // geen geldige tekening-JSON; val terug op de titel
-          }
-          return artifact.title.replace(/^Schets:\s*/i, "").trim();
-        })
-        .filter((motif) => motif.length > 0);
+    // An instrument Alder picks himself leaves a playable piece; autopilot practice does not.
+    const playedInstrument = /^play_(kalimba|glockenspiel|handpan|ocarina|frame_drum|piano)$/.test(move.action)
+      ? move.action.slice("play_".length)
+      : null;
+    const chosenMusicArtifact = playedInstrument !== null && move.source === "small_model";
+    const artifactKind =
+      (def?.creates_artifact as CreativeArtifactKind | undefined) ?? (chosenMusicArtifact ? "music_patch" : null);
+    if (artifactKind) {
+      const kind = artifactKind;
+      const params: Record<string, unknown> = { ...(move.params ?? {}) };
+      let avoidMotifs: string[];
+      if (kind === "music_patch") {
+        // Recent music gives the generator names, instruments and instrument/key combos to avoid.
+        avoidMotifs = this.store
+          .listArtifacts({ kind: "music_patch", limit: 10 })
+          .flatMap((artifact) => {
+            try {
+              const parsed = JSON.parse(artifact.content) as {
+                name?: unknown;
+                instrument?: unknown;
+                root?: unknown;
+                scale?: unknown;
+                with?: unknown;
+              };
+              const tokens: string[] = [];
+              if (typeof parsed.name === "string" && parsed.name.trim()) tokens.push(parsed.name.trim());
+              if (typeof parsed.instrument === "string" && parsed.instrument.trim()) {
+                const inst = parsed.instrument.trim();
+                tokens.push(`instrument:${inst}`);
+                tokens.push(`combo:${inst}|${String(parsed.root ?? "").trim()}|${String(parsed.scale ?? "").trim()}`);
+              }
+              if (typeof parsed.with === "string" && parsed.with.trim()) tokens.push(`instrument:${parsed.with.trim()}`);
+              if (tokens.length > 0) return tokens;
+            } catch {
+              // geen geldige muziek-JSON; val terug op de titel
+            }
+            return [artifact.title.replace(/^(Klankpatch|Sound patch):\s*/i, "").trim()];
+          })
+          .filter((token) => token.length > 0);
+        if (move.action.startsWith("play_")) {
+          if (!params.instrument) params.instrument = move.action.slice("play_".length);
+        } else if (move.action === "patch_synth" && !params.instrument) {
+          params.instrument = "synth";
+        } else if (
+          (move.action === "compose_small_song" || move.action === "record_melody" || move.action === "write_lullaby") &&
+          !params.instrument
+        ) {
+          const lastUsed = new Set(
+            avoidMotifs
+              .filter((token) => token.startsWith("instrument:"))
+              .map((token) => token.slice("instrument:".length)),
+          );
+          const choices = ["kalimba", "glockenspiel", "handpan", "ocarina", "frame_drum", "piano"].filter(
+            (name) => !lastUsed.has(name),
+          );
+          params.instrument = choices.length > 0 ? choices[(this.day + Math.round(this.minute)) % choices.length]! : "kalimba";
+        }
+      } else {
+        avoidMotifs = this.store
+          .listArtifacts({ kind: "drawing", limit: 10 })
+          .map((artifact) => {
+            try {
+              const parsed = JSON.parse(artifact.content) as { motif?: unknown };
+              if (typeof parsed.motif === "string" && parsed.motif.trim()) return parsed.motif.trim();
+            } catch {
+              // geen geldige tekening-JSON; val terug op de titel
+            }
+            return artifact.title.replace(/^Schets:\s*/i, "").trim();
+          })
+          .filter((motif) => motif.length > 0);
+      }
       const draft = createArtifactDraft(kind, {
         seed: seedForArtifact([
           this.day,
@@ -3791,7 +3848,7 @@ export class WorldEngine implements WorldEnginePort {
           this.ticks,
         ]),
         palette: this.config.town.palette,
-        params: move.params,
+        params,
         thought: this.thought,
         speech: effectiveSpeech,
         avoidMotifs,

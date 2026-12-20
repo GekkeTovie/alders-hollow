@@ -299,8 +299,15 @@ export class ContextRetriever {
         // fall back to direct tables
       }
       if (!detail) detail = this.detailFallback(parsed.kind, parsed.refId);
-      const clean = trimText(detail, 400);
+      const clean = trimText(detail, parsed.kind === "interest" ? 1200 : 400);
       if (!clean) continue;
+      if (parsed.kind === "interest") {
+        try {
+          this.store.noteInterestLibraryRead?.(parsed.refId);
+        } catch {
+          // usage counting is best effort
+        }
+      }
       results.push({ ref, kind: parsed.kind, detail: clean });
     }
     return results;
@@ -332,7 +339,8 @@ export class ContextRetriever {
           this.config.interestLibrary.find((item) => item.id.toLowerCase() === clean || item.topic.toLowerCase() === clean) ??
           null;
         if (!entry) return "";
-        return `${entry.summary} ${entry.detail}${entry.spark ? ` Spark: ${entry.spark}` : ""}`;
+        const facts = (entry.facts ?? []).length > 0 ? ` Facts: ${(entry.facts ?? []).join(" ")}` : "";
+        return `${entry.summary} ${entry.detail}${facts}${entry.spark ? ` Spark: ${entry.spark}` : ""}`;
       }
     } catch {
       // ignore

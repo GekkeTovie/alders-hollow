@@ -124,7 +124,10 @@ export class InterestManager {
     }
     const knownOffset = known.length > 0 ? stableHash(["known", day]) % known.length : 0;
     const orderedKnown = [...known.slice(knownOffset), ...known.slice(0, knownOffset)];
-    return [...fresh, ...orderedKnown].slice(0, limit).map((entry) => ({
+    // New real-world base-library topics (with facts) surface before plain Hollow interests.
+    const freshWithFacts = fresh.filter((entry) => (entry.facts?.length ?? 0) > 0);
+    const freshPlain = fresh.filter((entry) => (entry.facts?.length ?? 0) === 0);
+    return [...freshWithFacts, ...freshPlain, ...orderedKnown].slice(0, limit).map((entry) => ({
       id: entry.id,
       topic: entry.topic,
       summary: entry.summary,
@@ -184,6 +187,39 @@ export class InterestManager {
       last_touched_day: day,
       history_json: JSON.stringify(history.slice(-24)),
     });
+  }
+
+  /**
+   * Observing an object, book, prop or visitor note nudges matching library topics
+   * forward (at most two topics per observation, once per topic per day).
+   */
+  observe(text: string, day: number, amount = 0.35): string[] {
+    const words = new Set(
+      cleanTopic(String(text ?? ""))
+        .split(/[^a-z0-9]+/)
+        .filter((word) => word.length >= 4),
+    );
+    if (words.size === 0 || this.library.length === 0) return [];
+    let active: InterestRecord[] = [];
+    try {
+      active = this.store.getInterests();
+    } catch {
+      active = [];
+    }
+    const touched: string[] = [];
+    for (const entry of this.library) {
+      if (touched.length >= 2) break;
+      const keys = [entry.id, entry.topic, ...(entry.tags ?? [])]
+        .flatMap((value) => cleanTopic(value).split(/[^a-z0-9]+/))
+        .filter((word) => word.length >= 4);
+      if (!keys.some((key) => words.has(key))) continue;
+      const topic = cleanTopic(entry.topic);
+      const existing = active.find((item) => item.topic === topic);
+      if (existing && existing.last_touched_day === day) continue;
+      this.touch(topic, day, amount, "action");
+      touched.push(topic);
+    }
+    return touched;
   }
 
   /**

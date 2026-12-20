@@ -2,8 +2,27 @@ import { z } from "zod";
 import type { DrawingBrush, TownPalette } from "./types.js";
 
 /** Brushes Alder can use on the drawing pad. */
-const BRUSH_VALUES = ["pencil", "ink", "brush", "charcoal", "eraser"] as const;
+const BRUSH_VALUES = ["pencil", "ink", "brush", "charcoal", "marker", "stipple", "eraser"] as const;
 export const DRAWING_BRUSHES: readonly DrawingBrush[] = BRUSH_VALUES;
+
+/** Recognisable Hollow symbols that can be stamped onto the drawing pad. */
+export const STAMP_SYMBOLS = [
+  "moon",
+  "star",
+  "owl",
+  "leaf",
+  "door",
+  "rune",
+  "lantern",
+  "wave",
+  "spiral",
+  "feather",
+  "mushroom",
+  "bridge",
+  "book",
+  "note",
+] as const;
+export type StampSymbol = (typeof STAMP_SYMBOLS)[number];
 
 /** Palette keys shared by the small drawing planner and the pad UI. */
 export const DRAWING_COLOR_KEYS = [
@@ -50,13 +69,14 @@ const coord = z.number().finite().min(-8).max(108);
 export const DrawingOpSchema = z
   .object({
     t: z.enum(BRUSH_VALUES),
-    k: z.enum(["line", "path", "rect", "circle", "poly", "text"]),
+    k: z.enum(["line", "path", "rect", "circle", "poly", "stamp", "text"]),
     c: z.enum(DRAWING_COLOR_KEYS).optional(),
     s: z.number().finite().min(0.2).max(24).optional(),
     o: z.number().finite().min(0).max(1).optional(),
     p: z.array(coord).max(36).optional(),
     x: coord.optional(),
     y: coord.optional(),
+    sym: z.enum(STAMP_SYMBOLS).optional(),
     text: z.string().trim().min(1).max(24).optional(),
     f: z.boolean().optional(),
   })
@@ -68,6 +88,13 @@ export const DrawingOpSchema = z
     if (op.k === "circle" && p.length !== 3) fail("circle needs p=[cx,cy,r]");
     if (op.k === "path" || op.k === "poly") {
       if (p.length < 6 || p.length > 32 || p.length % 2 !== 0) fail(`${op.k} needs 3-16 x,y pairs`);
+    }
+    if (op.k === "stamp") {
+      if (p.length !== 3) fail("stamp needs p=[x,y,size]");
+      else if (p[2]! < 2 || p[2]! > 60) fail("stamp size 2..60");
+      if (!op.sym) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["sym"], message: "stamp needs sym" });
+      }
     }
     if (op.k === "text") {
       if (op.x === undefined || op.y === undefined || !op.text) {
@@ -89,7 +116,11 @@ export const DrawingPlanSchema = z
     if (visible.length < 2) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["ops"], message: "drawing needs at least two visible shapes" });
     }
-    if (!plan.ops.some((op) => op.t === "ink" || op.t === "pencil" || op.t === "brush" || op.t === "charcoal")) {
+    if (
+      !plan.ops.some(
+        (op) => op.t === "ink" || op.t === "pencil" || op.t === "brush" || op.t === "charcoal" || op.t === "marker" || op.t === "stipple",
+      )
+    ) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["ops"], message: "drawing needs at least one drawing brush" });
     }
   });

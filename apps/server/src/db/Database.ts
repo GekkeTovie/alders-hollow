@@ -179,7 +179,7 @@ CREATE INDEX IF NOT EXISTS idx_visitor_tasks_kind_status ON visitor_tasks(kind, 
 
 const NEEDS_SEMANTICS_KV_KEY = "needs_semantics_v2";
 const KNOWLEDGE_FTS_KV_KEY = "knowledge_fts_version";
-const KNOWLEDGE_FTS_VERSION = "2";
+const KNOWLEDGE_FTS_VERSION = "3";
 
 /** One-time repair of legacy Dutch memory data; ids, strength, day and recall history stay intact. */
 const LEGACY_MEMORY_TRANSLATIONS: readonly (readonly [string, string])[] = [
@@ -228,6 +228,12 @@ const LEGACY_CAUSAL_TRANSLATIONS: readonly (readonly [string, string])[] = [
   ],
 ];
 const KNOWLEDGE_KINDS: KnowledgeKind[] = ["memory", "sheet", "belief", "causal", "interest"];
+
+/** FTS detail for one interest entry: intro plus the short base-library facts. */
+function entrySearchDetail(entry: { detail: string; facts?: string[] }): string {
+  const facts = (entry.facts ?? []).filter((fact) => typeof fact === "string" && fact.trim().length > 0);
+  return facts.length > 0 ? `${entry.detail} Facts: ${facts.join(" ")}` : entry.detail;
+}
 
 /** Terugval als het migratiebestand niet naast schema.sql staat (bijv. in de gebouwde bundel). */
 const INTEREST_LIBRARY_SQL_FALLBACK = `
@@ -707,6 +713,10 @@ export class AppDatabase implements WorldStore, V21Store {
     let interestSql = INTEREST_LIBRARY_SQL_FALLBACK;
     if (fs.existsSync(interestMigrationPath)) interestSql = fs.readFileSync(interestMigrationPath, "utf8");
     this.raw.exec(interestSql);
+    // Base-library facts and a usage counter per interest entry (additive, idempotent).
+    this.ensureColumn("interest_library", "facts_json", "TEXT NOT NULL DEFAULT '[]'");
+    this.ensureColumn("interest_library", "reads", "INTEGER NOT NULL DEFAULT 0");
+    this.ensureColumn("interest_library", "last_read_at", "TEXT");
 
     // Fase 2: additieve ambachten- en economietabellen plus kolommen op bestaande tabellen.
     const craftingMigrationPath = path.join(path.dirname(schemaPath), "migrations", "20261218_crafting_economy.sql");
@@ -951,7 +961,7 @@ export class AppDatabase implements WorldStore, V21Store {
       const library = this.raw.prepare("SELECT * FROM interest_library ORDER BY id ASC").all() as Row[];
       for (const row of library) {
         const entry = this.mapInterestLibrary(row);
-        insert.run("interest", entry.id, entry.topic, summarizeKnowledge(entry.summary), entry.detail);
+        insert.run("interest", entry.id, entry.topic, summarizeKnowledge(entry.summary), entrySearchDetail(entry));
       }
     });
     tx();
@@ -1519,15 +1529,35 @@ export class AppDatabase implements WorldStore, V21Store {
       actions: parseJson<string[]>(row.actions_json, []),
       tags: parseJson<string[]>(row.tags_json, []),
       spark: String(row.spark ?? ""),
+      facts: parseJson<string[]>(row.facts_json, []),
+      reads: Number(row.reads ?? 0),
+      last_read_at: row.last_read_at === null || row.last_read_at === undefined ? null : String(row.last_read_at),
     };
+  }
+
+  /** Count one real use of a library entry (lookup detail or interest choice). */
+  noteInterestLibraryRead(id: string): number {
+    const clean = String(id ?? "").trim().toLowerCase();
+    if (!clean) return 0;
+    try {
+      this.raw
+        .prepare("UPDATE interest_library SET reads = reads + 1, last_read_at = ? WHERE id = ? COLLATE NOCASE")
+        .run(nowIso(), clean);
+      const row = this.raw
+        .prepare("SELECT reads FROM interest_library WHERE id = ? COLLATE NOCASE LIMIT 1")
+        .get(clean) as Row | undefined;
+      return Number(row?.reads ?? 0);
+    } catch {
+      return 0;
+    }
   }
 
   /** Upsert one interest library entry and keep its FTS row in sync (details on lookup i:<id>). */
   upsertInterestLibraryEntry(entry: InterestLibraryEntry, updatedAt: string = nowIso()): InterestLibraryEntry {
     this.raw
       .prepare(
-        `INSERT INTO interest_library (id, topic, summary, detail, locations_json, actions_json, tags_json, spark, version, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+        `INSERT INTO interest_library (id, topic, summary, detail, locations_json, actions_json, tags_json, spark, facts_json, version, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
          ON CONFLICT(id) DO UPDATE SET
            topic = excluded.topic,
            summary = excluded.summary,
@@ -1536,6 +1566,7 @@ export class AppDatabase implements WorldStore, V21Store {
            actions_json = excluded.actions_json,
            tags_json = excluded.tags_json,
            spark = excluded.spark,
+           facts_json = excluded.facts_json,
            version = excluded.version,
            updated_at = excluded.updated_at`,
       )
@@ -1548,12 +1579,13 @@ export class AppDatabase implements WorldStore, V21Store {
         JSON.stringify(entry.actions ?? []),
         JSON.stringify(entry.tags ?? []),
         entry.spark ?? "",
+        JSON.stringify(entry.facts ?? []),
         updatedAt,
       );
     const row = this.raw.prepare("SELECT * FROM interest_library WHERE id = ?").get(entry.id) as Row;
     const stored = this.mapInterestLibrary(row);
     try {
-      this.indexKnowledge("interest", stored.id, stored.topic, stored.summary, stored.detail);
+      this.indexKnowledge("interest", stored.id, stored.topic, stored.summary, entrySearchDetail(stored));
     } catch {
       // indexfout mag de bibliotheek niet blokkeren
     }

@@ -117,11 +117,11 @@ function asStringArray(value: unknown): string[] {
 }
 
 /** Load the interest library from config (fallback: next to this source file, for tests rooted elsewhere). */
-export function loadInterestLibrary(rootDir: string): InterestLibraryEntry[] {
+function readInterestLibraryFile(rootDir: string, fileName: string): InterestLibraryEntry[] {
   const candidates = [
-    path.join(rootDir, "apps", "server", "config", "interest-library.json"),
-    path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "config", "interest-library.json"),
-    path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "config", "interest-library.json"),
+    path.join(rootDir, "apps", "server", "config", fileName),
+    path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "config", fileName),
+    path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "config", fileName),
   ];
   for (const candidate of candidates) {
     if (!fs.existsSync(candidate)) continue;
@@ -148,6 +148,7 @@ export function loadInterestLibrary(rootDir: string): InterestLibraryEntry[] {
           actions: asStringArray(row.actions),
           tags: asStringArray(row.tags),
           spark: typeof row.spark === "string" ? row.spark.trim() : "",
+          ...(row.facts !== undefined ? { facts: asStringArray(row.facts) } : {}),
         });
       }
       if (entries.length > 0) return entries;
@@ -156,6 +157,20 @@ export function loadInterestLibrary(rootDir: string): InterestLibraryEntry[] {
     }
   }
   return [];
+}
+
+/** Hollow interest library plus the small base library of real-world topics Alder does not know yet. */
+export function loadInterestLibrary(rootDir: string): InterestLibraryEntry[] {
+  const merged: InterestLibraryEntry[] = [];
+  const seen = new Set<string>();
+  for (const fileName of ["interest-library.json", "base-library.json"]) {
+    for (const entry of readInterestLibraryFile(rootDir, fileName)) {
+      if (seen.has(entry.id)) continue;
+      seen.add(entry.id);
+      merged.push(entry);
+    }
+  }
+  return merged;
 }
 
 /**

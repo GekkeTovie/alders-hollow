@@ -680,6 +680,16 @@ export class DecisionWorker implements DecisionWorkerPort {
   private enrichContext(context: DecisionContext): DecisionContext {
     try {
       const retrieved = this.retriever.retrieve(context, { memoryLimit: 4, factLimit: 5 });
+      try {
+        const observation = [
+          ...retrieved.facts.map((fact) => fact.summary),
+          ...(context.nearby ?? []),
+          ...((context.active_requests ?? []).map((request) => request.message)),
+        ].join(" ");
+        this.interests.observe(observation, context.world_day);
+      } catch {
+        // observation momentum is best effort
+      }
       return {
         ...context,
         retrieved_memories: retrieved.memories,
@@ -1095,6 +1105,13 @@ export class DecisionWorker implements DecisionWorkerPort {
       const source = choice.source === "library" ? "library" : "custom";
       const record = this.interests.discover({ topic: choice.topic }, context.world_day, 0.6, source);
       if (!record) return;
+      if (choice.entry) {
+        try {
+          this.store.noteInterestLibraryRead?.(choice.entry.id);
+        } catch {
+          // usage counting is best effort
+        }
+      }
       const reachable = new Set(context.reachable_nodes ?? []);
       const target =
         choice.entry?.locations.find((id) => reachable.size === 0 || reachable.has(id)) ??
@@ -1170,6 +1187,14 @@ export class DecisionWorker implements DecisionWorkerPort {
           details = [];
         }
         if (details.length > 0) {
+          for (const item of details) {
+            if (item.kind !== "interest") continue;
+            try {
+              this.interests.discover({ id: item.ref.replace(/^i:/, "") }, context.world_day, 0.4, "library");
+            } catch {
+              // lookup momentum is best effort
+            }
+          }
           // Log round one (summaries + lookup request) separately, then run one extra round with details.
           this.logAttempts(context.world_day, structured.attempts, nowIso, { ok: true, outcome: "lookup_requested" });
           try {

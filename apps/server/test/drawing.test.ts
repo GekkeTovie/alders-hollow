@@ -158,3 +158,72 @@ describe("drawing plans and brush metadata", () => {
     expect(first.attempted).toBe(true);
   });
 });
+
+describe("drawing toolkit: stamps and new brushes", () => {
+  const stampPlan = {
+    bg: "night",
+    style: "moon owl study",
+    ops: [
+      { t: "ink", k: "stamp", sym: "moon", p: [74, 22, 14], c: "parchment" },
+      { t: "ink", k: "stamp", sym: "owl", p: [36, 52, 18], c: "copper" },
+      { t: "marker", k: "line", p: [10, 86, 90, 86], c: "moss", s: 6 },
+      { t: "stipple", k: "path", p: [20, 78, 30, 74, 40, 78, 50, 74], c: "stone", s: 4 },
+      { t: "ink", k: "text", x: 50, y: 94, text: "MOON OWL", c: "parchment" },
+    ],
+  };
+
+  it("validates stamp ops and rejects incomplete stamps", () => {
+    expect(DrawingPlanSchema.safeParse(stampPlan).success).toBe(true);
+    const base = { t: "ink", k: "stamp", sym: "moon" };
+    expect(DrawingPlanSchema.safeParse({ ops: [base, base] }).success).toBe(false);
+    const filler = [
+      { t: "ink", k: "line", p: [1, 2, 3, 4] },
+      { t: "ink", k: "line", p: [5, 6, 7, 8] },
+      { t: "ink", k: "line", p: [9, 10, 11, 12] },
+    ];
+    const withOps = (op: Record<string, unknown>) => DrawingPlanSchema.safeParse({ ops: [op, ...filler] }).success;
+    expect(withOps({ t: "ink", k: "stamp", p: [50, 50, 10] })).toBe(false); // missing sym
+    expect(withOps({ t: "ink", k: "stamp", sym: "moon", p: [50, 50] })).toBe(false); // needs [x,y,size]
+    expect(withOps({ t: "ink", k: "stamp", sym: "moon", p: [50, 50, 90] })).toBe(false); // size too big
+    expect(withOps({ t: "ink", k: "stamp", sym: "rocket", p: [50, 50, 10] })).toBe(false); // unknown symbol
+    expect(withOps({ t: "ink", k: "stamp", sym: "moon", p: [50, 50, 10] })).toBe(true);
+  });
+
+  it("renders stamps and new brushes as renderable vector shapes", () => {
+    const parsed = DrawingPlanSchema.parse(stampPlan);
+    const content = buildDrawingFromPlan(parsed, {
+      motif: "a moon owl above the moss",
+      seed: 21,
+      palette: config.town.palette,
+    });
+    expect(content.planner).toBe("small_model");
+    // Moon = filled circle + background cut-out; owl = body, eyes, pupils; both are groups.
+    expect(content.shapes.filter((shape) => shape.kind === "circle").length).toBeGreaterThanOrEqual(7);
+    expect(content.shapes.filter((shape) => shape.kind === "polygon").length).toBeGreaterThanOrEqual(3);
+    expect(content.shapes.some((shape) => shape.kind === "text" && shape.text === "MOON OWL")).toBe(true);
+    expect(content.brushes).toEqual(expect.arrayContaining(["ink", "marker", "stipple"]));
+  });
+
+  it("gives marker a bolder stroke and stipple a fine dotted stroke", () => {
+    const plan = (t: "pencil" | "marker" | "stipple") =>
+      DrawingPlanSchema.parse({
+        ops: [
+          { t, k: "line", p: [10, 10, 80, 10], c: "ink", s: 6 },
+          { t: "ink", k: "line", p: [10, 20, 80, 20], c: "ink", s: 6 },
+          { t: "ink", k: "line", p: [10, 30, 80, 30], c: "ink", s: 6 },
+          { t: "ink", k: "line", p: [10, 40, 80, 40], c: "ink", s: 6 },
+        ],
+      });
+    const widthOf = (content: DrawingContent) => {
+      const line = content.shapes.find((shape) => shape.kind === "line");
+      return line && line.kind === "line" ? (line.strokeWidth ?? 0) : 0;
+    };
+    const pencil = buildDrawingFromPlan(plan("pencil"), { motif: "line", seed: 1, palette: config.town.palette });
+    const marker = buildDrawingFromPlan(plan("marker"), { motif: "line", seed: 2, palette: config.town.palette });
+    const stipple = buildDrawingFromPlan(plan("stipple"), { motif: "line", seed: 3, palette: config.town.palette });
+    expect(widthOf(marker)).toBeGreaterThan(widthOf(pencil));
+    expect(widthOf(stipple)).toBeLessThan(widthOf(pencil));
+    expect(marker.brushes).toContain("marker");
+    expect(stipple.brushes).toContain("stipple");
+  });
+});

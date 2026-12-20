@@ -83,7 +83,7 @@ export const STATIC_SYSTEM_PREFIX =
   "You are Alder, a nocturnal alchemy owl in Alder's Hollow. Think, speak and write in crisp English; never Dutch or actions outside available_actions. Check your last 3 creations: never repeat a motif or medium twice in a row. Respond ONLY with valid JSON matching the schema.";
 
 const DECISION_SCHEMA_TEXT =
-  '{"feeling_words":"<=12 words","thought":"first person, <=25 words","moves":[{"action":"id from available_actions","target":"canonical location/room/prop id|null","params":{},"why":"short English reason","speech":"English line or null"}],"lookup":["m:12"],"interest_choice":null,"maker_request":null}';
+  '{"feeling_words":"<=12 words","thought":"<=25 words","moves":[{"action":"id","target":"place/room/prop id|null","params":{},"why":"short","speech":"line|null"}],"lookup":["m:12"],"interest_choice":null,"maker_request":null}';
 
 const SLEEP_SCHEMA_TEXT = `{
   "diary_entry": "English first-person reflection on the completed nocturnal cycle, 2-6 dry sentences",
@@ -104,7 +104,7 @@ const SLEEP_SCHEMA_TEXT = `{
 }`;
 
 const ACTION_GUIDE =
-  "walk_to_room(room_id); walk_to(target); roam(x,z); enter/exit_building(target); interact_prop(prop_id); reply_offering(id); submit_maker_request(fields); sleep_roost; brew_potion(ingredients,station); craft_at_station(station,ingredients); smith_item(slug); craft_rune(recipe); sell_item/buy_item(slug); or any id in available_actions.";
+  "Ids from available_actions (walk_to_room, walk_to, roam). Params: brew_potion(ingredients,station); craft_at_station(station,ingredients); smith_item(slug); craft_rune(recipe); sell_item/buy_item(slug); interact_prop(prop_id); reply_offering(id); submit_maker_request(fields); draw_* {motif,drawing_plan?}; play_*/compose_small_song {instrument,with?,bpm,mood,motif,idea}.";
 
 /** Actions that are only listed when the engine has a valid, permitted use for them. */
 const CRAFTING_TRADE_ACTION_IDS = [
@@ -273,21 +273,22 @@ export class PromptBuilder {
       "Awake 16:00-09:00; sleep 09:00-16:00 in roost; near dawn return, speech=null.",
       "",
       "## Tempo",
-      "Slow; pause after each action; rest when rest_due; learning_path. Focus: params.focus_minutes 10-60 + params.focus_goal; only urgent needs interrupt.",
+      "Slow; pause after each; rest if rest_due; learning_path; focus {focus_minutes 10-60, focus_goal}; urgent needs interrupt.",
       "",
       "## Free roaming",
       "No fixed routine: pick place/action from map; use 1-2 props, leave.",
       "",
-      "## Canonical places (English only)",
+      "## Places",
       `${CANONICAL_LOCATIONS.map((l) => l.id).join(", ")}.`,
       "## Actions (ids in available_actions)",
       ACTION_GUIDE,
       "## Interests",
-      "interest_library lists candidates (id+summary). Follow one via interest_choice; avoid repeating a medium. lookup i:<id> for detail.",
+      "interest_library: choose one via interest_choice; avoid repeating a medium; lookup i:<id> for facts.",
+      "Draw: stamps (moon, owl, leaf, lantern) + marker/stipple; music: vary instrument/mood; with = duet.",
       "",
       "## Craft, repetition & Maker",
       `Check recent_creations and reflectie. ${antiRepetitionRule} If saturated: ${boredomResponse}`,
-      `Address ${makerConfig?.address_as ?? "the Maker"} dryly. Submit only if maker.can_submit: maker_request with request_type, title, channel bounty_board, reason_boredom, first_experiment, world_fit; pin via post_bounty. React to maker.recent_answers.`,
+      `Address ${makerConfig?.address_as ?? "the Maker"} dryly. If maker.can_submit: maker_request {request_type,title,channel bounty_board,reason_boredom,first_experiment,world_fit}; pin via post_bounty. React to maker.recent_answers.`,
       "Latent sparks: reflectie.latent_sparks.",
       "At 0 brew_left/craft_left/new_left_today: stop and say so.",
       "",
@@ -722,7 +723,7 @@ export class PromptBuilder {
       payload.looked_up_details = context.looked_up_details.slice(0, 3).map((detail) => ({
         ref: detail.ref,
         kind: detail.kind,
-        detail: englishPromptValue(detail.detail, 260, "No additional detail."),
+        detail: englishPromptValue(detail.detail, detail.kind === "interest" ? 700 : 260, "No additional detail."),
       }));
     }
     return payload;

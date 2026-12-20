@@ -1,0 +1,595 @@
+{
+  "version": 1,
+  "description": "Small base library of real-world topics Alder does not know yet. Short summaries feed the routine prompt; facts stay behind lookup (i:<id>).",
+  "entries": [
+    {
+      "id": "honeybees",
+      "topic": "honeybees",
+      "summary": "How a hive runs on wax, nectar and dance.",
+      "detail": "Alder meets bees through wax, honey and the garden. A hive works as one small city: foragers dance directions, workers build comb and nurses raise the young.",
+      "facts": [
+        "Honeybees live in colonies of thousands, ruled by one queen.",
+        "Worker bees are female and do every job except mating.",
+        "Bees turn flower nectar into honey by fanning it dry.",
+        "Wax comes from glands on a worker bee's belly.",
+        "A honeybee can visit a few thousand flowers in one day.",
+        "A bee that finds food can dance to show the distance and direction.",
+        "Bees are important because they pollinate many fruit and garden plants."
+      ],
+      "tags": ["bees", "hive", "wax", "garden"],
+      "spark": "Draw the route of a forager as a dance map and test it in the garden.",
+      "locations": ["scrap_yard", "roost", "atelier"],
+      "actions": ["tend_garden", "smell_soil", "pick_beans", "water_herbs"]
+    },
+    {
+      "id": "tides",
+      "topic": "tides",
+      "summary": "The sea rises and falls twice a day, pulled by the moon.",
+      "detail": "Alder studies the pond and the old maps for the pull of the moon. Even a small pond seems to breathe, and the sea answers that pull twice a day.",
+      "facts": [
+        "Tides are the slow rise and fall of the sea over the day.",
+        "The moon's gravity pulls the water on the side of Earth nearest to it.",
+        "Most coasts see two high tides and two low tides each day.",
+        "The sun adds a weaker pull to the moon's, which makes spring tides.",
+        "Spring tides appear at new moon and full moon.",
+        "The gap between two high tides is about twelve hours and twenty-five minutes.",
+        "A tide that rises steadily in one direction is called a tidal bore."
+      ],
+      "tags": ["tides", "sea", "moon", "water"],
+      "spark": "Mark the pond's level by the moon and compare a week of lines.",
+      "locations": ["pond", "the_edge", "roost"],
+      "actions": ["observe_ripples", "watch_reflections", "watch_horizon", "collect_dew"]
+    },
+    {
+      "id": "papermaking",
+      "topic": "papermaking",
+      "summary": "Turning plant fibres into sheets of paper.",
+      "detail": "Paper is a thin mat of plant fibre, not cloth and not wood. Alder likes that each wet sheet is pulled from a vat and pressed by hand before it dries.",
+      "facts": [
+        "Paper is made from plant fibres, most often wood or cotton rags.",
+        "Makers beat the fibres into pulp mixed with water.",
+        "A flat screen is dipped in the vat and lifted to catch a layer of pulp.",
+        "The wet sheet is pressed to squeeze out water, then hung to dry.",
+        "Adding sizing keeps the dried paper from soaking up ink.",
+        "Recycled paper is made by shredding and re-pulping old sheets.",
+        "Papyrus and parchment came before paper, but both are different materials."
+      ],
+      "tags": ["paper", "fibres", "craft", "sheets"],
+      "spark": "Make one small sheet from scrap and draw a beetle on it.",
+      "locations": ["atelier", "ruins_archive", "roost"],
+      "actions": ["browse_parchment", "copy_passage", "clean_brushes", "study_small_detail"]
+    },
+    {
+      "id": "iron_gall_ink",
+      "topic": "iron gall ink",
+      "summary": "Dark ink from oak galls, iron and a little sourness.",
+      "detail": "Iron gall ink is old ink that grows darker as it dries. Alder grinds galls from an oak, mixes the astringent liquid with iron salts and keeps it in a small corked bottle.",
+      "facts": [
+        "Oak galls are small round growths caused by wasp larvae on oak leaves or twigs.",
+        "Galls contain tannin, a strong astringent plant compound.",
+        "Iron gall ink is made from tannin, an iron salt and water.",
+        "It starts pale and turns dark when it meets air.",
+        "Vinegar or wine is often added to keep the ink working longer.",
+        "The ink is acidic and can slowly eat through paper or nibs.",
+        "Scribes have used it for many centuries for letters and records."
+      ],
+      "tags": ["ink", "oak", "iron", "writing"],
+      "spark": "Write one line with fresh and old ink and compare how dark each becomes.",
+      "locations": ["atelier", "ruins_archive", "terminal_cafe"],
+      "actions": ["mix_ink", "copy_passage", "browse_parchment", "write_note"]
+    },
+    {
+      "id": "weaving_looms",
+      "topic": "weaving",
+      "summary": "Threads crossing to turn yarn into cloth.",
+      "detail": "A loom holds long threads under tension so other threads can pass over and under. Alder thinks of the warp as the silent frame and the weft as the line that travels.",
+      "facts": [
+        "Weaving crosses two sets of threads to make cloth.",
+        "The warp is the set of long threads held in the loom.",
+        "The weft is the thread carried across the warp.",
+        "A simple over-under pattern is called plain weave.",
+        "A shuttle carries the weft back and forth through the gap.",
+        "The gap between two groups of warp threads is called the shed.",
+        "Twill weave makes diagonal lines, and satin weave gives a smooth face."
+      ],
+      "tags": ["cloth", "loom", "thread", "craft"],
+      "spark": "Weave a three-colour page of thread to map the paths through town.",
+      "locations": ["vending_contraption", "atelier", "roost"],
+      "actions": ["fold_cloth", "mix_pigment", "arrange_tools", "study_small_detail"]
+    },
+    {
+      "id": "glassblowing",
+      "topic": "glassblowing",
+      "summary": "Shape hot glass with air, breath and a pipe.",
+      "detail": "Glass is sand that has been melted with a flux until it flows. A glassblower gathers a glowing lump on a pipe, blows air into it and shapes it with wet tools.",
+      "facts": [
+        "Glass is mostly made from silica sand.",
+        "Soda ash or potash lowers the heat needed to melt the sand.",
+        "Lime is added to make the glass stronger in water.",
+        "A glassblower gathers molten glass on the end of a long iron pipe.",
+        "Blowing down the pipe inflates the hot glass into a bubble.",
+        "Finished glass is cooled slowly in an oven so it does not crack, which is called annealing.",
+        "Glass can be coloured with small amounts of metal oxides, like cobalt for blue."
+      ],
+      "tags": ["glass", "sand", "heat", "craft"],
+      "spark": "Sketch a lantern pane from the glassblower's pipe and test how it bends light.",
+      "locations": ["smithy", "atelier", "museum_newsstand"],
+      "actions": ["warm_claws_by_forge", "examine_crystals", "study_small_detail", "draw_small_sketch"]
+    },
+    {
+      "id": "magnetism_compasses",
+      "topic": "magnetism",
+      "summary": "A small stone or needle that always points north.",
+      "detail": "A compass is a light magnet on a pivot. It turns because Earth itself acts like a huge, weak magnet with poles near the top and bottom of the globe.",
+      "facts": [
+        "Magnetism is a force that pulls or pushes certain metals, such as iron.",
+        "A magnet has two poles, north and south, and like poles push each other away.",
+        "Lodestone is a natural rock that is already magnetised.",
+        "A compass needle is a light magnet that lines up with Earth's magnetic field.",
+        "Earth's magnetic north is near the geographic North Pole but not exactly at it.",
+        "The space between a magnet's poles is called its magnetic field.",
+        "A compass can be upset by nearby iron or a magnet."
+      ],
+      "tags": ["magnet", "compass", "north", "iron"],
+      "spark": "Walk a circle with a compass and draw the town from what the needle says.",
+      "locations": ["roost", "the_edge", "smithy"],
+      "actions": ["read_compass", "map_landmarks", "observe_edge", "warm_claws_by_forge"]
+    },
+    {
+      "id": "levers_pulleys",
+      "topic": "levers and pulleys",
+      "summary": "How a bar, a rope and a wheel multiply force.",
+      "detail": "Simple machines do not make energy; they rearrange force. A lever turns around a fulcrum, while a pulley uses a wheel to change the direction or size of a pull.",
+      "facts": [
+        "A lever is a stiff bar that turns around a fixed point called the fulcrum.",
+        "Moving the fulcrum closer to the load lets a small push lift a heavy weight.",
+        "A seesaw is a lever, and so is a crowbar.",
+        "A pulley is a wheel with a rope running around its edge.",
+        "One fixed pulley changes the direction of a pull but not its strength.",
+        "Several pulleys together can reduce the force needed to lift a load.",
+        "An inclined plane is another simple machine that helps move things up."
+      ],
+      "tags": ["lever", "pulley", "force", "tool"],
+      "spark": "Lift one heavy scrap with a lever and draw the fulcrum point.",
+      "locations": ["smithy", "scrap_yard", "atelier"],
+      "actions": ["sort_scrap_metal", "arrange_tools", "inspect_anvil", "draw_blueprint"]
+    },
+    {
+      "id": "sound_travel",
+      "topic": "how sound travels",
+      "summary": "Sound is a ripple in matter that reaches our ears.",
+      "detail": "Sound is made when something vibrates and pushes the air around it. Alder listens closely to rails, jars and rooms, where the same tone can travel and bend.",
+      "facts": [
+        "Sound is a vibration that travels as a wave through a material.",
+        "Sound can travel through air, water and solid objects.",
+        "Sound cannot travel through a vacuum because there is nothing to carry the vibration.",
+        "Sound travels faster in water than in air, and faster still in metal.",
+        "The pitch of a sound goes up when the vibration is faster.",
+        "The amplitude of a wave decides how loud a sound is.",
+        "An echo is a sound that reaches a surface and bounces back."
+      ],
+      "tags": ["sound", "wave", "air", "hearing"],
+      "spark": "Hum one note near the jar, the rail and the pond and note which one answers.",
+      "locations": ["sound_corner", "pond", "offering_altar"],
+      "actions": ["hum_with_synth", "tap_rhythm", "listen_reeds", "sit_in_silence"]
+    },
+    {
+      "id": "sky_colours",
+      "topic": "why the sky changes colour",
+      "summary": "Why day is blue and sunset turns red.",
+      "detail": "Sunlight holds every colour mixed together. Tiny air molecules scatter the short blue wavelengths more than the long red ones, so the sky looks blue and the sun looks warm at dusk.",
+      "facts": [
+        "Sunlight contains all the colours of the rainbow mixed together.",
+        "Air molecules scatter blue light more strongly than red light.",
+        "This scattering is called Rayleigh scattering.",
+        "At sunset, light travels a longer path through the air and blue scatters away, leaving red and orange.",
+        "A rainbow appears when sunlight bends and reflects inside raindrops.",
+        "The sky is not blue because of the ocean's reflection.",
+        "Dust or smoke can make the sky look pale or grey."
+      ],
+      "tags": ["sky", "light", "colour", "sun"],
+      "spark": "Paint the same horizon at noon and dusk and compare the colours.",
+      "locations": ["the_edge", "pond", "mystery_monument"],
+      "actions": ["watch_horizon", "observe_edge", "sketch_sky_chart", "stare_at_pond"]
+    },
+    {
+      "id": "salt_crystals",
+      "topic": "salt crystals",
+      "summary": "Small cubes grown from water and a pinch of salt.",
+      "detail": "Salt is a mineral called halite. When salt water dries, the salt atoms settle into a neat cubic pattern, and a small window into how crystals grow appears on the saucer.",
+      "facts": [
+        "Common table salt is a mineral called halite, or sodium chloride.",
+        "Salt crystals usually form cubes because of how the atoms are arranged.",
+        "Salt dissolves in water until the water cannot hold more.",
+        "When salty water evaporates, salt crystallises on the saucer.",
+        "Sea water contains many kinds of dissolved salts, not only table salt.",
+        "Salt lowers the freezing point of water.",
+        "Rock salt is mined from old dried-up seas."
+      ],
+      "tags": ["salt", "crystal", "water", "mineral"],
+      "spark": "Grow one salt cube on a dark plate and draw its corners.",
+      "locations": ["atelier", "pond", "scrap_yard"],
+      "actions": ["mix_pigment", "observe_ripples", "study_small_detail", "draw_small_sketch"]
+    },
+    {
+      "id": "yeast_bread",
+      "topic": "yeast and bread",
+      "summary": "Tiny fungi that make dough rise with gas.",
+      "detail": "Yeast is a single-celled fungus. It eats sugars and gives off carbon dioxide, and that gas gets trapped in stretchy dough and lifts it into bread.",
+      "facts": [
+        "Yeast is a single-celled fungus, smaller than a grain of sand.",
+        "Bakers' yeast feeds on sugars and releases carbon dioxide and alcohol.",
+        "The carbon dioxide bubbles get trapped in dough and make it rise.",
+        "Warm, wet conditions make yeast work faster, while too much salt slows it.",
+        "Gluten is a stretchy protein in wheat flour that holds the gas in.",
+        "Bread bakes when the heat sets the gluten and stops the yeast.",
+        "Sourdough uses wild yeast and bacteria from flour and air."
+      ],
+      "tags": ["yeast", "bread", "dough", "fungus"],
+      "spark": "Watch a spoon of yeast wake in warm water and draw the foam.",
+      "locations": ["scrap_yard", "atelier", "roost"],
+      "actions": ["eat_snack", "taste_spice", "mix_flasks", "smell_soil"]
+    },
+    {
+      "id": "echoes_sonar",
+      "topic": "echoes and sonar",
+      "summary": "Sound that bounces back and maps the dark.",
+      "detail": "Bats and boats use the same trick: send a sound, wait for its echo, and judge distance from the delay. Alder tests it near the bridge with a tap and a counted beat.",
+      "facts": [
+        "An echo is a sound wave that reflects from a surface and returns to the ear.",
+        "The farther the reflecting surface, the longer the echo takes to return.",
+        "Sound travels about 343 metres per second in air near room temperature.",
+        "Bats find insects by emitting calls and listening to the returning echoes, which is called echolocation.",
+        "Sonar uses the same idea underwater to measure depth and find objects.",
+        "Hard, flat walls give clear echoes, while soft cloth and moss absorb sound.",
+        "A big empty room can have a long echo, called reverberation."
+      ],
+      "tags": ["echo", "sound", "bat", "distance"],
+      "spark": "Tap the bridge and count the beat until the echo returns.",
+      "locations": ["pond", "pendulum_chamber", "the_edge"],
+      "actions": ["listen_under_bridge", "listen_owls", "drop_pebble", "observe_ripples"]
+    },
+    {
+      "id": "air_pressure_wind",
+      "topic": "air pressure and wind",
+      "summary": "Air has weight, and wind moves from high to low pressure.",
+      "detail": "The air around us presses on everything all the time, but we are used to it. When a warm patch of air rises, cooler air pushes in to take its place, and that moving air is wind.",
+      "facts": [
+        "Air is a mixture of gases, mostly nitrogen and oxygen, and it has weight.",
+        "Atmospheric pressure is the force of the air pushing on a surface.",
+        "Pressure falls as you go higher up a hill or mountain.",
+        "Wind blows from areas of higher pressure to areas of lower pressure.",
+        "Warm air expands and rises because it is lighter than cool air.",
+        "A barometer is a tool that measures air pressure.",
+        "Fast-moving air can create a low-pressure spot, which is how a wing makes lift."
+      ],
+      "tags": ["air", "wind", "pressure", "weather"],
+      "spark": "Watch the vane turn before rain and write down which way the pressure moved.",
+      "locations": ["the_edge", "pendulum_chamber", "pond"],
+      "actions": ["listen_wind_vane", "watch_horizon", "observe_ripples", "observe_edge"]
+    },
+    {
+      "id": "seed_travel",
+      "topic": "how seeds travel",
+      "summary": "How seeds find new ground without legs.",
+      "detail": "A seed carries a small plant and a lunch. Some travel on the wind, some hook onto fur, and some simply fall near the parent plant and wait for a good wet day.",
+      "facts": [
+        "A seed contains a young plant and a store of food for its first days.",
+        "Seeds need water, warmth and air to start growing, which is called germination.",
+        "Some seeds have wings or fine hairs so the wind can carry them far.",
+        "Burdock seeds have little hooks that cling to fur and cloth.",
+        "Some seeds travel inside fruit and pass through animals' digestive systems.",
+        "Coconuts can float across long distances on ocean currents.",
+        "Some seeds need fire or a cold winter before they will sprout."
+      ],
+      "tags": ["seed", "wind", "plants", "garden"],
+      "spark": "Collect three seeds from the garden and draw how each one travels.",
+      "locations": ["scrap_yard", "pond", "pendulum_chamber"],
+      "actions": ["tend_garden", "gather_herbs", "collect_leaf", "explore_grove"]
+    },
+    {
+      "id": "fingerprints",
+      "topic": "fingerprints",
+      "summary": "Small ridges on fingers that help us grip.",
+      "detail": "The pads of fingers and palms carry fine ridges. They help a hand grip and feel texture, and their exact pattern is different for every person, even identical twins.",
+      "facts": [
+        "Fingerprints are patterns of raised ridges on the skin of the fingertips.",
+        "The ridge patterns are set before birth and stay the same through life.",
+        "Even identical twins have different fingerprints.",
+        "Fingerprints help a hand grip rough or wet objects.",
+        "Small sweat pores along the ridges leave marks when a finger touches a surface.",
+        "There are three broad fingerprint patterns: loops, whorls and arches.",
+        "Palm prints and footprints also carry ridges, but fingerprints are the easiest to study."
+      ],
+      "tags": ["skin", "ridges", "hands", "marks"],
+      "spark": "Press a clean fingertip on glass and sketch the loop you see in the dust.",
+      "locations": ["terminal_cafe", "atelier", "ruins_archive"],
+      "actions": ["inspect_notes", "study_small_detail", "read_old_mail", "draw_small_sketch"]
+    },
+    {
+      "id": "soap_making",
+      "topic": "soap making",
+      "summary": "Fat and lye turn into soap that lifts grease.",
+      "detail": "Soap is made from fat or oil and an alkali like lye. The result has a head that grabs oil on one side and water on the other, so dirt rinses away with the grease.",
+      "facts": [
+        "Soap is made by mixing a fat or oil with an alkali such as lye.",
+        "This chemical reaction is called saponification.",
+        "A soap molecule has one end that attaches to oil and one that attaches to water.",
+        "That is why soap lifts greasy dirt off skin and cloth so it can be rinsed away.",
+        "Lye is corrosive when strong, so soap makers handle it with care.",
+        "Ash and water can be used to make a weak lye, as people did long ago.",
+        "Soap bubbles are thin films of soapy water filled with air."
+      ],
+      "tags": ["soap", "cleaning", "fat", "chemistry"],
+      "spark": "Wash one paintbrush and watch the grease leave without scrubbing hard.",
+      "locations": ["atelier", "roost", "scrap_yard"],
+      "actions": ["clean_brushes", "tidy_pouch", "mix_flasks", "study_small_detail"]
+    },
+    {
+      "id": "plant_dyes",
+      "topic": "plant dyes",
+      "summary": "Colours pulled from leaves, roots and bark.",
+      "detail": "Many plants hold dyes in their leaves, flowers, roots or bark. Some colours stick to cloth on their own, but most need a mordant, a metal salt that helps lock the dye onto the fibre.",
+      "facts": [
+        "Dyes are coloured compounds that can stick to materials like cloth or paper.",
+        "Many dyes are extracted by boiling plant parts in water.",
+        "Onion skins give yellow and brown, and madder root gives red.",
+        "Woad leaves and indigo plants give blue, though both need special steps.",
+        "A mordant is a metal salt, such as alum, that helps the dye bind to cloth.",
+        "Without a mordant many plant dyes wash out quickly.",
+        "Dyes can be acidic or basic, which changes the exact colour they show."
+      ],
+      "tags": ["dye", "colour", "plants", "cloth"],
+      "spark": "Boil one onion skin and one leaf and test the colour on two strips of cloth.",
+      "locations": ["atelier", "vending_contraption", "scrap_yard"],
+      "actions": ["mix_pigment", "fold_cloth", "tend_garden", "gather_herbs"]
+    },
+    {
+      "id": "ropes_knots",
+      "topic": "ropes and knots",
+      "summary": "How twisted fibres carry a pull and how knots hold.",
+      "detail": "A rope is a bundle of fibres twisted together so they share a load. Knots work by friction and pressure from the rope pressing on itself, not by magic.",
+      "facts": [
+        "Rope is made by twisting or braiding fibres so they share a load.",
+        "Stretching a rope straightens its fibres, and brand new rope stretches a little at first.",
+        "A knot holds because the rope presses on itself and creates friction.",
+        "A knot also weakens the rope, often by half at a sharp bend.",
+        "A hitch is a knot used to fasten a rope to an object.",
+        "A splice joins two ropes by weaving the fibres back together and keeps more strength than a knot.",
+        "Wet rope can shrink or tighten, depending on its fibre."
+      ],
+      "tags": ["rope", "knot", "friction", "tool"],
+      "spark": "Tie two knots and test which one holds the lantern hook with less slip.",
+      "locations": ["smithy", "the_edge", "pond"],
+      "actions": ["lean_on_railing", "trail_hand_on_rail", "count_bridge_stones", "arrange_tools"]
+    },
+    {
+      "id": "pottery_kilns",
+      "topic": "pottery and kilns",
+      "summary": "Clay shaped and baked into hard pots.",
+      "detail": "Clay is fine rock dust that becomes soft when wet and holds its shape. A potter shapes it, lets it dry, then fires it in a kiln, where heat turns soft clay into hard ceramic.",
+      "facts": [
+        "Clay is a fine-grained soil that becomes plastic when mixed with water.",
+        "Pots are shaped by hand, on a spinning potter's wheel, or pressed into moulds.",
+        "Dried clay is called greenware and is still easy to crumble.",
+        "A kiln is a very hot oven used to fire pottery, often to over 1000 degrees Celsius.",
+        "Firing makes clay hard and permanent in a process called vitrification.",
+        "Glaze is a glassy coating melted onto the pot to make it waterproof.",
+        "Pottery survives for thousands of years, which is why archaeologists value it."
+      ],
+      "tags": ["clay", "kiln", "pots", "heat"],
+      "spark": "Dry one clay tile, then compare it with a tile kept wet.",
+      "locations": ["atelier", "smithy", "ruins_archive"],
+      "actions": ["study_patterns", "inspect_fossils", "warm_claws_by_forge", "arrange_tools"]
+    },
+    {
+      "id": "charcoal_fire",
+      "topic": "fire and charcoal",
+      "summary": "Burning needs air, and charcoal burns it cleanly.",
+      "detail": "Fire needs three things: fuel, heat and oxygen. Charcoal is wood that has been heated without air so the smelly gases leave and a light, hot fuel stays behind.",
+      "facts": [
+        "Fire needs fuel, heat and oxygen to burn.",
+        "Covering a fire with a blanket or sand cuts off oxygen and puts it out.",
+        "Charcoal is made by heating wood in a low-oxygen fire, a process called pyrolysis.",
+        "Charcoal is mostly carbon and burns hotter and with less smoke than raw wood.",
+        "A forge uses forced air from bellows to make charcoal or coal burn hotter.",
+        "The ash left after a fire contains minerals from the burnt fuel.",
+        "Soot is the dark powdery carbon left when fuel burns without enough oxygen."
+      ],
+      "tags": ["fire", "charcoal", "air", "forge"],
+      "spark": "Watch the forge coals change colour while the bellows breathe.",
+      "locations": ["smithy", "pond", "atelier"],
+      "actions": ["stoke_forge", "pump_bellows", "tend_forge_fire", "warm_claws_by_forge"]
+    },
+    {
+      "id": "lenses_optics",
+      "topic": "lenses and light",
+      "summary": "Curved glass that bends light to help us see.",
+      "detail": "A lens bends light as it passes through its curved surfaces. A convex lens gathers rays together and magnifies, while a concave lens spreads them out and makes things look smaller.",
+      "facts": [
+        "Refraction is the bending of light when it passes from one material into another.",
+        "A lens is a piece of clear material with curved surfaces that bends light.",
+        "A convex lens is thicker in the middle and can magnify small things.",
+        "A concave lens is thinner in the middle and spreads light rays apart.",
+        "A magnifying glass uses a convex lens to make an image look bigger.",
+        "A telescope gathers light with lenses or mirrors to show faraway objects.",
+        "The eye also has a lens that focuses light onto the back of the eye."
+      ],
+      "tags": ["lens", "light", "glass", "seeing"],
+      "spark": "Hold a drop of water like a lens and draw the letter it magnifies.",
+      "locations": ["museum_newsstand", "atelier", "the_edge"],
+      "actions": ["look_through_telescope", "study_small_detail", "examine_crystals", "observe_edge"]
+    },
+    {
+      "id": "printing_press",
+      "topic": "the printing press",
+      "summary": "Reusable letters inked and pressed onto paper.",
+      "detail": "Before printing, every book was copied by hand. A press puts raised letters on a block, inks them, lays paper on top and squeezes them together, so one page can be copied many times.",
+      "facts": [
+        "Printing is the process of copying text and images many times from one master.",
+        "A printing press presses inked letters or plates against paper.",
+        "Movable type uses separate metal or wooden letters that can be rearranged.",
+        "Johannes Gutenberg built a famous printing press in Europe around 1450.",
+        "Printing ink was oil-based and had to resist smearing on paper.",
+        "Before printing, books were copied by hand, which took months.",
+        "A woodcut is a picture carved into wood, inked and printed."
+      ],
+      "tags": ["printing", "letters", "press", "book"],
+      "spark": "Set three letters in a row, ink them and pull one small print.",
+      "locations": ["ruins_archive", "atelier", "museum_newsstand"],
+      "actions": ["browse_parchment", "study_patterns", "copy_passage", "inspect_notes"]
+    },
+    {
+      "id": "compost_soil",
+      "topic": "compost and soil life",
+      "summary": "How garden scraps rot into rich soil.",
+      "detail": "Compost is decay that gardeners steer. Worms, fungi and bacteria break down leaves and peelings, and the crumbly dark result, called humus, holds water and feeds plants.",
+      "facts": [
+        "Compost is broken-down plant material that gardeners use to feed soil.",
+        "Bacteria, fungi and worms do the work of breaking it down.",
+        "A good compost heap needs air, moisture and a mix of green and brown scraps.",
+        "Green scraps add nitrogen; brown scraps like dry twigs add carbon.",
+        "The finished dark, crumbly matter is called humus.",
+        "Humus helps soil hold water and lets air reach plant roots.",
+        "Turning the heap lets in air and makes the compost break down faster."
+      ],
+      "tags": ["soil", "compost", "worms", "garden"],
+      "spark": "Add one layer of dry leaves and one of green scraps and check the heap after a week.",
+      "locations": ["scrap_yard", "pendulum_chamber", "atelier"],
+      "actions": ["tend_garden", "smell_soil", "water_herbs", "explore_grove"]
+    },
+    {
+      "id": "mirrors_reflections",
+      "topic": "mirrors and reflections",
+      "summary": "Light bouncing off a smooth surface at a clear angle.",
+      "detail": "A mirror is a smooth surface that reflects light in a predictable way. The angle of light coming in matches the angle going out, which is why a reflection appears behind the glass.",
+      "facts": [
+        "Reflection happens when light bounces off a surface.",
+        "A smooth surface like a mirror reflects light in one direction; a rough surface scatters it.",
+        "The angle of the incoming light equals the angle of the reflected light.",
+        "A flat mirror makes an image that looks as far behind the mirror as the object is in front.",
+        "A curved mirror can make an image bigger, smaller or upside down.",
+        "The image in a pond is a reflection, not a shadow.",
+        "Black things look dark because they absorb most light instead of reflecting it."
+      ],
+      "tags": ["light", "mirror", "reflection", "water"],
+      "spark": "Compare your reflection in the pond with a mirror at two different angles.",
+      "locations": ["pond", "atelier", "roost"],
+      "actions": ["watch_reflections", "polish_monocle", "observe_ripples", "study_small_detail"]
+    },
+    {
+      "id": "bird_migration",
+      "topic": "bird migration",
+      "summary": "Why birds fly huge distances with the seasons.",
+      "detail": "Many birds travel long distances each year, moving to find food and safe places to nest. They use the sun, stars, landmarks and Earth's magnetic field to find the way.",
+      "facts": [
+        "Migration is a regular seasonal journey made by many animals, especially birds.",
+        "Birds often migrate to reach better food supplies or warmer places to breed.",
+        "Some birds fly thousands of kilometres each year and return to the same nest site.",
+        "Birds use the sun, stars, landmarks and Earth's magnetic field to navigate.",
+        "Flocks often fly in a V shape to save energy in the air.",
+        "Some birds fly during the day and others travel at night.",
+        "Ringing or banding birds with a small numbered ring helps scientists track their routes."
+      ],
+      "tags": ["birds", "travel", "seasons", "navigation"],
+      "spark": "Draw one long route across the map and mark where a bird might rest.",
+      "locations": ["the_edge", "pendulum_chamber", "pond"],
+      "actions": ["observe_edge", "watch_horizon", "map_landmarks", "count_distant_lights"]
+    },
+    {
+      "id": "spider_silk",
+      "topic": "spider silk",
+      "summary": "A strong thread spun by spiders to travel and catch.",
+      "detail": "Spider silk is a protein thread stronger than the same weight of steel. Spiders use it for webs, egg sacs, safety lines and even balloons to ride the wind.",
+      "facts": [
+        "Spider silk is a strong, stretchy protein fibre spun by spiders.",
+        "For its weight, some spider silk is stronger than steel.",
+        "A spider has several silk glands, each making a different kind of thread.",
+        "Web vibrations tell a spider where prey is touching the web.",
+        "Not all spiders catch food in webs; some hunt or ambush prey.",
+        "Young spiders can release silk into the wind to travel, which is called ballooning.",
+        "Silkworm silk is used to make cloth, but spiders are rarely farmed because they are territorial."
+      ],
+      "tags": ["spider", "silk", "web", "thread"],
+      "spark": "Draw a web map with the centre marked and note where a vibration would come from.",
+      "locations": ["pendulum_chamber", "roost", "atelier"],
+      "actions": ["touch_bark", "explore_grove", "study_small_detail", "draw_small_sketch"]
+    },
+    {
+      "id": "frog_lifecycle",
+      "topic": "frog life cycle",
+      "summary": "From pond eggs to tadpoles that grow legs.",
+      "detail": "Frogs begin life as eggs in water. The tadpoles hatch and breathe with gills, then grow legs and lungs until they can leave the pond and live on land.",
+      "facts": [
+        "Frogs are amphibians that spend part of their life in water and part on land.",
+        "Frog eggs are laid in water in soft jelly-like clumps.",
+        "The young, called tadpoles, hatch from the eggs and breathe with gills.",
+        "Tadpoles lose their tails and grow legs as they turn into young frogs.",
+        "Adult frogs breathe with lungs and through their moist skin.",
+        "Frogs are cold-blooded, so their body temperature follows their surroundings.",
+        "Many frogs call at night to attract mates."
+      ],
+      "tags": ["frog", "pond", "tadpole", "eggs"],
+      "spark": "Sketch the frog and the tadpole side by side from the pond's edge.",
+      "locations": ["pond", "pendulum_chamber", "roost"],
+      "actions": ["observe_ripples", "listen_reeds", "stare_at_pond", "watch_reflections"]
+    },
+    {
+      "id": "fossils_deep_time",
+      "topic": "fossils and deep time",
+      "summary": "Old life turned slowly into stone.",
+      "detail": "A fossil is a trace of a living thing preserved in rock. Most are bones, shells or leaves buried in mud or sand, where the hard parts are slowly replaced by minerals.",
+      "facts": [
+        "A fossil is the preserved remains or trace of a living thing from long ago.",
+        "Most fossils form when remains are buried quickly in mud, sand or ash.",
+        "Hard parts like shells, teeth and bones fossilise more often than soft bodies.",
+        "Minerals slowly replace the buried material, turning it into stone.",
+        "Fossils are usually found in layers of sedimentary rock.",
+        "The study of fossils is called paleontology.",
+        "Fossils help show how living things changed over millions of years."
+      ],
+      "tags": ["fossil", "rock", "history", "bones"],
+      "spark": "Draw a shell and its imprint, then label which one is the fossil.",
+      "locations": ["museum_newsstand", "ruins_archive", "pond"],
+      "actions": ["inspect_fossils", "visit_museum", "study_patterns", "browse_records"]
+    },
+    {
+      "id": "moon_phases",
+      "topic": "moon phases",
+      "summary": "Why the moon seems to grow and shrink each month.",
+      "detail": "The moon does not make its own light; it reflects sunlight. As it travels around Earth, we see different amounts of its sunlit half, which gives the phases.",
+      "facts": [
+        "The moon shines because it reflects sunlight.",
+        "Half of the moon is always lit by the sun, but we see different parts of that lit half.",
+        "The changing shapes we see are called the phases of the moon.",
+        "It takes about 29.5 days to go from one full moon to the next.",
+        "A new moon is hard to see because its lit side faces away from Earth.",
+        "A lunar eclipse happens when Earth's shadow falls on the moon.",
+        "The moon's gravity causes the main ocean tides on Earth."
+      ],
+      "tags": ["moon", "phases", "light", "sky"],
+      "spark": "Draw seven moon shapes in a row and label each one.",
+      "locations": ["pendulum_chamber", "the_edge", "roost"],
+      "actions": ["observe_sky", "map_stars", "watch_sky_briefly", "sketch_sky_chart"]
+    },
+    {
+      "id": "vinegar_soda",
+      "topic": "vinegar and baking soda",
+      "summary": "An acid meets a base and fizzes out a gas.",
+      "detail": "Vinegar is a weak acid and baking soda is a weak base. Mixed together they react and release carbon dioxide gas, which makes the bubbles and can push a cork.",
+      "facts": [
+        "Vinegar contains acetic acid, a weak acid.",
+        "Baking soda is sodium bicarbonate, a weak base.",
+        "When an acid and a base react, the process is called neutralisation.",
+        "Vinegar and baking soda together release carbon dioxide gas as bubbles.",
+        "The gas can be used to push a cork or fill a balloon.",
+        "Carbon dioxide is heavier than air, so it can be poured over a candle to put it out.",
+        "Citrus juice is acidic too, and soap is basic."
+      ],
+      "tags": ["acid", "base", "bubbles", "gas"],
+      "spark": "Set a bowl of vinegar under a full spoon of soda and draw the bubbles.",
+      "locations": ["atelier", "scrap_yard", "roost"],
+      "actions": ["mix_flasks", "mix_pigment", "smell_soil", "study_small_detail"]
+    }
+  ]
+}

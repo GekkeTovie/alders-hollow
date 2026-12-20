@@ -627,7 +627,7 @@ export interface DrawingContent {
   planner?: "small_model" | "fallback";
 }
 
-export type DrawingBrush = "pencil" | "ink" | "brush" | "charcoal" | "eraser";
+export type DrawingBrush = "pencil" | "ink" | "brush" | "charcoal" | "marker" | "stipple" | "eraser";
 
 export interface CodeContent {
   v: 1;
@@ -645,6 +645,14 @@ export interface MusicPatchNote {
   velocity: number;
 }
 
+export interface MusicPatchLayer {
+  instrument: string;
+  wave: "sine" | "triangle" | "square" | "sawtooth";
+  filterHz: number;
+  notes: MusicPatchNote[];
+  role?: "lead" | "accompaniment";
+}
+
 export interface MusicPatchContent {
   v: 1;
   type: "music_patch";
@@ -656,6 +664,9 @@ export interface MusicPatchContent {
   wave: "sine" | "triangle" | "square" | "sawtooth";
   filterHz: number;
   notes: MusicPatchNote[];
+  instrument?: string;
+  with?: string;
+  layers?: MusicPatchLayer[];
 }
 
 export type RealtimeEventType =

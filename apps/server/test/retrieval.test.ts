@@ -152,8 +152,8 @@ describe("kennis-index (FTS5) en ContextRetriever", () => {
       )
       .get() as { c: number };
     expect(countAfterFirst).toBe(Number(source.c));
-    // Geen aparte server of enorme opslag: de index is niet groter dan de bronrijen (ruim minder dan 100 rijen).
-    expect(countAfterFirst).toBeLessThan(100);
+    // Geen aparte server of enorme opslag: de index is niet groter dan de bronrijen (ook met de basisbibliotheek ruim onder 160 rijen).
+    expect(countAfterFirst).toBeLessThan(160);
     expect(db.searchKnowledge("granietblok", { kinds: ["memory"], limit: 3 }).length).toBe(3);
 
     // Simuleer een bestaande database waarin de FTS-tabel ontbreekt; heropenen bouwt hem opnieuw op.

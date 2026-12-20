@@ -72,6 +72,11 @@ export interface InterestLibraryEntry {
   actions: string[];
   tags: string[];
   spark: string;
+  /** Short factual statements for base-library topics; returned only on lookup. */
+  facts?: string[];
+  /** How often Alder looked this entry up or chose it. */
+  reads?: number;
+  last_read_at?: string | null;
 }
 
 /* ------------------------------- Database ------------------------------- */
@@ -368,6 +373,7 @@ export interface WorldStore {
   getKnowledgeDetail?(kind: KnowledgeKind, refId: string): KnowledgeHit | null;
   listInterestLibrary?(): InterestLibraryEntry[];
   getInterestLibraryEntry?(id: string): InterestLibraryEntry | null;
+  noteInterestLibraryRead?(id: string): number;
 
   initLockedSheet(sheet: CharacterCore["character_sheet_locked"], nowIso?: string): void;
   getSheetLines(opts?: { activeOnly?: boolean }): CharacterSheetLine[];

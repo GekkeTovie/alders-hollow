@@ -7,6 +7,7 @@ import type {
   DrawingContent,
   DrawingShape,
   MusicPatchContent,
+  MusicPatchLayer,
 } from "@alders-hollow/shared";
 import { clamp, parseJsonSafe } from "@/lib/format";
 import DrawingPad from "./DrawingPad";
@@ -262,36 +263,52 @@ function MusicArtifactView({ data }: { data: MusicPatchContent }) {
       const master = ctx.createGain();
       master.gain.value = 0.85;
       master.connect(ctx.destination);
-      const filter = ctx.createBiquadFilter();
-      filter.type = "lowpass";
-      filter.frequency.value = Math.max(200, Math.min(12000, n(data.filterHz, 1800)));
-      filter.Q.value = 1.1;
-      filter.connect(master);
-
       const start = ctx.currentTime + 0.08;
-      const notes = Array.isArray(data.notes) ? data.notes.slice(0, 256) : [];
+      const layers: MusicPatchLayer[] =
+        Array.isArray(data.layers) && data.layers.length > 0
+          ? data.layers
+          : [
+              {
+                instrument: data.instrument || "lead",
+                wave: data.wave || "sine",
+                filterHz: n(data.filterHz, 1800),
+                notes: Array.isArray(data.notes) ? data.notes : [],
+                role: "lead",
+              },
+            ];
       let endStep = 16;
-      for (const note of notes) {
-        const freq = n(note.freq, 0);
-        if (freq <= 0) continue;
-        const step = Math.max(0, Math.min(128, Math.floor(n(note.step, 0))));
-        const durationSteps = Math.max(0.25, Math.min(32, n(note.duration, 1)));
-        endStep = Math.max(endStep, step + durationSteps);
-        const when = start + step * stepSec;
-        const dur = Math.max(0.06, durationSteps * stepSec);
-        const osc = ctx.createOscillator();
-        osc.type = data.wave || "sine";
-        osc.frequency.value = Math.max(35, Math.min(5000, freq));
-        const gain = ctx.createGain();
-        const velocity = clamp(n(note.velocity, 0.6), 0.05, 1);
-        gain.gain.setValueAtTime(0.0001, when);
-        gain.gain.exponentialRampToValueAtTime(velocity * 0.15, when + 0.025);
-        gain.gain.exponentialRampToValueAtTime(0.0001, when + dur);
-        osc.connect(gain);
-        gain.connect(filter);
-        osc.start(when);
-        osc.stop(when + dur + 0.04);
-      }
+      layers.forEach((layer, layerIndex) => {
+        const voiceWave =
+          layer.wave === "triangle" || layer.wave === "square" || layer.wave === "sawtooth" ? layer.wave : "sine";
+        const filter = ctx.createBiquadFilter();
+        filter.type = "lowpass";
+        filter.frequency.value = Math.max(200, Math.min(12000, n(layer.filterHz, n(data.filterHz, 1800))));
+        filter.Q.value = 1.1;
+        filter.connect(master);
+        const gainScale = layerIndex === 0 ? 0.15 : 0.11;
+        const voiceNotes = Array.isArray(layer.notes) ? layer.notes.slice(0, 200) : [];
+        for (const note of voiceNotes) {
+          const freq = n(note.freq, 0);
+          if (freq <= 0) continue;
+          const step = Math.max(0, Math.min(128, Math.floor(n(note.step, 0))));
+          const durationSteps = Math.max(0.25, Math.min(32, n(note.duration, 1)));
+          endStep = Math.max(endStep, step + durationSteps);
+          const when = start + step * stepSec;
+          const dur = Math.max(0.06, durationSteps * stepSec);
+          const osc = ctx.createOscillator();
+          osc.type = voiceWave;
+          osc.frequency.value = Math.max(35, Math.min(5000, freq));
+          const gain = ctx.createGain();
+          const velocity = clamp(n(note.velocity, 0.6), 0.05, 1);
+          gain.gain.setValueAtTime(0.0001, when);
+          gain.gain.exponentialRampToValueAtTime(velocity * gainScale, when + 0.025);
+          gain.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+          osc.connect(gain);
+          gain.connect(filter);
+          osc.start(when);
+          osc.stop(when + dur + 0.04);
+        }
+      });
       const totalMs = Math.min(30000, (endStep * stepSec + 0.5) * 1000);
       timerRef.current = window.setTimeout(() => {
         closeAudio();
@@ -307,8 +324,15 @@ function MusicArtifactView({ data }: { data: MusicPatchContent }) {
   };
 
   const notes = Array.isArray(data.notes) ? data.notes : [];
-  const totalSteps = Math.max(16, 32, ...notes.map((note) => Math.max(0, Math.floor(n(note.step, 0))) + 1));
-  const freqs = notes.map((note) => n(note.freq, 0)).filter((freq) => freq > 0);
+  const layered: Array<{ note: (typeof notes)[number]; layerIndex: number }> =
+    Array.isArray(data.layers) && data.layers.length > 0
+      ? data.layers.flatMap((layer, layerIndex) =>
+          (Array.isArray(layer.notes) ? layer.notes : []).map((note) => ({ note, layerIndex })),
+        )
+      : notes.map((note) => ({ note, layerIndex: 0 }));
+  const rollNotes = layered.map((entry) => entry.note);
+  const totalSteps = Math.max(16, 32, ...rollNotes.map((note) => Math.max(0, Math.floor(n(note.step, 0))) + 1));
+  const freqs = rollNotes.map((note) => n(note.freq, 0)).filter((freq) => freq > 0);
   const minFreq = freqs.length ? Math.min(...freqs) : 110;
   const maxFreq = freqs.length ? Math.max(...freqs) : 440;
   const logSpan = Math.max(0.2, Math.log(maxFreq / Math.max(20, minFreq)));
@@ -332,9 +356,19 @@ function MusicArtifactView({ data }: { data: MusicPatchContent }) {
         <span className="rounded-full border border-white/10 px-2.5 py-1">
           {data.root || "C"} {data.scale || "minor"}
         </span>
+        {data.instrument ? (
+          <span className="rounded-full border border-hollow-lantern/30 px-2.5 py-1 text-hollow-lantern/80">
+            {data.instrument.replace(/_/g, " ")}
+          </span>
+        ) : null}
+        {data.with ? (
+          <span className="rounded-full border border-sky-300/30 px-2.5 py-1 text-sky-200/80">
+            + {data.with.replace(/_/g, " ")}
+          </span>
+        ) : null}
         <span className="rounded-full border border-white/10 px-2.5 py-1">{data.wave || "sine"}</span>
         <span className="rounded-full border border-white/10 px-2.5 py-1">filter {n(data.filterHz, 1800)} Hz</span>
-        <span className="rounded-full border border-white/10 px-2.5 py-1">{notes.length} notes</span>
+        <span className="rounded-full border border-white/10 px-2.5 py-1">{rollNotes.length} notes</span>
       </div>
 
       <div className="rounded-xl border border-white/10 bg-[#070b12] p-3">
@@ -343,13 +377,14 @@ function MusicArtifactView({ data }: { data: MusicPatchContent }) {
           {Array.from({ length: Math.ceil(totalSteps / 4) + 1 }, (_, i) => (
             <line key={`grid-${i}`} x1={i * 4 * stepWidth} y1="4" x2={i * 4 * stepWidth} y2="60" stroke="rgba(255,255,255,0.07)" strokeWidth="0.6" />
           ))}
-          {notes.slice(0, 256).map((note, index) => {
+          {layered.slice(0, 256).map(({ note, layerIndex }, index) => {
             const freq = n(note.freq, 0);
             if (freq <= 0) return null;
             const step = Math.max(0, Math.min(totalSteps - 1, Math.floor(n(note.step, 0))));
             const duration = Math.max(0.5, Math.min(totalSteps - step, n(note.duration, 1)));
             const y = 6 + (1 - Math.log(freq / Math.max(20, minFreq)) / logSpan) * 48;
             const velocity = clamp(n(note.velocity, 0.6), 0.15, 1);
+            const layerColor = ["#FFB84C", "#7BD3EA", "#C9A7FF"][layerIndex % 3] ?? "#FFB84C";
             return (
               <rect
                 key={index}
@@ -358,7 +393,7 @@ function MusicArtifactView({ data }: { data: MusicPatchContent }) {
                 width={Math.max(2.5, duration * stepWidth - 2)}
                 height={4.5}
                 rx={2}
-                fill="#FFB84C"
+                fill={layerColor}
                 opacity={0.35 + velocity * 0.65}
               />
             );
@@ -372,7 +407,7 @@ function MusicArtifactView({ data }: { data: MusicPatchContent }) {
           {audioError}
         </p>
       ) : null}
-      {notes.length === 0 ? <p className="text-xs text-white/45">This patch has no notes yet.</p> : null}
+      {rollNotes.length === 0 ? <p className="text-xs text-white/45">This patch has no notes yet.</p> : null}
       <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-white/30">
         The sound is generated locally in your browser. Nothing is sent.
       </p>
@@ -456,6 +491,31 @@ function parseArtifact(artifact: ArtifactRecord): ViewModel {
       }))
       .filter((note) => note.freq > 0);
     const wave = parsed.wave === "triangle" || parsed.wave === "square" || parsed.wave === "sawtooth" ? parsed.wave : "sine";
+    const rawLayers = Array.isArray(parsed.layers) ? parsed.layers : [];
+    const layers = rawLayers
+      .filter((layer): layer is Record<string, unknown> => Boolean(layer) && typeof layer === "object")
+      .map((layer) => {
+        const layerWave: "sine" | "triangle" | "square" | "sawtooth" =
+          layer.wave === "triangle" || layer.wave === "square" || layer.wave === "sawtooth"
+            ? layer.wave
+            : wave;
+        const layerNotes = Array.isArray(layer.notes) ? layer.notes : [];
+        return {
+          instrument: typeof layer.instrument === "string" ? layer.instrument : "lead",
+          wave: layerWave,
+          filterHz: n(layer.filterHz, n(parsed.filterHz, 1800)),
+          notes: layerNotes
+            .filter((note): note is Record<string, unknown> => Boolean(note) && typeof note === "object")
+            .map((note) => ({
+              step: n(note.step, 0),
+              freq: n(note.freq, 0),
+              duration: n(note.duration, 1),
+              velocity: n(note.velocity, 0.6),
+            }))
+            .filter((note) => note.freq > 0),
+          role: layer.role === "accompaniment" ? ("accompaniment" as const) : ("lead" as const),
+        };
+      });
     return {
       kind: "music",
       data: {
@@ -469,6 +529,9 @@ function parseArtifact(artifact: ArtifactRecord): ViewModel {
         wave,
         filterHz: n(parsed.filterHz, 1800),
         notes,
+        ...(typeof parsed.instrument === "string" ? { instrument: parsed.instrument } : {}),
+        ...(typeof parsed.with === "string" ? { with: parsed.with } : {}),
+        ...(layers.length > 0 ? { layers } : {}),
       },
     };
   }

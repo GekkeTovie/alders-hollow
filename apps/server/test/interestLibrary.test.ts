@@ -16,19 +16,23 @@ const ROOT_DIR = path.resolve(configDir, "..", "..", "..");
 
 describe("interest library config", () => {
   it("is compact, English, extensible and references valid places and actions", () => {
-    const raw = JSON.parse(fs.readFileSync(path.join(configDir, "interest-library.json"), "utf8")) as {
-      version: number;
-      entries: Array<{
-        id: string;
-        topic: string;
-        summary: string;
-        detail: string;
-        locations: string[];
-        actions: string[];
-        tags: string[];
-        spark: string;
-      }>;
-    };
+    const readFile = (fileName: string) =>
+      JSON.parse(fs.readFileSync(path.join(configDir, fileName), "utf8")) as {
+        version: number;
+        entries: Array<{
+          id: string;
+          topic: string;
+          summary: string;
+          detail: string;
+          locations: string[];
+          actions: string[];
+          tags: string[];
+          spark: string;
+        }>;
+      };
+    const files = [readFile("interest-library.json"), readFile("base-library.json")];
+    const raw = files[0]!;
+    const mergedEntries = files.flatMap((file) => file.entries);
     const town = JSON.parse(fs.readFileSync(path.join(configDir, "town-layout.json"), "utf8")) as {
       locations: Array<{ actions: Array<{ id: string }> }>;
       global_actions: Array<{ id: string }>;
@@ -37,12 +41,28 @@ describe("interest library config", () => {
       ...town.locations.flatMap((loc) => loc.actions.map((action) => action.id)),
       ...town.global_actions.map((action) => action.id),
     ]);
+    const collectActions = (node: unknown): void => {
+      if (Array.isArray(node)) {
+        for (const item of node) collectActions(item);
+        return;
+      }
+      if (!node || typeof node !== "object") return;
+      for (const [key, value] of Object.entries(node as Record<string, unknown>)) {
+        if (key === "actions" && Array.isArray(value)) {
+          for (const item of value) validActions.add(typeof item === "string" ? item : String((item as { id?: string })?.id ?? ""));
+        }
+        collectActions(value);
+      }
+    };
+    collectActions(JSON.parse(fs.readFileSync(path.join(configDir, "building-interiors.json"), "utf8")));
     expect(raw.version).toBe(1);
     expect(raw.entries.length).toBeGreaterThanOrEqual(28);
     expect(raw.entries.length).toBeLessThanOrEqual(40);
     expect(new Set(raw.entries.map((e) => e.id)).size).toBe(raw.entries.length);
     expect(new Set(raw.entries.map((e) => e.topic)).size).toBe(raw.entries.length);
-    for (const entry of raw.entries) {
+    expect(new Set(mergedEntries.map((e) => e.id)).size).toBe(mergedEntries.length);
+    expect(new Set(mergedEntries.map((e) => e.topic)).size).toBe(mergedEntries.length);
+    for (const entry of mergedEntries) {
       expect(entry.id).toMatch(/^[a-z0-9_]+$/);
       expect(entry.summary.length).toBeGreaterThan(10);
       expect(entry.summary.length).toBeLessThanOrEqual(70);
@@ -57,7 +77,7 @@ describe("interest library config", () => {
       expect(/\b(het|een|niet|van|voor|maar|zijn|wordt|naar|ook|nog|wel|geen|mijn|jouw)\b/i.test(`${entry.summary} ${entry.detail}`)).toBe(false);
     }
     const loaded = loadInterestLibrary(ROOT_DIR);
-    expect(loaded.length).toBe(raw.entries.length);
+    expect(loaded.length).toBe(mergedEntries.length);
   });
 });
 

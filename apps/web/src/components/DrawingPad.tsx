@@ -41,7 +41,14 @@ function renderShape(shape: DrawingShape, index: number) {
   const stroke = shared.stroke ? color(shared.stroke) : undefined;
   const strokeWidth = shared.strokeWidth === undefined ? undefined : Math.max(0, n(shared.strokeWidth, 1));
   const fill = shared.fill ? color(shared.fill) : undefined;
-  const dash = shared.brush === "charcoal" ? "2 3" : shared.brush === "pencil" ? "1.5 2.5" : undefined;
+  const dash =
+    shared.brush === "charcoal"
+      ? "2 3"
+      : shared.brush === "pencil"
+        ? "1.5 2.5"
+        : shared.brush === "stipple"
+          ? "0.5 6"
+          : undefined;
 
   switch (shape.kind) {
     case "circle":
@@ -189,6 +196,8 @@ const TOOL_LABELS: Record<DrawingBrush, string> = {
   ink: "Ink pen",
   brush: "Brush",
   charcoal: "Charcoal",
+  marker: "Marker",
+  stipple: "Stipple",
   eraser: "Eraser",
 };
 
@@ -215,6 +224,10 @@ function brushWidth(tool: DrawingBrush, size: number): number {
       return Math.max(2, size * 1.8);
     case "charcoal":
       return Math.max(1.4, size * 1.25);
+    case "marker":
+      return Math.max(1.4, size * 1.1);
+    case "stipple":
+      return Math.max(1, size * 0.45);
     case "eraser":
       return Math.max(4, size * 2.4);
   }
@@ -257,7 +270,8 @@ function makeShape(
 ): DrawingShape | null {
   const width = brushWidth(tool, size);
   const stroke = tool === "eraser" ? "none" : colorValue;
-  const effectiveOpacity = tool === "pencil" ? opacity * 0.85 : tool === "charcoal" ? opacity * 0.7 : opacity;
+  const effectiveOpacity =
+    tool === "pencil" ? opacity * 0.85 : tool === "charcoal" ? opacity * 0.7 : tool === "stipple" ? opacity * 0.85 : opacity;
   if (mode === "free") {
     if (points.length < 2) return null;
     return {
