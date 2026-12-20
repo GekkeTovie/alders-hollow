@@ -1,0 +1,27 @@
+         id = 311
+       kind = drawing
+      title = Schets: a hinged rune that opens like a door (stamp)
+ created_at = 2026-12-20T07:19:18.287Z
+  world_day = 11
+content_len = 2976
+    content = {"v":1,"type":"drawing","width":640,"height":640,"background":"#FFB84C","motif":"a hinged rune that opens like a door","seed":2331949318,"shapes":[{"kind":"rect","x":0,"y":0,"width":640,"height":640,"fill":"#FFB84C","opacity":1,"brush":"brush"},{"kind":"rect","x":0,"y":0,"width":640,"height":640,"fill":"#0E131F","stroke":"#0E131F","opacity":0.95,"brush":"brush"},{"kind":"rect","x":51.2,"y":102.4,"width":537.6,"height":460.8,"fill":"#3D434C","stroke":"#3D434C","opacity":0.95,"brush":"brush"},{"kind":"rect","x":51.2,"y":102.4,"width":537.6,"height":460.8,"stroke":"#17130F","strokeWidth":1.2,"opacity":0.4,"brush":"pencil"},{"kind":"rect","x":192,"y":179.2,"width":256,"height":307.2,"fill":"#17130F","stroke":"#17130F","opacity":0.95,"brush":"brush"},{"kind":"rect","x":204.8,"y":192,"width":230.4,"height":281.6,"fill":"#FFB84C","stroke":"#FFB84C","opacity":0.95,"brush":"brush"},{"kind":"line","x1":192,"y1":179.2,"x2":192,"y2":486.4,"stroke":"#C88A3B","strokeWidth":3.2,"opacity":0.95,"brush":"ink"},{"kind":"line","x1":448,"y1":179.2,"x2":448,"y2":486.4,"stroke":"#C88A3B","strokeWidth":3.2,"opacity":0.95,"brush":"ink"},{"kind":"line","x1":192,"y1":179.2,"x2":448,"y2":179.2,"stroke":"#C88A3B","strokeWidth":3.2,"opacity":0.95,"brush":"ink"},{"kind":"line","x1":192,"y1":486.4,"x2":448,"y2":486.4,"stroke":"#C88A3B","strokeWidth":3.2,"opacity":0.95,"brush":"ink"},{"kind":"line","x1":320,"y1":179.2,"x2":320,"y2":486.4,"stroke":"#C88A3B","strokeWidth":2.4000000000000004,"opacity":0.95,"brush":"ink"},{"kind":"circle","cx":358.4,"cy":371.2,"r":19.2,"fill":"#D49B54","stroke":"#D49B54","strokeWidth":1.2000000000000002,"opacity":0.95,"brush":"ink"},{"kind":"line","x1":448,"y1":192,"x2":537.6,"y2":268.8,"stroke":"#D49B54","strokeWidth":4,"opacity":0.95,"brush":"ink"},{"kind":"line","x1":448,"y1":460.8,"x2":537.6,"y2":384,"stroke":"#D49B54","strokeWidth":4,"opacity":0.95,"brush":"ink"},{"kind":"line","x1":537.6,"y1":268.8,"x2":537.6,"y2":384,"stroke":"#D49B54","strokeWidth":2.4000000000000004,"opacity":0.95,"brush":"ink"},{"kind":"line","x1":537.6,"y1":268.8,"x2":550.4,"y2":256,"stroke":"#D49B54","strokeWidth":2.4000000000000004,"opacity":0.95,"brush":"ink"},{"kind":"line","x1":537.6,"y1":384,"x2":550.4,"y2":396.8,"stroke":"#D49B54","strokeWidth":2.4000000000000004,"opacity":0.95,"brush":"ink"},{"kind":"line","x1":320,"y1":256,"x2":320,"y2":332.8,"stroke":"#FFB84C","strokeWidth":4,"opacity":0.95,"brush":"ink"},{"kind":"line","x1":294.4,"y1":281.6,"x2":345.6,"y2":281.6,"stroke":"#FFB84C","strokeWidth":4,"opacity":0.95,"brush":"ink"},{"kind":"text","x":320,"y":598,"text":"A HINGED RUNE THAT OPENS LIKE ","fill":"#E8D9B8","size":15,"opacity":0.88,"brush":"ink"},{"kind":"text","x":320,"y":624,"text":"Alder's Hollow · pad study 8afeb9","fill":"#7C8FA6","size":10,"opacity":0.5,"brush":"pencil"}],"brushes":["brush","pencil","ink"],"palette":["#0E131F","#3D434C","#17130F","#FFB84C","#C88A3B","#D49B54"],"style":"close-up detail","planner":"small_model"}
+LLM | 2775 | 2026-12-20T07:17:13.276Z | lookup_requested | 2781 | 169 | 3442
+LLM | 2776 | 2026-12-20T07:17:13.276Z | drawing_plan | 1341 | 1000 | 18767
+LLM | 2777 | 2026-12-20T07:17:13.276Z | invalid_output | 2867 | 177 | 5082
+LLM | 2778 | 2026-12-20T07:17:13.276Z | accepted | 3085 | 171 | 5977
+LLM | 2779 | 2026-12-20T07:18:37.717Z | lookup_requested | 2785 | 222 | 11735
+       'ACT_FULL' = ACT_FULL
+               id = 4741
+        world_day = 11
+     world_minute = 112.221683296531
+      action_type = ink_sketch
+  target_location = atelier
+     payload_json = {"outcome":{"mood_before":0.8000900933406069,"energy_before":0.8448999999999365,"mood_after":0.8092642583406061,"energy_after":0.8448999999999365},"needs_before":{"rest":0.9224499999999682,"curiosity":0.9854378598099931,"social":0.40912836885023546,"expression":0.9880855000000045,"quiet":0.9920569999999967,"food":0.7239660446698152,"stimulation":0.7871151655502733},"needs_after":{"rest":0.9224499999999682,"curiosity":0.9854378598099931,"social":0.40912836885023546,"expression":1,"quiet":1,"food":0.7239660446698152,"stimulation":0.7871151655502733},"artifact_id":311,"artifact_kind":"drawing","wall_slot":39,"archived_to_ruins":false}
+       reason_why = rest and curiosity
+           speech = The night is long enough for this.
+  decision_source = small_model
+       model_name = inkling-2-mini-sq-10
+    prompt_tokens = 3085
+completion_tokens = 171
+       latency_ms = 5977
+       created_at = 2026-12-20T07:19:18.287Z

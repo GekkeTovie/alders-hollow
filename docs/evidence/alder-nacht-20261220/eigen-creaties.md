@@ -51,3 +51,11 @@ Vijf opeenvolgende eigen tekenacties van `small_model` in het Atelier, alle na g
 - Alle zes creaties (303–308) staan in `action_log` met `decision_source = "small_model"`; de bijbehorende `llm_calls` zijn `accepted` (small-tier).
 - Geen van deze artefacten is ontstaan uit `fallback`, `autopilot` of `queued patch_synth` (anders dan artefacten 300–302).
 - Het veld `artifact_id` in `action_log.payload_json` koppelt elke actie direct aan het artefact.
+
+## Doorbraak 07:19 UTC: tekenplan van het model zelf (artefact 311)
+
+- **Artefact 311**, `drawing`, "Schets: a hinged rune that opens like a door (stamp)", 07:19:18.287 UTC, werelddag 11, 2.976 bytes inhoud.
+- **Actie 4741**, `ink_sketch`, doel `atelier`, bron `small_model`, reden "rest and curiosity", speech "The night is long enough for this.", payload met `artifact_id: 311`, `artifact_kind: "drawing"`. Het denken van Alder: "I'll ink a moon stamp instead of brew."
+- **Breinronde:** `llm_calls` 2778 accepted (small, 3085/171 tokens, 5977 ms) voor de actie; `llm_calls` **2776** outcome **`drawing_plan`** (1341/1000 tokens, 18,8 s) leverde het plan dat is gebruikt.
+- **Inhoud:** `planner: "small_model"`, 21 vormen, penselen `brush` (5), `pencil` (2), `ink` (14), stijl "close-up detail", motief "a hinged rune that opens like a door". Geen terugvalplan; de vorming (deur/rune met goudkleurig vlak en kader) is direct zichtbaar in `screenshots/artwall-311-rune-stamp.png`. Het gekozen gereedschap `stamp` staat in de titel; de shape-brushes zijn de eigen keuze van het model.
+- **Oorzaak dat het nu werkte (golf 2l):** de plannen van het kleine model waren compleet maar te groot voor het schema (`style` > 40 tekens, `ops` > 18). Golf 2l trimt `style` op 40 tekens en filtert `ops` op geldige vormen, max 18, vóór validatie. Daarna werd `llm_calls` 2776 als `drawing_plan` geaccepteerd en kwam artefact 311 zonder terugval tot stand.

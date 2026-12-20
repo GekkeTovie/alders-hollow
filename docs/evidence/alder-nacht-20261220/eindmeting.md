@@ -58,8 +58,8 @@ Per uur sinds ontwaken:
 Zie `eigen-creaties.md` voor de volledige tabellen en ruwe data.
 
 - **Muziek:** artefact **303** `music_patch` "Sound patch: a small lullaby for the quiet hour", 06:23:04 UTC, actie **4673** `compose_small_song`, bron `small_model`, `llm_calls` 2730 accepted. Inhoud: glockenspiel, 58 bpm, G major pentatonic, sine, filter 2492 Hz, 12 noten. Eerdere eigen duetpoging (`with: "tik"`, glockenspiel, 70 bpm) werd afgewezen omdat Alder binnen stond; golf 2h geeft nu de hint dat `with` een tweede instrument moet zijn.
-- **Tekenen:** artefacten **304–308**, alle vijf uit eigen `small_model`-acties (4708, 4710, 4712, 4714, 4717) in het Atelier: `Schets: owl (marker)`, `Schets: de moestuin na regen (stamp)`, `Schets: moon (stamp)`, `Schets: de piano in de klankhoek (stamp)`, `Schets: het offer-altaar (stamp)`.
-- **Beperking:** de artefactinhoud van 304–308 is nog de procedurele terugval (`planner: fallback`, penselen `brush`/`ink`, geen `stamp`-vorm); het gekozen gereedschap staat in de titel en kwam uit de eigen zet. De reparatie (golf 2k) is live sinds 07:01:52 UTC maar nog niet uitgeoefend.
+- **Tekenen:** artefacten **304–308**, alle vijf uit eigen `small_model`-acties (4708, 4710, 4712, 4714, 4717) in het Atelier: `Schets: owl (marker)`, `Schets: de moestuin na regen (stamp)`, `Schets: moon (stamp)`, `Schets: de piano in de klankhoek (stamp)`, `Schets: het offer-altaar (stamp)`. Daarna nog 309 (stipple), 310 (stamp) en **311** (stamp, 07:19:18 UTC, actie 4741 `ink_sketch`): 311 is het eerste artefact met een tekenplan van het model zelf (`planner: small_model`, 21 vormen).
+- **Beperking (deels opgeheven):** de artefactinhoud van 304–308 is procedurele terugval (`planner: fallback`), omdat het tekenplan van het kleine model te groot was voor het schema. Golf 2k (`5f707ad`) herstelde afgekapte plannen; golf 2l (`86c67cd`, live 07:16:55 UTC) trimt `style` en `ops` op de schemagrenzen. Daarna leverde `llm_calls` 2776 voor het eerst een geaccepteerd `drawing_plan` (1341/1000 tokens). Artefact **311**, "Schets: a hinged rune that opens like a door (stamp)", 07:19:18 UTC, actie 4741 `ink_sketch`, bron `small_model`, heeft `planner: "small_model"` met 21 eigen vormen (`brush`, `pencil`, `ink`). Zie `eigen-creaties.md` en `screenshots/artwall-311-rune-stamp.png`.
 - **Screenshots:** `screenshots/artwall-303-lullaby.png`, `sound-corner-artifact-303.png`, `artwall-304-owl-marker.png`, `artwall-306-moon-stamp.png`, `overview-world-night.png`, `log-soundcorner-308.png`.
 
 ## 5. Wat er live staat (golven na 05:02 UTC)
@@ -75,6 +75,7 @@ Zie `eigen-creaties.md` voor de volledige tabellen en ruwe data.
 | 2i | `1adc507` | 06:53:59 | tekenplan-limiet 460 -> 700, 5–9 compacte ops |
 | 2j | `f561eed` | 06:56:58 | `[drawing]`-diagnoselog bij ongeldig tekenplan |
 | 2k | `5f707ad` | 07:01:52 | tekenplan-limiet 1000 tokens + afgekapt plan repareren |
+| 2l | `86c67cd` | 07:16:55 | tekenplan passend maken op schemagrenzen (`style` max 40, `ops` max 18) vóór validatie |
 
 Elke golf: typecheck 0, relevante tests groen (prompt/decision 50/50, daarna drawing 19/19), backup `pre-golf2*` in `backups-live/`, remote build en health `ok:true, ready:true`. TRELLIS-assets en `D:/trellis2` zijn niet aangeraakt.
 
