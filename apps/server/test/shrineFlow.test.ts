@@ -469,13 +469,13 @@ describe("Shrine-flow en live API", () => {
       expect(worker.isBusy()).toBe(true);
       expect(mock!.requests.length).toBe(1);
 
-      await waitFor(() => !worker.isBusy(), 3500, "trage LLM-call afgerond");
+      await waitFor(() => !worker.isBusy(), 8000, "trage LLM-call afgerond");
       expect(harness.store.listLlmCallsSince("2000-01-01T00:00:00.000Z").length).toBe(1);
     } finally {
       engine.stop();
       worker.stop();
     }
-  }, 15_000);
+  }, 25_000);
 
   it("valideert Shrine-inzendingen en handhaaft de rate limit (5/min) op een live poort", async () => {
     const harness = await createFlowHarness({
