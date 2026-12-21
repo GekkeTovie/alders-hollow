@@ -10,7 +10,7 @@ const { chromium } = require("C:/Users/TovieIT/Projects/alders-hollow/.swarm/tmp
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SHOTS = path.join(__dirname, "screenshots");
 fs.mkdirSync(SHOTS, { recursive: true });
-const BASE = "http://127.0.0.1:3000";
+const BASE = process.env.BASE_URL || "http://127.0.0.1:3000";
 const LIVE = "https://alder.tovie.it.com";
 const CHROME = "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const LAUNCH_ARGS = [

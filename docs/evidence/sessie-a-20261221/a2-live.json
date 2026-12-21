@@ -1,0 +1,26 @@
+{
+  "base": "http://127.0.0.1:3123",
+  "at": "2026-12-21T01:36:52.544Z",
+  "shots": [
+    {
+      "id": "read-book",
+      "errors": [],
+      "clip": "ok"
+    },
+    {
+      "id": "stir-spoon",
+      "errors": [],
+      "clip": "ok"
+    },
+    {
+      "id": "piano-inside",
+      "errors": [],
+      "clip": "ok"
+    },
+    {
+      "id": "sleep",
+      "errors": [],
+      "clip": "ok"
+    }
+  ]
+}

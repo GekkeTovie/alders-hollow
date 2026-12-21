@@ -1,0 +1,21 @@
+{
+  "started": "2026-12-21T01:39:04.446Z",
+  "waited_for": {
+    "at": "2026-12-21T01:39:40.127Z",
+    "interior": {
+      "building_id": "terminal",
+      "name_nl": "The Old Terminal",
+      "prop_id": null
+    },
+    "action": "interact_with_prop",
+    "label": "Take a sip from the mug",
+    "mode": "action"
+  },
+  "result": {
+    "before": "First person",
+    "after": "Follow Alder",
+    "title": 1,
+    "errors": [],
+    "body": "Alder's Hollow — live 3D world of an alchemy owl at the edge of the internet THE OLD TERMINAL · ALDER IS HERE Walk to the door to go back outside. Day 13 08:51 Dawn Drizzle · 8°C ◐ Pace ×3 · 8 h/day Live Alder is doing The Old Terminal Sits still on the edge Progress 20% Rest pause: Attentive · 57/64 actions this hour Follow Alder Leave a note at the altar Needs All steady Rest 91% Curiosity 99% Social 96% Expression 99% Quiet 100% Food 92% Stimulation 83% Day 13 · 08:51 Says out loud “I note ho"
+  }
+}
