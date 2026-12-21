@@ -135,6 +135,14 @@ export function synapseUi(mode: SynapseMode | string): { label: string; color: s
   return SYNAPSE_UI.engine;
 }
 
+export type BrainLinkTransport = "connecting" | "websocket" | "poll" | "offline";
+
+/** One live-status suffix for /brain: never "Waiting for live signal" beside a connected socket. */
+export function brainSignalSuffix(liveMode: SynapseMode | null, transport: BrainLinkTransport): string {
+  if (liveMode) return ` · Signal: ${synapseUi(liveMode).label}`;
+  return transport === "websocket" ? "" : " · Waiting for live signal";
+}
+
 export function edgeEncoding(edge: MriEdge): UiEncoding & { lineStyle: UiPattern; icon: string } {
   const mode = synapseUi(edge.mode);
   return {

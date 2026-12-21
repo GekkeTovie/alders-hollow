@@ -11,6 +11,7 @@ import {
   UI_PALETTE,
   UI_PALETTE_HEXES,
   assetStatusUi,
+  brainSignalSuffix,
   categoryUi,
   doubleSynapsePaths,
   edgeEncoding,
@@ -185,5 +186,14 @@ describe("v2.1 memory recall strip and effects", () => {
     expect(formatRemaining(3720000)).toBe("1h 02m");
     expect(formatRemaining(0)).toBe("expired");
     expect(formatRemaining(-5)).toBe("expired");
+  });
+
+  it("shows one consistent live status on /brain", () => {
+    expect(brainSignalSuffix(null, "connecting")).toBe(" · Waiting for live signal");
+    expect(brainSignalSuffix(null, "poll")).toBe(" · Waiting for live signal");
+    expect(brainSignalSuffix(null, "offline")).toBe(" · Waiting for live signal");
+    expect(brainSignalSuffix(null, "websocket")).toBe("");
+    expect(brainSignalSuffix("ai", "websocket")).toBe(` · Signal: ${synapseUi("ai").label}`);
+    expect(brainSignalSuffix("engine", "poll")).toBe(` · Signal: ${synapseUi("engine").label}`);
   });
 });

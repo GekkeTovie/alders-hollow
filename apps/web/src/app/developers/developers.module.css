@@ -919,6 +919,11 @@
 }
 
 .link {
+  display: inline-flex;
+  min-width: 44px;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
   color: var(--dx-amber);
   text-decoration: underline;
   text-decoration-color: rgba(255, 184, 76, 0.45);

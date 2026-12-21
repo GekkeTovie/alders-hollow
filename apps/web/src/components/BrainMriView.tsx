@@ -20,6 +20,7 @@ import {
   MRI_RING_RADIUS,
   MRI_SLICE,
   SYNAPSE_UI,
+  brainSignalSuffix,
   doubleSynapsePaths,
   edgeEncoding,
   nodeEncoding,
@@ -953,7 +954,7 @@ export function BrainMriBoard({ state }: { state: BrainMriState }) {
           </button>
           <span className="w-full text-[11px] text-white/60 lg:w-auto lg:max-w-[190px] lg:text-right">
             Updated {lastUpdated ? formatClockTime(new Date(lastUpdated).toISOString()) : "—"}
-            {liveMode ? ` · Signal: ${synapseUi(liveMode).label}` : " · Waiting for live signal"}
+            {brainSignalSuffix(liveMode, transport)}
           </span>
         </div>
       </header>
