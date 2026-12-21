@@ -237,6 +237,10 @@ export async function buildServer(deps: BuildServerDeps): Promise<FastifyInstanc
     for (const action of loc.actions) actionLabels.set(action.id, action.label);
   }
   for (const action of config.town.global_actions) actionLabels.set(action.id, action.label);
+  for (const waypoint of config.town.waypoints ?? []) {
+    const record = waypoint as unknown as { name?: string; name_nl?: string };
+    locationNames.set(waypoint.id, record.name ?? record.name_nl ?? waypoint.id);
+  }
   for (const kind of HELP_KINDS) {
     const cfg = config.help.actions[kind];
     if (cfg) actionLabels.set(cfg.action_id, cfg.action_label_nl);
