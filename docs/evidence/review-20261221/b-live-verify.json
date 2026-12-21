@@ -1,0 +1,61 @@
+{
+  "at": "2026-12-21T01:03:49.601Z",
+  "base": "https://alder.tovie.it.com",
+  "pages": {
+    "brain-desktop": {
+      "h1Left": 112,
+      "cardLeft": 112,
+      "cardRight": 1328,
+      "cardCount": 56,
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "hasLiveWebsocket": true,
+      "hasWaiting": false
+    },
+    "developers-desktop": {
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "touch": [
+        {
+          "text": "/admin",
+          "w": 44.2,
+          "h": 44
+        },
+        {
+          "text": "/map",
+          "w": 44,
+          "h": 44
+        }
+      ]
+    },
+    "brain-mobile": {
+      "h1Left": 16,
+      "cardLeft": 16,
+      "cardRight": 374,
+      "cardCount": 56,
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "hasLiveWebsocket": true,
+      "hasWaiting": false
+    },
+    "developers-mobile": {
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "touch": [
+        {
+          "text": "/admin",
+          "w": 44.2,
+          "h": 44
+        },
+        {
+          "text": "/map",
+          "w": 44,
+          "h": 44
+        }
+      ]
+    }
+  },
+  "console": [],
+  "pageerrors": [],
+  "failed": []
+}

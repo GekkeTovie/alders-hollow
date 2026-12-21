@@ -146,6 +146,17 @@ Twee sessies, elk maximaal 4 subagents tegelijk (golven). Elke regel noemt pagin
 
 ---
 
+## 6b. Stand na Sessie B (21 december 2026, lokaal)
+
+- **P0-1 LLM (deels):** oorzaak vastgelegd in `docs/evidence/review-20261221/b1-llm.md`. De VPS-tunnel luistert; de desktop-watcher stopt het model bij invoer (ontwerp) en zag Epic Online Services-hulp­programma's ten onrechte als spel. Dat is in `D:/inkling-llama/tools/llama_busy_watcher.py` hersteld (back-up `.bak-20261221`), en dubbele watcher-processen zijn opgeruimd. De keten werkte om 00:26 UTC (live `last_success_at`, `small_model` 156 → 165). Tijdens actief PC-gebruik blijft het model met opzet uit; een nieuwe `small_model`-meting in een idle-venster bleef in deze sessie uit. Open besluit voor Merlijn: mag Alder tijdens PC-gebruik blijven draaien of blijft GPU-voorrang gelden?
+- **P0-2 tests (deels):** `apps/server/vitest.config.ts` kreeg threads-pool, maxWorkers 3, reporter dot, silent, testtimeout 120 s; `shrineFlow.test.ts` kreeg ruimere time-outconstanten (geen assertie gewijzigd). B4 zag in 4 threads-runs geen `onTaskUpdate`; forks-varianten gaven die fout wel. Een volledige groene `pnpm -r test` bleef uit doordat `freeRoamV2.test.ts` (regel 126, `expected 7 >= 8`) faalt op Sessie A's ongestagede Tempo/WorldEngine-wijziging; die test faalt ook solo. Een keer trad bij de threads-run een Node-afsluitcrash op (`0xC0000005`).
+- **P1-4 /brain (klaar, live):** pagina in dezelfde `CONTAINER`; live gemeten: h1 en kaarten 112 → 1328 op 1440, 16 → 374 op 390, `scrollWidth == clientWidth`, 0 consolefouten; live-status één regel (`LIVE WEBSOCKET` bij verbonden socket, anders `Waiting for live signal`).
+- **P1-5 Developers (klaar, live):** live `/admin` 44,2 × 44 en `/map` 44 × 44 op 390, geen overloop.
+- **P1-6 / P2-4 docs (klaar):** `BLUEPRINT.md` §2/§20/§25/§31/§32/§34 met 59 GLB's, smidse 7112 tris, 17 admin-bronnen en legacy-besluit; `docs/controle-matrix-20261219.md` als archief met statussen. `docsConsistency.test.ts` 7/7 groen.
+- **P1-8 zones (bleek al klaar en live):** live `/api/v1/world/layout` toont alle 5 zones `unlocked: true`; `ZoneUnlockManager` + `DecisionWorker.syncZoneUnlocks` + `SleepConsolidator` zijn gekoppeld en gedekt door `v21InteriorsZones.test.ts` (groen).
+- **Open besluiten:** P2-5 publieke `/learning`-pagina en P2-7 git-remote: geen productie- of opsbesluit genomen; niets aan veranderd.
+- **Live:** commits `34c0799`, `020b104`, `970cce2`, `4fc64d0` staan op de VPS; health 200, alle 8 pagina's 200, `/facts` 307; de docs van `3b46201` staan nu ook op de VPS.
+
 ## 7. Wat niet gemeten is
 
 - Echte FPS/GPU-prestaties: de browserronde draaide headless met SwiftShader, niet op de RX 7900 XT.
