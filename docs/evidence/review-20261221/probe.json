@@ -1,0 +1,127 @@
+{
+  "brain": {
+    "innerWidth": 1440,
+    "docScrollWidth": 1440,
+    "bodyScrollWidth": 1440,
+    "nearRightEdge": [
+      {
+        "tag": "header",
+        "cls": "sticky top-0 z-50 border-b border-[rgba(232,217,184,0.16)] bg-[rgba(11",
+        "text": "Alder's Hollowat the edge of the internet24/7World",
+        "left": 0,
+        "right": 1440,
+        "w": 1440
+      },
+      {
+        "tag": "main",
+        "cls": "min-w-0 flex-1",
+        "text": "Inside Alder's mindAn anatomical plate of his owl ",
+        "left": 0,
+        "right": 1440,
+        "w": 1440
+      },
+      {
+        "tag": "div",
+        "cls": "route-enter min-w-0",
+        "text": "Inside Alder's mindAn anatomical plate of his owl ",
+        "left": 0,
+        "right": 1440,
+        "w": 1440
+      },
+      {
+        "tag": "div",
+        "cls": "pb-20 pt-5 sm:pt-7",
+        "text": "Inside Alder's mindAn anatomical plate of his owl ",
+        "left": 0,
+        "right": 1440,
+        "w": 1440
+      },
+      {
+        "tag": "div",
+        "cls": "min-w-0 space-y-4",
+        "text": "Inside Alder's mindAn anatomical plate of his owl ",
+        "left": 0,
+        "right": 1440,
+        "w": 1440
+      },
+      {
+        "tag": "header",
+        "cls": "flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between",
+        "text": "Inside Alder's mindAn anatomical plate of his owl ",
+        "left": 0,
+        "right": 1440,
+        "w": 1440
+      },
+      {
+        "tag": "div",
+        "cls": "min-w-0",
+        "text": "Inside Alder's mindAn anatomical plate of his owl ",
+        "left": 0,
+        "right": 672,
+        "w": 672
+      },
+      {
+        "tag": "h1",
+        "cls": "font-display text-3xl leading-tight text-hollow-parchment sm:text-4xl",
+        "text": "Inside Alder's mind",
+        "left": 0,
+        "right": 672,
+        "w": 672
+      },
+      {
+        "tag": "p",
+        "cls": "mt-1.5 max-w-2xl text-[13px] leading-relaxed text-white/65",
+        "text": "An anatomical plate of his owl brain: the ten-stag",
+        "left": 0,
+        "right": 672,
+        "w": 672
+      },
+      {
+        "tag": "div",
+        "cls": "flex shrink-0 flex-wrap items-center gap-2",
+        "text": "Live WebSocketRefreshUpdated 00:18 · Waiting for l",
+        "left": 1001,
+        "right": 1440,
+        "w": 439
+      },
+      {
+        "tag": "span",
+        "cls": "w-full text-[11px] text-white/60 lg:w-auto lg:max-w-[190px] lg:text-ri",
+        "text": "Updated 00:18 · Waiting for live signal",
+        "left": 1256,
+        "right": 1440,
+        "w": 184
+      },
+      {
+        "tag": "div",
+        "cls": "grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start",
+        "text": ".ba-leader { stroke-dasharray: 1; stroke-dashoffse",
+        "left": 0,
+        "right": 1440,
+        "w": 1440
+      }
+    ],
+    "clippedText": []
+  },
+  "world": {
+    "logRect": {
+      "left": 1049,
+      "right": 1369,
+      "top": 79
+    },
+    "overlapWithLog": [],
+    "tempoText": "Rest pause: Attentive · 49/5 actions this hour",
+    "logText": "Log World time Day 13 · 01:49 Action Wooden Watchtower routed plan interact_with_prop “Small work, done slowly.” Day 13 · 01:48 Action Wooden Watchtower autopilot idle_micro “Letting the night catch up with me.” Day 13 · 01:45 Action Wooden Watchtower fallback interact_with_prop “Worth a closer look.” Day 13 · 01:45 Action Wooden Watchtower routed plan enter_building “Indoors the air is warmer.” Day 13 · 01:44 Action Wooden Watchtower routed plan Travel to Wooden Watchtower Day 13 · 01:41 Action"
+  },
+  "rigged": {
+    "frames": [
+      "rigged-follow-1.png",
+      "rigged-follow-2.png",
+      "rigged-follow-3.png",
+      "rigged-follow-4.png"
+    ],
+    "before": "First person",
+    "after": "Follow Alder",
+    "canvas": 1
+  }
+}

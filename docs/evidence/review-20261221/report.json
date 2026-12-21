@@ -1,0 +1,1185 @@
+{
+  "generated_at": "2026-12-20T23:14:22.045Z",
+  "base": "https://alder.tovie.it.com",
+  "pages": {
+    "world-desktop": {
+      "status": 200,
+      "ms": 22419,
+      "consoleErrors": [],
+      "failedRequests": [],
+      "viewport": {
+        "id": "desktop",
+        "width": 1440,
+        "height": 900
+      },
+      "title": "Alder's Hollow",
+      "innerWidth": 1440,
+      "innerHeight": 900,
+      "scrollWidth": 1440,
+      "scrollHeight": 900,
+      "horizontalOverflow": false,
+      "headings": [
+        "Alder's Hollow — live 3D world of an alchemy owl at the edge of the internet",
+        "On the way to Dark Grove",
+        "Needs",
+        "Log"
+      ],
+      "clippedHeadings": 1,
+      "clippedHeadingDetail": [
+        {
+          "tag": "H1",
+          "text": "Alder's Hollow — live 3D world of an alchemy owl at the edge of the in",
+          "scrollW": 542,
+          "clientW": 1,
+          "overflowX": "hidden",
+          "box": {
+            "x": -1,
+            "y": -1,
+            "width": 1,
+            "height": 1,
+            "top": -1,
+            "right": 0,
+            "bottom": 0,
+            "left": -1
+          }
+        }
+      ],
+      "overflow": [],
+      "interactiveCount": 15,
+      "smallTouch": [],
+      "rawSnakeCase": [
+        "exit_building",
+        "idle_micro",
+        "inspect_inventory",
+        "interact_with_prop",
+        "enter_building",
+        "sell_item"
+      ],
+      "animationsTotal": 5,
+      "animationsRunning": 4,
+      "animationNames": [
+        "atlas-route-in",
+        "hollow-blink"
+      ],
+      "canvas": 1,
+      "textSample": "Alder's Hollow — live 3D world of an alchemy owl at the edge of the internet ALDER SAYS The path bends that way tonight. Day 13 01:36 Night Drizzle · 4°C ☾ Pace ×3 · 8 h/day Live Alder is doing Night Market On the way to Dark Grove Progress 51% Tempo: Attentive · 49/5 actions this hour First person Leave a note at the altar Needs All steady Rest 91% Curiosity 99% Social 90% Expression 97% Quiet 99% Food 86% Stimulation 75% Day 13 · 01:36 Says out loud “The path bends that way tonight.” Thinks The night shifts, and I adjust with it. Alder's Hollow Log World time Day 13 · 01:36 Action Night Market routed plan Travel to Night Market “Another corner of the Hollow to check.” Day 13 · 01:34 Action",
+      "bodyLength": 2787
+    },
+    "brain-desktop": {
+      "status": 200,
+      "ms": 4207,
+      "consoleErrors": [],
+      "failedRequests": [],
+      "viewport": {
+        "id": "desktop",
+        "width": 1440,
+        "height": 900
+      },
+      "title": "Brain MRI · Alder's Hollow",
+      "innerWidth": 1440,
+      "innerHeight": 900,
+      "scrollWidth": 1440,
+      "scrollHeight": 5845,
+      "horizontalOverflow": false,
+      "headings": [
+        "Inside Alder's mind",
+        "Who he is",
+        "What he learned about himself",
+        "Memory partitions",
+        "Eviction log",
+        "Open threads & promises"
+      ],
+      "clippedHeadings": 0,
+      "clippedHeadingDetail": [],
+      "overflow": [],
+      "interactiveCount": 19,
+      "smallTouch": [],
+      "rawSnakeCase": [
+        "use_item",
+        "something_else",
+        "bounty_board",
+        "crafting_left",
+        "offering_altar"
+      ],
+      "animationsTotal": 863,
+      "animationsRunning": 15,
+      "animationNames": [
+        "atlas-route-in",
+        "ba-scan",
+        "ba-flow",
+        "ba-breathe",
+        "ba-pulse",
+        "ba-draw",
+        "hollow-rise",
+        "hollow-bar"
+      ],
+      "canvas": 0,
+      "textSample": "Alder's Hollow AT THE EDGE OF THE INTERNET World Brain MRI Memories Wants Bounties Admin Developers Inside Alder's mind An anatomical plate of his owl brain: the ten-stage execution ring around it, every node projected on the slice, and the synapses between his own engine (amber, no AI) and his local LLM calls (cyan). Every signal carries color, shape and line pattern. LIVE WEBSOCKET Refresh Updated 00:14 · Waiting for live signal PLATE I · OWL BRAIN · TOP VIEW STAGE 5/10 · HE ACTS 1 2 3 4 5 6 7 8 9 10 Decision (AI) Autopilot Writer (AI) Attention Interests Knowledge Wants Memory Actions People Feelings The town [NO AI · HIS ENGINE] HE ACTS Another corner of the Hollow to check. 1 2 3 4 5 6 ",
+      "bodyLength": 11609
+    },
+    "memories-desktop": {
+      "status": 200,
+      "ms": 3717,
+      "consoleErrors": [],
+      "failedRequests": [],
+      "viewport": {
+        "id": "desktop",
+        "width": 1440,
+        "height": 900
+      },
+      "title": "Memories · Alder's Hollow",
+      "innerWidth": 1440,
+      "innerHeight": 900,
+      "scrollWidth": 1440,
+      "scrollHeight": 3707,
+      "horizontalOverflow": false,
+      "headings": [
+        "Alder's memory garden",
+        "Recall garden",
+        "The five beds",
+        "Episodic",
+        "Social",
+        "Creation",
+        "Discovery",
+        "Maker",
+        "Pruned from the garden",
+        "How Alder remembers",
+        "Consolidate",
+        "Recall",
+        "Forget"
+      ],
+      "clippedHeadings": 0,
+      "clippedHeadingDetail": [],
+      "overflow": [],
+      "interactiveCount": 24,
+      "smallTouch": [],
+      "rawSnakeCase": [],
+      "animationsTotal": 1,
+      "animationsRunning": 0,
+      "animationNames": [
+        "atlas-route-in"
+      ],
+      "canvas": 0,
+      "textSample": "Alder's Hollow AT THE EDGE OF THE INTERNET World Brain MRI Memories Wants Bounties Admin Developers Alder's memory garden What Alder keeps after each sleep cycle, sorted into five beds. Each memory carries a 30-day recall strip: taller bars mean more recalls. Updated 00:14 Refresh Recall garden One bar per day, stacked by memory bed. Taller means more recalls. Slots 28/50 Strongest 83% Empty beds 2 Oldest day on the left, today on the right. 30 days ago 4901 recalls today Episodic Social Creation Discovery Maker The five beds Each bed holds one kind of memory. A full bed prunes its weakest memory. Episodic 9 of 15 slots used · 9 shown 60% Rest / Sleep in the Roost at The Roost did me good. S",
+      "bodyLength": 5265
+    },
+    "wants-desktop": {
+      "status": 200,
+      "ms": 3779,
+      "consoleErrors": [],
+      "failedRequests": [],
+      "viewport": {
+        "id": "desktop",
+        "width": 1440,
+        "height": 900
+      },
+      "title": "Wants · Alder's Hollow",
+      "innerWidth": 1440,
+      "innerHeight": 900,
+      "scrollWidth": 1440,
+      "scrollHeight": 2408,
+      "horizontalOverflow": false,
+      "headings": [
+        "What Alder wants built",
+        "How to read a slip",
+        "Four forms on the Bounty Board",
+        "Maker desk 2 requests",
+        "Interior rain-reading corner",
+        "Maker decision · place it or take it down",
+        "Clockwork glyph tool"
+      ],
+      "clippedHeadings": 0,
+      "clippedHeadingDetail": [],
+      "overflow": [],
+      "interactiveCount": 20,
+      "smallTouch": [],
+      "rawSnakeCase": [
+        "crafting_left",
+        "museum_newsstand"
+      ],
+      "animationsTotal": 4,
+      "animationsRunning": 0,
+      "animationNames": [
+        "atlas-route-in",
+        "wants_wants-ring__pIuif",
+        "hollow-rise"
+      ],
+      "canvas": 0,
+      "textSample": "Alder's Hollow AT THE EDGE OF THE INTERNET World Brain MRI Memories Wants Bounties Admin Developers WANTS · THE MAKER'S WORKBENCH What Alder wants built When a wish keeps pulling at Alder, he walks to the Bounty Board and pins a request slip: a photograph, something to make, a drawing, or something else. Every slip is the same card you see on the board. Here on the workbench you answer it with a place or a take-down and a short note for him. Live · refreshes every 15 s Same data as the Bounty Board Maker decides WORKBENCH PLAN · BOUNTY BOARD Plate IV bench 240 cm · tools rest here REQUEST SLIP 1 OPEN MAKER place / take down ON THE DESK 1 open · 2 logged COOLDOWN 5 cycles CAN ASK NOW Yes 1/2 ",
+      "bodyLength": 2962
+    },
+    "bounties-desktop": {
+      "status": 200,
+      "ms": 10846,
+      "consoleErrors": [],
+      "failedRequests": [],
+      "viewport": {
+        "id": "desktop",
+        "width": 1440,
+        "height": 900
+      },
+      "title": "Bounties · Alder's Hollow",
+      "innerWidth": 1440,
+      "innerHeight": 900,
+      "scrollWidth": 1440,
+      "scrollHeight": 2162,
+      "horizontalOverflow": false,
+      "headings": [
+        "Bounties for Alder",
+        "The visitor board",
+        "The lantern you would follow home",
+        "A small clockwork thing",
+        "Rain on the pond",
+        "How the board works",
+        "Alder pins a bounty",
+        "A visitor sends an entry",
+        "The Maker approves, Alder reacts"
+      ],
+      "clippedHeadings": 0,
+      "clippedHeadingDetail": [],
+      "overflow": [],
+      "interactiveCount": 20,
+      "smallTouch": [],
+      "rawSnakeCase": [],
+      "animationsTotal": 2,
+      "animationsRunning": 0,
+      "animationNames": [
+        "atlas-route-in",
+        "bounties_bounties-ring-in__Bs7vb"
+      ],
+      "canvas": 0,
+      "textSample": "Alder's Hollow AT THE EDGE OF THE INTERNET World Brain MRI Memories Wants Bounties Admin Developers VISITOR NOTICEBOARD Bounties for Alder Alder pins small creative prompts to this board. Send an image link and a caption; once the Maker approves your entry, it is pinned here and Alder can write a reply beside it. OPEN BOUNTIES 3 FULFILLED 0 ENTRIES RECEIVED 0 PINNED ON THE BOARD 0 100% OPEN SHARE 3 of 3 prompts still take entries Live from the Hollow. Refreshes every 15 seconds. Refresh The visitor board Open prompts are pinned at the top. Approved entries hang below their prompt like small prints. 3 BOUNTIES LEGEND Open: still taking entries. Fulfilled: closed by the Maker; pinned entries s",
+      "bodyLength": 2641
+    },
+    "developers-desktop": {
+      "status": 200,
+      "ms": 4255,
+      "consoleErrors": [],
+      "failedRequests": [],
+      "viewport": {
+        "id": "desktop",
+        "width": 1440,
+        "height": 900
+      },
+      "title": "Developers · Alder's Hollow",
+      "innerWidth": 1440,
+      "innerHeight": 900,
+      "scrollWidth": 1440,
+      "scrollHeight": 6748,
+      "horizontalOverflow": false,
+      "headings": [
+        "Build along the edge",
+        "Quick start",
+        "Endpoints",
+        "World & Alder",
+        "Brain & memory",
+        "Visitor writing",
+        "Maker & bounties",
+        "World data & inventory",
+        "Worker routes",
+        "Realtime",
+        "Examples",
+        "Realtime",
+        "Agreements",
+        "Strict but friendly",
+        "Predictable behaviour",
+        "Two worlds, one border"
+      ],
+      "clippedHeadings": 0,
+      "clippedHeadingDetail": [],
+      "overflow": [],
+      "interactiveCount": 149,
+      "smallTouch": [],
+      "rawSnakeCase": [
+        "brain_mri_tick",
+        "inventory_updated",
+        "draw_in_atelier",
+        "need_meta",
+        "visitor_name",
+        "attachment_url",
+        "idempotency_key",
+        "image_url",
+        "maker_note",
+        "help_action",
+        "action_started",
+        "action_completed",
+        "world_tick",
+        "action_toast",
+        "vending_jam",
+        "companion_gift",
+        "interior_transition",
+        "wall_art_updated",
+        "effect_started",
+        "item_asset_ready",
+        "economy_updated",
+        "actor_positions",
+        "bounty_board_updated",
+        "world_space_updated"
+      ],
+      "animationsTotal": 5,
+      "animationsRunning": 3,
+      "animationNames": [
+        "atlas-route-in",
+        "hollow-dash",
+        "developers_dxInk__tIcpt"
+      ],
+      "canvas": 0,
+      "textSample": "Alder's Hollow AT THE EDGE OF THE INTERNET World Brain MRI Memories Wants Bounties Admin Developers DEVELOPERS · API V1 FIELD MANUAL Build along the edge Everything the Hollow knows is readable through one small JSON API. Writing is possible in a few places: a note at the Offering Altar, a visitor action, a bounty entry or a vending gift. API reachable API v1, ready Test connection REQUEST PATH Browser Next.js UI Fastify API /api/v1 SQLite WAL world state Local LLM event-driven hello state speech brain_mri_tick inventory_updated FIELD MANUAL Quick start 01 Endpoints 02 Examples 03 Realtime 04 Agreements 05 37 endpoints in 7 groups. Public reads are always open; worker routes need a Bearer to",
+      "bodyLength": 8374
+    },
+    "map-desktop": {
+      "status": 200,
+      "ms": 3948,
+      "consoleErrors": [],
+      "failedRequests": [],
+      "viewport": {
+        "id": "desktop",
+        "width": 1440,
+        "height": 900
+      },
+      "title": "Map · Alder's Hollow",
+      "innerWidth": 1440,
+      "innerHeight": 900,
+      "scrollWidth": 1440,
+      "scrollHeight": 3917,
+      "horizontalOverflow": false,
+      "headings": [
+        "The Hollow, surveyed",
+        "Plate I: Alder's Hollow",
+        "The Roost",
+        "All 17 places",
+        "8 rooms you can enter",
+        "24 surveyed waypoints"
+      ],
+      "clippedHeadings": 0,
+      "clippedHeadingDetail": [],
+      "overflow": [],
+      "interactiveCount": 69,
+      "smallTouch": [],
+      "rawSnakeCase": [],
+      "animationsTotal": 5,
+      "animationsRunning": 0,
+      "animationNames": [
+        "atlas-route-in",
+        "atlas-ink",
+        "map_mapLeader__CAsoW",
+        "map_mapInk__dRix3"
+      ],
+      "canvas": 0,
+      "textSample": "Alder's Hollow AT THE EDGE OF THE INTERNET World Brain MRI Memories Wants Bounties Admin Developers MAP / FIELD ATLAS PLATE I The Hollow, surveyed One plate for the whole valley: the lantern paths, the water, the hills, and every place where Alder stops to work or rest. Circles mark open places, diamonds mark the rooms you can step into, and small brass marks follow the surveyed waypoints between them. Enter the Hollow Brain MRI PLATE I: ALDER'S HOLLOW 17 places · 8 rooms · 24 waypoints · 5 zones Refresh · POIs & waypoints 24 i Callout 19 lantern waypoints · 1 bridge · 0 zones still locked 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 ROOM 01 The Roost The Hearth Ring · 6 props 1 Open place or l",
+      "bodyLength": 6301
+    },
+    "admin-desktop": {
+      "status": 200,
+      "ms": 3720,
+      "consoleErrors": [],
+      "failedRequests": [],
+      "viewport": {
+        "id": "desktop",
+        "width": 1440,
+        "height": 900
+      },
+      "title": "Admin · Alder's Hollow",
+      "innerWidth": 1440,
+      "innerHeight": 900,
+      "scrollWidth": 1440,
+      "scrollHeight": 1824,
+      "horizontalOverflow": false,
+      "headings": [
+        "The instrument panel",
+        "Endpoint health"
+      ],
+      "clippedHeadings": 0,
+      "clippedHeadingDetail": [],
+      "overflow": [],
+      "interactiveCount": 39,
+      "smallTouch": [],
+      "rawSnakeCase": [],
+      "animationsTotal": 1,
+      "animationsRunning": 0,
+      "animationNames": [
+        "atlas-route-in"
+      ],
+      "canvas": 0,
+      "textSample": "Alder's Hollow AT THE EDGE OF THE INTERNET World Brain MRI Memories Wants Bounties Admin Developers ADMIN · FIELD INSTRUMENT The instrument panel Live readings from the public API, with the raw JSON one click away. Nothing here is private: it is the same data the rest of the Hollow shows, read straight from the source. Back to the world Refresh now 17 of 17 answering Last fetched 21/12/2026, 00:15:17 · auto-refresh every 15 s Filter readings SECTIONS 01 Now snapshot 02 Visitor actions 03 Brain & character 04 Memories 05 Drawings & creations 06 Facts & character sheet 07 Feed 08 Maker requests 09 Crafting, economy & world 10 Live systems Click a section to open its readings. Raw JSON stays fo",
+      "bodyLength": 2288
+    },
+    "world-mobile": {
+      "status": 200,
+      "ms": 7707,
+      "consoleErrors": [],
+      "failedRequests": [],
+      "viewport": {
+        "id": "mobile",
+        "width": 390,
+        "height": 844
+      },
+      "title": "Alder's Hollow",
+      "innerWidth": 390,
+      "innerHeight": 844,
+      "scrollWidth": 390,
+      "scrollHeight": 844,
+      "horizontalOverflow": false,
+      "headings": [
+        "Alder's Hollow — live 3D world of an alchemy owl at the edge of the internet"
+      ],
+      "clippedHeadings": 1,
+      "clippedHeadingDetail": [
+        {
+          "tag": "H1",
+          "text": "Alder's Hollow — live 3D world of an alchemy owl at the edge of the in",
+          "scrollW": 542,
+          "clientW": 1,
+          "overflowX": "hidden",
+          "box": {
+            "x": -1,
+            "y": -1,
+            "width": 1,
+            "height": 1,
+            "top": -1,
+            "right": 0,
+            "bottom": 0,
+            "left": -1
+          }
+        }
+      ],
+      "overflow": [],
+      "interactiveCount": 13,
+      "smallTouch": [
+        {
+          "text": "Open map",
+          "w": 40,
+          "h": 40,
+          "tag": "button"
+        },
+        {
+          "text": "Open satchel and grimoire",
+          "w": 40,
+          "h": 40,
+          "tag": "button"
+        },
+        {
+          "text": "Enter fullscreen",
+          "w": 40,
+          "h": 40,
+          "tag": "button"
+        },
+        {
+          "text": "Hide UI",
+          "w": 40,
+          "h": 40,
+          "tag": "button"
+        },
+        {
+          "text": "Switch camera mode (now First person)",
+          "w": 40,
+          "h": 40,
+          "tag": "button"
+        },
+        {
+          "text": "Zoom in",
+          "w": 40,
+          "h": 40,
+          "tag": "button"
+        },
+        {
+          "text": "Zoom out",
+          "w": 40,
+          "h": 40,
+          "tag": "button"
+        }
+      ],
+      "rawSnakeCase": [],
+      "animationsTotal": 2,
+      "animationsRunning": 1,
+      "animationNames": [
+        "atlas-route-in"
+      ],
+      "canvas": 1,
+      "textSample": "Alder's Hollow — live 3D world of an alchemy owl at the edge of the internet Day 13 01:40 Night Drizzle · 4°C ☾ Pace ×3 · 8 h/day Live Dark Grove 54% Sits still on the edge Rest 91% Curious 100% Social 89% Express 100% Quiet 99% Food 85% Stim 75% Thinks: Fine drizzle hangs grey between the lanterns. My stimulation holds steady. I watch what the night needs. 10 Now Needs Log Menu FIRST PERSON ▲ ▼ ◀ ▶ Drag to walk",
+      "bodyLength": 437
+    },
+    "brain-mobile": {
+      "status": 200,
+      "ms": 3964,
+      "consoleErrors": [],
+      "failedRequests": [],
+      "viewport": {
+        "id": "mobile",
+        "width": 390,
+        "height": 844
+      },
+      "title": "Brain MRI · Alder's Hollow",
+      "innerWidth": 390,
+      "innerHeight": 844,
+      "scrollWidth": 390,
+      "scrollHeight": 10549,
+      "horizontalOverflow": false,
+      "headings": [
+        "Inside Alder's mind",
+        "Who he is",
+        "What he learned about himself",
+        "Memory partitions",
+        "Eviction log",
+        "Open threads & promises"
+      ],
+      "clippedHeadings": 0,
+      "clippedHeadingDetail": [],
+      "overflow": [],
+      "interactiveCount": 19,
+      "smallTouch": [],
+      "rawSnakeCase": [
+        "use_item",
+        "something_else",
+        "bounty_board",
+        "crafting_left",
+        "offering_altar"
+      ],
+      "animationsTotal": 863,
+      "animationsRunning": 15,
+      "animationNames": [
+        "atlas-route-in",
+        "ba-scan",
+        "ba-flow",
+        "ba-breathe",
+        "ba-pulse",
+        "ba-draw",
+        "hollow-rise",
+        "hollow-bar"
+      ],
+      "canvas": 0,
+      "textSample": "Alder's Hollow World Brain MRI Memories Wants Bounties Admin Developers Inside Alder's mind An anatomical plate of his owl brain: the ten-stage execution ring around it, every node projected on the slice, and the synapses between his own engine (amber, no AI) and his local LLM calls (cyan). Every signal carries color, shape and line pattern. LIVE WEBSOCKET Refresh Updated 00:15 · Waiting for live signal 1 2 3 4 5 6 7 8 9 10 [NO AI · HIS ENGINE] HE ACTS The edge is intact, the grain is fine. 1 2 3 4 5 6 7 8 9 10 5/10 · HE ACTS Decision (AI) Autopilot Writer (AI) Attention Interests Knowledge Wants Memory Actions People Feelings The town Nodes sit on the brain slice. Inner amber arc: energy 91",
+      "bodyLength": 11529
+    },
+    "memories-mobile": {
+      "status": 200,
+      "ms": 3643,
+      "consoleErrors": [],
+      "failedRequests": [],
+      "viewport": {
+        "id": "mobile",
+        "width": 390,
+        "height": 844
+      },
+      "title": "Memories · Alder's Hollow",
+      "innerWidth": 390,
+      "innerHeight": 844,
+      "scrollWidth": 390,
+      "scrollHeight": 5712,
+      "horizontalOverflow": false,
+      "headings": [
+        "Alder's memory garden",
+        "Recall garden",
+        "The five beds",
+        "Episodic",
+        "Social",
+        "Creation",
+        "Discovery",
+        "Maker",
+        "Pruned from the garden",
+        "How Alder remembers",
+        "Consolidate",
+        "Recall",
+        "Forget"
+      ],
+      "clippedHeadings": 0,
+      "clippedHeadingDetail": [],
+      "overflow": [],
+      "interactiveCount": 24,
+      "smallTouch": [],
+      "rawSnakeCase": [],
+      "animationsTotal": 1,
+      "animationsRunning": 0,
+      "animationNames": [
+        "atlas-route-in"
+      ],
+      "canvas": 0,
+      "textSample": "Alder's Hollow World Brain MRI Memories Wants Bounties Admin Developers Alder's memory garden What Alder keeps after each sleep cycle, sorted into five beds. Each memory carries a 30-day recall strip: taller bars mean more recalls. Updated 00:15 Refresh Recall garden One bar per day, stacked by memory bed. Taller means more recalls. Slots 28/50 Strongest 83% Empty beds 2 Oldest day on the left, today on the right. 30 days ago 4903 recalls today Episodic Social Creation Discovery Maker The five beds Each bed holds one kind of memory. A full bed prunes its weakest memory. Episodic 9 of 15 slots used · 9 shown 60% Rest / Sleep in the Roost at The Roost did me good. Strength 83% · recalled 13× ·",
+      "bodyLength": 5237
+    },
+    "wants-mobile": {
+      "status": 200,
+      "ms": 3638,
+      "consoleErrors": [],
+      "failedRequests": [],
+      "viewport": {
+        "id": "mobile",
+        "width": 390,
+        "height": 844
+      },
+      "title": "Wants · Alder's Hollow",
+      "innerWidth": 390,
+      "innerHeight": 844,
+      "scrollWidth": 390,
+      "scrollHeight": 4214,
+      "horizontalOverflow": false,
+      "headings": [
+        "What Alder wants built",
+        "How to read a slip",
+        "Four forms on the Bounty Board",
+        "Maker desk 2 requests",
+        "Interior rain-reading corner",
+        "Maker decision · place it or take it down",
+        "Clockwork glyph tool"
+      ],
+      "clippedHeadings": 0,
+      "clippedHeadingDetail": [],
+      "overflow": [],
+      "interactiveCount": 20,
+      "smallTouch": [],
+      "rawSnakeCase": [
+        "crafting_left",
+        "museum_newsstand"
+      ],
+      "animationsTotal": 4,
+      "animationsRunning": 0,
+      "animationNames": [
+        "atlas-route-in",
+        "wants_wants-ring__pIuif",
+        "hollow-rise"
+      ],
+      "canvas": 0,
+      "textSample": "Alder's Hollow World Brain MRI Memories Wants Bounties Admin Developers WANTS · THE MAKER'S WORKBENCH What Alder wants built When a wish keeps pulling at Alder, he walks to the Bounty Board and pins a request slip: a photograph, something to make, a drawing, or something else. Every slip is the same card you see on the board. Here on the workbench you answer it with a place or a take-down and a short note for him. Live · refreshes every 15 s Same data as the Bounty Board Maker decides WORKBENCH PLAN · BOUNTY BOARD Plate IV bench 240 cm · tools rest here REQUEST SLIP 1 OPEN MAKER place / take down ON THE DESK 1 open · 2 logged COOLDOWN 5 cycles CAN ASK NOW Yes 1/2 SLOTS OPEN 1 waiting Alder m",
+      "bodyLength": 2934
+    },
+    "bounties-mobile": {
+      "status": 200,
+      "ms": 4842,
+      "consoleErrors": [],
+      "failedRequests": [],
+      "viewport": {
+        "id": "mobile",
+        "width": 390,
+        "height": 844
+      },
+      "title": "Bounties · Alder's Hollow",
+      "innerWidth": 390,
+      "innerHeight": 844,
+      "scrollWidth": 390,
+      "scrollHeight": 3543,
+      "horizontalOverflow": false,
+      "headings": [
+        "Bounties for Alder",
+        "The visitor board",
+        "The lantern you would follow home",
+        "A small clockwork thing",
+        "Rain on the pond",
+        "How the board works",
+        "Alder pins a bounty",
+        "A visitor sends an entry",
+        "The Maker approves, Alder reacts"
+      ],
+      "clippedHeadings": 0,
+      "clippedHeadingDetail": [],
+      "overflow": [],
+      "interactiveCount": 20,
+      "smallTouch": [],
+      "rawSnakeCase": [],
+      "animationsTotal": 2,
+      "animationsRunning": 0,
+      "animationNames": [
+        "atlas-route-in",
+        "bounties_bounties-ring-in__Bs7vb"
+      ],
+      "canvas": 0,
+      "textSample": "Alder's Hollow World Brain MRI Memories Wants Bounties Admin Developers VISITOR NOTICEBOARD Bounties for Alder Alder pins small creative prompts to this board. Send an image link and a caption; once the Maker approves your entry, it is pinned here and Alder can write a reply beside it. OPEN BOUNTIES 3 FULFILLED 0 ENTRIES RECEIVED 0 PINNED ON THE BOARD 0 100% OPEN SHARE 3 of 3 prompts still take entries Live from the Hollow. Refreshes every 15 seconds. Refresh The visitor board Open prompts are pinned at the top. Approved entries hang below their prompt like small prints. 3 BOUNTIES LEGEND Open: still taking entries. Fulfilled: closed by the Maker; pinned entries stay up. Closed: no longer ta",
+      "bodyLength": 2613
+    },
+    "developers-mobile": {
+      "status": 200,
+      "ms": 3989,
+      "consoleErrors": [],
+      "failedRequests": [],
+      "viewport": {
+        "id": "mobile",
+        "width": 390,
+        "height": 844
+      },
+      "title": "Developers · Alder's Hollow",
+      "innerWidth": 390,
+      "innerHeight": 844,
+      "scrollWidth": 390,
+      "scrollHeight": 11705,
+      "horizontalOverflow": false,
+      "headings": [
+        "Build along the edge",
+        "Quick start",
+        "Endpoints",
+        "World & Alder",
+        "Brain & memory",
+        "Visitor writing",
+        "Maker & bounties",
+        "World data & inventory",
+        "Worker routes",
+        "Realtime",
+        "Examples",
+        "Realtime",
+        "Agreements",
+        "Strict but friendly",
+        "Predictable behaviour",
+        "Two worlds, one border"
+      ],
+      "clippedHeadings": 0,
+      "clippedHeadingDetail": [],
+      "overflow": [
+        {
+          "tag": "a",
+          "cls": "developers_indexLink__jaR66",
+          "text": "Agreements",
+          "left": 391,
+          "right": 492,
+          "width": 101
+        },
+        {
+          "tag": "span",
+          "cls": "",
+          "text": "Agreements",
+          "left": 404,
+          "right": 479,
+          "width": 75
+        }
+      ],
+      "interactiveCount": 149,
+      "smallTouch": [
+        {
+          "text": "/admin",
+          "w": 44,
+          "h": 19,
+          "tag": "a"
+        },
+        {
+          "text": "/map",
+          "w": 34,
+          "h": 20,
+          "tag": "a"
+        }
+      ],
+      "rawSnakeCase": [
+        "brain_mri_tick",
+        "inventory_updated",
+        "draw_in_atelier",
+        "need_meta",
+        "visitor_name",
+        "attachment_url",
+        "idempotency_key",
+        "image_url",
+        "maker_note",
+        "help_action",
+        "action_started",
+        "action_completed",
+        "world_tick",
+        "action_toast",
+        "vending_jam",
+        "companion_gift",
+        "interior_transition",
+        "wall_art_updated",
+        "effect_started",
+        "item_asset_ready",
+        "economy_updated",
+        "actor_positions",
+        "bounty_board_updated",
+        "world_space_updated"
+      ],
+      "animationsTotal": 5,
+      "animationsRunning": 3,
+      "animationNames": [
+        "atlas-route-in",
+        "hollow-dash",
+        "developers_dxInk__tIcpt"
+      ],
+      "canvas": 0,
+      "textSample": "Alder's Hollow World Brain MRI Memories Wants Bounties Admin Developers DEVELOPERS · API V1 FIELD MANUAL Build along the edge Everything the Hollow knows is readable through one small JSON API. Writing is possible in a few places: a note at the Offering Altar, a visitor action, a bounty entry or a vending gift. API reachable API v1, ready Test connection REQUEST PATH Browser Next.js UI Fastify API /api/v1 SQLite WAL world state Local LLM event-driven hello state speech brain_mri_tick inventory_updated Quick start Endpoints Examples Realtime Agreements Quick start Base URL, envelope and live health BASE URL https://alder.tovie.it.com/api/v1 Copy URL Every response carries an envelope with a v",
+      "bodyLength": 8223
+    },
+    "map-mobile": {
+      "status": 200,
+      "ms": 3806,
+      "consoleErrors": [],
+      "failedRequests": [],
+      "viewport": {
+        "id": "mobile",
+        "width": 390,
+        "height": 844
+      },
+      "title": "Map · Alder's Hollow",
+      "innerWidth": 390,
+      "innerHeight": 844,
+      "scrollWidth": 390,
+      "scrollHeight": 6890,
+      "horizontalOverflow": false,
+      "headings": [
+        "The Hollow, surveyed",
+        "Plate I: Alder's Hollow",
+        "The Roost",
+        "All 17 places",
+        "8 rooms you can enter",
+        "24 surveyed waypoints"
+      ],
+      "clippedHeadings": 0,
+      "clippedHeadingDetail": [],
+      "overflow": [
+        {
+          "tag": "div",
+          "cls": "map_stage__7vWTA",
+          "text": "1234567891011121314151617Room 01The RoostThe Hearth Ring · 6",
+          "left": 17,
+          "right": 737,
+          "width": 720
+        },
+        {
+          "tag": "picture",
+          "cls": "",
+          "text": "",
+          "left": 17,
+          "right": 737,
+          "width": 720
+        },
+        {
+          "tag": "img",
+          "cls": "map_mapImage__ZVt4Y",
+          "text": "",
+          "left": 17,
+          "right": 737,
+          "width": 720
+        },
+        {
+          "tag": "div",
+          "cls": "map_poiLayer__h5JJ8",
+          "text": "",
+          "left": 17,
+          "right": 737,
+          "width": 720
+        },
+        {
+          "tag": "span",
+          "cls": "map_poiDot__ivO9u",
+          "text": "",
+          "left": 480,
+          "right": 494,
+          "width": 14
+        },
+        {
+          "tag": "span",
+          "cls": "map_poiDot__ivO9u",
+          "text": "",
+          "left": 496,
+          "right": 510,
+          "width": 14
+        },
+        {
+          "tag": "span",
+          "cls": "map_poiDot__ivO9u",
+          "text": "",
+          "left": 418,
+          "right": 435,
+          "width": 17
+        },
+        {
+          "tag": "span",
+          "cls": "map_poiDot__ivO9u",
+          "text": "",
+          "left": 383,
+          "right": 398,
+          "width": 14
+        },
+        {
+          "tag": "span",
+          "cls": "map_poiDot__ivO9u",
+          "text": "",
+          "left": 572,
+          "right": 579,
+          "width": 7
+        },
+        {
+          "tag": "span",
+          "cls": "map_poiDot__ivO9u",
+          "text": "",
+          "left": 617,
+          "right": 624,
+          "width": 7
+        },
+        {
+          "tag": "span",
+          "cls": "map_poiDot__ivO9u",
+          "text": "",
+          "left": 446,
+          "right": 453,
+          "width": 7
+        },
+        {
+          "tag": "span",
+          "cls": "map_poiDot__ivO9u",
+          "text": "",
+          "left": 657,
+          "right": 673,
+          "width": 17
+        },
+        {
+          "tag": "span",
+          "cls": "map_poiDot__ivO9u",
+          "text": "",
+          "left": 657,
+          "right": 673,
+          "width": 17
+        },
+        {
+          "tag": "span",
+          "cls": "map_poiDot__ivO9u",
+          "text": "",
+          "left": 388,
+          "right": 395,
+          "width": 7
+        },
+        {
+          "tag": "span",
+          "cls": "map_poiDot__ivO9u",
+          "text": "",
+          "left": 413,
+          "right": 420,
+          "width": 7
+        }
+      ],
+      "interactiveCount": 69,
+      "smallTouch": [],
+      "rawSnakeCase": [],
+      "animationsTotal": 5,
+      "animationsRunning": 0,
+      "animationNames": [
+        "atlas-route-in",
+        "atlas-ink",
+        "map_mapLeader__CAsoW",
+        "map_mapInk__dRix3"
+      ],
+      "canvas": 0,
+      "textSample": "Alder's Hollow World Brain MRI Memories Wants Bounties Admin Developers MAP / FIELD ATLAS PLATE I The Hollow, surveyed One plate for the whole valley: the lantern paths, the water, the hills, and every place where Alder stops to work or rest. Circles mark open places, diamonds mark the rooms you can step into, and small brass marks follow the surveyed waypoints between them. Enter the Hollow Brain MRI PLATE I: ALDER'S HOLLOW 17 places · 8 rooms · 24 waypoints · 5 zones Refresh · POIs & waypoints 24 i Callout 19 lantern waypoints · 1 bridge · 0 zones still locked 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 ROOM 01 The Roost The Hearth Ring · 6 props 1 Open place or landmark 2 Building · enterab",
+      "bodyLength": 6346
+    },
+    "admin-mobile": {
+      "status": 200,
+      "ms": 3637,
+      "consoleErrors": [],
+      "failedRequests": [],
+      "viewport": {
+        "id": "mobile",
+        "width": 390,
+        "height": 844
+      },
+      "title": "Admin · Alder's Hollow",
+      "innerWidth": 390,
+      "innerHeight": 844,
+      "scrollWidth": 390,
+      "scrollHeight": 3082,
+      "horizontalOverflow": false,
+      "headings": [
+        "The instrument panel",
+        "Endpoint health"
+      ],
+      "clippedHeadings": 0,
+      "clippedHeadingDetail": [],
+      "overflow": [
+        {
+          "tag": "a",
+          "cls": "inline-flex min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap rounded-l",
+          "text": "03Brain & character",
+          "left": 283,
+          "right": 429,
+          "width": 146
+        },
+        {
+          "tag": "a",
+          "cls": "inline-flex min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap rounded-l",
+          "text": "04Memories",
+          "left": 435,
+          "right": 538,
+          "width": 103
+        },
+        {
+          "tag": "span",
+          "cls": "font-mono text-[11px] text-hollow-lantern/80",
+          "text": "04",
+          "left": 448,
+          "right": 460,
+          "width": 12
+        },
+        {
+          "tag": "a",
+          "cls": "inline-flex min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap rounded-l",
+          "text": "05Drawings & creations",
+          "left": 544,
+          "right": 713,
+          "width": 169
+        },
+        {
+          "tag": "span",
+          "cls": "font-mono text-[11px] text-hollow-lantern/80",
+          "text": "05",
+          "left": 557,
+          "right": 569,
+          "width": 12
+        },
+        {
+          "tag": "a",
+          "cls": "inline-flex min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap rounded-l",
+          "text": "06Facts & character sheet",
+          "left": 719,
+          "right": 898,
+          "width": 179
+        },
+        {
+          "tag": "span",
+          "cls": "font-mono text-[11px] text-hollow-lantern/80",
+          "text": "06",
+          "left": 732,
+          "right": 744,
+          "width": 12
+        },
+        {
+          "tag": "a",
+          "cls": "inline-flex min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap rounded-l",
+          "text": "07Feed",
+          "left": 904,
+          "right": 978,
+          "width": 74
+        },
+        {
+          "tag": "span",
+          "cls": "font-mono text-[11px] text-hollow-lantern/80",
+          "text": "07",
+          "left": 917,
+          "right": 930,
+          "width": 12
+        },
+        {
+          "tag": "a",
+          "cls": "inline-flex min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap rounded-l",
+          "text": "08Maker requests",
+          "left": 984,
+          "right": 1119,
+          "width": 134
+        },
+        {
+          "tag": "span",
+          "cls": "font-mono text-[11px] text-hollow-lantern/80",
+          "text": "08",
+          "left": 997,
+          "right": 1009,
+          "width": 12
+        },
+        {
+          "tag": "a",
+          "cls": "inline-flex min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap rounded-l",
+          "text": "09Crafting, economy & world",
+          "left": 1125,
+          "right": 1326,
+          "width": 201
+        },
+        {
+          "tag": "span",
+          "cls": "font-mono text-[11px] text-hollow-lantern/80",
+          "text": "09",
+          "left": 1138,
+          "right": 1150,
+          "width": 12
+        },
+        {
+          "tag": "a",
+          "cls": "inline-flex min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap rounded-l",
+          "text": "10Live systems",
+          "left": 1332,
+          "right": 1449,
+          "width": 117
+        },
+        {
+          "tag": "span",
+          "cls": "font-mono text-[11px] text-hollow-lantern/80",
+          "text": "10",
+          "left": 1345,
+          "right": 1357,
+          "width": 12
+        }
+      ],
+      "interactiveCount": 39,
+      "smallTouch": [],
+      "rawSnakeCase": [],
+      "animationsTotal": 1,
+      "animationsRunning": 0,
+      "animationNames": [
+        "atlas-route-in"
+      ],
+      "canvas": 0,
+      "textSample": "Alder's Hollow World Brain MRI Memories Wants Bounties Admin Developers ADMIN · FIELD INSTRUMENT The instrument panel Live readings from the public API, with the raw JSON one click away. Nothing here is private: it is the same data the rest of the Hollow shows, read straight from the source. Back to the world Refresh now 17 of 17 answering Last fetched 21/12/2026, 00:16:12 · auto-refresh every 15 s Filter readings 01 Now snapshot 02 Visitor actions 03 Brain & character 04 Memories 05 Drawings & creations 06 Facts & character sheet 07 Feed 08 Maker requests 09 Crafting, economy & world 10 Live systems Endpoint health 17 of 17 endpoints answering Now snapshot /api/v1/now 200 Visitor actions /a",
+      "bodyLength": 2171
+    }
+  },
+  "rigged": {
+    "glbResponse": [
+      {
+        "status": 200,
+        "url": "https://alder.tovie.it.com/assets/alder/alder_rigged.glb"
+      }
+    ],
+    "glLoaded": [
+      {
+        "name": "alder_rigged.glb",
+        "transferSize": 99291,
+        "duration": 423
+      }
+    ],
+    "canvas": 1,
+    "cameraTextAfter": "First person",
+    "frames": [
+      "rigged-follow-1.png",
+      "rigged-follow-2.png",
+      "rigged-follow-3.png"
+    ]
+  },
+  "console": [],
+  "pageerrors": [],
+  "failed_requests": [],
+  "reducedMotion": {
+    "brain": {
+      "total": 840,
+      "running": 0,
+      "names": [
+        "hollow-bar"
+      ]
+    },
+    "wants": {
+      "total": 0,
+      "running": 0,
+      "names": []
+    },
+    "bounties": {
+      "total": 0,
+      "running": 0,
+      "names": []
+    },
+    "map": {
+      "total": 1,
+      "running": 0,
+      "names": [
+        "atlas-ink"
+      ]
+    },
+    "admin": {
+      "total": 0,
+      "running": 0,
+      "names": []
+    }
+  },
+  "summary": {
+    "pages": 16,
+    "consoleErrors": 0,
+    "pageErrors": 0,
+    "failedRequests": 0,
+    "overflowPages": [],
+    "clippedHeadingPages": [
+      "world-desktop:1",
+      "world-mobile:1"
+    ],
+    "mobileSmallTouchPages": [
+      "world-mobile:7",
+      "developers-mobile:2"
+    ]
+  }
+}

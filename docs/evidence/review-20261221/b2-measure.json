@@ -1,0 +1,79 @@
+{
+  "brainDesktop": {
+    "vw": 1440,
+    "h1": [
+      {
+        "left": 112,
+        "right": 784,
+        "top": 110,
+        "bottom": 150,
+        "width": 672,
+        "text": "Inside Alder's mind"
+      }
+    ],
+    "panelCount": 14,
+    "minLeft": 112,
+    "maxRight": 1328,
+    "overflowX": false,
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "transport": "Polling every 8 s",
+    "headerText": "Alder's Hollow AT THE EDGE OF THE INTERNET World Brain MRI Memories Wants Bounties Admin Developers",
+    "errors": []
+  },
+  "brainMobile": {
+    "vw": 390,
+    "h1": [
+      {
+        "left": 16,
+        "right": 374,
+        "top": 197,
+        "bottom": 235,
+        "width": 358,
+        "text": "Inside Alder's mind"
+      }
+    ],
+    "panelCount": 14,
+    "minLeft": 16,
+    "maxRight": 374,
+    "overflowX": false,
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "transport": "Polling every 8 s",
+    "headerText": "Alder's Hollow World Brain MRI Memories Wants Bounties Admin Developers",
+    "errors": []
+  },
+  "developersMobile": {
+    "links": [
+      {
+        "href": "/admin",
+        "width": 86.5,
+        "height": 44
+      },
+      {
+        "href": "/admin",
+        "width": 44.2,
+        "height": 44
+      },
+      {
+        "href": "/map",
+        "width": 44,
+        "height": 44
+      },
+      {
+        "href": "/map",
+        "width": 44,
+        "height": 44
+      },
+      {
+        "href": "/admin",
+        "width": 53.8,
+        "height": 44
+      }
+    ],
+    "overflowX": false,
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "errors": []
+  }
+}

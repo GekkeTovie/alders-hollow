@@ -1,0 +1,117 @@
+{
+  "frames": [
+    "rigged-live-1.png",
+    "rigged-live-2.png",
+    "rigged-live-3.png",
+    "rigged-live-4.png",
+    "rigged-live-5.png"
+  ],
+  "samples": [
+    {
+      "at": "2026-12-20T23:23:32.957Z",
+      "action": "enter_building",
+      "label": "Step inside The Old Terminal",
+      "location": "terminal",
+      "interior": null,
+      "pos": {
+        "x": 25,
+        "y": 0.573,
+        "z": -10,
+        "location": "terminal"
+      },
+      "clock": "02:03"
+    },
+    {
+      "at": "2026-12-20T23:23:37.748Z",
+      "action": "interact_with_prop",
+      "label": "Inside The Old Terminal",
+      "location": "terminal",
+      "interior": {
+        "building_id": "terminal",
+        "name_nl": "The Old Terminal",
+        "prop_id": null
+      },
+      "pos": {
+        "x": 25,
+        "y": 0,
+        "z": -10,
+        "location": "terminal"
+      },
+      "clock": "02:04"
+    },
+    {
+      "at": "2026-12-20T23:23:42.502Z",
+      "action": "interact_with_prop",
+      "label": "Take a sip from the mug",
+      "location": "terminal",
+      "interior": {
+        "building_id": "terminal",
+        "name_nl": "The Old Terminal",
+        "prop_id": null
+      },
+      "pos": {
+        "x": 25,
+        "y": 0,
+        "z": -10,
+        "location": "terminal"
+      },
+      "clock": "02:04"
+    },
+    {
+      "at": "2026-12-20T23:23:47.151Z",
+      "action": "interact_with_prop",
+      "label": "Take a sip from the mug",
+      "location": "terminal",
+      "interior": {
+        "building_id": "terminal",
+        "name_nl": "The Old Terminal",
+        "prop_id": null
+      },
+      "pos": {
+        "x": 25,
+        "y": 0,
+        "z": -10,
+        "location": "terminal"
+      },
+      "clock": "02:04"
+    },
+    {
+      "at": "2026-12-20T23:23:51.241Z",
+      "action": "idle_micro",
+      "label": "Rests with eyes closed",
+      "location": "terminal",
+      "interior": {
+        "building_id": "terminal",
+        "name_nl": "The Old Terminal",
+        "prop_id": "terminal_mug"
+      },
+      "pos": {
+        "x": 25,
+        "y": 0,
+        "z": -10,
+        "location": "terminal"
+      },
+      "clock": "02:04"
+    }
+  ],
+  "glb": [
+    200
+  ],
+  "before": "First person",
+  "after": "Follow Alder",
+  "state_at_start": {
+    "at": "2026-12-20T23:23:28.656Z",
+    "action": "walk_to",
+    "label": "On the way to The Old Terminal (Internet Cafe)",
+    "location": "pond",
+    "interior": null,
+    "pos": {
+      "x": 20.547,
+      "y": 0.55,
+      "z": -5.547,
+      "location": "pond"
+    },
+    "clock": "02:03"
+  },
+  "hud": "Alder's Hollow — live 3D world of an alchemy owl at the edge of the internet Day 13 02:04 Night Drizzle · 4°C ☾ Pace ×3 · 8 h/day Live Alder is doing The Old Terminal Rests with eyes closed Progress 4% Rest pause: Attentive · 50/5 actions this hour Follow Alde"
+}
