@@ -1,5 +1,7 @@
 # Bijbel-audit: animaties en visuals (18 december 2026)
 
+> **Historisch archief (stand 18 december 2026).** Dit is een gedateerd auditverslag. Latere standen: `/admin` heeft 17 bronnen in plaats van 13 (zie `BLUEPRINT.md` §34), het manifest heeft 59 GLB's en de smidse heeft `building_smithy.glb`. Zie `BLUEPRINT.md` en `docs/review-to-do-20261221.md` voor de actuele stand.
+
 Bron: `BLUEPRINT.md` in de repo. De nieuwste versie bevat **19 genummerde hoofdstukken** (1–19); een hoofdstuk 20 staat niet in de repo of in `docs/`. Deze ronde werkt alleen de niet-firstperson pagina's en gedeelde UI-animaties bij. Wereld-scene, mist, weer, first-person HUD en TRELLIS-assets blijven bewust ongemoeid (Bouwsessie 2 / TRELLIS-sessie).
 
 ## Wat de bijbel belooft en wat er nu staat

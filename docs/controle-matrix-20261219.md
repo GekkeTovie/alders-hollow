@@ -1,5 +1,7 @@
 # Site-controle en World-rework — 19 december 2026
 
+> **Historisch auditdocument (stand 19 december 2026).** Dit verslag is archief. De stand van 21 december 2026 staat in `BLUEPRINT.md` §34: 59 GLB's en 59 manifestentries, `building_smithy.glb` bestaat, en `/admin` heeft 17 bronnen. De beslissingen hieronder zijn bijgewerkt met hun status van 21 december 2026.
+
 Meting live op https://alder.tovie.it.com (19 december 2026, 15:11–15:16 UTC).
 Waarheid voor de wereldklok: `apps/server/config/character-core.json` (`day_length_sec: 28800` = 3×, 8 echte uren per werelddag, slaap 09:00–16:00 wereldtijd, wakker 16:00–09:00) en live `/api/v1/now` (`world.time_scale: 3`). De wereldklok is een eigen wereldtijd en loopt niet 1:1 met Europe/Amsterdam.
 
@@ -12,7 +14,7 @@ Waarheid voor de wereldklok: `apps/server/config/character-core.json` (`day_leng
 | `/memories` Memories | 200 | header + footer | `/api/v1/brain/mri` | live | Link naar `/brain` werkt. |
 | `/wants` Wants | 200 | header + footer | `/api/v1/wants`, `POST /api/v1/admin/wants/:id` | live, 15 s | Beslissing door Maker werkt via dezelfde API. |
 | `/bounties` Bounties | 200 | header + footer | `/api/v1/bounties`, `POST /api/v1/bounties/:id/submit` | live, 15 s | Live `items: []`; de nullen en lege staat zijn echte data. |
-| `/admin` Admin | 200 | header + footer | 13 publieke API-endpoints | live | Alle 13 paden bestaan; 9 ankers bestaan. |
+| `/admin` Admin | 200 | header + footer | 13 publieke API-endpoints (stand 19 dec; sinds 20 december **17 bronnen**) | live | Alle 13 paden bestonden; 9 ankers. Nu 17 bronnen in `SOURCES` (`crafting`, `economy`, `world/layout`, `world/space` toegevoegd); zie `BLUEPRINT.md` §34. |
 | `/developers` Developers | 200 | header + footer | `/api/v1/health` + statische docs | live | Ankers bestaan; methoden en paden gecorrigeerd (wants, bounties, crafting/economy, events). |
 | `/facts` | 307 → `/` | niet in nav | redirect | n/a | Bewust doorverwezen. |
 | `/models`, `/altar`, `/offer`, onbekend | 404 | niet gelinkt | n/a | n/a | Geen dode links gevonden. |
@@ -32,11 +34,13 @@ Header en footer gebruiken dezelfde zeven links in dezelfde volgorde. Geen Neder
 - **Footer:** "the brain lives locally" vervangen door "runs at 1 Hz on the server".
 - **World HUD:** volledige visuele rework volgens Hallmark/frontend-design (donker glas, warme rand, serif koppen, geen opgelegde uppercase-eyebrows). Behoudt first person, WASD, drag-look, E, rechtsklik-menu, C/1/2/3, F, M, H, bubbels, log, mini-map, intervallen, percentages, Engels, WebGL-fallback en 390 px.
 
-## Open beslissingen voor Merlijn
+## Beslissingen uit deze audit — status op 21 december 2026
 
-1. **Klok 3× of 1:1?** Nu is 3× (8 echte uren per werelddag) de waarheid in code, API, HUD, docs en tests. Wil je terug naar 1:1 Amsterdam, dan is dat een productbesluit: `day_length_sec` op 86400 en de tijdstests/teksten aanpassen.
-2. **Paginatitels:** alle routes tonen nu "Alder's Hollow" als browsertitel. Per-pagina titels vragen een server-layout per route.
-3. **Admin-bronnen:** `/admin` toont 13 bronnen; `/api/v1/crafting`, `/api/v1/economy`, `/api/v1/world/layout` en `/api/v1/world/space` staan er niet bij. Uitbreiden of als curated subset houden?
-4. **Bounties:** de pagina is leeg omdat er echt nul bounties zijn. Wil je een seed/voorbeeldbounty of blijft de lege staat tot Alder iets plaatst?
-5. **Legacy scripts:** `apps/server/src/scripts/focusTrace.ts` verwijst naar een `pacing.focus`-blok dat niet meer in `PacingConfig`/`pacing.json` staat. Het script is niet geïmporteerd en gebruikt `WorldEngine`-methoden die niet meer bestaan. Ook `apps/server/src/library/LearningLibrary.ts` (niet geïmporteerd) importeert shared-symbolen die niet bestaan. Beide staan uitgesloten in `apps/server/tsconfig.json`. Opruimen of de focus-/leerbibliotheek terugzetten is een keuze.
-6. **Docs uit main:** `README.md`, `docs/API.md`, `docs/DEPLOYMENT.md` en `docs/MODEL-KEUZE.md` bevatten de llama.cpp-updates die op main nog uncommitted stonden; bij een latere merge controleren op dubbele wijzigingen.
+1. **Klok 3× of 1:1? — afgedaan, blijft 3×.** Code, API, HUD, docs en tests staan op 3× (8 echte uren per werelddag); live `/api/v1/now` geeft `time_scale: 3`. Terug naar 1:1 zou een nieuw productbesluit van Merlijn zijn.
+2. **Paginatitels — afgedaan.** Elke pagina heeft sinds de latere ronde een eigen browsertitel (gemeten in de review van 21 december 2026).
+3. **Admin-bronnen — afgedaan.** `/admin` toont nu 17 bronnen in `SOURCES` (`apps/web/src/app/admin/page.tsx`), inclusief `/api/v1/crafting`, `/api/v1/economy`, `/api/v1/world/layout` en `/api/v1/world/space`; de review van 21 december mat "17 of 17 endpoints".
+4. **Bounties — afgedaan.** De database seedt drie voorbeeldvragen met `is_example: true` (live gemeten: 3 bounties, alle drie `is_example: true`), zodat de pagina niet onverklaarbaar leeg is.
+5. **Legacy scripts — deels open.** `apps/server/src/library/LearningLibrary.ts` bestaat niet meer in de repo. `apps/server/src/scripts/focusTrace.ts` bestaat nog, is niet geïmporteerd en staat buiten `apps/server/tsconfig.json`; opruimen of terugzetten blijft een keuze voor Merlijn.
+6. **Docs uit main — afgedaan.** De llama.cpp-docs zijn samengevoegd; de docs staan in `main`.
+
+Zie ook `BLUEPRINT.md` §34 voor de stand van 21 december 2026.

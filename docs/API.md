@@ -426,6 +426,8 @@ Onbekende id → `404 NOT_FOUND`; lege/ongeldige id → `400 VALIDATION_ERROR`.
 
 Naast de hierboven uitgewerkte routes kent de server deze actieve endpoints (zie `apps/server/src/api/app.ts` en `apps/server/src/api/v21Routes.ts`):
 
+> **Legacy-besluit (21 december 2026):** `GET /api/v1/maker/requests` blijft bestaan als legacy/compatibiliteitsendpoint voor het bestand `maker-requests.json`. De leidende bron voor Maker-verzoeken en het bord is SQLite via `GET /api/v1/wants` en `GET /api/v1/bounty-board`; nieuwe functies en UI lezen uitsluitend die bron.
+
 | Methode | Pad | Inhoud |
 |---|---|---|
 | GET | `/api/v1/learning` | Leerpaden: `data` met tracks (voortgang, tier, huidige stage/titel) en self-efficacyregels |

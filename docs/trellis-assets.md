@@ -129,7 +129,7 @@ De app gebruikt nu een wereld van 200 × 145 en vijf buitengebouwen die exact hu
 - losse lantaarnpaal (hoogte 2,8–2,9 m) met uitwisselbare warme kop voor markt en randen;
 - zachte kaars/lichtbron voor altaar en telefooncel, en een koelgroen kristallampje voor het atelier;
 - riet-/waterlichtaccents voor vijver en oude brug; koel groen, niet fel;
-- een aparte smederijplek met vuurmand bestaat niet in de huidige `town-layout.json` (14 locaties). Neem die alleen op als Merlijn later een nieuwe locatie kiest; gebruik dan het bestaande vuuraccent van het atelier als stijlreferentie;
+- de smidse is inmiddels een eigen locatie (`smithy`, sinds de uitbreiding naar 17 locaties) met `building_smithy.glb` in het manifest; deze propwens is daarmee afgedaan;
 - een latere GLB voor Roost, Atelier, Terminal, Archief of Uitkijktoren moet dezelfde footprint en zuiddeur volgen als `room_bounds` (`door.width`, hoogte 2,25), zodat de buitenkant, deurtrigger en kamer passen.
 
 Gebruik bij deze lichtprops zo veel mogelijk emissive materialen; de app gebruikt maximaal drie echte point lights in de buitenwereld.
