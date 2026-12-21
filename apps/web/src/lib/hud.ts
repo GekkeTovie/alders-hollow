@@ -57,6 +57,23 @@ export function buildHudNeeds(needs: Needs, need_meta?: NeedMeta[]): HudNeed[] {
   });
 }
 
+const RAW_ACTION_ID = /^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$/;
+
+/** True when a string is a raw snake_case action id, not a readable sentence. */
+export function isRawActionId(value: string | null | undefined): boolean {
+  return typeof value === "string" && RAW_ACTION_ID.test(value.trim());
+}
+
+/** Human title for a log entry: never show a raw action id to a visitor. */
+export function logActionTitle(
+  item: { action_type: string; text?: string | null },
+  label: string,
+): string {
+  const text = (item.text ?? "").trim();
+  if (!text || text === item.action_type || isRawActionId(text)) return label;
+  return text;
+}
+
 /** Summary of what Alder needs, for HUD and panels. */
 export function missingSummary(missing: MissingNeed[]): string {
   const labels = (missing ?? []).map((item) => item.label).filter(Boolean);

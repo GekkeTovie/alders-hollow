@@ -7,9 +7,12 @@ import {
   formatWorldClockLabel,
   helpQueueLabel,
   helpStatusLabel,
+  isRawActionId,
+  logActionTitle,
   missingSummary,
   speechVisible,
 } from "../src/lib/hud";
+import { actionLabel } from "../src/lib/config";
 
 const needs: Needs = {
   rest: 0.85,
@@ -111,6 +114,27 @@ describe("hud-helpers", () => {
   it("formats the help queue in English", () => {
     expect(helpQueueLabel({ active: 1, queued: 2, limit: 5 })).toBe("1 active · 2 queued (max 5)");
     expect(helpQueueLabel({ active: 0, queued: 0, limit: 3 })).toBe("0 active · 0 queued (max 3)");
+  });
+
+  it("shows readable action labels and never a raw action id in the log", () => {
+    expect(actionLabel("interact_with_prop")).toBe("Used a prop");
+    expect(actionLabel("enter_building")).toBe("Went inside");
+    expect(actionLabel("exit_building")).toBe("Went outside");
+    expect(actionLabel("idle_micro")).toBe("Paused for a moment");
+    expect(actionLabel("inspect_inventory")).toBe("Checked the satchel");
+    expect(actionLabel("sell_item")).toBe("Sold an item");
+    expect(actionLabel("walk_to")).toBe("Heading to");
+    expect(isRawActionId("enter_building")).toBe(true);
+    expect(isRawActionId("Travel to Dark Grove")).toBe(false);
+    expect(logActionTitle({ action_type: "enter_building", text: "enter_building" }, "Went inside")).toBe("Went inside");
+    expect(logActionTitle({ action_type: "idle_micro", text: "idle_micro" }, "Paused for a moment")).toBe("Paused for a moment");
+    expect(logActionTitle({ action_type: "idle_micro", text: "Warms his wings by the lamp" }, "Paused for a moment")).toBe(
+      "Warms his wings by the lamp",
+    );
+    expect(logActionTitle({ action_type: "walk_to", text: "Travel to Dark Grove" }, "Heading to")).toBe("Travel to Dark Grove");
+    expect(logActionTitle({ action_type: "interact_with_prop", text: "" }, "Play quiet chords on the piano")).toBe(
+      "Play quiet chords on the piano",
+    );
   });
 
   it("builds the bottom-center status pill copy", () => {

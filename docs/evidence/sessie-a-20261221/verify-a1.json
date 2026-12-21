@@ -1,0 +1,26 @@
+{
+  "generated_at": "2026-12-21T00:37:07.074Z",
+  "notes": {
+    "nightDesktop": {
+      "before": "First person",
+      "after": "Follow Alder",
+      "errors": []
+    },
+    "mobileStart": {
+      "errors": []
+    },
+    "followInside": {
+      "before": "First person",
+      "after": "Follow Alder",
+      "interiorTitle": 1,
+      "body": "Alder's Hollow — live 3D world of an alchemy owl at the edge of the internet SOUND CORNER · ALDER IS HERE Composition desk — Compose a small song [E] Day 13 05:00 Dawn Overcast · 4°C ◐ Pace ×3 · 8 h/day Polling Alder is doing Sound Corner Plays quiet chords on the piano Progress 40% Tempo: Attentive · 35/5 actions this hour Follow Alder Leave a note at the altar Needs All steady Rest 89% Curiosity 99% Social 67% Expression 99% Quiet 99% Food 76% Stimulation 84% Day 13 · 05:00 Thinks The night is quiet and the lanterns are lit. Alder's Hollow Log World time Day 13 · 05:46 Action The Old Terminal (Internet Cafe) routed plan Write a small code brew “One function. That's all I need.” Day 13 · 05:42 Action The Old Terminal (Internet Cafe) routed plan Travel to The Old Terminal (Internet Cafe) Day 13 · 05:40 Action Dark Grove routed plan Travel to Dark Grove “Another corner of the Hollow to ch",
+      "errors": []
+    }
+  },
+  "screenshots": [
+    "night-first-desktop.png",
+    "night-follow-desktop.png",
+    "mobile-start-night.png",
+    "follow-inside-desktop.png"
+  ]
+}

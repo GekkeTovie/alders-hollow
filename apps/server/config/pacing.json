@@ -10,7 +10,7 @@
       "pause_scale": 1,
       "rest_after_actions": 5,
       "rest_pause_sec": 35,
-      "hourly_action_budget": 7,
+      "hourly_action_budget": 90,
       "walk_speed_scale": 0.9,
       "idle_micro_chance": 0.65,
       "attention_focus": 0.6
@@ -23,7 +23,7 @@
       "pause_scale": 1.5,
       "rest_after_actions": 4,
       "rest_pause_sec": 50,
-      "hourly_action_budget": 5,
+      "hourly_action_budget": 64,
       "walk_speed_scale": 0.8,
       "idle_micro_chance": 0.85,
       "attention_focus": 0.85

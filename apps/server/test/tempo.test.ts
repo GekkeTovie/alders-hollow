@@ -38,6 +38,45 @@ describe("TempoController", () => {
     expect(lastPause.micro.rest).toBe(true);
   });
 
+  it("geeft na het uur-budget een echte wachttijd tot een slot vrijkomt", () => {
+    const budget = controller.profile("attentive").hourly_action_budget;
+    expect(budget).toBeGreaterThanOrEqual(60);
+    expect(controller.profile("steady").hourly_action_budget).toBeGreaterThan(budget);
+    let state = controller.initialState("attentive");
+    const plan = controller.planAction("draw_small_sketch", 70, { profile: "attentive" });
+    // 64 acties binnen 48 minuten: het rollende uur loopt daarna vol.
+    for (let i = 0; i < budget; i += 1) {
+      state = controller.updateRuntime(state, plan, T0 + i * 45_000);
+    }
+    const now = T0 + (budget - 1) * 45_000;
+    expect(controller.actionsLastHour(state, now)).toBe(budget);
+    expect(controller.restDue({ ...state, actions_since_rest: 0 }, now, "attentive")).toBe(true);
+    const pause = controller.pauseFor({ ...state, actions_since_rest: 0 }, plan, now, 3);
+    expect(pause.isRest).toBe(true);
+    expect(pause.micro.rest).toBe(true);
+    // De oudste actie (T0) valt pas uit het rollende uur WAR het uur om is; de rust duurt minstens tot dat slot vrij is.
+    const expectedWait = Math.ceil((T0 + 3_600_000 - now + 1000) / 1000);
+    expect(expectedWait).toBeGreaterThanOrEqual(400);
+    expect(pause.durationSec).toBeGreaterThanOrEqual(expectedWait);
+    expect(pause.durationSec).toBeLessThanOrEqual(3600);
+    expect(controller.hourlyBudgetWaitSec(state, now, "attentive")).toBe(pause.durationSec);
+
+    const after = now + pause.durationSec * 1000;
+    const left = state.action_timestamps_ms.filter((t) => t > after - 3_600_000);
+    expect(left.length).toBe(budget - 1);
+    expect(controller.restDue({ ...state, action_timestamps_ms: left, actions_since_rest: 0 }, after, "attentive")).toBe(false);
+    const next = controller.updateRuntime(
+      { ...state, action_timestamps_ms: left, actions_since_rest: 0 },
+      plan,
+      after,
+    );
+    expect(controller.actionsLastHour(next, after)).toBe(budget);
+    // Na de volgende actie is de volgende oudste aan de beurt: opnieuw een korte echte rust.
+    const nextPause = controller.pauseFor(next, plan, after, 4);
+    expect(nextPause.isRest).toBe(true);
+    expect(nextPause.durationSec).toBeGreaterThanOrEqual(44);
+  });
+
   it("meet pauzes en rust op echte tijdstempels", () => {
     const metrics = controller.summarizeTempoTrace([
       { action_type: "draw_small_sketch", created_at: "2026-12-18T20:00:00.000Z", payload_json: JSON.stringify({ duration_sec: 70 }) },
@@ -82,7 +121,7 @@ describe("Tempo in de engine en leerlijn", () => {
     expect(now.tempo?.profile).toBe("attentive");
     expect(now.doing.pace).toBe("attentive");
     const context = engine.getDecisionContext("idle");
-    expect(context.tempo?.hourly_action_budget).toBe(5);
+    expect(context.tempo?.hourly_action_budget).toBe(64);
     expect(context.affordances?.some((a) => a.action === "draw_small_sketch")).toBe(true);
     expect(context.affordances?.some((a) => a.action === "play_kalimba")).toBe(true);
   });

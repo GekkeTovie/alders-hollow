@@ -146,6 +146,22 @@ export class TempoController {
     );
   }
 
+  /**
+   * Seconds to wait until enough actions have left the rolling hour window for
+   * the next action to fit inside the hourly budget. Zero when there is room.
+   * The wait is bounded by the hour window itself.
+   */
+  hourlyBudgetWaitSec(state: TempoRuntimeState, nowMs: number, profileName: string = this.profileName()): number {
+    const profile = this.profile(profileName);
+    const cutoff = nowMs - HOUR_MS;
+    const timestamps = state.action_timestamps_ms.filter((t) => t > cutoff).sort((a, b) => a - b);
+    const expiring = timestamps.length - profile.hourly_action_budget + 1;
+    if (expiring <= 0 || timestamps.length === 0) return 0;
+    const trigger = timestamps[Math.min(expiring, timestamps.length) - 1]!;
+    const waitMs = Math.min(HOUR_MS, trigger + HOUR_MS - nowMs + 1000);
+    return Math.max(0, Math.ceil(waitMs / 1000));
+  }
+
   chooseIdleMicro(state: TempoRuntimeState, category: PaceCategory | null, seed: number, rest = false): IdleMicroBehavior {
     const pool = this.config.idle_micro.filter((micro) => {
       if (Boolean(micro.rest) !== rest) return false;
@@ -168,10 +184,11 @@ export class TempoController {
     seed: number,
   ): { micro: IdleMicroBehavior; durationSec: number; isRest: boolean; profile: PaceProfileConfig } {
     const profile = this.profile(plan.profile);
-    const isRest = this.restDue(state, nowMs, plan.profile);
+    const budgetWaitSec = this.hourlyBudgetWaitSec(state, nowMs, plan.profile);
+    const isRest = this.restDue(state, nowMs, plan.profile) || budgetWaitSec > 0;
     const micro = this.chooseIdleMicro(state, plan.category, seed, isRest);
     const base = isRest ? profile.rest_pause_sec : plan.pause_after_sec;
-    const durationSec = Math.max(micro.duration_sec, base);
+    const durationSec = Math.max(micro.duration_sec, base, budgetWaitSec);
     return { micro, durationSec: round2(durationSec), isRest, profile };
   }
 

@@ -1,0 +1,135 @@
+{
+  "generated_at": "2026-12-21T00:45:07.846Z",
+  "base": "https://alder.tovie.it.com",
+  "flags": [
+    "--use-angle=d3d11",
+    "--enable-gpu",
+    "--ignore-gpu-blocklist",
+    "--disable-gpu-sandbox",
+    "--no-sandbox",
+    "--enable-features=VaapiVideoDecoder"
+  ],
+  "results": [
+    {
+      "id": "desktop",
+      "width": 1440,
+      "height": 900,
+      "throttle": 1,
+      "quality": "low",
+      "frames": 861,
+      "seconds": 5.0046999999992545,
+      "fps": 172,
+      "p95_ms": 5.9,
+      "max_ms": 16.6,
+      "canvas": 1
+    },
+    {
+      "id": "desktop",
+      "width": 1440,
+      "height": 900,
+      "throttle": 1,
+      "quality": "medium",
+      "frames": 647,
+      "seconds": 5.004499999999254,
+      "fps": 129.3,
+      "p95_ms": 11.2,
+      "max_ms": 16.8,
+      "canvas": 1
+    },
+    {
+      "id": "desktop",
+      "width": 1440,
+      "height": 900,
+      "throttle": 1,
+      "quality": "high",
+      "frames": 505,
+      "seconds": 5.004799999999255,
+      "fps": 100.9,
+      "p95_ms": 16.6,
+      "max_ms": 22.3,
+      "canvas": 1
+    },
+    {
+      "id": "mobile",
+      "width": 390,
+      "height": 844,
+      "throttle": 1,
+      "quality": "low",
+      "frames": 892,
+      "seconds": 5.0054,
+      "fps": 178.2,
+      "p95_ms": 5.8,
+      "max_ms": 11.2,
+      "canvas": 1
+    },
+    {
+      "id": "mobile",
+      "width": 390,
+      "height": 844,
+      "throttle": 1,
+      "quality": "medium",
+      "frames": 355,
+      "seconds": 5.0060999999985105,
+      "fps": 70.9,
+      "p95_ms": 16.9,
+      "max_ms": 27.8,
+      "canvas": 1
+    },
+    {
+      "id": "mobile",
+      "width": 390,
+      "height": 844,
+      "throttle": 1,
+      "quality": "high",
+      "frames": 379,
+      "seconds": 5.0005,
+      "fps": 75.8,
+      "p95_ms": 16.8,
+      "max_ms": 22.4,
+      "canvas": 1
+    },
+    {
+      "id": "mobile-cpu4x",
+      "width": 390,
+      "height": 844,
+      "throttle": 4,
+      "quality": "low",
+      "frames": 112,
+      "seconds": 5.0376,
+      "fps": 22.2,
+      "p95_ms": 83.2,
+      "max_ms": 116.8,
+      "canvas": 1
+    },
+    {
+      "id": "mobile-cpu4x",
+      "width": 390,
+      "height": 844,
+      "throttle": 4,
+      "quality": "medium",
+      "frames": 37,
+      "seconds": 5.00940000000149,
+      "fps": 7.4,
+      "p95_ms": 161.2,
+      "max_ms": 188.8,
+      "canvas": 1
+    },
+    {
+      "id": "mobile-cpu4x",
+      "width": 390,
+      "height": 844,
+      "throttle": 4,
+      "quality": "high",
+      "frames": 34,
+      "seconds": 5.078900000000745,
+      "fps": 6.7,
+      "p95_ms": 227.9,
+      "max_ms": 311,
+      "canvas": 1
+    }
+  ],
+  "gpu": {
+    "renderer": "ANGLE (AMD, AMD Radeon RX 7900 XT (0x0000744C) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "vendor": "Google Inc. (AMD)"
+  }
+}

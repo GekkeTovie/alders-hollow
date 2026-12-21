@@ -100,6 +100,8 @@ export class TownCameraController {
     maxStepDown?: number;
   };
   private activeInterior: string | null = null;
+  /** Kamer waar de follow-stand automatisch is binnengegaan (HUD blijft op follow). */
+  private followInterior: string | null = null;
   private activePortalId: string | null = null;
   private doorArmed = true;
   private exitArmed = false;
@@ -235,6 +237,45 @@ export class TownCameraController {
     return true;
   }
 
+  /**
+   * Follow-stand: stap de kamer van Alder binnen zonder de logische camerastand
+   * te wijzigen. De HUD blijft "Follow Alder" tonen; de kamer is het beeld.
+   */
+  enterInteriorForFollow(buildingId: string, focus?: THREE.Vector3): boolean {
+    if (!this.rooms?.[buildingId]) return false;
+    if (this.activeInterior === buildingId && this.followInterior === buildingId) return false;
+    this.followInterior = buildingId;
+    const ok = this.enterInterior(buildingId);
+    if (!ok) {
+      this.followInterior = null;
+      return false;
+    }
+    // Kijk in de kamer meteen naar Alder in plaats van blind de deur in.
+    if (focus) {
+      const dx = focus.x - this.firstPos.x;
+      const dz = focus.z - this.firstPos.z;
+      if (Math.hypot(dx, dz) > 0.25) {
+        this.firstYaw = Math.atan2(-dx, -dz);
+        this.firstPitch = 0.06;
+        this.applyFirstCamera(0);
+      }
+    }
+    return true;
+  }
+
+  /** True als de huidige kamer automatisch via de follow-stand is geopend. */
+  isFollowingInterior(): boolean {
+    return this.followInterior !== null;
+  }
+
+  /** Follow-stand: verlaat de kamer en ga weer buiten om Alder heen staan. */
+  exitFollowInterior(alderPosition?: THREE.Vector3): void {
+    this.followInterior = null;
+    if (this.activeInterior) this.exitInterior();
+    const alder = alderPosition ?? this.smoothCenter.clone().setY(0);
+    this.setMode("follow", alder);
+  }
+
   /** Stap via een portaal naar binnen (voor de deur-prompt of E-toets). */
   enterPortal(portalId: string): boolean {
     const portal =
@@ -272,6 +313,7 @@ export class TownCameraController {
     const room = this.rooms?.[this.activeInterior];
     const portal = this.findPortal(this.activeInterior);
     this.activeInterior = null;
+    this.followInterior = null;
     this.activePortalId = null;
     this.exitArmed = false;
     this.doorArmed = false;
@@ -360,6 +402,8 @@ export class TownCameraController {
   /** Wissel van camerastand. `alderPosition` is nodig om direct goed in te zoomen. */
   setMode(mode: CameraMode, alderPosition?: THREE.Vector3): void {
     if (mode === this.mode) return;
+    // Wie vanuit een kamer naar orbit/follow wisselt, verlaat eerst het interieur.
+    if (this.activeInterior && mode !== "first") this.exitInterior();
     this.mode = mode;
     this.resetInteraction();
 
@@ -391,6 +435,7 @@ export class TownCameraController {
 
   /** Direct naar Alder (follow-stand). */
   focusAlder(alderPosition?: THREE.Vector3): void {
+    if (this.activeInterior) this.exitInterior();
     this.mode = "follow";
     this.resetInteraction();
     const alder = alderPosition ?? this.smoothCenter.clone().setY(0);
@@ -402,6 +447,7 @@ export class TownCameraController {
 
   /** Overzichtsstand rond de hele wereld. */
   focusOrbit(): void {
+    if (this.activeInterior) this.exitInterior();
     this.mode = "orbit";
     this.resetInteraction();
     this.orbitCenter.copy(DEFAULT_ORBIT_CENTER);
@@ -439,7 +485,12 @@ export class TownCameraController {
   }
 
   private placeFirstNearAlder(alder: THREE.Vector3): void {
-    const back = 5.5;
+    // Portret (mobiel 390 px) heeft een smalle horizontale kijkhoek: stap verder
+    // terug zodat de wereld en Alder samen in beeld passen in plaats van een close-up.
+    const domWidth = this.dom && typeof this.dom.clientWidth === "number" ? this.dom.clientWidth : 0;
+    const domHeight = this.dom && typeof this.dom.clientHeight === "number" ? this.dom.clientHeight : 0;
+    const aspect = domWidth > 1 && domHeight > 1 ? domWidth / domHeight : this.camera.aspect > 0 ? this.camera.aspect : 16 / 9;
+    const back = aspect < 0.8 ? 5.5 + (0.8 - aspect) * 11 : 5.5;
     const base = clampToWorldBounds(this.bounds, alder.x + Math.sin(this.theta) * back, alder.z + Math.cos(this.theta) * back, 1.2);
     let px = base.x;
     let pz = base.z;

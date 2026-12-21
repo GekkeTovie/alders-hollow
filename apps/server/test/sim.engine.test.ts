@@ -1012,4 +1012,73 @@ describe("WorldEngine", () => {
     expect(ctx.sleeping).toBe(false);
     expect(ctx.clock).toBe("18:00");
   });
+
+  it("maakt bij run_floppy een zichtbaar Mandelbrot-floppy-artifact", () => {
+    const store = new FakeStore();
+    const engine = makeEngine(store);
+    const result = engine.applyDecision(
+      makeDecision([{ action: "run_floppy", target: "terminal", why: "De floppy zoemt." }]),
+      MODEL_META,
+    );
+    expect(result.accepted).toBe(1);
+    let guard = 0;
+    while (engine.getNow().doing.action !== "run_floppy" && guard < 300) {
+      engine.advance(1);
+      guard += 1;
+    }
+    expect(engine.getNow().doing.action).toBe("run_floppy");
+    guard = 0;
+    while (engine.getNow().doing.action === "run_floppy" && guard < 200) {
+      engine.advance(1);
+      guard += 1;
+    }
+    expect(store.artifacts.length).toBeGreaterThanOrEqual(1);
+    const artifact = store.artifacts.find((a) => a.title.startsWith("Floppy:"));
+    expect(artifact).toBeTruthy();
+    expect(artifact!.kind).toBe("code");
+    const content = JSON.parse(artifact!.content) as { type: string; title: string; html: string; description: string };
+    expect(content.type).toBe("code");
+    expect(content.title).toMatch(/Mandelbrot/);
+    expect(content.html).toContain("Mandelbrot");
+    expect(content.html).toContain("<pre id=\"ascii\"");
+    expect(content.description).toMatch(/floppy/i);
+    const floppyLog = store.logs.find((l) => l.action_type === "run_floppy")!;
+    expect(floppyLog.speech).toBeTruthy();
+    const payload = JSON.parse(floppyLog.payload_json ?? "{}") as { artifact_id?: number; floppy?: { mandelbrot?: boolean } };
+    expect(payload.artifact_id).toBe(artifact!.id);
+    expect(payload.floppy?.mandelbrot).toBe(true);
+  });
+
+  it("geeft use_payphone echte gespreksinhoud in spraak en payload", () => {
+    const store = new FakeStore();
+    const engine = makeEngine(store);
+    const result = engine.applyDecision(
+      makeDecision([{ action: "use_payphone", target: "payphone", why: "De telefoon gaat." }]),
+      MODEL_META,
+    );
+    expect(result.accepted).toBe(1);
+    let guard = 0;
+    while (engine.getNow().doing.action !== "use_payphone" && guard < 400) {
+      engine.advance(1);
+      guard += 1;
+    }
+    expect(engine.getNow().doing.action).toBe("use_payphone");
+    guard = 0;
+    while (engine.getNow().doing.action === "use_payphone" && guard < 200) {
+      engine.advance(1);
+      guard += 1;
+    }
+    const log = store.logs.find((l) => l.action_type === "use_payphone");
+    expect(log).toBeTruthy();
+    expect((log!.speech ?? "").length).toBeGreaterThan(10);
+    const payload = JSON.parse(log!.payload_json ?? "{}") as {
+      payphone?: { caller?: string; line?: string; transcript?: string[] };
+    };
+    expect(payload.payphone?.caller).toBeTruthy();
+    expect(payload.payphone?.line?.length ?? 0).toBeGreaterThan(20);
+    expect(payload.payphone?.line).toMatch(/[A-Za-z].*[.,!]/);
+    expect(payload.payphone?.line).not.toBe("The horn cracks. Someone is far away.");
+    expect((payload.payphone?.transcript ?? []).length).toBeGreaterThanOrEqual(2);
+    expect(log!.speech).toBe(payload.payphone?.line);
+  });
 });

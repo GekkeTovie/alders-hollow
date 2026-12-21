@@ -42,6 +42,23 @@ export const openLocations: TownLocation[] = locations.filter((loc) => isZoneOpe
 
 export const helpConfig = helpJson as unknown as HelpActionsConfig;
 
+/** Human labels for engine/system actions that are not in the town layout. */
+const SYSTEM_ACTION_LABELS: Record<string, string> = {
+  interact_with_prop: "Used a prop",
+  enter_building: "Went inside",
+  exit_building: "Went outside",
+  walk_to_room: "Moved through the room",
+  walk_to_prop: "Walked to the prop",
+  roam: "Wandered",
+  idle_micro: "Paused for a moment",
+  inspect_inventory: "Checked the satchel",
+  sell_item: "Sold an item",
+  use_item: "Used an item",
+  use_payphone: "Called from the payphone",
+  run_floppy: "Ran a floppy disk",
+  speak_aloud: "Spoke out loud",
+};
+
 export const actionLabels: Record<string, string> = (() => {
   const labels: Record<string, string> = {};
   for (const loc of town.locations) {
@@ -55,6 +72,9 @@ export const actionLabels: Record<string, string> = (() => {
     labels[action.id] = record.label ?? record.label_nl ?? action.id;
   }
   labels.walk_to = "Heading to";
+  for (const [id, label] of Object.entries(SYSTEM_ACTION_LABELS)) {
+    if (!labels[id]) labels[id] = label;
+  }
   for (const help of Object.values(helpConfig.actions)) {
     labels[help.action_id] = help.action_label_nl || help.label_nl || help.action_id;
   }

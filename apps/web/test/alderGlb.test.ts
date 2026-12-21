@@ -9,9 +9,14 @@ import {
   ALDER_GLB_SCALE,
   ALDER_GLB_URL,
   ALDER_REQUIRED_CLIPS,
+  ALDER_SLEEP_TRANSITION_SEC,
   GESTURE_TO_CLIP,
   createAlderGlbController,
   resolveAlderClip,
+  resolveAlderHeldProp,
+  resolveAlderPlayVariant,
+  resolveAlderPropPose,
+  stepAlderEvents,
 } from "../src/scene/AlderGlb";
 
 const GLB_PATH = path.resolve(__dirname, "../public/assets/alder/alder_rigged.glb");
@@ -233,10 +238,132 @@ describe("Alder clip-mapping en controller", () => {
     expect(resolveAlderClip(makeNow({ doing: { ...makeNow().doing, action: "observe_edge" } }), { gesture: "lean" })).toBe("lean");
     expect(resolveAlderClip(makeNow({ doing: { ...makeNow().doing, action: "observe_sky" } }), { gesture: "lookup" })).toBe("look_around");
 
+    // Geen tijdsloten meer: zonder event blijft een vrolijke Alder gewoon denken.
     const happy = makeNow({ feeling: { mood: 0.8, energy: 0.7, words: "" } });
-    expect(resolveAlderClip(happy, { elapsed: 0.5 })).toBe("wave");
-    expect(resolveAlderClip(happy, { elapsed: 9.3 })).toBe("hop");
-    expect(resolveAlderClip(happy, { elapsed: 4 })).toBe("think");
+    expect(resolveAlderClip(happy, { elapsed: 0.5 })).toBe("think");
+    expect(resolveAlderClip(happy, { elapsed: 9.3 })).toBe("think");
+    expect(resolveAlderClip(happy, { elapsed: 16.5 })).toBe("think");
+
+    // Event-gestuurd: een nieuwe groet geeft zwaai, knipoog en hop; daarna call.
+    const base = stepAlderEvents(null, happy, 0);
+    expect(base.flags.wave).toBe(false);
+    const greetingNow = makeNow({
+      feeling: { mood: 0.8, energy: 0.7, words: "" },
+      speech: "Good evening, traveler!",
+      active_offering_count: 0,
+    });
+    const greeting = stepAlderEvents(base.state, greetingNow, 1);
+    expect(greeting.flags.greeting).toBe(true);
+    expect(greeting.flags.wave).toBe(true);
+    expect(greeting.flags.hop).toBe(true);
+    expect(greeting.flags.wink).toBe(true);
+    expect(resolveAlderClip(greetingNow, { elapsed: 1, event: greeting.flags })).toBe("wave");
+    // Binnen de cooldown zwaait hij niet opnieuw voor een nieuwe groet.
+    const again = stepAlderEvents(greeting.state, { ...greetingNow, speech: "Hello again" } as never, 2);
+    expect(again.flags.greeting).toBe(true);
+    expect(again.state.waveUntil).toBe(greeting.state.waveUntil);
+    // Na de golfzwaai valt hij terug op de spraakclip.
+    const later = stepAlderEvents(greeting.state, greetingNow, 3.2);
+    expect(later.flags.wave).toBe(false);
+    expect(resolveAlderClip(greetingNow, { elapsed: 3.2, event: later.flags })).toBe("call");
+
+    // Een nieuwe bezoeker (offerande) zwaait ook; een stemmingsstijging geeft een hop.
+    const visitorBase = stepAlderEvents(null, makeNow({ active_offering_count: 0 }), 0);
+    const visitor = stepAlderEvents(visitorBase.state, makeNow({ active_offering_count: 1 }), 5);
+    expect(visitor.flags.offering).toBe(true);
+    expect(visitor.flags.wave).toBe(true);
+    const moodBase = stepAlderEvents(null, makeNow({ feeling: { mood: 0.1, energy: 0.6, words: "" } }), 0);
+    const moodUp = stepAlderEvents(moodBase.state, makeNow({ feeling: { mood: 0.6, energy: 0.6, words: "" } }), 5);
+    expect(moodUp.flags.moodRise).toBe(true);
+    expect(moodUp.flags.hop).toBe(true);
+    expect(moodUp.flags.wave).toBe(false);
+    expect(resolveAlderClip(makeNow(), { elapsed: 5, event: moodUp.flags })).toBe("hop");
+  });
+
+  it("kiest de play-subvariant en het vaste object in de vleugel", () => {
+    const doing = (action: string, interaction_action: string | null = null) =>
+      makeNow({ doing: { ...makeNow().doing, action, interaction_action } });
+    expect(resolveAlderPlayVariant(doing("play_piano"))).toBe("play");
+    expect(resolveAlderPlayVariant(doing("interact_with_prop", "tune_strings"))).toBe("tune");
+    expect(resolveAlderPlayVariant(doing("tune_instrument"))).toBe("tune");
+    expect(resolveAlderPlayVariant(doing("listen_owls"))).toBe("listen");
+    expect(resolveAlderPlayVariant(doing("interact_with_prop", "listen_to_monitors"))).toBe("listen");
+    expect(resolveAlderClip(doing("tune_instrument"), { gesture: "play", playVariant: "tune" })).toBe("play");
+    expect(resolveAlderClip(doing("listen_owls"), { gesture: "play", playVariant: "listen" })).toBe("sit");
+
+    expect(resolveAlderHeldProp(doing("read_table"))).toBe("book");
+    expect(resolveAlderHeldProp(doing("write_mini_code"))).toBe("book");
+    expect(resolveAlderHeldProp(doing("stir_cauldron"))).toBe("spoon");
+    expect(resolveAlderHeldProp(doing("mix_flasks"))).toBe("vial");
+    expect(resolveAlderHeldProp(doing("play_piano"))).toBe("none");
+    expect(resolveAlderHeldProp(makeNow({ world: { ...makeNow().world, sleeping: true }, doing: { ...makeNow().doing, action: "read_table" } }))).toBe("none");
+  });
+
+  it("toont boek, lepel en flesje in de GLB en speelt event-zwaai", async () => {
+    const scene = new THREE.Group();
+    for (const name of ["root", "chest", "head", "hat", "wing_L", "wing_R"]) {
+      const node = new THREE.Object3D();
+      node.name = name;
+      scene.add(node);
+    }
+    const animations = ALDER_REQUIRED_CLIPS.map(
+      (name) => new THREE.AnimationClip(name, 1, [new THREE.NumberKeyframeTrack("root.position[x]", [0, 1], [0, 0])]),
+    );
+    const root = new THREE.Group();
+    const controller = createAlderGlbController(root, { load: async () => ({ scene, animations }) });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const withAction = (action: string, extra: Record<string, unknown> = {}) =>
+      makeNow({ doing: { ...makeNow().doing, action }, ...extra });
+
+    controller.update(withAction("read_table"), 0.016, 1);
+    expect(controller.heldProp()).toBe("book");
+    expect(root.getObjectByName("alder-glb-book")!.visible).toBe(true);
+    expect(root.getObjectByName("alder-glb-spoon")!.visible).toBe(false);
+    controller.update(withAction("stir_cauldron"), 0.016, 1.1);
+    expect(controller.heldProp()).toBe("spoon");
+    expect(root.getObjectByName("alder-glb-spoon")!.visible).toBe(true);
+    expect(root.getObjectByName("alder-glb-book")!.visible).toBe(false);
+    controller.update(withAction("mix_flasks"), 0.016, 1.2);
+    expect(controller.heldProp()).toBe("vial");
+    expect(root.getObjectByName("alder-glb-vial")!.visible).toBe(true);
+    controller.update(withAction("play_piano"), 0.016, 1.3);
+    expect(controller.heldProp()).toBe("none");
+    expect(root.getObjectByName("alder-glb-vial")!.visible).toBe(false);
+
+    // Stemmen en luisteren geven een eigen overlay; de basisquaternion blijft herstelbaar.
+    const wingR = root.getObjectByName("wing_R") as THREE.Object3D;
+    controller.update(withAction("play_piano"), 0.016, 1.4, { gesture: "play" });
+    const playQuat = wingR.quaternion.clone();
+    controller.update(withAction("tune_strings"), 0.016, 1.5, { gesture: "play" });
+    expect(controller.playVariant()).toBe("tune");
+    expect(wingR.quaternion.angleTo(playQuat)).toBeGreaterThan(0.2);
+    const head = root.getObjectByName("head") as THREE.Object3D;
+    const headBefore = head.quaternion.clone();
+    controller.update(withAction("listen_owls"), 0.016, 1.6, { gesture: "play" });
+    expect(controller.playVariant()).toBe("listen");
+    expect(head.quaternion.angleTo(headBefore)).toBeGreaterThan(0.15);
+
+    // Eerste update legt de basislijn vast; daarna geeft een groet een zwaai.
+    controller.update(withAction("idle"), 0.016, 2);
+    controller.update(withAction("idle", { speech: "Hello there!", active_offering_count: 0 }), 0.016, 2.1);
+    expect(controller.currentClip()).toBe("wave");
+    expect(controller.winking()).toBe(true);
+    controller.dispose();
+  });
+
+  it("animeert de botten waarop de meubel-overlays aangrijpen in de echte GLB", () => {
+    const { json } = readGlb(GLB_PATH);
+    const names = (json.nodes ?? []).map((node) => node.name ?? "");
+    const animated = new Set<string>();
+    for (const animation of json.animations ?? []) {
+      for (const channel of animation.channels ?? []) {
+        const name = names[channel.target?.node ?? -1] ?? "";
+        if (name) animated.add(name);
+      }
+    }
+    for (const bone of ["hips", "chest", "head", "wing_L", "wing_R"]) {
+      expect(animated.has(bone), bone).toBe(true);
+    }
   });
 
   it("laadt de GLB asynchroon, speelt clips en valt stil terug bij falen", async () => {
@@ -267,20 +394,23 @@ describe("Alder clip-mapping en controller", () => {
     controller.update(makeNow({ world: { ...makeNow().world, sleeping: true } }), 0.016, 0.3);
     expect(controller.currentClip()).toBe("sleep");
 
-    // A finished one-shot (wave) rests in idle for the rest of its window and can play again later.
+    // Event-gestuurde zwaai: eerst de basislijn, dan een groet, daarna terug naar call; geen tijdslot.
     controller.dispose();
     const greetRoot = new THREE.Group();
     const greeting = createAlderGlbController(greetRoot, { load: async () => ({ scene, animations }) });
     await new Promise((resolve) => setTimeout(resolve, 0));
     const happyNow = makeNow({ feeling: { mood: 0.8, energy: 0.7, words: "" } });
-    for (let i = 0; i < 12; i++) greeting.update(happyNow, 0.1, 0.5);
-    expect(greeting.currentClip()).toBe("idle");
-    greeting.update(happyNow, 0.1, 0.6);
-    expect(greeting.currentClip()).toBe("idle");
+    greeting.update(happyNow, 0.1, 0.5);
+    expect(greeting.currentClip()).toBe("think");
+    const helloNow = makeNow({ feeling: { mood: 0.8, energy: 0.7, words: "" }, speech: "Good evening.", active_offering_count: 0 });
+    greeting.update(helloNow, 0.1, 0.6);
+    expect(greeting.currentClip()).toBe("wave");
+    greeting.update(helloNow, 0.1, 3.0);
+    expect(greeting.currentClip()).toBe("call");
     greeting.update(happyNow, 0.1, 4.0);
     expect(greeting.currentClip()).toBe("think");
     greeting.update(happyNow, 0.1, 16.5);
-    expect(greeting.currentClip()).toBe("wave");
+    expect(greeting.currentClip()).toBe("think");
     greeting.dispose();
     controller.dispose();
     expect(root.getObjectByName("alder-glb")).toBeUndefined();
@@ -298,6 +428,107 @@ describe("Alder clip-mapping en controller", () => {
     expect(failed.isLoaded()).toBe(false);
     expect(errors.length).toBe(1);
     failed.dispose();
+  });
+
+  it("kiest de object-afhankelijke pose uit prop_id en actie", () => {
+    const withProp = (prop_id: string, action: string, interaction_action: string | null = null) =>
+      makeNow({
+        doing: { ...makeNow().doing, action, interaction_action, prop_id },
+        interior: { building_id: "sound_corner", name_nl: "Sound Corner", prop_id },
+      });
+    expect(resolveAlderPropPose(withProp("sound_piano", "interact_with_prop", "play_piano"))).toBe("piano");
+    expect(resolveAlderPropPose(withProp("sound_stool", "interact_with_prop", "sit_at_piano"))).toBe("piano");
+    expect(resolveAlderPropPose(withProp("roost_bookshelf", "interact_with_prop", "browse_parchment"))).toBe("bookshelf");
+    expect(resolveAlderPropPose(withProp("archive_shelf", "interact_with_prop", "browse_shelf"))).toBe("bookshelf");
+    expect(resolveAlderPropPose(withProp("atelier_cauldron", "interact_with_prop", "stir_cauldron"))).toBe("cauldron");
+    expect(resolveAlderPropPose(withProp("shrine", "light_candle", null))).toBe("altar");
+    expect(resolveAlderPropPose(withProp("roost_nest", "interact_with_prop", "rest_in_nest"))).toBe("nest");
+    expect(resolveAlderPropPose(withProp("roost_rug", "straighten_rug", null))).toBe("none");
+    expect(resolveAlderPropPose(makeNow())).toBe("none");
+  });
+
+  it("blaast de bone-overlays per meubel op de botten en herstelt ze daarna", async () => {
+    const makeScene = () => {
+      const scene = new THREE.Group();
+      for (const name of ["root", "chest", "head", "wing_L", "wing_R"]) {
+        const node = new THREE.Object3D();
+        node.name = name;
+        scene.add(node);
+      }
+      return scene;
+    };
+    const animations = ALDER_REQUIRED_CLIPS.map(
+      (name) => new THREE.AnimationClip(name, 1, [new THREE.NumberKeyframeTrack("root.position[x]", [0, 1], [0, 0])]),
+    );
+    const root = new THREE.Group();
+    const controller = createAlderGlbController(root, { load: async () => ({ scene: makeScene(), animations }) });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const wing = root.getObjectByName("wing_L") as THREE.Object3D;
+    const base = wing.quaternion.clone();
+
+    const pianoNow = makeNow({
+      doing: { ...makeNow().doing, action: "interact_with_prop", interaction_action: "play_piano", prop_id: "sound_piano" },
+      interior: { building_id: "sound_corner", name_nl: "Sound Corner", prop_id: "sound_piano" },
+    });
+    controller.update(pianoNow, 0.016, 1);
+    expect(controller.propPose()).toBe("piano");
+    const pianoWing = wing.quaternion.clone();
+    expect(pianoWing.angleTo(base)).toBeGreaterThan(0.2);
+    // Elke frame dezelfde pose: de offset stapelt niet op.
+    controller.update(pianoNow, 0.016, 1);
+    expect(wing.quaternion.angleTo(pianoWing)).toBeLessThan(1e-6);
+
+    const shelfNow = makeNow({
+      doing: { ...makeNow().doing, action: "interact_with_prop", interaction_action: "browse_parchment", prop_id: "roost_bookshelf" },
+      interior: { building_id: "roost", name_nl: "The Roost", prop_id: "roost_bookshelf" },
+    });
+    controller.update(shelfNow, 0.016, 2);
+    expect(controller.propPose()).toBe("bookshelf");
+    expect(wing.quaternion.angleTo(pianoWing)).toBeGreaterThan(0.2);
+    expect(wing.quaternion.angleTo(base)).toBeGreaterThan(0.2);
+
+    controller.update(makeNow(), 0.016, 3);
+    expect(controller.propPose()).toBe("none");
+    expect(wing.quaternion.angleTo(base)).toBeLessThan(1e-6);
+    controller.dispose();
+  });
+
+  it("gaat in 0,8 s liggen en staat in 0,8 s weer op", async () => {
+    const scene = new THREE.Group();
+    const node = new THREE.Object3D();
+    node.name = "root";
+    scene.add(node);
+    const animations = ALDER_REQUIRED_CLIPS.map(
+      (name) => new THREE.AnimationClip(name, 1, [new THREE.NumberKeyframeTrack("root.position[x]", [0, 1], [0, 0])]),
+    );
+    const root = new THREE.Group();
+    const controller = createAlderGlbController(root, { load: async () => ({ scene, animations }) });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const awake = makeNow();
+    const asleep = makeNow({ world: { ...makeNow().world, sleeping: true } });
+    controller.update(awake, 0.05, 0);
+    expect(controller.sleepBlend()).toBe(0);
+    expect(ALDER_SLEEP_TRANSITION_SEC).toBe(0.8);
+
+    controller.update(asleep, 0.05, 0.05);
+    expect(controller.currentClip()).toBe("sleep");
+    expect(controller.sleepBlend()).toBeGreaterThan(0);
+    expect(controller.sleepBlend()).toBeLessThan(1);
+    expect(controller.group.rotation.x).toBeGreaterThan(0);
+    // De overgang is nog niet klaar na 0,4 s en wel na 0,8 s.
+    for (let i = 0; i < 7; i++) controller.update(asleep, 0.05, 0.1 + i * 0.05);
+    expect(controller.sleepBlend()).toBeCloseTo(0.5, 5);
+    for (let i = 0; i < 8; i++) controller.update(asleep, 0.05, 0.5 + i * 0.05);
+    expect(controller.sleepBlend()).toBe(1);
+    expect(controller.group.rotation.x).toBeCloseTo(0.3, 5);
+
+    controller.update(awake, 0.05, 1);
+    expect(controller.currentClip()).not.toBe("sleep");
+    expect(controller.sleepBlend()).toBeCloseTo(0.9375, 4);
+    for (let i = 0; i < 16; i++) controller.update(awake, 0.05, 1.05 + i * 0.05);
+    expect(controller.sleepBlend()).toBe(0);
+    expect(controller.group.rotation.x).toBe(0);
+    controller.dispose();
   });
 
   it("houdt de procedurele uil als terugval zonder browser en geeft alles netjes vrij", () => {

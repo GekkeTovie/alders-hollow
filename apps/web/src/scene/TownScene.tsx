@@ -400,6 +400,14 @@ export default function TownScene({
 
     const ambientLight = new THREE.AmbientLight(0x9fb2d0, 0.24);
     scene.add(ambientLight);
+    // Zachte vul- en randverlichting die Alder volgt en alleen 's nachts aangaat,
+    // zodat veren, hoed en kleding leesbaar blijven tegen de donkere scène.
+    const alderFillLight = new THREE.PointLight(0xffdfb0, 0, 11, 2);
+    alderFillLight.name = "alder-night-fill";
+    const alderRimLight = new THREE.PointLight(0x9fc4ff, 0, 9, 2);
+    alderRimLight.name = "alder-night-rim";
+    scene.add(alderFillLight);
+    scene.add(alderRimLight);
     const postfx = createPostFX(renderer, scene, camera, qualityRef.current);
 
     const world = createTownWorld(TOWN, PALETTE.dither_color_levels || 6);
@@ -773,7 +781,11 @@ export default function TownScene({
       onInteriorChange: (buildingId) => {
         if (buildingId) {
           showInterior(buildingId);
-          if (modeRef.current !== "first") callbacksRef.current.onCameraModeChange("first");
+          // Auto-follow binnen houdt de HUD-camerastand op "Follow Alder";
+          // wie zelf via deur/E naar binnen wandelt, krijgt "First person".
+          if (!controllerRef.current?.isFollowingInterior() && modeRef.current !== "first") {
+            callbacksRef.current.onCameraModeChange("first");
+          }
         } else {
           hideInterior();
         }
@@ -1049,6 +1061,8 @@ export default function TownScene({
     let firstFrame = true;
     let lastFocusSeq = -1;
     let lastViewerEmit = 0;
+    let followRoomId: string | null = null;
+    let followManualExitRoom: string | null = null;
     let lastSpeech = "\u0000";
     let lastBubbleTransform = "";
     const alderVec = new THREE.Vector3(initialSnap.position.x, initialSnap.position.y, initialSnap.position.z);
@@ -1094,6 +1108,36 @@ export default function TownScene({
         : snap.interior
           ? (v21RoomForBuilding(snap.interior.building_id)?.building_id ?? snap.interior.building_id)
           : null;
+      const alderRoomKey = alderBuildingId
+        ? INTERIORS_BY_BUILDING[alderBuildingId]
+          ? alderBuildingId
+          : (v21RoomForBuilding(alderBuildingId)?.building_id ?? null)
+        : null;
+      // Follow Alder: ga mee de kamer in, wissel mee naar een andere kamer en
+      // ga weer naar buiten als Alder het gebouw verlaat.
+      if (modeRef.current === "follow") {
+        if (followRoomId && activeRoomId === null && alderRoomKey === followRoomId) {
+          // Bezoeker is zelf met WASD/E naar buiten gelopen: niet meteen terugduwen.
+          followManualExitRoom = followRoomId;
+          followRoomId = null;
+        }
+        if (!alderRoomKey) {
+          followManualExitRoom = null;
+          if (followRoomId) {
+            followRoomId = null;
+            controller.exitFollowInterior(alderVec);
+          }
+        } else if (alderRoomKey !== followManualExitRoom) {
+          if (activeRoomId !== alderRoomKey || !controller.isFollowingInterior()) {
+            if (controller.enterInteriorForFollow(alderRoomKey, alderVec)) followRoomId = alderRoomKey;
+          } else {
+            followRoomId = alderRoomKey;
+          }
+        }
+      } else {
+        followRoomId = null;
+        followManualExitRoom = null;
+      }
       const alderInActiveRoom =
         Boolean(activeRoomId) &&
         Boolean(alderBuildingId) &&
@@ -1267,6 +1311,11 @@ export default function TownScene({
             }
           : renderSnap;
       world.update(dt, elapsed, snap.world.minute, camera.position, weather.wind);
+      // Nachtvulling op Alder (werkt ook in een kamer, op kamercoördinaten).
+      alderFillLight.position.set(alderVec.x + 0.8, alderVec.y + 3.2, alderVec.z + 1.2);
+      alderRimLight.position.set(alderVec.x - 1.1, alderVec.y + 4.0, alderVec.z - 1.4);
+      alderFillLight.intensity = sky.nightFactor * 14;
+      alderRimLight.intensity = sky.nightFactor * 14;
       alder.update(alderNow, dt, elapsed, actorSample?.alder?.yaw);
       tik.update(renderSnap.companion ?? FALLBACK_COMPANION, dt, elapsed, actorSample?.tik?.yaw);
       itemDisplay.setAlderPosition(alderVec);

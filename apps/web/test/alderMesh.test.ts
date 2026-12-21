@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import character from "../../server/config/character-core.json";
-import { createAlderMesh, resolveAlderGesture, type AlderRig } from "../src/scene/AlderMesh";
+import { ALDER_CHAIR_SEAT_HEIGHT, createAlderMesh, resolveAlderGesture, type AlderRig } from "../src/scene/AlderMesh";
 
 type StateName =
   | "idle"
@@ -193,6 +193,38 @@ describe("Alder-model: toestanden en poses", () => {
     rig.dispose();
   });
 
+  it("tilt bij zitten naar stoelhoogte en zakt bij slapen in 0,8 s", () => {
+    const rig = createAlderMesh(character as never, 6);
+    const idle = makeNow("idle");
+    rig.update(idle as never, 0, 1);
+    for (let i = 0; i < 60; i++) rig.update(idle as never, 1 / 60, 1 + i / 60);
+    expect(rig.group.position.y).toBeCloseTo(0, 1);
+    expect(rig.group.userData.sleepMix).toBe(0);
+
+    const sit = makeNow("sit", { doing: { ...makeNow("sit").doing, action: "sit_at_piano", prop_id: "sound_stool" } });
+    rig.update(sit as never, 0, 2);
+    for (let i = 0; i < 80; i++) rig.update(sit as never, 1 / 60, 2 + i / 60);
+    expect(rig.group.userData.propPose).toBe("piano");
+    expect(ALDER_CHAIR_SEAT_HEIGHT).toBe(0.42);
+    expect(rig.group.position.y).toBeGreaterThan(0.35);
+    expect(rig.group.position.y).toBeLessThanOrEqual(ALDER_CHAIR_SEAT_HEIGHT + 0.01);
+
+    // Neerleggen: na 0,4 s half, na 0,8 s volledig; daarna weer opstaan in 0,8 s.
+    const awake = makeNow("thinking");
+    rig.update(awake as never, 0, 3);
+    for (let i = 0; i < 80; i++) rig.update(awake as never, 1 / 60, 3 + i / 60);
+    const asleep = makeNow("sleep");
+    for (let i = 0; i < 24; i++) rig.update(asleep as never, 1 / 60, 4.5 + i / 60);
+    expect(rig.group.userData.sleepMix).toBeCloseTo(0.5, 1);
+    for (let i = 0; i < 26; i++) rig.update(asleep as never, 1 / 60, 5 + i / 60);
+    expect(rig.group.userData.sleepMix).toBe(1);
+    for (let i = 0; i < 24; i++) rig.update(awake as never, 1 / 60, 6 + i / 60);
+    expect(rig.group.userData.sleepMix).toBeCloseTo(0.5, 1);
+    for (let i = 0; i < 30; i++) rig.update(awake as never, 1 / 60, 7 + i / 60);
+    expect(rig.group.userData.sleepMix).toBe(0);
+    rig.dispose();
+  });
+
   it("sluit de ogen bij slapen en verbergt dan de glint", () => {
     const rig = createAlderMesh(character as never, 6);
     run(rig, "sleep", 60);
@@ -214,6 +246,54 @@ describe("Alder-model: toestanden en poses", () => {
       maxUpper = Math.max(maxUpper, mesh(rig, "alder-upper-lid-R").rotation.x);
     }
     expect(maxUpper).toBeGreaterThan(1.3);
+    rig.dispose();
+  });
+
+  it("houdt boek, lepel of flesje vast, luistert en knipoogt op een groet", () => {
+    const rig = createAlderMesh(character as never, 6);
+    const withAction = (action: string, extra: Record<string, unknown> = {}) =>
+      makeNow("idle", { doing: { ...makeNow("idle").doing, action }, ...extra });
+    rig.update(makeNow("idle") as never, 0, 1);
+
+    const hold = (action: string, frames = 18) => {
+      const now = withAction(action);
+      rig.update(now as never, 1 / 60, 1 + frames / 60);
+      for (let i = 0; i < frames; i++) rig.update(now as never, 1 / 60, 1 + (i + 1) / 60);
+    };
+    hold("read_table");
+    expect(rig.group.userData.heldProp).toBe("book");
+    expect(mesh(rig, "alder-book").visible).toBe(true);
+    expect(mesh(rig, "alder-spoon").visible).toBe(false);
+    hold("stir_cauldron");
+    expect(rig.group.userData.heldProp).toBe("spoon");
+    expect(mesh(rig, "alder-spoon").visible).toBe(true);
+    expect(mesh(rig, "alder-book").visible).toBe(false);
+    hold("mix_flasks");
+    expect(rig.group.userData.heldProp).toBe("vial");
+    expect(mesh(rig, "alder-vial").visible).toBe(true);
+    hold("play_piano");
+    expect(rig.group.userData.heldProp).toBe("none");
+    expect(mesh(rig, "alder-vial").visible).toBe(false);
+
+    // Luisteren: hoofd 0,25 rad gekanteld en oorpluim op; stemmen: eigen subvariant.
+    hold("listen_owls", 40);
+    expect(rig.group.userData.playVariant).toBe("listen");
+    expect(rig.group.userData.listenPose).toBe(true);
+    expect((rig.group.getObjectByName("alder-head") as THREE.Object3D).rotation.z).toBeGreaterThan(0.2);
+    hold("tune_instrument", 40);
+    expect(rig.group.userData.playVariant).toBe("tune");
+    expect(rig.group.userData.listenPose).toBe(false);
+
+    // Event-gestuurde knipoog op een groet: alleen het rechterooglid gaat dicht.
+    const calm = makeNow("idle");
+    rig.update(calm as never, 1 / 60, 9);
+    const hello = makeNow("idle", { speech: "Good evening!", active_offering_count: 0 });
+    for (let i = 0; i < 6; i++) rig.update(hello as never, 1 / 60, 9.05 + i / 60);
+    expect(rig.group.userData.eventWink).toBe(true);
+    expect(rig.group.userData.eventWave).toBe(true);
+    const left = mesh(rig, "alder-upper-lid-L").rotation.x;
+    const right = mesh(rig, "alder-upper-lid-R").rotation.x;
+    expect(right - left).toBeGreaterThan(0.4);
     rig.dispose();
   });
 

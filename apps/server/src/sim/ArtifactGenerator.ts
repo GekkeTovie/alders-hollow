@@ -1053,6 +1053,94 @@ export function generateCodeContent(args: ArtifactGenerationArgs & { idea?: stri
   };
 }
 
+/**
+ * Oude floppy uit de Oude Terminal: een Mandelbrot die zowel als ASCII-tekst
+ * (direct leesbaar in de viewer) als op een groen fosfor-canvas verschijnt.
+ */
+export function generateFloppyContent(args: ArtifactGenerationArgs): CodeContent {
+  const seed = args.seed >>> 0;
+  const rng = new SeededRng(seed);
+  const disk = 10 + (seed % 90);
+  const centerX = -0.65 + rng.range(-0.14, 0.14);
+  const centerY = rng.range(-0.08, 0.08);
+  const span = rng.range(2.5, 3.1);
+  const width = 56;
+  const height = 20;
+  const chars = " .,:;+*#%@";
+  const rows: string[] = [];
+  for (let row = 0; row < height; row += 1) {
+    let line = "";
+    for (let col = 0; col < width; col += 1) {
+      const x0 = centerX + (col / (width - 1) - 0.5) * span;
+      const y0 = centerY + (row / (height - 1) - 0.5) * span * 0.62;
+      let x = 0;
+      let y = 0;
+      let iter = 0;
+      while (x * x + y * y <= 4 && iter < 60) {
+        const xt = x * x - y * y + x0;
+        y = 2 * x * y + y0;
+        x = xt;
+        iter += 1;
+      }
+      const idx = iter >= 60 ? chars.length - 1 : Math.min(chars.length - 1, Math.floor((iter / 60) * (chars.length - 1)));
+      line += chars[idx];
+    }
+    rows.push(line);
+  }
+  const ascii = rows.join("\n");
+  const title = `Floppy: Mandelbrot, disk ${disk}`;
+  const html = `<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${title}</title>
+<style>
+  body { margin: 0; padding: 16px; background: #050b07; color: #7dfc9b; font-family: ui-monospace, Consolas, monospace; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  canvas { width: 100%; max-width: 640px; height: auto; border: 1px solid #1f6b3a; border-radius: 6px; display: block; background: #020604; }
+  pre { margin: 0; font-size: 9px; line-height: 1.05; color: #58e07a; background: #020604; border: 1px solid #143d22; border-radius: 6px; padding: 8px; overflow-x: auto; max-width: 100%; }
+  p { margin: 0; font-size: 12px; color: #4f9a65; text-align: center; max-width: 560px; }
+</style>
+</head>
+<body>
+  <h1 style="font: 16px ui-monospace, Consolas, monospace; margin: 0; color: #b7ffc8;">${title}</h1>
+  <canvas id="veld" width="640" height="360" aria-label="Mandelbrot op een oude floppy"></canvas>
+  <pre id="ascii" aria-label="Mandelbrot als ASCII">${ascii}</pre>
+  <p id="uitleg">Oude floppy, nieuw beeld: Mandelbrot in groen fosfor. Alder bewaart wat de terminal nog weet.</p>
+  <script>
+    (function () {
+      var c = document.getElementById('veld'), g = c.getContext('2d');
+      var w = c.width, h = c.height;
+      var img = g.createImageData(w, h);
+      var cx = ${centerX.toFixed(4)}, cy = ${centerY.toFixed(4)}, span = ${span.toFixed(4)};
+      var data = img.data;
+      for (var py = 0; py < h; py++) {
+        for (var px = 0; px < w; px++) {
+          var x0 = cx + (px / w - 0.5) * span;
+          var y0 = cy + (py / h - 0.5) * span * 0.5625;
+          var x = 0, y = 0, it = 0;
+          while (x * x + y * y <= 4 && it < 120) { var xt = x * x - y * y + x0; y = 2 * x * y + y0; x = xt; it++; }
+          var i = (py * w + px) * 4;
+          if (it >= 120) { data[i] = 4; data[i + 1] = 18; data[i + 2] = 10; }
+          else { data[i] = Math.floor(20 + it * 1.7); data[i + 1] = Math.floor(90 + it * 3.1) % 256; data[i + 2] = Math.floor(40 + it * 1.1); }
+          data[i + 3] = 255;
+        }
+      }
+      g.putImageData(img, 0, 0);
+    })();
+  </script>
+</body>
+</html>`;
+  return {
+    v: 1,
+    type: "code",
+    language: "html",
+    title,
+    description: "An old floppy disk from The Old Terminal spins up: a Mandelbrot set in green phosphor and ASCII, saved as a small HTML page.",
+    html,
+  };
+}
+
 export const MUSIC_INSTRUMENTS = [
   "kalimba",
   "glockenspiel",

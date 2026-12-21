@@ -1,7 +1,23 @@
 import * as THREE from "three";
 import type { CharacterCore, NowResponse } from "@alders-hollow/shared";
 import { createDitherMaterial, createDitherStandardMaterial } from "./DitherMaterial";
-import { createAlderGlbController } from "./AlderGlb";
+import {
+  ALDER_HOP_SEC,
+  ALDER_SLEEP_TRANSITION_SEC,
+  ALDER_WAVE_SEC,
+  createAlderGlbController,
+  createAlderHandProps,
+  initialAlderEventState,
+  resolveAlderHeldProp,
+  resolveAlderPlayVariant,
+  resolveAlderPropPose,
+  stepAlderEvents,
+  type AlderPlayVariant,
+  type AlderPropPose,
+} from "./AlderGlb";
+
+/** Stoelhoogte waarop Alder gaat zitten (meters). */
+export const ALDER_CHAIR_SEAT_HEIGHT = 0.42;
 
 export interface AlderRig {
   group: THREE.Group;
@@ -831,6 +847,15 @@ export function createAlderMesh(character: CharacterCore, levels = 6): AlderRig 
   let walkBlend = 0;
   let eyeClose = 0;
   let initialized = false;
+  let prevSleeping: boolean | null = null;
+  let eventState = initialAlderEventState();
+
+  // Klein boek/papier, lepel en flesje voor de procedurele terugval. Zodra de GLB
+  // laadt, verbergt onReady dit groepje net als de rest van de procedurele uil.
+  const handProps = createAlderHandProps();
+  handProps.group.position.set(0.42, 1.28, 0.55);
+  handProps.group.scale.setScalar(0.72);
+  root.add(handProps.group);
 
   let blinkTimer = 0;
   let nextBlinkIn = 2.2;
@@ -899,7 +924,10 @@ export function createAlderMesh(character: CharacterCore, levels = 6): AlderRig 
     wRy: 0,
     wRz: 0.12,
     sitLeg: 0,
+    sitLift: 0,
+    sleepMix: 0,
     squint: 0,
+    wink: 0,
   };
 
   const update = (now: NowResponse, dt: number, elapsed: number, yawHint?: number): void => {
@@ -931,6 +959,24 @@ export function createAlderMesh(character: CharacterCore, levels = 6): AlderRig 
     walkBlend = damp(walkBlend, moving ? 1 : 0, 8, safeDt);
 
     const sleeping = Boolean(now?.world?.sleeping);
+    if (prevSleeping === null) {
+      prevSleeping = sleeping;
+      cur.sleepMix = sleeping ? 1 : 0;
+    } else if (sleeping !== prevSleeping) {
+      prevSleeping = sleeping;
+    }
+    // Opsta-/neerleg-overgang: lineair over 0,8 s, net als de GLB-crossfade.
+    const sleepTarget = sleeping ? 1 : 0;
+    const sleepStep = safeDt / ALDER_SLEEP_TRANSITION_SEC;
+    cur.sleepMix = cur.sleepMix < sleepTarget
+      ? Math.min(sleepTarget, cur.sleepMix + sleepStep)
+      : Math.max(sleepTarget, cur.sleepMix - sleepStep);
+    const propPose: AlderPropPose = sleeping ? "none" : resolveAlderPropPose(now);
+    const events = stepAlderEvents(eventState, now, elapsed);
+    eventState = events.state;
+    const playVariant: AlderPlayVariant = sleeping ? "play" : resolveAlderPlayVariant(now);
+    const heldProp = sleeping ? "none" : resolveAlderHeldProp(now);
+    handProps.update(heldProp);
     // interact_with_prop is de generieke engine-actie; interaction_action is de echte
     // prop-actie (play_piano, stir_cauldron, sit_at_piano) voor de juiste pose.
     const action = now?.doing?.interaction_action ?? now?.doing?.action ?? null;
@@ -944,6 +990,9 @@ export function createAlderMesh(character: CharacterCore, levels = 6): AlderRig 
     const perk = sleeping ? 0 : clamp((curiosity - 0.5) / 0.35, 0, 1);
     const flutter = sleeping ? 0 : clamp((mood - 0.25) / 0.5, 0, 1);
     const hop = flutter * Math.abs(Math.sin(elapsed * 2.6));
+    const hopPulse = events.flags.hop
+      ? Math.sin(Math.PI * clamp(1 - (events.state.hopUntil - elapsed) / ALDER_HOP_SEC, 0, 1))
+      : 0;
     const speaking = Boolean(now?.speech) && !sleeping;
 
     const wantBlink = blinkWant(dt > 0 ? safeDt : 0, sleeping, slouch);
@@ -971,13 +1020,15 @@ export function createAlderMesh(character: CharacterCore, levels = 6): AlderRig 
       wRy: 0,
       wRz: 0.12,
       sitLeg: sitting ? 1 : 0,
+      sitLift: sitting ? ALDER_CHAIR_SEAT_HEIGHT : 0,
       squint: 0,
     };
 
-    // Vrolijk zwaaien (begroeting) als hij stilstaat en goede zin heeft.
-    const waveSlot = elapsed % 16;
-    const canGreet = !sleeping && !moving && mood > 0.55 && !sitting && (gesture === "none" || gesture === "read");
-    const waveEnv = canGreet && waveSlot < 1.8 ? Math.sin(Math.PI * (waveSlot / 1.8)) : 0;
+    // Event-gestuurde zwaai (groet of nieuwe bezoeker), geen tijdslot meer.
+    const waveEnv = !sleeping && !sitting && events.flags.wave
+      ? Math.sin(Math.PI * clamp(1 - (events.state.waveUntil - elapsed) / ALDER_WAVE_SEC, 0, 1))
+      : 0;
+    const listenPose = !sleeping && gesture === "play" && playVariant === "listen";
 
     // Traag hoofdschudden bij moeheid of sombere stemming.
     const shakeSlot = elapsed % 11;
@@ -1025,16 +1076,44 @@ export function createAlderMesh(character: CharacterCore, levels = 6): AlderRig 
         break;
       }
       case "play": {
-        t.bodyPitch = 0.06;
-        t.headPitch = 0.1;
-        t.headRoll += Math.sin(elapsed * 3.1) * 0.09;
         t.gazeY = 0.12;
-        t.wLx = -1.08 + Math.sin(elapsed * 8.5) * 0.07;
-        t.wLy = 0.28;
-        t.wLz = -0.12;
-        t.wRx = -1.08 + Math.sin(elapsed * 8.5 + Math.PI) * 0.07;
-        t.wRy = -0.28;
-        t.wRz = 0.12;
+        if (playVariant === "listen") {
+          // Luisteren: stil zitten, hoofd 0,25 rad gekanteld, oorpluimen omhoog.
+          t.bodyPitch = 0.02;
+          t.headPitch = 0.06;
+          t.headRoll = 0.25;
+          t.headYaw = -0.06;
+          t.squint = 0.16;
+          t.wLx = -0.16;
+          t.wLy = 0.14;
+          t.wLz = -0.3;
+          t.wRx = -0.16;
+          t.wRy = -0.14;
+          t.wRz = 0.3;
+        } else if (playVariant === "tune") {
+          // Stemmen: één vleugel draait aan een stemknop, de andere blijft laag.
+          const turn = elapsed * 4.2;
+          t.bodyPitch = 0.07;
+          t.headPitch = 0.12;
+          t.headRoll = 0.06 + Math.sin(turn * 0.5) * 0.03;
+          t.headYaw = 0.1;
+          t.wLx = -0.2;
+          t.wLy = 0.12;
+          t.wLz = -0.2;
+          t.wRx = -0.84 + Math.cos(turn) * 0.16;
+          t.wRy = -0.5 + Math.sin(turn) * 0.24;
+          t.wRz = 0.24 + Math.sin(turn) * 0.14;
+        } else {
+          t.bodyPitch = 0.06;
+          t.headPitch = 0.1;
+          t.headRoll += Math.sin(elapsed * 3.1) * 0.09;
+          t.wLx = -1.08 + Math.sin(elapsed * 8.5) * 0.07;
+          t.wLy = 0.28;
+          t.wLz = -0.12;
+          t.wRx = -1.08 + Math.sin(elapsed * 8.5 + Math.PI) * 0.07;
+          t.wRy = -0.28;
+          t.wRz = 0.12;
+        }
         break;
       }
       case "offer": {
@@ -1146,7 +1225,79 @@ export function createAlderMesh(character: CharacterCore, levels = 6): AlderRig 
       t.wRy = -0.1;
       t.wRz = 0.04;
       t.sitLeg = 0;
+      t.sitLift = 0;
       t.squint = 0;
+    }
+
+    // Object-afhankelijke pose: het meubel (prop_id) past de houding aan.
+    if (propPose !== "none" && !sleeping) {
+      switch (propPose) {
+        case "piano": {
+          const sway = Math.sin(elapsed * 5) * 0.05;
+          t.bodyPitch = 0.06;
+          t.headPitch = 0.14;
+          t.gazeY = 0.12;
+          t.wLx = -0.85 + sway;
+          t.wLy = 0.24;
+          t.wLz = -0.1;
+          t.wRx = -0.85 - sway;
+          t.wRy = -0.24;
+          t.wRz = 0.1;
+          break;
+        }
+        case "bookshelf": {
+          const reach = Math.sin(elapsed * 1.3) * 0.06;
+          t.bodyPitch = -0.08;
+          t.headPitch = -0.27;
+          t.gazeY = -0.18;
+          t.wLx = -1.95 + reach;
+          t.wLy = 0.2;
+          t.wLz = -0.28;
+          t.wRx = -1.95 + reach;
+          t.wRy = -0.2;
+          t.wRz = 0.28;
+          break;
+        }
+        case "cauldron": {
+          const stir = Math.sin(elapsed * 5.2) * 0.13;
+          t.bodyPitch = 0.14;
+          t.headPitch = 0.22;
+          t.gazeY = 0.2;
+          t.wRx = -0.85 + stir;
+          t.wRy = -0.2;
+          t.wRz = 0.18 + stir;
+          t.wLx = -0.4;
+          t.wLy = 0.16;
+          t.wLz = -0.1;
+          break;
+        }
+        case "altar": {
+          t.bodyPitch = 0.34;
+          t.headPitch = 0.24;
+          t.gazeY = 0.14;
+          t.wLx = -0.7;
+          t.wLy = 0.16;
+          t.wLz = -0.2;
+          t.wRx = -0.7;
+          t.wRy = -0.16;
+          t.wRz = 0.2;
+          break;
+        }
+        case "nest": {
+          t.bodyPitch = 0.3;
+          t.headPitch = 0.3;
+          t.gazeY = 0.16;
+          t.wLx = -0.5;
+          t.wLy = 0.12;
+          t.wLz = -0.4;
+          t.wRx = -0.5;
+          t.wRy = -0.12;
+          t.wRz = 0.4;
+          break;
+        }
+        default:
+          break;
+      }
     }
 
     cur.bodyDrop = damp(cur.bodyDrop, t.bodyDrop, 6, safeDt);
@@ -1163,14 +1314,16 @@ export function createAlderMesh(character: CharacterCore, levels = 6): AlderRig 
     cur.wRy = damp(cur.wRy, t.wRy, 9, safeDt);
     cur.wRz = damp(cur.wRz, t.wRz, 9, safeDt);
     cur.sitLeg = damp(cur.sitLeg, t.sitLeg, 8, safeDt);
+    cur.sitLift = damp(cur.sitLift, t.sitLift, 8, safeDt);
     cur.squint = damp(cur.squint, t.squint, 6, safeDt);
+    cur.wink = damp(cur.wink, events.flags.wink ? 1 : 0, 22, safeDt);
 
     /* Lijf en loop. */
     const waddle = walkBlend * Math.sin(elapsed * 11);
     const breathing = Math.sin(elapsed * (sleeping ? 1.15 : 1.8)) * (sleeping ? 0.035 : 0.022);
     bodyGroup.position.y = BODY_Y - cur.bodyDrop + hop * 0.015 + walkBlend * 0.01;
     bodyGroup.rotation.z = waddle * 0.05 + (sleeping ? 0.02 : 0);
-    bodyGroup.rotation.x = cur.bodyPitch + walkBlend * 0.045;
+    bodyGroup.rotation.x = cur.bodyPitch + walkBlend * 0.045 + cur.sleepMix * 0.22;
     bodyGroup.scale.set(
       1 + slouch * 0.028,
       1 - slouch * 0.07 + breathing + (speaking ? Math.sin(elapsed * 7) * 0.012 : 0),
@@ -1178,13 +1331,15 @@ export function createAlderMesh(character: CharacterCore, levels = 6): AlderRig 
     );
 
     const walkBob = walkBlend * Math.abs(Math.sin(elapsed * 11)) * 0.045;
-    const lift = walkBob + hop * 0.075;
-    root.position.set(currentPos.x, currentPos.y + lift, currentPos.z);
+    const lift = walkBob + hop * 0.075 + hopPulse * 0.3;
+    root.position.set(currentPos.x, currentPos.y + lift + cur.sitLift - cur.sleepMix * 0.02, currentPos.z);
     root.rotation.y = facing;
     root.rotation.z = waddle * 0.055;
+    root.userData.sleepMix = cur.sleepMix;
+    root.userData.propPose = propPose;
 
     // Schaduw op de grond houden en iets krimpen bij sprong.
-    shadow.position.y = 0.025 - lift;
+    shadow.position.y = 0.025 - lift - cur.sitLift + cur.sleepMix * 0.02;
     shadow.rotation.z = -root.rotation.z;
     shadow.scale.set(1.05 - lift * 0.9, 0.72 - lift * 0.6, 1);
 
@@ -1209,9 +1364,10 @@ export function createAlderMesh(character: CharacterCore, levels = 6): AlderRig 
     /* Ogen en oogleden. */
     const lidClose = clamp(Math.max(eyeClose, cur.squint), 0, 1);
     for (const eye of [eyeL, eyeR]) {
-      eye.upperLid.rotation.x = lerp(UPPER_LID_OPEN, UPPER_LID_CLOSED, lidClose);
-      eye.lowerLid.rotation.x = lerp(LOWER_LID_OPEN, LOWER_LID_CLOSED, lidClose);
-      eye.glint.visible = lidClose < 0.6;
+      const eyeCloseAmt = eye === eyeR ? clamp(Math.max(lidClose, cur.wink), 0, 1) : lidClose;
+      eye.upperLid.rotation.x = lerp(UPPER_LID_OPEN, UPPER_LID_CLOSED, eyeCloseAmt);
+      eye.lowerLid.rotation.x = lerp(LOWER_LID_OPEN, LOWER_LID_CLOSED, eyeCloseAmt);
+      eye.glint.visible = eyeCloseAmt < 0.6;
     }
     const eyeYawBase = 0.05;
     eyeL.group.rotation.y = -eyeYawBase + cur.gazeX;
@@ -1228,11 +1384,12 @@ export function createAlderMesh(character: CharacterCore, levels = 6): AlderRig 
         : 0;
     lowerBeakPivot.rotation.x = damp(lowerBeakPivot.rotation.x, beakOpen, 16, safeDt);
 
-    /* Oorpluimen: laag langs de kop, richten op bij nieuwsgierigheid. */
-    const tuftAngle = 1.15 - perk * 0.3;
+    /* Oorpluimen: laag langs de kop, richten op bij nieuwsgierigheid of luisteren. */
+    const tuftPerk = clamp(perk + (listenPose ? 0.4 : 0), 0, 1);
+    const tuftAngle = 1.15 - tuftPerk * 0.3;
     tuftL.rotation.z = damp(tuftL.rotation.z, tuftAngle, 6, safeDt);
     tuftR.rotation.z = damp(tuftR.rotation.z, -tuftAngle, 6, safeDt);
-    const tuftScale = 1 + perk * 0.16;
+    const tuftScale = 1 + tuftPerk * 0.16;
     tuftL.scale.setScalar(damp(tuftL.scale.x, tuftScale, 6, safeDt));
     tuftR.scale.setScalar(damp(tuftR.scale.x, tuftScale, 6, safeDt));
 
@@ -1276,9 +1433,15 @@ export function createAlderMesh(character: CharacterCore, levels = 6): AlderRig 
           : thinking
             ? "thinking"
             : "idle";
+    root.userData.playVariant = playVariant;
+    root.userData.heldProp = heldProp;
+    root.userData.listenPose = listenPose;
+    root.userData.eventWave = events.flags.wave;
+    root.userData.eventHop = events.flags.hop;
+    root.userData.eventWink = events.flags.wink;
 
     /* GLB-animaties: positie en yaw komen uit de root hierboven; de mixer speelt de clip. */
-    glb.update(now, safeDt, elapsed, { moving, gesture, sitting });
+    glb.update(now, safeDt, elapsed, { moving, gesture, sitting, propPose });
   };
 
   const dispose = (): void => {

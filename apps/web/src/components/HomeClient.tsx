@@ -84,7 +84,7 @@ function RailButton({
   badge?: number | string;
 }) {
   const className = cn(
-    "world-tool group pointer-events-auto relative inline-flex h-10 w-10 items-center justify-center rounded-full",
+    "world-tool group pointer-events-auto relative inline-flex h-11 w-11 items-center justify-center rounded-full",
     active && "border-hollow-lantern/60 bg-hollow-lantern/20 text-hollow-lantern",
   );
   const inner = (

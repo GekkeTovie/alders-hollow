@@ -242,6 +242,26 @@ export async function buildServer(deps: BuildServerDeps): Promise<FastifyInstanc
     if (cfg) actionLabels.set(cfg.action_id, cfg.action_label_nl);
   }
   actionLabels.set("walk_to", "Travel");
+  const systemActionLabels: Record<string, string> = {
+    interact_with_prop: "Used a prop",
+    enter_building: "Went inside",
+    exit_building: "Went outside",
+    walk_to_room: "Moved through the room",
+    walk_to_prop: "Walked to the prop",
+    roam: "Wandered",
+    idle_micro: "Paused for a moment",
+    inspect_inventory: "Checked the satchel",
+    sell_item: "Sold an item",
+    use_item: "Used an item",
+    use_payphone: "Called from the payphone",
+    run_floppy: "Ran a floppy disk",
+    speak_aloud: "Spoke out loud",
+  };
+  for (const [id, label] of Object.entries(systemActionLabels)) {
+    if (!actionLabels.has(id)) actionLabels.set(id, label);
+  }
+  const prettyActionId = (id: string): string =>
+    id.replace(/[_-]+/g, " ").replace(/^\w/, (char) => char.toUpperCase());
 
   const envelope = <T extends Record<string, unknown>>(payload: T): { v: 1; at: string } & T => ({
     v: 1,
@@ -263,7 +283,17 @@ export async function buildServer(deps: BuildServerDeps): Promise<FastifyInstanc
     if (record.action_type === "walk_to" && record.target_location) {
       return `Travel to ${locationNames.get(record.target_location) ?? record.target_location}`;
     }
-    return actionLabels.get(record.action_type) ?? record.action_type;
+    const payload = parsePayload(record.payload_json);
+    if (record.action_type === "idle_micro" && typeof payload?.label === "string" && payload.label.trim()) {
+      return payload.label.trim();
+    }
+    if (record.action_type === "interact_with_prop" && typeof payload?.interaction === "string" && payload.interaction.trim()) {
+      const interaction = payload.interaction.trim();
+      return actionLabels.get(interaction) ?? prettyActionId(interaction);
+    }
+    const label = actionLabels.get(record.action_type);
+    if (label && !/^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$/.test(label)) return label;
+    return prettyActionId(record.action_type);
   };
 
   const helloEvent = (): RealtimeEvent => {

@@ -196,6 +196,67 @@ describe("camera-aansturing", () => {
     controller.dispose();
   });
 
+  it("volgstand gaat mee de kamer van Alder in en weer naar buiten", () => {
+    const camera = new THREE.PerspectiveCamera(46, 16 / 9, 0.1, 190);
+    const changes: Array<string | null> = [];
+    const controller = new TownCameraController(camera, {} as HTMLCanvasElement, {
+      ...world,
+      rooms: {
+        terminal: { entry: { x: 0, z: 2 }, outside: { x: 50, z: 50 }, colliders: [], exit: null },
+        atelier: { entry: { x: 0, z: 2 }, outside: { x: 44, z: 44 }, colliders: [], exit: null },
+      },
+      onInteriorChange: (id) => changes.push(id),
+    });
+    controller.setMode("follow", new THREE.Vector3(0, 0, 0));
+    expect(controller.enterInteriorForFollow("terminal")).toBe(true);
+    expect(controller.getActiveInterior()).toBe("terminal");
+    expect(controller.isFollowingInterior()).toBe(true);
+    expect(changes).toEqual(["terminal"]);
+    controller.update(0.016, new THREE.Vector3(0, 0, 0));
+    // Wisselen naar een andere kamer van Alder.
+    expect(controller.enterInteriorForFollow("atelier")).toBe(true);
+    expect(controller.getActiveInterior()).toBe("atelier");
+    expect(changes).toEqual(["terminal", "atelier"]);
+    // Terug naar buiten: kamer uit en camera weer in follow-stand.
+    controller.exitFollowInterior(new THREE.Vector3(0, 0, -4));
+    expect(controller.getActiveInterior()).toBeNull();
+    expect(controller.isFollowingInterior()).toBe(false);
+    expect(changes).toEqual(["terminal", "atelier", null]);
+    expect(controller.getMode()).toBe("follow");
+    controller.dispose();
+  });
+
+  it("verlaat een auto-gevolgde kamer bij wisselen naar orbit", () => {
+    const camera = new THREE.PerspectiveCamera(46, 16 / 9, 0.1, 190);
+    const controller = new TownCameraController(camera, {} as HTMLCanvasElement, {
+      ...world,
+      rooms: { terminal: { entry: { x: 0, z: 2 }, outside: { x: 50, z: 50 }, colliders: [], exit: null } },
+    });
+    controller.setMode("follow", new THREE.Vector3(0, 0, 0));
+    controller.enterInteriorForFollow("terminal");
+    controller.setMode("orbit", new THREE.Vector3(0, 0, 0));
+    expect(controller.getActiveInterior()).toBeNull();
+    expect(controller.getMode()).toBe("orbit");
+    controller.dispose();
+  });
+
+  it("stapt op smal portret verder terug van Alder dan op desktop", () => {
+    const make = (w: number, h: number) => {
+      const camera = new THREE.PerspectiveCamera(46, w / h, 0.1, 190);
+      const canvas = { clientWidth: w, clientHeight: h } as unknown as HTMLCanvasElement;
+      const controller = new TownCameraController(camera, canvas, world);
+      controller.placeFirst(new THREE.Vector3(0, 0, -27));
+      const pos = controller.getFirstPosition();
+      const dist = Math.hypot(pos.x, pos.z + 27);
+      controller.dispose();
+      return dist;
+    };
+    const desktop = make(1440, 900);
+    const mobile = make(390, 844);
+    expect(desktop).toBeLessThan(7);
+    expect(mobile).toBeGreaterThan(desktop + 2.5);
+  });
+
   it("wisselt van stand en vergeet daarna de oude invoer", () => {
     const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 190);
     const controller = new TownCameraController(camera, {} as HTMLCanvasElement, world);

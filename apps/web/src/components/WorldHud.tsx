@@ -247,10 +247,10 @@ export function MobileNowCard({
             />
           </div>
         ) : null}
-        <div className="mt-2.5 grid grid-cols-7 gap-1.5" data-testid="world-needs-mobile">
+        <div className="mt-2.5 grid grid-cols-4 gap-x-2 gap-y-2" data-testid="world-needs-mobile">
           {needs.map((need) => (
             <div key={need.key} className="min-w-0">
-              <p className="truncate text-[9px] leading-none text-white/45">{SHORT_NEED_LABELS[need.key] ?? need.label}</p>
+              <p className="whitespace-nowrap text-[10px] leading-none text-white/50">{need.label}</p>
               <div className="mt-1">
                 <NeedBar percent={need.percent} missing={need.missing} />
               </div>
@@ -265,7 +265,7 @@ export function MobileNowCard({
         <button
           type="button"
           onClick={onOpenLog}
-          className="block w-full border-t border-white/10 px-3.5 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-hollow-lantern/55"
+          className="flex min-h-[44px] w-full items-center border-t border-white/10 px-3.5 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-hollow-lantern/55"
           aria-label={`Open log. ${voice.label}: ${voice.text}`}
         >
           <p className="line-clamp-2 break-words text-[12px] leading-snug text-hollow-parchment/80">
@@ -304,7 +304,7 @@ export function HudToolButton({
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        "world-tool pointer-events-auto inline-flex h-10 w-10 items-center justify-center rounded-full disabled:cursor-not-allowed disabled:opacity-40",
+        "world-tool pointer-events-auto inline-flex h-11 w-11 items-center justify-center rounded-full disabled:cursor-not-allowed disabled:opacity-40",
         pressed && "border-hollow-lantern/60 bg-hollow-lantern/20 text-hollow-lantern",
       )}
     >

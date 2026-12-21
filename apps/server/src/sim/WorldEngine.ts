@@ -51,6 +51,7 @@ import type {
 import { Autopilot } from "./Autopilot";
 import {
   createArtifactDraft,
+  generateFloppyContent,
   isCompanionDuetPartner,
   normalizeInstrument,
   seedForArtifact,
@@ -100,6 +101,58 @@ const PACE_DURATION_SCALE = 0.75;
 const PACE_MAX_DURATION_SEC = 60;
 const PACE_MIN_DURATION_SEC = 4;
 const RUNTIME_KV_KEY = "engine_runtime";
+/** Echte, korte gesprekken aan de telefooncel: iemand aan de rand van de wereld belt terug. */
+const PAYPHONE_CALLS = [
+  {
+    caller: "the ferry office on the far shore",
+    line: "Hello? The ferry office. The last crossing waits for no owl.",
+    transcript: [
+      "A crackle, then a voice from the far shore.",
+      "\"Ferry office. The last crossing leaves at dawn. Tell the owl at the edge we kept a seat.\"",
+      "The line clicks. Somewhere water moves against wood.",
+    ],
+  },
+  {
+    caller: "the lighthouse keeper",
+    line: "Lighthouse here. The fog is low tonight; keep your lantern lit.",
+    transcript: [
+      "Three short rings, then a voice half drowned in static.",
+      "\"Lighthouse here. The fog is low tonight. Keep your lantern lit, little alchemist.\"",
+      "A soft hum stays on the line after the keeper hangs up.",
+    ],
+  },
+  {
+    caller: "the clockmaker across the marsh",
+    line: "Clockmaker's shop. Is the hour running slow there too?",
+    transcript: [
+      "The receiver is warm, as if someone called long before it rang.",
+      "\"Clockmaker's shop. Is the hour running slow there too? Mine lost a minute in the rain.\"",
+      "Gears turn behind the voice, patient and out of time.",
+    ],
+  },
+  {
+    caller: "a night librarian in the old archive",
+    line: "Archive desk. I found a page with your name on it. Shall I read it aloud?",
+    transcript: [
+      "Paper rustles at the other end of the line.",
+      "\"Archive desk. I found a page with your name on it. Shall I read it aloud? No? Then I will keep it safe.\"",
+      "The line closes with the sound of a drawer sliding shut.",
+    ],
+  },
+  {
+    caller: "the weather station on the ridge",
+    line: "Station on the ridge. Drizzle until morning, then clear sky.",
+    transcript: [
+      "A tinny bell, then a brisk voice under the wind.",
+      "\"Station on the ridge. Drizzle until morning, then clear sky. Keep the paper dry.\"",
+      "Wind buffets the horn once before the call ends.",
+    ],
+  },
+] as const;
+
+function pickPayphoneCall(seedParts: Array<string | number>) {
+  return PAYPHONE_CALLS[stableHash(seedParts) % PAYPHONE_CALLS.length]!;
+}
 const MAX_QUEUE_LENGTH = 6;
 const INVENTORY_ACTIONS = new Set<string>([
   "inspect_inventory",
@@ -3329,10 +3382,16 @@ export class WorldEngine implements WorldEnginePort {
 
     let effectiveSpeech: string | null = null;
     if (!move.help) {
-      effectiveSpeech = move.speech && move.speech.trim() ? move.speech.trim() : null;
+      const explicitSpeech = move.speech && move.speech.trim() ? move.speech.trim() : null;
+      effectiveSpeech = explicitSpeech;
       if (move.action === "speak_aloud" && !effectiveSpeech) effectiveSpeech = this.thought;
       if (!effectiveSpeech) {
         effectiveSpeech = pickReaction(def.reactions_nl, [this.day, Math.round(this.minute), move.action, this.ticks]) || null;
+      }
+      if (move.action === "use_payphone") {
+        const call = pickPayphoneCall([this.day, Math.round(this.minute * 100), move.action]);
+        move.params = { ...(move.params ?? {}), payphone_call: PAYPHONE_CALLS.indexOf(call) };
+        if (!explicitSpeech) effectiveSpeech = call.line;
       }
       move.speech = effectiveSpeech;
     }
@@ -3825,8 +3884,10 @@ export class WorldEngine implements WorldEnginePort {
       (def?.creates_artifact as CreativeArtifactKind | undefined) ??
       (namedActionDef?.creates_artifact as CreativeArtifactKind | undefined) ??
       (chosenMusicArtifact ? "music_patch" : null);
-    if (artifactKind) {
-      const kind = artifactKind;
+    const floppyRun = move.action === "run_floppy";
+    const effectiveArtifactKind: CreativeArtifactKind | null = floppyRun ? "code" : artifactKind;
+    if (effectiveArtifactKind) {
+      const kind = effectiveArtifactKind;
       const params: Record<string, unknown> = { ...(move.params ?? {}) };
       let avoidMotifs: string[];
       if (kind === "music_patch") {
@@ -3886,7 +3947,7 @@ export class WorldEngine implements WorldEnginePort {
           })
           .filter((motif) => motif.length > 0);
       }
-      const draft = createArtifactDraft(kind, {
+      const generationArgs = {
         seed: seedForArtifact([
           this.day,
           Math.round(this.minute * 100),
@@ -3899,7 +3960,13 @@ export class WorldEngine implements WorldEnginePort {
         thought: this.thought,
         speech: effectiveSpeech,
         avoidMotifs,
-      });
+      };
+      const draft = floppyRun
+        ? (() => {
+            const content = generateFloppyContent(generationArgs);
+            return { kind: "code" as const, title: content.title, content: JSON.stringify(content) };
+          })()
+        : createArtifactDraft(kind, generationArgs);
       const artifact = this.store.insertArtifact({
         kind: draft.kind,
         title: draft.title,
@@ -3909,6 +3976,7 @@ export class WorldEngine implements WorldEnginePort {
       });
       extras.artifact_id = artifact.id;
       extras.artifact_kind = artifact.kind;
+      if (floppyRun) extras.floppy = { title: draft.title, mandelbrot: true };
       this.emit("artifact", { artifact });
       if (artifact.kind === "drawing" && this.repo.available) {
         const wall = this.repo.assignWallSlot(artifact.id);
@@ -3939,6 +4007,13 @@ export class WorldEngine implements WorldEnginePort {
       extras.focus_started_at = isoFromMs(this.focus.startedAtMs);
     }
     if (typeof move.params?.interaction === "string") extras.interaction = move.params.interaction;
+    if (move.action === "use_payphone") {
+      const storedIndex = typeof move.params?.payphone_call === "number" ? move.params.payphone_call : -1;
+      extras.payphone =
+        storedIndex >= 0 && storedIndex < PAYPHONE_CALLS.length
+          ? PAYPHONE_CALLS[storedIndex]!
+          : pickPayphoneCall([this.day, Math.round(this.minute * 100), move.action]);
+    }
     if (music) {
       extras.music = {
         action: music.action,

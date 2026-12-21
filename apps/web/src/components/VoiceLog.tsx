@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import type { FeedItem, NowResponse } from "@alders-hollow/shared";
 import { actionLabel, locationName } from "@/lib/config";
 import { formatClock, sourceMeta, worldClockFromMinute } from "@/lib/format";
-import { formatWorldClockLabel, speechVisible } from "@/lib/hud";
+import { formatWorldClockLabel, logActionTitle, speechVisible } from "@/lib/hud";
 import type { LiveSpeech } from "@/lib/useWorldSocket";
 import { cn } from "./Ui";
 
@@ -102,8 +102,10 @@ export function VoiceLog({
 
     for (const item of feed) {
       const kind = feedKind(item);
-      const title = item.text || actionLabel(item.action_type);
       const payload = item.payload ?? {};
+      const interaction = typeof payload.interaction === "string" ? payload.interaction : null;
+      const payloadLabel = item.action_type === "interact_with_prop" && interaction ? actionLabel(interaction) : actionLabel(item.action_type);
+      const title = logActionTitle(item, payloadLabel);
       const limitHit = typeof payload.limit_hit === "string" ? payload.limit_hit : null;
       const limitMessage = typeof payload.limit_message === "string" ? payload.limit_message : null;
       const speech = item.speech && item.speech !== title && item.speech !== limitMessage ? item.speech : null;
