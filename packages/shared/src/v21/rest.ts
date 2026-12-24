@@ -443,6 +443,84 @@ export interface EconomyTradeResponse extends ApiEnvelope {
   echo: EchoDayStatus;
 }
 
+/* --------------------------- Alder's Winkel & purse ---------------------- */
+
+export interface PurseGoal {
+  id: string;
+  title: string;
+  why: string;
+  target_embers: number;
+  balance: number;
+  saved: number;
+  remaining: number;
+  progress: number;
+  reached: boolean;
+}
+
+export interface PurseSnapshot {
+  currency: "ember";
+  balance: number;
+  goal: PurseGoal;
+}
+
+export interface ShopItem {
+  artifact_id: number;
+  title: string;
+  kind: "drawing";
+  created_day: number;
+  created_at: string;
+  price: number;
+  status: "available" | "sold";
+  claimed_by: string | null;
+  claimed_at: string | null;
+  sold_day: number | null;
+  content: string;
+}
+
+export interface ShopRecentSale {
+  artifact_id: number;
+  title: string;
+  buyer_name: string;
+  price: number;
+  world_day: number;
+  sold_at: string;
+}
+
+export interface ShopResponse extends ApiEnvelope {
+  shop: {
+    name: string;
+    tagline: string;
+    currency: "ember";
+    goal: PurseGoal;
+    items: ShopItem[];
+    available_count: number;
+    sold_count: number;
+    recent_sales: ShopRecentSale[];
+  };
+}
+
+export interface PurseResponse extends ApiEnvelope {
+  purse: PurseSnapshot;
+}
+
+export const ShopClaimInputSchema = z
+  .object({
+    artifact_id: z.number().int().min(1).max(2_147_483_647),
+    visitor_name: z
+      .string()
+      .trim()
+      .min(1)
+      .max(40)
+      .regex(/^[\p{L}\p{N} ._'’-]+$/u, "use only letters, digits and simple punctuation"),
+  })
+  .strict();
+export type ShopClaimInput = z.output<typeof ShopClaimInputSchema>;
+
+export interface ShopClaimResponse extends ApiEnvelope {
+  sale: ShopRecentSale;
+  purse: PurseSnapshot;
+}
+
 export {
   ActiveEffectSchema,
   AlchemyRecipeSchema,

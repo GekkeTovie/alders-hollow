@@ -6,6 +6,22 @@ import type { CharacterCore, HelpActionsConfig, NeedsConfig, PacingConfig, Profe
 import type { CraftingLimits, InterestLibraryEntry, LlmTier } from "./contracts";
 import type { WeatherConfig } from "./sim/WeatherSystem";
 
+export interface WinkelConfig {
+  name: string;
+  tagline: string;
+  currency: "ember";
+  offered_kinds: string[];
+  price: number;
+  goal: {
+    id: string;
+    title: string;
+    why: string;
+    target_embers: number;
+  };
+  max_items: number;
+  recent_sales: number;
+}
+
 export interface LlmEndpointConfig {
   baseUrl: string;
   model: string;
@@ -60,6 +76,8 @@ export interface AppConfig {
   weather: WeatherConfig;
   /** Tempo- en aandachtssysteem (data-driven in pacing.json). */
   pacing: PacingConfig;
+  /** Alder's Winkel en spaardoel van zijn beurs (winkel.json). */
+  winkel: WinkelConfig;
   /** Pad naar maker-requests.json (standaard apps/server/config/maker-requests.json). */
   makerRequestsPath: string;
   /** Bearer-token voor de TRELLIS pull-worker endpoints (v2.1). Leeg = uitgeschakeld. */
@@ -233,6 +251,26 @@ export function loadConfig(options: { env?: NodeJS.ProcessEnv; rootDir?: string;
   const help = readJson<HelpActionsConfig>(path.join(configDir, "help-actions.json"));
   const weather = readJson<WeatherConfig>(path.join(configDir, "weather.json"));
   const pacing = readJson<PacingConfig>(path.join(configDir, "pacing.json"));
+  const winkelPath = path.join(configDir, "winkel.json");
+  const rawWinkel = fs.existsSync(winkelPath)
+    ? readJson<Partial<WinkelConfig>>(winkelPath)
+    : ({} as Partial<WinkelConfig>);
+  const rawGoal = rawWinkel.goal ?? ({} as Partial<WinkelConfig["goal"]>);
+  const winkel: WinkelConfig = {
+    name: typeof rawWinkel.name === "string" && rawWinkel.name.trim() ? rawWinkel.name.trim() : "Alder's Winkel",
+    tagline: typeof rawWinkel.tagline === "string" ? rawWinkel.tagline.trim() : "",
+    currency: "ember",
+    offered_kinds: asStringArray(rawWinkel.offered_kinds).length > 0 ? asStringArray(rawWinkel.offered_kinds) : ["drawing"],
+    price: positiveInt(rawWinkel.price, 12),
+    goal: {
+      id: typeof rawGoal.id === "string" && rawGoal.id.trim() ? rawGoal.id.trim() : "brass_spyglass",
+      title: typeof rawGoal.title === "string" && rawGoal.title.trim() ? rawGoal.title.trim() : "A brass spyglass for The Roost",
+      why: typeof rawGoal.why === "string" ? rawGoal.why.trim() : "",
+      target_embers: positiveInt(rawGoal.target_embers, 500),
+    },
+    max_items: positiveInt(rawWinkel.max_items, 48),
+    recent_sales: positiveInt(rawWinkel.recent_sales, 8),
+  };
   const makerRequestsPath = resolveFrom(rootDir, env.MAKER_REQUESTS_PATH || path.join(configDir, "maker-requests.json"));
   const publicWebDir = resolveFrom(rootDir, env.PUBLIC_WEB_DIR || path.join("apps", "web", "public"));
   const trellisWorkerToken = (env.TRELLIS_WORKER_TOKEN || "").trim();
@@ -326,6 +364,7 @@ export function loadConfig(options: { env?: NodeJS.ProcessEnv; rootDir?: string;
     help,
     weather,
     pacing,
+    winkel,
     makerRequestsPath,
     trellisWorkerToken,
     publicWebDir,

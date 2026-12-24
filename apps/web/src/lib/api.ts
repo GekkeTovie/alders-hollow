@@ -31,6 +31,7 @@ import type {
   WhoResponse,
   WorldSpaceResponse,
 } from "@alders-hollow/shared";
+import type { ClaimShopResponse, PurseResponse, ShopResponse } from "./winkel";
 
 /**
  * Empty = same origin. Locally Next.js proxies /api/v1/* to port 8787.
@@ -273,6 +274,22 @@ export async function postVendingGift(input: VendingGiftInput): Promise<VendingG
   return request<VendingGiftResponse>(
     "/api/v1/vending/gift",
     { method: "POST", body: JSON.stringify(input) },
+    15000,
+  );
+}
+
+export async function fetchShop(): Promise<ShopResponse> {
+  return request<ShopResponse>("/api/v1/shop", {}, 12000);
+}
+
+export async function fetchPurse(): Promise<PurseResponse> {
+  return request<PurseResponse>("/api/v1/purse", {}, 12000);
+}
+
+export async function claimShopItem(artifactId: number, visitorName: string): Promise<ClaimShopResponse> {
+  return request<ClaimShopResponse>(
+    "/api/v1/shop/claim",
+    { method: "POST", body: JSON.stringify({ artifact_id: artifactId, visitor_name: visitorName }) },
     15000,
   );
 }

@@ -217,12 +217,14 @@ describe("docs-tellingen komen overeen met de config", () => {
     }
   });
 
-  it("documenteert /map en het bewuste redirect van /facts", () => {
+  it("documenteert /map en de publieke uitlegpagina /facts", () => {
     expect(read("apps/web/src/app/map/page.tsx")).toContain("MapAtlas");
-    expect(read("apps/web/src/app/facts/page.tsx")).toContain('redirect("/")');
+    expect(read("apps/web/src/app/facts/page.tsx")).toContain("FactsView");
+    expect(read("apps/web/src/app/facts/page.tsx")).not.toContain("redirect(");
     expect(read("README.md")).toContain("/map");
-    expect(read("docs/HELP-EN-WERELD.md")).toContain("`/facts` stuurt door naar");
+    expect(read("README.md")).toContain("How Alder works");
+    expect(read("docs/HELP-EN-WERELD.md")).toContain("`/facts` is de publieke uitlegpagina");
     expect(read("docs/DEPLOYMENT.md")).toContain("`/map`");
-    expect(read("docs/API.md")).toContain("/facts` stuurt met `307`");
+    expect(read("docs/API.md")).toContain("`/facts` is de publieke uitlegpagina");
   });
 });

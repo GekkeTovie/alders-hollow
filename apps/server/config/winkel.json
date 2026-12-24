@@ -1,0 +1,15 @@
+{
+  "name": "Alder's Winkel",
+  "tagline": "One-of-one prints from the Hollow, paid into Alder's purse.",
+  "currency": "ember",
+  "offered_kinds": ["drawing"],
+  "price": 12,
+  "goal": {
+    "id": "brass_spyglass",
+    "title": "A brass spyglass for The Roost",
+    "why": "To watch the stars come up over the Hollow without leaving the tower.",
+    "target_embers": 500
+  },
+  "max_items": 48,
+  "recent_sales": 8
+}

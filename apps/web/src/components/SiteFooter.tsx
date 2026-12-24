@@ -10,6 +10,9 @@ const LINKS = [
   { href: "/memories", label: "Memories" },
   { href: "/wants", label: "Wants" },
   { href: "/bounties", label: "Bounties" },
+  { href: "/winkel", label: "Winkel" },
+  { href: "/dagboek", label: "Dagboek" },
+  { href: "/facts", label: "How Alder works" },
   { href: "/admin", label: "Admin" },
   { href: "/developers", label: "Developers" },
 ];

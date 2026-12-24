@@ -80,7 +80,7 @@ Via rechtsklik, de Menuknop of `E` bij een locatie open je panelen terwijl je in
 - **Karakterblad** — zijn vaste kern, drijfveren, eigenaardigheden, angsten en zelf toegevoegde regels.
 - **Feiten** — live cijfers over het brein en de wereld.
 
-Naast de panelen in de wereld zijn er weer aparte pagina's: `/map` (kaart, in de footer), `/brain` (Brain MRI), `/memories` (Memories), `/wants` (Wants), `/bounties` (Bounties), `/admin` (ruwe data: alle JSON, herinneringen, feed, feiten en hulpacties) en `/developers` (API-uitleg). De header en footer linken de pagina's; alleen `/facts` stuurt door naar `/`. De world-pagina (`/`) is schermvullend en verbergt de header en footer.
+Naast de panelen in de wereld zijn er weer aparte pagina's: `/map` (kaart, in de footer), `/brain` (Brain MRI), `/memories` (Memories), `/wants` (Wants), `/bounties` (Bounties), `/admin` (ruwe data: alle JSON, herinneringen, feed, feiten en hulpacties) en `/developers` (API-uitleg). De header en footer linken de pagina's; `/facts` is de publieke uitlegpagina "How Alder works" met live cijfers, de beslisloop en ruwe-data-links. De world-pagina (`/`) is schermvullend en verbergt de header en footer.
 
 ## Tekeningen en variatie
 

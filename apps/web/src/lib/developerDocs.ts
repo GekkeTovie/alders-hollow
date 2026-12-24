@@ -261,6 +261,27 @@ export const ENDPOINTS: EndpointDoc[] = [
     summary: "Ember economy",
     detail: "Ember balance, the latest 50 ledger rows, day totals and the Echo night-market limit and purse.",
   },
+  {
+    method: "GET",
+    path: "/api/v1/shop",
+    group: "data",
+    summary: "Alder's Winkel",
+    detail: "One-of-one drawing prints with their Ember price, sold or available status, recent sales and the purse goal progress.",
+  },
+  {
+    method: "GET",
+    path: "/api/v1/purse",
+    group: "data",
+    summary: "Alder's purse",
+    detail: "Ember balance and the saving goal for the brass spyglass, with saved, remaining, progress and whether it is reached.",
+  },
+  {
+    method: "POST",
+    path: "/api/v1/shop/claim",
+    group: "visitor",
+    summary: "Claim a one-of-one print",
+    detail: "Body: artifact_id and visitor_name (1–40 letters/digits/simple punctuation); unknown fields are rejected. Books the print price into Alder's Ember purse, marks the drawing as gone and returns the sale and purse. 404 for unknown or non-drawing artifacts, 409 when the print is already sold, 429 on the per-IP rate limit. Rate limit: 5 per minute and 20 per day per IP.",
+  },
 
   // Worker routes
   {

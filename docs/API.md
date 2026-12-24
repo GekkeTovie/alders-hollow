@@ -422,6 +422,44 @@ Status van één hulpactie, inclusief de eenmalig toegepaste effecten en de geko
 
 Onbekende id → `404 NOT_FOUND`; lege/ongeldige id → `400 VALIDATION_ERROR`.
 
+## Alder's Winkel en beurs
+
+`GET /api/v1/shop` toont de one-of-one prenten van Alder (nieuwste 48 tekeningen; een verkochte prent blijft als `sold` zichtbaar) met de Ember-prijs (standaard 12), de recente verkopen en de voortgang van zijn spaardoel. `GET /api/v1/purse` geeft alleen het saldo en het spaardoel. Het doel komt uit `apps/server/config/winkel.json` (standaard een koperen sterrenkijker voor De Roost, 500 Embers); `progress` loopt van 0 tot 1. De winkel is zichtbaar op `/winkel`.
+
+```json
+{
+  "v": 1,
+  "at": "...",
+  "shop": {
+    "name": "Alder's Winkel",
+    "tagline": "One-of-one prints from the Hollow, paid into Alder's purse.",
+    "currency": "ember",
+    "goal": { "id": "brass_spyglass", "title": "A brass spyglass for The Roost", "why": "...", "target_embers": 500, "balance": 384, "saved": 384, "remaining": 116, "progress": 0.768, "reached": false },
+    "items": [{ "artifact_id": 669, "title": "Schets ...", "kind": "drawing", "created_day": 23, "created_at": "...", "price": 12, "status": "available", "claimed_by": null, "claimed_at": null, "sold_day": null, "content": "{...}" }],
+    "available_count": 1,
+    "sold_count": 0,
+    "recent_sales": []
+  }
+}
+```
+
+`GET /api/v1/purse` geeft `{ v, at, purse: { currency: "ember", balance, goal } }` met dezelfde `goal`-vorm.
+
+### POST `/api/v1/shop/claim`
+
+Laat een bezoeker één prent claimen. Body (strikt): `{ "artifact_id": 123, "visitor_name": "Merlijn" }` (`visitor_name` 1–40 letters, cijfers of eenvoudige leestekens). De prijs wordt als gewone verkoop in het Ember-grootboek geboekt en het saldo van Alder stijgt; de prent is daarna weg (`sold`). Antwoord `201`:
+
+```json
+{
+  "v": 1,
+  "at": "...",
+  "sale": { "artifact_id": 123, "title": "Schets ...", "buyer_name": "Merlijn", "price": 12, "world_day": 23, "sold_at": "..." },
+  "purse": { "currency": "ember", "balance": 396, "goal": { "...": "..." } }
+}
+```
+
+Foutcodes: `400 VALIDATION_ERROR` (ongeldige body of onbekend veld), `404 NOT_FOUND` (onbekend artefact of geen tekening), `409 SOLD_OUT` (prent al verkocht), `429 RATE_LIMITED` (5 per minuut en 20 per dag per IP, met `Retry-After` en `retry_after_seconds`). Een geslaagde claim broadcast `economy_updated`.
+
 ## Overige endpoints
 
 Naast de hierboven uitgewerkte routes kent de server deze actieve endpoints (zie `apps/server/src/api/app.ts` en `apps/server/src/api/v21Routes.ts`):
@@ -443,6 +481,9 @@ Naast de hierboven uitgewerkte routes kent de server deze actieve endpoints (zie
 | GET | `/api/v1/inventory` | Buidel, plank, atelierbank en werelditems, recepten, actieve effecten, uitrusting, beroepen en daglimieten |
 | GET | `/api/v1/crafting` | Recepten per ambacht (`alchemy`, `smithing`, `runecrafting`), beroepen en daglimieten |
 | GET | `/api/v1/economy` | Ember-saldo, laatste 50 ledgerregels, dagtotalen en Echo's dagstatus |
+| GET | `/api/v1/shop` | Alder's Winkel: one-of-one prenten, prijs, status, recente verkopen en het spaardoel van de beurs |
+| GET | `/api/v1/purse` | Beurs van Alder: Ember-saldo en spaardoel (`goal`) |
+| POST | `/api/v1/shop/claim` | Prent claimen: body `{ "artifact_id", "visitor_name" }`; boekt Embers in het grootboek en markeert de prent als verkocht; `201 { sale, purse }`, `404`/`409 SOLD_OUT`/`429` |
 | POST | `/api/v1/economy/sell` | Worker-token. Body `{ "item_slug", "quantity"?: 1–3 }`; verkoop aan Echo na donker, anders `409 ECHO_CLOSED` |
 | POST | `/api/v1/economy/buy` | Worker-token. Body `{ "item_slug", "quantity"?: 1–2 }`; koop van Echo na donker, anders `409 ECHO_CLOSED` |
 | POST | `/api/v1/vending/gift` | Body `{ "visitor_name", "item_slug", "note"?: string }` (note max 160); geeft één catalogusitem aan Alder: `201 { granted, guaranteed_drop, catalog_item, inventory_item, vending_event_id }`, `404 ITEM_NOT_FOUND` bij onbekende slug |
@@ -527,6 +568,8 @@ curl -fsS "$BASE/api/v1/brain/mri"
 curl -fsS "$BASE/api/v1/inventory"
 curl -fsS "$BASE/api/v1/crafting"
 curl -fsS "$BASE/api/v1/economy"
+curl -fsS "$BASE/api/v1/shop"
+curl -fsS "$BASE/api/v1/purse"
 curl -fsS "$BASE/api/v1/world/layout"
 curl -fsS "$BASE/api/v1/world/space"
 curl -fsS "$BASE/api/v1/wants"
@@ -550,6 +593,9 @@ curl -fsS -X POST "$BASE/api/v1/admin/wants/<id>" \
 curl -fsS -X POST "$BASE/api/v1/vending/gift" \
   -H 'Content-Type: application/json' \
   -d '{"visitor_name":"Merlijn","item_slug":"<catalog-slug>","note":"For your next brew."}'
+curl -fsS -X POST "$BASE/api/v1/shop/claim" \
+  -H 'Content-Type: application/json' \
+  -d '{"artifact_id":123,"visitor_name":"Merlijn"}'
 curl -fsS -X POST "$BASE/api/v1/shrine/offerings/<id>/like"
 # Worker-routes (bearer token)
 curl -fsS -H "Authorization: Bearer $TRELLIS_WORKER_TOKEN" "$BASE/api/v1/trellis/jobs"
@@ -571,7 +617,7 @@ Er zijn **geen nieuwe endpoints** en geen wijzigingen aan de request/response-co
 - `/api/v1/now` (en alias `/state`) blijft de bron voor de wereldklok (`world.clock`, wereldtijd op 3× tempo), `world.sleeping`, `phase`, de zeven needs met `need_meta` en `missing`, `help_actions` en `doing.progress_percent`.
 - De wereldconfig (`town-layout.json`) bevat 200 × 145 bounds, 17 locaties, 24 waypoints, 41 knopen, 56 paden en 5 zones. Afgesloten zones leveren geen acties of `walk_to`-doelen; de engine weigert ze met `Afgesloten zone: <id>`.
 - In de derde uitbreiding verandert het publieke API-contract niet. Het ritmeverschil (wakker rond 16:00, actiever in de nacht, slaap 09:00–16:00 wereldtijd) komt uit `config` en `world.sleeping`; de prompt bevat intern `ritme` met fase/activiteit. De acht interieurgebouwen (54 props) gebruiken dezelfde buiten-/binnenmaten in de configuratie, maar er komt geen nieuw interieur-endpoint.
-- De webpagina's zijn `/`, `/map` (kaart, gelinkt in de footer), `/brain`, `/memories`, `/wants`, `/bounties`, `/admin` en `/developers`; `/facts` stuurt met `307` door naar `/`.
+- De webpagina's zijn `/`, `/map` (kaart, gelinkt in de footer), `/brain`, `/memories`, `/wants`, `/bounties`, `/winkel`, `/dagboek`, `/admin`, `/developers` en `/facts`; `/facts` is de publieke uitlegpagina "How Alder works" met live uitleg en ruwe-data-links.
 - Het brein gebruikt intern `lookup` (max 3 refs) in het beslisschema; dit is geen publiek API-veld. Retrieval loopt via de lokale SQLite FTS5-index `knowledge_fts` (migratie `20261217_retrieval_fts.sql`, automatisch en idempotent). Er komen geen extra services of poorten bij.
 
 ## Configuratie en beveiliging

@@ -72,7 +72,8 @@ export type EconomyErrorCode =
   | "daily_sales_limit"
   | "daily_budget"
   | "not_material"
-  | "insufficient_funds";
+  | "insufficient_funds"
+  | "ledger_unavailable";
 
 export type EconomyResult<T> = T | { ok: false; error: EconomyErrorCode; message: string };
 
@@ -495,6 +496,41 @@ export class EconomyEngine {
       entries: [entry],
       echo: this.echoStatus(day, tradeLevel),
     };
+  }
+
+  /**
+   * Credit a visitor purchase into Alder's purse (Alder's Winkel). The amount is
+   * positive Embers and is recorded as a normal sale in the ledger, so the
+   * ledger sum keeps matching the balance.
+   */
+  recordVisitorSale(input: {
+    artifact_id: number;
+    title: string;
+    buyer_name: string;
+    price: number;
+    day: number;
+    nowIso: string;
+  }): EconomyResult<{ entry: EconomyLedgerEntry; balance: number }> {
+    const db = this.db();
+    if (!db) return { ok: false, error: "ledger_unavailable", message: "The ledger is not available." };
+    const price = Math.floor(input.price);
+    if (!Number.isFinite(price) || price <= 0) {
+      return { ok: false, error: "invalid_quantity", message: "The print price must be positive." };
+    }
+    const title = input.title.replace(/\s+/g, " ").trim().slice(0, 120);
+    const entry = this.applyEntry(db, {
+      ts: input.nowIso,
+      day: input.day,
+      kind: "sale",
+      item_slug: `print_${Math.floor(input.artifact_id)}`,
+      quantity: 1,
+      unit_price: price,
+      amount: price,
+      counterparty: input.buyer_name,
+      note: `Sold print #${Math.floor(input.artifact_id)} "${title}" to ${input.buyer_name}`,
+    });
+    if (!entry) return { ok: false, error: "ledger_unavailable", message: "The sale could not be booked." };
+    return { entry, balance: this.balance() };
   }
 
   /** Open wants/bounties raising the price for an item (exposed for tests and UI). */

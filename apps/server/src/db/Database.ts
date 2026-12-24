@@ -253,6 +253,19 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_interest_library_topic ON interest_library
 `;
 
 /** Terugval als het migratiebestand niet naast schema.sql staat (bijv. in een gebouwde bundel). */
+/** Terugval voor de winkel-/beursmigratie (2026-12-24). */
+const WINKEL_SQL_FALLBACK = `
+CREATE TABLE IF NOT EXISTS winkel_sales (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  artifact_id INTEGER NOT NULL UNIQUE REFERENCES artifacts(id) ON DELETE CASCADE,
+  buyer_name TEXT NOT NULL,
+  price INTEGER NOT NULL,
+  world_day INTEGER NOT NULL,
+  sold_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_winkel_sales_sold_at ON winkel_sales(sold_at);
+`;
+
 /** Terugval voor de ambachten-/economiemigratie (Fase 2). */
 const CRAFTING_ECONOMY_SQL_FALLBACK = `
 CREATE TABLE IF NOT EXISTS professions (
@@ -723,6 +736,12 @@ export class AppDatabase implements WorldStore, V21Store {
     let craftingSql = CRAFTING_ECONOMY_SQL_FALLBACK;
     if (fs.existsSync(craftingMigrationPath)) craftingSql = fs.readFileSync(craftingMigrationPath, "utf8");
     this.raw.exec(craftingSql);
+
+    // Alder's Winkel (2026-12-24): additieve verkooptabel voor one-of-one prenten.
+    const winkelMigrationPath = path.join(path.dirname(schemaPath), "migrations", "20261224_winkel.sql");
+    let winkelSql = WINKEL_SQL_FALLBACK;
+    if (fs.existsSync(winkelMigrationPath)) winkelSql = fs.readFileSync(winkelMigrationPath, "utf8");
+    this.raw.exec(winkelSql);
     this.ensureColumn("item_catalog", "item_kind", "TEXT NOT NULL DEFAULT 'misc'");
     this.ensureColumn("item_catalog", "stats_json", "TEXT");
     this.ensureColumn("item_catalog", "enchant_slots", "INTEGER NOT NULL DEFAULT 0");

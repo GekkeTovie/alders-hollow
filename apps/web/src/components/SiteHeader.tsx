@@ -10,6 +10,8 @@ const NAV = [
   { href: "/memories", label: "Memories" },
   { href: "/wants", label: "Wants" },
   { href: "/bounties", label: "Bounties" },
+  { href: "/winkel", label: "Winkel" },
+  { href: "/dagboek", label: "Dagboek" },
   { href: "/admin", label: "Admin" },
   { href: "/developers", label: "Developers" },
 ];
@@ -61,7 +63,7 @@ export function SiteHeader() {
 
         <nav
           aria-label="Main navigation"
-          className="grid grid-cols-4 gap-1 sm:flex sm:flex-wrap sm:items-center lg:justify-end lg:flex-nowrap"
+          className="grid grid-cols-3 gap-1 sm:flex sm:flex-wrap sm:items-center lg:justify-end lg:flex-nowrap"
         >
           {NAV.map((item) => {
             const active = item.href === "/" ? pathname === "/" : pathname === item.href || pathname.startsWith(`${item.href}/`);

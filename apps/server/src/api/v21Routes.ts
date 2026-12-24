@@ -6,6 +6,7 @@ import {
   BountySubmissionInputSchema,
   EconomyBuyInputSchema,
   EconomySellInputSchema,
+  ShopClaimInputSchema,
   TrellisJobCompleteInputSchema,
   TrellisJobNextQuerySchema,
   VendingGiftInputSchema,
@@ -17,6 +18,9 @@ import {
   type CreateBountySubmissionResponse,
   type EconomyResponse,
   type EconomyTradeResponse,
+  type PurseResponse,
+  type ShopClaimResponse,
+  type ShopResponse,
   type InventoryResponse,
   type TrellisJobCompleteResponse,
   type TrellisJobNextResponse,
@@ -32,6 +36,7 @@ import type { WorldEnginePort, WorldStore } from "../contracts";
 import { buildBountyBoardCards, buildBountyBoardPayload, buildWantsBoardMeta } from "../sim/v21/BountyBoard";
 import { buildBrainMri } from "../sim/v21/BrainMri";
 import { EconomyEngine } from "../sim/EconomyEngine";
+import { WinkelEngine } from "../sim/WinkelEngine";
 import { ProfessionManager } from "../sim/ProfessionManager";
 import { InventoryEngine } from "../sim/v21/InventoryEngine";
 import { V21Repository } from "../sim/v21/V21Repository";
@@ -118,6 +123,7 @@ export function registerV21Routes(app: FastifyInstance, deps: V21RouteDeps): voi
     recipes: config.crafting?.recipes ?? [],
     runes: config.runes?.recipes ?? [],
   });
+  const winkel = new WinkelEngine(store, economy, config.winkel);
   const echoOpen = (): boolean => {
     const minute = engine.getNow(nowIso()).world.minute;
     const start = config.weather?.night_start_minute ?? 1200;
@@ -510,6 +516,63 @@ export function registerV21Routes(app: FastifyInstance, deps: V21RouteDeps): voi
     });
     reply.header("Cache-Control", "no-store");
     return response;
+  });
+
+  /* ------------------------- Alder's Winkel & purse ------------------------ */
+
+  app.get("/api/v1/shop", async (_request, reply) => {
+    const response: ShopResponse = envelope({ shop: winkel.shop() });
+    reply.header("Cache-Control", "no-store");
+    return response;
+  });
+
+  app.get("/api/v1/purse", async (_request, reply) => {
+    const response: PurseResponse = envelope({ purse: winkel.purse() });
+    reply.header("Cache-Control", "no-store");
+    return response;
+  });
+
+  app.post("/api/v1/shop/claim", async (request, reply) => {
+    const nowMs = deps.nowMs();
+    const ipKey = `shop:${request.ip || request.socket.remoteAddress || "unknown"}`;
+    const limit = deps.limiter.check(ipKey, nowMs);
+    if (!limit.allowed) {
+      reply.header("Retry-After", String(limit.retryAfterSec));
+      return fail(reply, 429, "RATE_LIMITED", "Too many prints claimed in a short time. Wait a moment and try again.", {
+        retry_after_seconds: limit.retryAfterSec,
+      });
+    }
+    const parsed = ShopClaimInputSchema.safeParse(request.body ?? {});
+    if (!parsed.success) {
+      return fail(reply, 400, "VALIDATION_ERROR", "The print claim is not valid.", {
+        issues: validationIssues(parsed.error),
+      });
+    }
+    const at = nowIso();
+    const result = winkel.claim({
+      artifact_id: parsed.data.artifact_id,
+      visitor_name: parsed.data.visitor_name,
+      nowIso: at,
+      day: engine.getWorldDay(),
+    });
+    if ("error" in result) {
+      if (result.error === "not_found") return fail(reply, 404, "NOT_FOUND", result.message);
+      if (result.error === "sold_out") return fail(reply, 409, "SOLD_OUT", result.message);
+      return fail(reply, 503, "LEDGER_UNAVAILABLE", result.message);
+    }
+    hub.broadcast({
+      type: "economy_updated",
+      at,
+      data: {
+        balance: result.purse.balance,
+        delta: result.sale.price,
+        kind: "sale",
+        item_slug: `print_${result.sale.artifact_id}`,
+      },
+    });
+    const response: ShopClaimResponse = envelope({ sale: result.sale, purse: result.purse });
+    reply.header("Cache-Control", "no-store");
+    return reply.code(201).send(response);
   });
 
   /* ------------------------------- World layout ---------------------------- */
