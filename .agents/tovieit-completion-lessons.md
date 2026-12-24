@@ -246,3 +246,10 @@
 - **Trigger:** je voegt een gedeelde data-gedreven placement-tabel toe en merget die in de kamerlader (`InteriorSystem`) en de webconfig, terwijl de unittests op die lader groen zijn.
 - **Les:** zoek alle consumenten die dezelfde config apart inlezen (hier `sim/v21/WorldLayout.ts` naast `InteriorSystem`) en neem de merge daar ook op; test de publieke payload (`/api/v1/world/layout`) en draai daarna de live smoke-check. Anders staan de props wel in de runtime en in de browser, maar niet in het layout-endpoint.
 - **Bewijs/referentie:** `apps/server/config/trellis-placements.json`, `applyTrellisPlacements` in `packages/shared/src/interiors.ts`, merge in `WorldLayout.ts` (commit `d24dd47`); vóór de fix 27/49 live checks, na de fix + API-test 77/77 (`docs/evidence/alder-vervolg-20261220/verify-live-final.txt`, `report.json`).
+
+
+## 2026-12-24 — Alder's Hollow: Pino-vergelijking met bewijs zonder productie te muteren
+
+- **Trigger:** je zet mechanieken van een referentiesite (Pino's World) over naar Alder's Hollow en moet per punt bronnen en live bewijs leveren, terwijl schrijvende acties (winkelclaim, aankoop, posting) de echte wereld-DB en economie zouden wijzigen.
+- **Les:** crawl de referentie met Firecrawl voor de gerenderde pagina's en gewone HTTP voor de publieke JSON-API's, bewaar alle ruwe antwoorden onder `docs/evidence/<ronde>/raw/` en de live Alder-antwoorden onder `live/`; test schrijvende routes lokaal tegen een test-DB en meet live alleen GET's, pagina's en een ongeldige POST zonder data-effect (bijv. onbekend id -> 404). Zeg in de handoff expliciet welke schrijvende live-actie niet is uitgevoerd. Bij het vervangen van een redirect-pagina (`/facts` 307) eerst alle docs- en consistentietests op de oude redirect aanpassen.
+- **Bewijs/referentie:** `docs/PINO-VERGELIJKING-20261224.md`, `docs/evidence/pino-vergelijking-20261224/` (`verify-live.mjs/.json`, screenshots), server winkel-tests 7/7, web 211/211, server 436/436; commit `a9bad4e`; live GET `/api/v1/shop` 48 prenten en `/api/v1/purse` 384/500 Ember, claim met onbekend id gaf 404.
