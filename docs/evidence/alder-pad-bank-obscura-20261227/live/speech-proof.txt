@@ -1,0 +1,41 @@
+             id = 20914
+    action_type = rest_at_roost
+target_location = roost
+decision_source = small_model
+         speech = I read about honey bees and learned the word "honey": A term about honey bees from simple.wikipedia.org. For example: 10:39 Buzzing bees on the flowering plum A honey bee (or honeybee) is any bee that is a member of the 
+     created_at = 2026-12-27T23:42:14.827Z
+
+             id = 20912
+    action_type = speak_aloud
+target_location = roost
+decision_source = queued
+         speech = I read about honey bees and learned the word "queen": A term about honey bees from simple.wikipedia.org. For example: One queen per hive is usual.
+     created_at = 2026-12-27T23:40:03.792Z
+
+             id = 20909
+    action_type = speak_aloud
+target_location = grove_gate
+decision_source = queued
+         speech = I read about honey bees and learned the word "species": A term about honey bees from simple.wikipedia.org. For example: There are only seven species of honey bee, with a total of 44 subspecies.
+     created_at = 2026-12-27T23:38:52.778Z
+
+             id = 20907
+    action_type = exit_building
+target_location = museum_newsstand
+decision_source = small_model
+         speech = I read about honey bees and learned the word "fossil": Few fossil deposits is known from South Asia, the suspected region of honey bee origin For example: Few fossil deposits are known from South Asia, the suspected regi
+     created_at = 2026-12-27T23:38:02.770Z
+
+             id = 20902
+    action_type = enter_building
+target_location = museum_newsstand
+decision_source = small_model
+         speech = I read about honey bees and learned the word "drones": A term about honey bees from simple.wikipedia.org. For example: Mating takes place between a queen and drones from other colonies.
+     created_at = 2026-12-27T23:36:09.720Z
+
+             id = 20898
+    action_type = play_piano
+target_location = sound_corner
+decision_source = small_model
+         speech = I read about honey bees and learned the word "female": A term about honey bees from simple.wikipedia.org. For example: A fertilized queen can lay male or female eggs.
+     created_at = 2026-12-27T23:34:49.698Z

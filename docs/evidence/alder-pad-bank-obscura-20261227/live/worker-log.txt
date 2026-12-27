@@ -1,0 +1,3 @@
+{"at":"2026-12-27T23:25:56.936Z","event":"request_picked","request_id":1,"topic":"honey bees","url":"https://simple.wikipedia.org/wiki/Honey_bee","domain":"simple.wikipedia.org","status":"approved"}
+{"at":"2026-12-27T23:25:58.033Z","event":"page_fetched","request_id":1,"topic":"honey bees","url":"https://simple.wikipedia.org/wiki/Honey_bee","status":"ok"}
+{"at":"2026-12-27T23:25:58.053Z","event":"note_stored","request_id":1,"note_id":1,"topic":"honey bees","url":"https://simple.wikipedia.org/wiki/Honey_bee","domain":"simple.wikipedia.org","status":"learned","facts":8,"words":8}

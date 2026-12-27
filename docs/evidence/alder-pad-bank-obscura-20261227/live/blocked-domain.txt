@@ -1,0 +1,2 @@
+HTTP 403
+{"v":1,"at":"2026-12-27T23:48:58.438Z","error":{"code":"BLOCKED_DOMAIN","message":"That domain is on the blocklist and can never be read."}}

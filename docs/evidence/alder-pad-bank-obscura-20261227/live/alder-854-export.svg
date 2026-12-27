@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="6in" height="6in" viewBox="0 0 6 6" role="img" aria-label="lantern">
+  <title>lantern — Alder · 2026-12-27T23:44:33.910Z</title>
+  <desc>Print-ready artwork by Alder. Transparent background, 0.5 in safe margin, 300 DPI target.</desc>
+  <g transform="translate(0.5 0.5) scale(0.007813)">
+    <rect x="0" y="537.6" width="640" height="102.4" fill="#17130F" opacity="0.7" stroke-dasharray="2 3"/>
+    <rect x="230.4" y="499.2" width="179.2" height="51.2" fill="#4A3B32" stroke="#4A3B32" opacity="0.95"/>
+    <line x1="320" y1="115.2" x2="320" y2="499.2" stroke="#C88A3B" stroke-width="4" stroke-linecap="round" opacity="0.95"/>
+    <line x1="320" y1="115.2" x2="396.8" y2="64" stroke="#C88A3B" stroke-width="3.2" stroke-linecap="round" opacity="0.95"/>
+    <line x1="320" y1="115.2" x2="243.2" y2="64" stroke="#C88A3B" stroke-width="3.2" stroke-linecap="round" opacity="0.95"/>
+    <circle cx="320" cy="307.2" r="83.2" fill="none" stroke="#D49B54" stroke-width="3.2" opacity="0.95"/>
+    <line x1="320" y1="224" x2="320" y2="390.4" stroke="#D49B54" stroke-width="2.4" stroke-linecap="round" opacity="0.95"/>
+    <line x1="268.8" y1="307.2" x2="371.2" y2="307.2" stroke="#D49B54" stroke-width="2.4" stroke-linecap="round" opacity="0.95"/>
+    <circle cx="320" cy="307.2" r="32" fill="#FFB84C" stroke="#FFB84C" stroke-width="1.2" opacity="0.95"/>
+    <line x1="192" y1="448" x2="448" y2="448" stroke="#3D434C" stroke-width="1.2" stroke-linecap="round" opacity="0.82" stroke-dasharray="1.5 2.5"/>
+    <text x="320" y="598" fill="#E8D9B8" font-size="15" opacity="0.88" text-anchor="middle" font-family="Georgia, Cambria, serif">LANTERN</text>
+    <text x="320" y="584" fill="#7C8FA6" font-size="10" opacity="0.5" text-anchor="middle" font-family="Georgia, Cambria, serif">Alder's Hollow · pad study e52500</text>
+  </g>
+</svg>

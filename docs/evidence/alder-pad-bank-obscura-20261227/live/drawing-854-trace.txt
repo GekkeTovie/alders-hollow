@@ -1,0 +1,17 @@
+             id = 20917
+    action_type = draw_small_sketch
+target_location = atelier
+decision_source = small_model
+     model_name = inkling-2-mini-sq-10
+         speech = Tik, walk faster. Drizzle outside, brass inside.
+     created_at = 2026-12-27T23:44:33.888Z
+    artifact_id = 853
+
+             id = 20919
+    action_type = draw_small_sketch
+target_location = atelier
+decision_source = small_model
+     model_name = inkling-2-mini-sq-10
+         speech = Tik, drizzle outside, brass inside.
+     created_at = 2026-12-27T23:46:09.910Z
+    artifact_id = 854

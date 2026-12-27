@@ -1,0 +1,4 @@
+Error: in prepare, no such table: bank_accounts
+id  ts                        day  kind     amount  savings_after  note                            
+--  ------------------------  ---  -------  ------  -------------  --------------------------------
+1   2026-12-27T23:25:42.830Z  33   deposit  25      25             Set aside 25 Embers in the vault

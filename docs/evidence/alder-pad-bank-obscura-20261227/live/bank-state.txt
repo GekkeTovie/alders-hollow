@@ -1,0 +1,3 @@
+id  savings  goal_id         goal_title                      goal_why                                                               goal_target  updated_at              
+--  -------  --------------  ------------------------------  ---------------------------------------------------------------------  -----------  ------------------------
+1   25       brass_spyglass  A brass spyglass for The Roost  To watch the stars come up over the Hollow without leaving the tower.  500          2026-12-27T23:25:42.830Z
