@@ -802,9 +802,18 @@ export default function TownScene({
         camera.lookAt(initialSnap.position.x, 1.7, initialSnap.position.z);
       }
     }
-    const debugInteriorParam = new URLSearchParams(window.location.search).get("debugInterior");
+    const debugParams = new URLSearchParams(window.location.search);
+    const debugInteriorParam = debugParams.get("debugInterior");
     if (debugInteriorParam && INTERIORS_BY_BUILDING[debugInteriorParam]) {
       controller.enterPortal(debugInteriorParam);
+    } else {
+      const debugLocationParam = debugParams.get("debugLocation");
+      const debugLocation = debugLocationParam ? TOWN.locations.find((item) => item.id === debugLocationParam) : null;
+      if (debugLocation) {
+        controller.setMode("orbit", initialAlder);
+        controller.focusLocation(debugLocation.position.x, debugLocation.position.z);
+        callbacksRef.current.onCameraModeChange?.( "orbit");
+      }
     }
     canvas.style.cursor = modeRef.current === "first" ? "crosshair" : "grab";
 
