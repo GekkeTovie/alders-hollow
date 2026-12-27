@@ -20,6 +20,7 @@ import {
   sortedMissingNeeds,
 } from "@alders-hollow/shared";
 import townLayoutJson from "../../../server/config/town-layout.json";
+import { applyBankOverlay } from "@/lib/townOverlay";
 import characterCoreJson from "../../../server/config/character-core.json";
 import needsConfigJson from "../../../server/config/needs.json";
 import { createAlderMesh } from "./AlderMesh";
@@ -111,7 +112,7 @@ export interface TownSceneProps {
   onInteriorInteract?: (info: { buildingId: string; propId: string; propName: string; interactionLabel: string }) => void;
 }
 
-const TOWN = townLayoutJson as unknown as TownLayout;
+const TOWN = applyBankOverlay(townLayoutJson as unknown as TownLayout);
 const CHARACTER = characterCoreJson as unknown as CharacterCore;
 const NEEDS_CONFIG = needsConfigJson as unknown as NeedsConfig;
 const PALETTE = TOWN.palette;
