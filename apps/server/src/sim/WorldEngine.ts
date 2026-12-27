@@ -3401,7 +3401,7 @@ export class WorldEngine implements WorldEnginePort {
     if (!move.help) {
       const explicitSpeech = move.speech && move.speech.trim() ? move.speech.trim() : null;
       effectiveSpeech = explicitSpeech;
-      if (!explicitSpeech && move.action !== "sleep_roost" && !this.sleeping) {
+      if (move.action !== "sleep_roost" && !this.sleeping) {
         try {
           const learnedLine = this.learningBrowser.consumeSpeechLine(new Date(this.simNowMs).toISOString());
           if (learnedLine) effectiveSpeech = learnedLine;
