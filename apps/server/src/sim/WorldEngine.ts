@@ -88,6 +88,8 @@ import { InventoryEngine, visualFxForItem } from "./v21/InventoryEngine";
 import { MovementSystem, type Point2D } from "./v21/Movement";
 import { V21Repository } from "./v21/V21Repository";
 import { EconomyEngine } from "./EconomyEngine";
+import { BankEngine } from "./BankEngine";
+import { LearningBrowserEngine, loadLearningBrowserConfig } from "../brain/LearningBrowserEngine";
 import { WorldSpaceManager } from "./v21/WorldSpaceManager";
 import { canonicalLocationId, canonicalRoomId } from "./v21/db";
 import { FOOD_DRINK_SLUGS, SCAVENGE_SLUGS, TRINKET_SLUGS } from "./v21/seedCatalog";
@@ -531,6 +533,8 @@ export class WorldEngine implements WorldEnginePort {
   private readonly inventory: InventoryEngine;
   private readonly professions: ProfessionManager;
   private readonly economy: EconomyEngine;
+  private readonly bank: BankEngine;
+  private readonly learningBrowser: LearningBrowserEngine;
   private readonly repo: V21Repository;
   private readonly worldSpace: WorldSpaceManager;
   private readonly makerProtocol: MakerProtocolManager;
@@ -586,6 +590,8 @@ export class WorldEngine implements WorldEnginePort {
       recipes: config.crafting?.recipes ?? [],
       runes: config.runes?.recipes ?? [],
     });
+    this.bank = new BankEngine(store, this.economy, config.bank, this.inventory);
+    this.learningBrowser = new LearningBrowserEngine(store, loadLearningBrowserConfig(config.rootDir));
     this.repo = new V21Repository(store);
     const makerCfg = (config.character as unknown as {
       maker_protocol?: { cooldown_cycles?: number; max_open_requests?: number };
@@ -1405,7 +1411,7 @@ export class WorldEngine implements WorldEnginePort {
         const draft = createArtifactDraft("drawing", {
           seed: seedForArtifact([this.day, Math.round(this.minute * 100), this.ticks, "parchment_paper"]),
           palette: this.config.town.palette,
-          params: { motif },
+          params: { motif, provenance_at: new Date(this.simNowMs).toISOString() },
           thought: this.thought,
           speech: null,
           avoidMotifs,
@@ -2913,6 +2919,17 @@ export class WorldEngine implements WorldEnginePort {
     if (this.sleeping) return { accepted: 0, rejected: [] };
     const context = this.getDecisionContext(trigger);
     const decision = this.autopilot.chooseDecision(context);
+    if (decision && decision.moves.length > 0) {
+      try {
+        const learnedLine = this.learningBrowser.consumeSpeechLine(new Date(this.simNowMs).toISOString());
+        if (learnedLine) {
+          decision.moves[0]!.speech = learnedLine;
+          decision.thought = learnedLine;
+        }
+      } catch {
+        // Learning speech is best effort and never blocks a fallback decision.
+      }
+    }
     if (!decision) {
       this.awaitingDecision = false;
       this.idleSinceMs = this.simNowMs;
@@ -3868,6 +3885,19 @@ export class WorldEngine implements WorldEnginePort {
           extras.prop_id = desc.prop.id;
           extras.interaction = desc.interaction.action;
           if (this.interior) this.interior.prop_id = desc.prop.id;
+          const bankResult = this.bank.applyAlderAction(desc.interaction.action, {
+            day: this.day,
+            nowIso,
+            params: move.params ?? {},
+          });
+          if (bankResult) {
+            extras.bank_action = desc.interaction.action;
+            extras.bank = bankResult.snapshot;
+            extras.bank_ok = bankResult.ok;
+            effectiveSpeech = bankResult.message;
+            move.speech = bankResult.message;
+            this.setSpeech(bankResult.message, move.action);
+          }
         } else if (desc.kind === "walk" && desc.prop) {
           extras.prop_id = desc.prop.id;
           if (this.interior) this.interior.prop_id = desc.prop.id;
@@ -3946,6 +3976,9 @@ export class WorldEngine implements WorldEnginePort {
             return artifact.title.replace(/^Schets:\s*/i, "").trim();
           })
           .filter((motif) => motif.length > 0);
+      }
+      if (kind === "drawing" && typeof params.provenance_at !== "string") {
+        params.provenance_at = new Date(this.simNowMs).toISOString();
       }
       const generationArgs = {
         seed: seedForArtifact([

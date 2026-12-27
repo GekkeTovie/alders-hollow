@@ -64,6 +64,11 @@ function buildUrl(path: string): string {
   return `${API_BASE}${path}`;
 }
 
+/** Absolute API URL for downloads and links (empty base = same origin). */
+export function apiUrl(path: string): string {
+  return buildUrl(path);
+}
+
 async function request<T>(path: string, init: RequestInit = {}, timeoutMs = 12000): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);

@@ -352,10 +352,18 @@ describe("Shrine-flow en live API", () => {
       expect(offering?.agent_reply).toContain("note");
       expect(offering?.reviewed_at).toBeTruthy();
       expect(drawing).toBeDefined();
-      const drawingContent = JSON.parse(drawing!.content) as { type: string; motif: string; shapes: unknown[] };
+      const drawingContent = JSON.parse(drawing!.content) as {
+        type: string;
+        motif: string;
+        shapes: unknown[];
+        planner?: string;
+        provenance?: { author?: string; planner?: string };
+      };
       expect(drawingContent.type).toBe("drawing");
       expect(drawingContent.motif).toContain("moon");
-      expect(drawingContent.shapes.length).toBeGreaterThan(20);
+      expect(drawingContent.shapes.length).toBeGreaterThan(8);
+      expect(drawingContent.provenance?.author).toBe("Alder");
+      expect(drawingContent.provenance?.planner).toBe("pad_rules");
 
       const tasks = await (await fetch(`${baseUrl}/api/v1/shrine/offerings?status=kept`)).json();
       expect(tasks.items.some((o: OfferingRecord) => o.id === offeringId)).toBe(true);

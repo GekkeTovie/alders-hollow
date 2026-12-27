@@ -29,6 +29,7 @@ import { CharacterSheetManager } from "./CharacterSheetManager";
 import { ContextRetriever } from "./ContextRetriever";
 import { HobbySkillManager } from "./HobbySkillManager";
 import { DrawingPlanner, type DrawingPlannerPort } from "./DrawingPlanner";
+import { buildPadPlan, choosePadTool } from "./PadPlanner";
 import { MOTIF_POOL, pickMotif } from "../sim/ArtifactGenerator";
 import { InterestManager } from "./InterestManager";
 import { LlmClient } from "./LlmClient";
@@ -930,9 +931,13 @@ export class DecisionWorker implements DecisionWorkerPort {
     }
     if (!motif) motif = MOTIF_POOL[seed % MOTIF_POOL.length] ?? "a hinged rune that opens like a door";
     params.motif = motif;
+    const requestedTool = typeof params.tool === "string" && params.tool.trim() ? params.tool.trim().toLowerCase() : undefined;
+    const preferredTool = choosePadTool(motif, seed, requestedTool);
+    params.tool = preferredTool;
+    params.provenance_at = nowIso;
+    let plan: unknown = null;
     if (this.drawingPlanner) {
       try {
-        const preferredTool = typeof params.tool === "string" && params.tool.trim() ? params.tool.trim().toLowerCase() : undefined;
         const result = await this.drawingPlanner.plan({
           motif,
           seed,
@@ -955,11 +960,19 @@ export class DecisionWorker implements DecisionWorkerPort {
             created_at: nowIso,
           });
         }
-        if (result.plan) params.drawing_plan = result.plan;
+        if (result.plan) {
+          plan = result.plan;
+          params.drawing_planner = "small_model";
+        }
       } catch {
-        // Fallback: no drawing_plan, the generator uses its motif-aware procedural template.
+        // Offline pad rules below take over; the procedural generator stays last resort.
       }
     }
+    if (!plan) {
+      plan = buildPadPlan({ motif, seed, preferredTool, recentStyles });
+      params.drawing_planner = "pad_rules";
+    }
+    params.drawing_plan = plan;
     move.params = params;
   }
 

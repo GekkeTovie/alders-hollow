@@ -1,0 +1,155 @@
+{
+  "version": 1,
+  "name": "The Ember Bank",
+  "tagline": "A quiet vault on the north road where Alder sets Embers aside.",
+  "default_goal": {
+    "id": "brass_spyglass",
+    "title": "A brass spyglass for The Roost",
+    "why": "To watch the stars come up over the Hollow without leaving the tower.",
+    "target_embers": 500
+  },
+  "default_deposit": 25,
+  "max_recent_ledger": 20,
+  "location": {
+    "id": "bank",
+    "name_nl": "The Ember Bank",
+    "description_nl": "A stone bank with a brass vault door, a long counter and a ledger open on the desk.",
+    "position": {
+      "x": 30,
+      "y": 0,
+      "z": -52
+    },
+    "prop_style": "stone_bank_with_brass_vault_door",
+    "waypoints": [
+      "bank"
+    ],
+    "lanterns": [
+      {
+        "x": 27.9,
+        "z": -53.6,
+        "height": 2.9
+      },
+      {
+        "x": 32.1,
+        "z": -53.6,
+        "height": 2.8
+      }
+    ],
+    "actions": [
+      {
+        "id": "visit_bank",
+        "label": "Visit the Ember Bank",
+        "duration_sec": 20,
+        "need_deltas": {
+          "rest": 0.02,
+          "curiosity": 0.04,
+          "social": 0.02,
+          "expression": 0.01,
+          "quiet": 0.03,
+          "food": 0.0,
+          "stimulation": 0.02
+        },
+        "reactions_nl": [
+          "The brass vault door catches the lantern light.",
+          "The ledger lies open on the counter, waiting for a line.",
+          "A bank is just a promise with a heavy door."
+        ]
+      },
+      {
+        "id": "inspect_vault_door",
+        "label": "Study the brass vault door",
+        "duration_sec": 25,
+        "need_deltas": {
+          "rest": 0.02,
+          "curiosity": 0.05,
+          "social": 0.0,
+          "expression": 0.01,
+          "quiet": 0.04,
+          "food": 0.0,
+          "stimulation": 0.01
+        },
+        "reactions_nl": [
+          "The vault door has four hinges and no visible keyhole.",
+          "Brass holds the lantern light like a held breath.",
+          "Heavy doors make a room feel older than its walls.",
+          "Alder wonders how many turns the wheel needs."
+        ]
+      },
+      {
+        "id": "save_at_counter",
+        "label": "Set Embers aside at the counter",
+        "duration_sec": 30,
+        "need_deltas": {
+          "rest": 0.01,
+          "curiosity": 0.03,
+          "social": 0.02,
+          "expression": 0.01,
+          "quiet": 0.05,
+          "food": 0.0,
+          "stimulation": 0.0
+        },
+        "reactions_nl": [
+          "The counter is cool under his wing.",
+          "A small line in the ledger feels like a promise kept.",
+          "Saving is just a slower kind of spell.",
+          "The brass scale settles with a soft click."
+        ]
+      },
+      {
+        "id": "read_bank_ledger",
+        "label": "Read the open bank ledger",
+        "duration_sec": 25,
+        "need_deltas": {
+          "rest": 0.02,
+          "curiosity": 0.05,
+          "social": 0.01,
+          "expression": 0.02,
+          "quiet": 0.03,
+          "food": 0.0,
+          "stimulation": 0.01
+        },
+        "reactions_nl": [
+          "Each line in the ledger is a small decision made permanent.",
+          "The ink is dark and the columns are patient.",
+          "Alder reads his own savings goal again, slower this time.",
+          "The book smells of dust and copper coins."
+        ]
+      }
+    ],
+    "zone": "hearth_ring"
+  },
+  "waypoint": {
+    "id": "bank",
+    "name_nl": "The Ember Bank",
+    "position": {
+      "x": 30,
+      "y": 0,
+      "z": -52.5
+    },
+    "kind": "building",
+    "lantern": false,
+    "zone": "hearth_ring"
+  },
+  "waypoint_links": [
+    "north_east_turn",
+    "kitchen_garden"
+  ],
+  "collision_building": {
+    "location_id": "bank",
+    "building_id": "bank",
+    "label_nl": "The Ember Bank",
+    "footprint": {
+      "minX": 25,
+      "maxX": 35,
+      "minZ": -62.35,
+      "maxZ": -53.35
+    },
+    "door": {
+      "x": 30,
+      "z": -53.35,
+      "width": 1.7,
+      "height": 2.25
+    },
+    "wall_thickness": 0.35
+  }
+}

@@ -310,7 +310,7 @@ describe("v2.1 itemweergave in de scene", () => {
 describe("v2.1 scene-collision, portalen en camera", () => {
   it("bouwt de v2.1 collision met portalen, nav-graaf en canonieke kamers", () => {
     const bundle = getV21Collision();
-    expect(bundle.portals).toHaveLength(8);
+    expect(bundle.portals).toHaveLength(9);
     expect(Object.keys(bundle.interior_rooms).sort()).toEqual(
       [
         "atelier",
@@ -321,6 +321,7 @@ describe("v2.1 scene-collision, portalen en camera", () => {
         "smithy",
         "sound_corner",
         "terminal_cafe",
+        "bank",
       ].sort(),
     );
     expect(bundle.nav_nodes.length).toBeGreaterThan(40);

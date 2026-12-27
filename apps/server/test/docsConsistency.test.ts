@@ -28,7 +28,13 @@ function normalizePath(raw: string): string {
 function actualRoutes(): RouteEntry[] {
   const routes = new Map<string, RouteEntry>();
   const pattern = /app\.(get|post|put|patch|delete)\(\s*"(\/api\/v1\/[^"]+)"/g;
-  for (const file of ["apps/server/src/api/app.ts", "apps/server/src/api/v21Routes.ts"]) {
+  for (const file of [
+    "apps/server/src/api/app.ts",
+    "apps/server/src/api/v21Routes.ts",
+    "apps/server/src/api/drawingRoutes.ts",
+    "apps/server/src/api/bankRoutes.ts",
+    "apps/server/src/api/learningRoutes.ts",
+  ]) {
     const source = read(file);
     for (const match of source.matchAll(pattern)) {
       const method = match[1]!.toUpperCase();
@@ -174,19 +180,19 @@ describe("docs-tellingen komen overeen met de config", () => {
     expect(readme).toContain(`${stats.nodes} knopen`);
     expect(readme).toContain(`${stats.edges} paden`);
     expect(readme).toContain(`${stats.locationActions} locatieacties`);
-    expect(readme).toContain("acht interieurgebouwen");
+    expect(readme).toContain("negen interieurgebouwen");
     expect(readme).toContain(`${stats.props} props`);
 
     expect(apiDoc).toContain(`${stats.locations} locaties`);
     expect(apiDoc).toContain(`${stats.waypoints} waypoints`);
     expect(apiDoc).toContain(`${stats.nodes} knopen`);
     expect(apiDoc).toContain(`${stats.edges} paden`);
-    expect(apiDoc).toContain("acht interieurgebouwen");
+    expect(apiDoc).toContain("negen interieurgebouwen");
     expect(apiDoc).toContain(`${stats.props} props`);
 
     expect(help).toContain(`${stats.locations} locaties`);
     expect(help).toContain(`${stats.locationActions} locatieacties`);
-    expect(help).toContain("acht gebouwen");
+    expect(help).toContain("negen gebouwen");
     expect(help).toContain(`${stats.props} props`);
 
     expect(deployment).toContain(`${stats.locations} locaties`);

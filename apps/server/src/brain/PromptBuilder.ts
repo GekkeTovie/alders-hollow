@@ -20,6 +20,7 @@ import { AlchemyEngine } from "./AlchemyEngine";
 import { HobbySkillManager } from "./HobbySkillManager";
 import { InterestManager } from "./InterestManager";
 import { LearningPathManager, loadLearningPath } from "./LearningPathManager";
+import { LearningBrowserEngine, loadLearningBrowserConfig } from "./LearningBrowserEngine";
 import { MakerProtocolManager, makerToneForEscalation } from "./MakerProtocolManager";
 import { cooldownCyclesForRealTime } from "../sim/TimeSystem";
 import { englishFeeling, englishWeather, promptNeeds, rhythmStateForMinute, urgentMissingNeeds } from "./rhythm";
@@ -192,7 +193,10 @@ export class PromptBuilder {
   private readonly interests: InterestManager;
   private readonly learning: LearningPathManager;
 
+  private readonly learningBrowser: LearningBrowserEngine;
+
   constructor(config: AppConfig, store: WorldStore, _options: PromptBuilderOptions = {}) {
+    this.learningBrowser = new LearningBrowserEngine(store, loadLearningBrowserConfig(config.rootDir));
     this.config = config;
     this.store = store;
     const extended = config.character as CharacterCoreWithExtensions;
@@ -651,6 +655,7 @@ export class PromptBuilder {
     const threads = this.openThreads(1);
     const obsessions = this.activeObsessions(1);
     const interestLibrary = this.buildInterestLibrary(context);
+    const webLearning = this.learningBrowser.buildPromptView();
     const critique = this.hobbyCritique();
     const sparkNudge = englishPromptValue(this.store.getKv("spark_nudge"), 140, null);
     const compass = englishPromptValue(context.current_compass, 180, null);
@@ -732,6 +737,7 @@ export class PromptBuilder {
       open_threads: threads,
       active_obsessions: obsessions,
       interest_library: interestLibrary,
+      ...(webLearning ? { web_learning: webLearning } : {}),
       hobby_last_critique: critique,
       ...(context.tempo
         ? {
@@ -787,6 +793,9 @@ export class PromptBuilder {
         if (payload.crafting_trade && typeof payload.crafting_trade === "object") {
           const trade = payload.crafting_trade as Record<string, unknown>;
           if (Array.isArray(trade.offers)) trade.offers = (trade.offers as unknown[]).slice(0, 4);
+        }
+        if (typeof payload.web_learning === "string" && payload.web_learning.length > 280) {
+          payload.web_learning = `${payload.web_learning.slice(0, 279).replace(/\s+\S*$/, "")}.`;
         }
         delete payload.affordances;
         delete payload.self_efficacy;
@@ -1160,8 +1169,11 @@ export class PromptBuilder {
         delete payload.self_efficacy;
       },
       () => {
-        // Last resort only: keep compact library candidates whenever possible.
+        // Last resort only: keep compact library candidates and learned words whenever possible.
         delete payload.interest_library;
+      },
+      () => {
+        delete payload.web_learning;
       },
     ];
     let messages = build();

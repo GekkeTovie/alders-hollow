@@ -1,0 +1,159 @@
+{
+  "motif": "a hinged rune that opens like a door",
+  "seed": 20261227,
+  "planner": "pad_rules",
+  "tool": "stamp",
+  "provenance": {
+    "version": 1,
+    "author": "Alder",
+    "seed": 20261227,
+    "motif": "a hinged rune that opens like a door",
+    "tool": "stamp",
+    "tools": [
+      "stamp",
+      "brush",
+      "ink",
+      "charcoal"
+    ],
+    "palette": [
+      "#4A3B32",
+      "#16263A",
+      "#FFB84C",
+      "#C88A3B",
+      "#17130F",
+      "#D49B54",
+      "#E8D9B8",
+      "#7C8FA6"
+    ],
+    "style": "night scene with wide framing",
+    "created_at": "2026-12-27T22:33:05.361Z",
+    "planner": "pad_rules",
+    "strokes": 15
+  },
+  "plan": {
+    "bg": "lake",
+    "style": "night scene with wide framing",
+    "ops": [
+      {
+        "t": "brush",
+        "k": "rect",
+        "c": "wood",
+        "o": 0.75,
+        "p": [
+          12,
+          74,
+          76,
+          5
+        ],
+        "f": true
+      },
+      {
+        "t": "brush",
+        "k": "circle",
+        "c": "lake",
+        "o": 0.6,
+        "p": [
+          47,
+          47,
+          28
+        ],
+        "f": true
+      },
+      {
+        "t": "ink",
+        "k": "stamp",
+        "c": "lantern",
+        "s": 8,
+        "o": 0.98,
+        "p": [
+          47,
+          47,
+          22
+        ],
+        "sym": "door"
+      },
+      {
+        "t": "brush",
+        "k": "rect",
+        "c": "wood",
+        "p": [
+          32,
+          25,
+          30,
+          45
+        ],
+        "f": true
+      },
+      {
+        "t": "ink",
+        "k": "rect",
+        "c": "copper",
+        "s": 6,
+        "p": [
+          32,
+          25,
+          30,
+          45
+        ]
+      },
+      {
+        "t": "ink",
+        "k": "line",
+        "c": "ink",
+        "s": 5,
+        "p": [
+          47,
+          27,
+          47,
+          68
+        ]
+      },
+      {
+        "t": "ink",
+        "k": "circle",
+        "c": "brass",
+        "s": 8,
+        "p": [
+          55,
+          49,
+          3
+        ],
+        "f": true
+      },
+      {
+        "t": "charcoal",
+        "k": "line",
+        "c": "parchment",
+        "s": 3,
+        "o": 0.7,
+        "p": [
+          14,
+          82,
+          86,
+          82
+        ]
+      },
+      {
+        "t": "ink",
+        "k": "text",
+        "c": "parchment",
+        "s": 6,
+        "o": 0.95,
+        "x": 50,
+        "y": 87,
+        "text": "A HINGED RUNE THAT O"
+      },
+      {
+        "t": "pencil",
+        "k": "text",
+        "c": "day",
+        "s": 5,
+        "o": 0.75,
+        "x": 50,
+        "y": 90.5,
+        "text": "ALDER · 135296"
+      }
+    ]
+  },
+  "shapes": 16
+}

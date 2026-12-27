@@ -3,8 +3,9 @@ import { isZoneOpen } from "@alders-hollow/shared";
 import townJson from "../../../server/config/town-layout.json";
 import characterJson from "../../../server/config/character-core.json";
 import helpJson from "../../../server/config/help-actions.json";
+import { applyBankOverlay } from "./townOverlay";
 
-export const town = townJson as unknown as TownLayout;
+export const town = applyBankOverlay(townJson as unknown as TownLayout);
 export const character = characterJson as unknown as CharacterCore;
 export const palette = town.palette;
 

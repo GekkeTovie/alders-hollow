@@ -1,0 +1,65 @@
+{
+  "at": "2026-12-27T22:33:05.361Z",
+  "artifact": "alder-pad-sample",
+  "print_check": {
+    "ok": true,
+    "issues": [],
+    "checks": {
+      "min_stroke_mm": {
+        "value": 0.635,
+        "threshold": 0.5,
+        "ok": true
+      },
+      "stroke_width_units": {
+        "value": 3.2,
+        "threshold": 2,
+        "ok": true
+      },
+      "light_contrast": {
+        "max_ratio": 16.38,
+        "passing_colors": 3,
+        "ok": true
+      },
+      "dark_contrast": {
+        "max_ratio": 12.97,
+        "passing_colors": 5,
+        "ok": true
+      },
+      "palette_count": {
+        "value": 8,
+        "max": 8,
+        "ok": true
+      },
+      "safe_margin": {
+        "ok": true,
+        "outside": []
+      },
+      "transparent_background": {
+        "ok": true
+      }
+    },
+    "dpi": 300,
+    "print_size_in": {
+      "width": 6,
+      "height": 6
+    },
+    "pixels": {
+      "width": 1800,
+      "height": 1800
+    },
+    "colors": [
+      "#16263a",
+      "#17130f",
+      "#4a3b32",
+      "#7c8fa6",
+      "#c88a3b",
+      "#d49b54",
+      "#e8d9b8",
+      "#ffb84c"
+    ]
+  },
+  "downloads": {
+    "svg": "alder-pad-sample.svg",
+    "png": "alder-pad-sample.png"
+  }
+}

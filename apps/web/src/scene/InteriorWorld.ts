@@ -637,6 +637,37 @@ function addRoomDetails(group: THREE.Group, room: InteriorRoomDef, args: RoomDet
     for (let i = 0; i < 4; i += 1) {
       addBox(group, 0.02, 0.04, 1.1 - i * 0.14, paperMat, innerEast - 0.085, 2.1 - i * 0.2, -2.7 + (i % 2) * 0.2);
     }
+  } else if (building === "bank") {
+    const brass = material("#B98A45", { rough: 0.35 });
+    const brassDark = material("#7A5A2C", { rough: 0.45 });
+    const bankStone = material("#3D434E", { rough: 0.9 });
+    addWallSign(
+      group, 3.4, 0.72,
+      { bg: "#1B222D", accent: "#FFD27A", emissive: "#FFD27A" },
+      [
+        { text: "THE EMBER BANK", y: 0.4, size: 70, color: "#FFF3DC", font: "Georgia, serif" },
+        { text: "SAVINGS · LEDGER · VAULT", y: 0.78, size: 27, color: "#FFD27A", font: "ui-monospace, monospace" },
+      ],
+      cx, 2.62, innerNorth + 0.12, 0, "#8A5A32",
+    );
+    // Round brass vault door on the west wall.
+    for (const side of [-1, 1]) {
+      addBox(group, 0.12, 2.2, 0.16, bankStone, innerWest + 0.1, 1.35, -1.0 + side * 1.05);
+      addBox(group, 0.14, 0.18, 2.2, brass, innerWest + 0.13, 2.52, -1.0);
+      addBox(group, 0.14, 0.18, 2.2, brass, innerWest + 0.13, 0.25, -1.0);
+    }
+    addBox(group, 0.06, 1.55, 1.55, brassDark, innerWest + 0.18, 1.38, -1.0);
+    addBox(group, 0.08, 1.2, 1.2, brass, innerWest + 0.22, 1.38, -1.0);
+    addBox(group, 0.1, 0.12, 0.95, brassDark, innerWest + 0.28, 1.38, -1.0);
+    addBox(group, 0.1, 0.95, 0.12, brassDark, innerWest + 0.28, 1.38, -1.0);
+    addCylinder(group, 0.14, 0.14, 0.1, brass, innerWest + 0.34, 1.38, -1.0, 12).rotation.z = Math.PI / 2;
+    // Brass grille and ledger shelf behind the counter.
+    addBox(group, 3.0, 0.1, 0.35, brass, 2.7, 2.05, innerNorth + 0.25);
+    for (let i = 0; i < 7; i += 1) {
+      addBox(group, 0.06, 0.95, 0.06, brassDark, 1.4 + i * 0.43, 1.55, innerNorth + 0.14);
+    }
+    addBox(group, 0.8, 0.05, 0.55, paperMat, 2.7, 1.36, -3.5);
+    addBox(group, 0.75, 0.035, 0.5, material("#D7C8A3", { rough: 0.95 }), 2.75, 1.39, -3.48);
   } else if (building === "terminal") {
     const tWood = material("#6B4A2F", { rough: 0.78 });
     const tWoodDark = material("#3A2A1E", { rough: 0.85 });

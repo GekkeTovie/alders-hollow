@@ -490,6 +490,20 @@ Naast de hierboven uitgewerkte routes kent de server deze actieve endpoints (zie
 | GET | `/api/v1/trellis/jobs/next` | Worker-token. Claimt de volgende taak voor `worker_id` (query of `x-worker-id`-header); antwoord `{ job }` of `{ job: null }` |
 | GET | `/api/v1/trellis/jobs` | Worker-token. Taken met `counts`; query `status` (`queued`, `claimed`, `processing`, `completed`, `failed`) en `limit` (1–200, standaard 50) |
 | POST | `/api/v1/trellis/jobs/:id/complete` | Worker-token. Body `{ "worker_id", "status": "completed" of "failed", "glb_base64", "photo_base64", "photo_mime"?, "error_msg"? }`; bodylimiet 64 MB; `completed` vereist beide base64-bestanden |
+| GET | `/api/v1/artifacts/:id/export.svg` | Drukklare transparante SVG van een tekening met veilige marge |
+| GET | `/api/v1/artifacts/:id/export.png` | Transparante PNG van een tekening op 300 DPI |
+| GET | `/api/v1/artifacts/:id/print-check` | Drukcontrole: strekdikte, contrast op licht en donker shirt, palet, marge |
+| GET | `/api/v1/bank` | Ember Bank: totaal, gereserveerde savings, besteedbaar, spaardoel, bankgrootboek en bestellingen |
+| POST | `/api/v1/bank/deposit` | Worker-token. Body `{ "amount": positive integer }`; reserveert besteedbare Embers als savings |
+| POST | `/api/v1/bank/withdraw` | Worker-token. Body `{ "amount": positive integer }`; maakt savings weer besteedbaar |
+| POST | `/api/v1/bank/goal` | Worker-token. Body `{ "title", "target_embers", "why"? }`; stelt het spaardoel in |
+| POST | `/api/v1/bank/order` | Worker-token. Body `{ "item_slug", "quantity"? }`; lokale bestelling uit besteedbare Embers via het Ember-grootboek |
+| GET | `/api/v1/learning/requests` | Leesaanvragen met status, open aantal, limiet en domeinlijst |
+| POST | `/api/v1/learning/requests` | Body `{ "topic", "source_url", "reason"?, "requested_by"?: "visitor" of "alder" }`; `alder` vereist worker-token; blokkeert ongewenste of niet-toegestane domeinen |
+| POST | `/api/v1/admin/learning/requests/:id` | Body `{ "status": "approved" of "rejected" }`; keurt een leesaanvraag goed of af |
+| GET | `/api/v1/learning/notes` | Opgeslagen leesnotities met korte Engelse feiten, woorden, bron-URL en datum |
+| GET | `/api/v1/learning/words` | Geleerde woorden met betekenis, voorbeeldzin, bron en gebruikstelling |
+| GET | `/api/v1/learning/browser` | Status van de leeslus: aanvragen, notities, woorden, promptbudget, domeinlijst en CDP-URL |
 
 ## Realtime
 
@@ -616,7 +630,7 @@ Er zijn **geen nieuwe endpoints** en geen wijzigingen aan de request/response-co
 
 - `/api/v1/now` (en alias `/state`) blijft de bron voor de wereldklok (`world.clock`, wereldtijd op 3× tempo), `world.sleeping`, `phase`, de zeven needs met `need_meta` en `missing`, `help_actions` en `doing.progress_percent`.
 - De wereldconfig (`town-layout.json`) bevat 200 × 145 bounds, 17 locaties, 24 waypoints, 41 knopen, 56 paden en 5 zones. Afgesloten zones leveren geen acties of `walk_to`-doelen; de engine weigert ze met `Afgesloten zone: <id>`.
-- In de derde uitbreiding verandert het publieke API-contract niet. Het ritmeverschil (wakker rond 16:00, actiever in de nacht, slaap 09:00–16:00 wereldtijd) komt uit `config` en `world.sleeping`; de prompt bevat intern `ritme` met fase/activiteit. De acht interieurgebouwen (54 props) gebruiken dezelfde buiten-/binnenmaten in de configuratie, maar er komt geen nieuw interieur-endpoint.
+- In de derde uitbreiding verandert het publieke API-contract niet. Het ritmeverschil (wakker rond 16:00, actiever in de nacht, slaap 09:00–16:00 wereldtijd) komt uit `config` en `world.sleeping`; de prompt bevat intern `ritme` met fase/activiteit. De negen interieurgebouwen (59 props) gebruiken dezelfde buiten-/binnenmaten in de configuratie, maar er komt geen nieuw interieur-endpoint.
 - De webpagina's zijn `/`, `/map` (kaart, gelinkt in de footer), `/brain`, `/memories`, `/wants`, `/bounties`, `/winkel`, `/dagboek`, `/admin`, `/developers` en `/facts`; `/facts` is de publieke uitlegpagina "How Alder works" met live uitleg en ruwe-data-links.
 - Het brein gebruikt intern `lookup` (max 3 refs) in het beslisschema; dit is geen publiek API-veld. Retrieval loopt via de lokale SQLite FTS5-index `knowledge_fts` (migratie `20261217_retrieval_fts.sql`, automatisch en idempotent). Er komen geen extra services of poorten bij.
 

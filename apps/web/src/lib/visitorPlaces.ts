@@ -95,6 +95,22 @@ export const VISITOR_PLACES: Record<string, VisitorPlaceDef> = {
     doneTitle: "The payphone rings in the Hollow.",
     doneBody: (choice) => `Alder will hear ${choice.label.toLowerCase()} and stay near the booth for a while.`,
   },
+  bank: {
+    placeId: "bank",
+    kind: "message",
+    verb: "Leave a line at the Ember Bank",
+    prompt: "The ledger lies open on the counter. What should Alder read beside it?",
+    choicesLabel: "Pick a line",
+    choices: [
+      { id: "promise", label: "A penny set aside is a promise kept.", blurb: "Small savings add up.", value: "Bank note: a penny set aside is a promise kept." },
+      { id: "spyglass", label: "The brass spyglass is closer than it looks.", blurb: "A nudge toward the savings goal.", value: "Bank note: the brass spyglass is closer than it looks." },
+      { id: "patience", label: "The vault door opens for patient hands.", blurb: "Slow and steady.", value: "Bank note: the vault door opens for patient hands." },
+    ],
+    note: { label: "Add a short note (optional)", placeholder: "e.g. save a little for the stars", maxLength: 100 },
+    submitLabel: "Leave the note",
+    doneTitle: "Your note rests beside the bank ledger.",
+    doneBody: (choice) => `Alder will read it at the Ember Bank: ${choice.label.toLowerCase()}`,
+  },
   sound_corner: {
     placeId: "sound_corner",
     kind: "gift",

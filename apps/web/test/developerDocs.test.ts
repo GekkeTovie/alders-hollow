@@ -17,7 +17,13 @@ function readRepoFile(relative: string): string {
 }
 
 function extractServerRoutes(): Array<{ method: string; path: string }> {
-  const sources = ["apps/server/src/api/app.ts", "apps/server/src/api/v21Routes.ts"].map(readRepoFile);
+  const sources = [
+    "apps/server/src/api/app.ts",
+    "apps/server/src/api/v21Routes.ts",
+    "apps/server/src/api/drawingRoutes.ts",
+    "apps/server/src/api/bankRoutes.ts",
+    "apps/server/src/api/learningRoutes.ts",
+  ].map(readRepoFile);
   const routes: Array<{ method: string; path: string }> = [];
   const routePattern = /app\.(get|post|patch|put|delete)\(\s*"([^"]+)"/g;
   for (const source of sources) {
@@ -62,6 +68,10 @@ describe("developer docs truth", () => {
     expect(worker.sort()).toEqual([
       "GET /api/v1/trellis/jobs",
       "GET /api/v1/trellis/jobs/next",
+      "POST /api/v1/bank/deposit",
+      "POST /api/v1/bank/goal",
+      "POST /api/v1/bank/order",
+      "POST /api/v1/bank/withdraw",
       "POST /api/v1/economy/buy",
       "POST /api/v1/economy/sell",
       "POST /api/v1/trellis/jobs/:id/complete",

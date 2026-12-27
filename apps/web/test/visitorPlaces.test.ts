@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { validateHelpPayload, type HelpActionsConfig } from "@alders-hollow/shared";
 import townJson from "../../server/config/town-layout.json";
 import helpJson from "../../server/config/help-actions.json";
+import type { TownLayout } from "@alders-hollow/shared";
+import { applyBankOverlay } from "../src/lib/townOverlay";
 import { INTERIORS_BY_BUILDING } from "../src/lib/interiorsConfig";
 import {
   DEDICATED_VISITOR_PLACES,
@@ -10,7 +12,7 @@ import {
   visitorHelpErrorText,
 } from "../src/lib/visitorPlaces";
 
-const town = townJson as unknown as { locations: Array<{ id: string }> };
+const town = applyBankOverlay(townJson as unknown as TownLayout) as unknown as { locations: Array<{ id: string }> };
 const helpConfig = helpJson as unknown as HelpActionsConfig;
 
 describe("visitorPlaces", () => {

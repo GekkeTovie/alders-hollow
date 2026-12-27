@@ -26,7 +26,7 @@ Korte gids voor de uitgebreide wereld (17 december 2026). De site staat live op 
 ## Sfeerlicht en gebouwen
 
 - Elke locatie heeft eigen sfeerlicht: warme lantaarns bij de markt, groen en vuurlicht bij het atelier, CRT-groen bij de terminal, zachte kaarsen bij altaar en telefooncel, schemerlicht bij vijver en brug en kleine lichtpunten langs de randen. De effecten zijn vooral emissive markers en grondpoelen; alleen de drie dichtstbijzijnde echte lichten volgen je camera en gaan overdag uit.
-- De acht gebouwen met een binnenkamer (54 props) hebben een buitenmaat die bij hun kamer hoort. De deuropening is 2,25 hoog en gebruikt dezelfde breedte en trigger als het interieur. De placeholders van meubels gebruiken de collidermaten totdat een interieur-GLB beschikbaar is.
+- De negen gebouwen met een binnenkamer (59 props) hebben een buitenmaat die bij hun kamer hoort. De deuropening is 2,25 hoog en gebruikt dezelfde breedte en trigger als het interieur. De placeholders van meubels gebruiken de collidermaten totdat een interieur-GLB beschikbaar is.
 
 ## Behoeften in procenten en wat Alder mist
 

@@ -265,7 +265,10 @@ export function generateDrawingContent(args: ArtifactGenerationArgs): DrawingCon
   if (planParam && typeof planParam === "object") {
     const parsedPlan = DrawingPlanSchema.safeParse(planParam);
     if (parsedPlan.success) {
-      return buildDrawingFromPlan(parsedPlan.data, { motif, seed, palette });
+      const tool = safeText(args.params?.tool, 20) || undefined;
+      const planner = args.params?.drawing_planner === "pad_rules" ? "pad_rules" : "small_model";
+      const createdAt = safeText(args.params?.provenance_at, 40) || undefined;
+      return buildDrawingFromPlan(parsedPlan.data, { motif, seed, palette, tool, planner, created_at: createdAt });
     }
   }
   const template = chooseTemplate(motif, args.thought);
@@ -882,6 +885,9 @@ export function generateDrawingContent(args: ArtifactGenerationArgs): DrawingCon
     }
   }
   const style = drawingStyleFor(seed ^ hashSeed(template), seed % 4);
+  const usedPalette = [...usedColors].slice(0, 12);
+  const tool = safeText(args.params?.tool, 20) || usedBrushes[0] || "ink";
+  const createdAt = safeText(args.params?.provenance_at, 40) || new Date().toISOString();
 
   return {
     v: 1,
@@ -893,9 +899,23 @@ export function generateDrawingContent(args: ArtifactGenerationArgs): DrawingCon
     seed,
     shapes,
     brushes: usedBrushes,
-    palette: [...usedColors].slice(0, 12),
+    palette: usedPalette,
     style,
     planner: "fallback",
+    tool,
+    provenance: {
+      version: 1,
+      author: "Alder",
+      seed,
+      motif,
+      tool,
+      tools: [...new Set([tool, ...usedBrushes])],
+      palette: usedPalette,
+      style,
+      created_at: createdAt,
+      planner: "fallback",
+      strokes: Math.max(0, shapes.length - 1),
+    },
   };
 }
 

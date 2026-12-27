@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { apiUrl } from "@/lib/api";
 import {
   DRAWING_BRUSHES,
   drawingPalette,
@@ -154,10 +155,31 @@ function renderShape(shape: DrawingShape, index: number) {
   }
 }
 
-export function DrawingSvg({ data, className = "" }: { data: DrawingContent; className?: string }) {
+export function DrawingSvg({
+  data,
+  className = "",
+  transparent = false,
+}: {
+  data: DrawingContent;
+  className?: string;
+  transparent?: boolean;
+}) {
   const width = Math.max(64, Math.min(2400, n(data.width, 640)));
   const height = Math.max(64, Math.min(2400, n(data.height, 640)));
   const shapes = Array.isArray(data.shapes) ? data.shapes.slice(0, 500) : [];
+  // The archive background is one full-canvas rect; skip it on fabric previews and exports.
+  const printShapes = transparent
+    ? shapes.filter(
+        (shape) =>
+          !(
+            shape.kind === "rect" &&
+            Math.abs(shape.x) < 0.01 &&
+            Math.abs(shape.y) < 0.01 &&
+            Math.abs(shape.width - width) < 0.01 &&
+            Math.abs(shape.height - height) < 0.01
+          ),
+      )
+    : shapes;
   return (
     <svg
       viewBox={`0 0 ${width} ${height}`}
@@ -166,8 +188,8 @@ export function DrawingSvg({ data, className = "" }: { data: DrawingContent; cla
       aria-label={`Drawing: ${String(data.motif || "untitled").slice(0, 80)}`}
       preserveAspectRatio="xMidYMid meet"
     >
-      <rect x="0" y="0" width={width} height={height} fill={color(data.background, "#0E131F")} />
-      {shapes.map((shape, index) => renderShape(shape, index + 1))}
+      {transparent ? null : <rect x="0" y="0" width={width} height={height} fill={color(data.background, "#0E131F")} />}
+      {printShapes.map((shape, index) => renderShape(shape, index + 1))}
     </svg>
   );
 }
@@ -329,9 +351,156 @@ function makeShape(
   };
 }
 
+/* ----------------------------- Provenance & print ------------------------- */
+
+interface PrintCheckPayload {
+  print_check: {
+    ok: boolean;
+    issues: string[];
+    dpi: number;
+    print_size_in: { width: number; height: number };
+    pixels: { width: number; height: number };
+    checks: {
+      min_stroke_mm: { value: number; threshold: number; ok: boolean };
+      light_contrast: { max_ratio: number; ok: boolean };
+      dark_contrast: { max_ratio: number; ok: boolean };
+      palette_count: { value: number; max: number; ok: boolean };
+      safe_margin: { ok: boolean };
+    };
+  };
+}
+
+function ShirtMockup({ data, tone }: { data: DrawingContent; tone: "light" | "dark" }) {
+  const shirt = tone === "light" ? "#EFEAE0" : "#1B1B1F";
+  const shade = tone === "light" ? "#CFC5B2" : "#34343C";
+  const seam = tone === "light" ? "#B9AE99" : "#40414B";
+  return (
+    <div className="relative aspect-square overflow-hidden rounded-xl border border-white/10 bg-[#080d16] p-2">
+      <svg viewBox="0 0 300 320" className="h-full w-full" role="img" aria-label={`${tone} shirt mockup with Alder's drawing`}>
+        <path
+          d="M92 34 L62 48 L18 94 L52 130 L78 110 L78 294 L222 294 L222 110 L248 130 L282 94 L238 48 L208 34 Q188 56 150 56 Q112 56 92 34 Z"
+          fill={shirt}
+          stroke={seam}
+          strokeWidth="2.5"
+        />
+        <path d="M84 52 Q150 82 216 52" fill="none" stroke={seam} strokeWidth="3" />
+        <path d="M18 94 L52 130 M282 94 L248 130" stroke={shade} strokeWidth="3" />
+        <path d="M78 286 L222 286" stroke={shade} strokeWidth="2" opacity="0.6" />
+      </svg>
+      <div className="absolute left-1/2 top-[49%] w-[42%] -translate-x-1/2 -translate-y-1/2">
+        <DrawingSvg data={data} transparent className="h-full w-full" />
+      </div>
+      <span className="absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full border border-white/10 bg-[#080d16]/85 px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.12em] text-white/55">
+        {tone} shirt
+      </span>
+    </div>
+  );
+}
+
+function PrintProvenancePanel({ data, artifactId }: { data: DrawingContent; artifactId?: number }) {
+  const [check, setCheck] = useState<PrintCheckPayload["print_check"] | null>(null);
+  const [checkFailed, setCheckFailed] = useState(false);
+
+  useEffect(() => {
+    if (!artifactId) return;
+    let cancelled = false;
+    setCheck(null);
+    setCheckFailed(false);
+    fetch(apiUrl(`/api/v1/artifacts/${artifactId}/print-check`), { cache: "no-store" })
+      .then((response) => (response.ok ? response.json() : Promise.reject(new Error(String(response.status)))))
+      .then((payload: PrintCheckPayload) => {
+        if (!cancelled) setCheck(payload.print_check);
+      })
+      .catch(() => {
+        if (!cancelled) setCheckFailed(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [artifactId]);
+
+  const provenance = data.provenance;
+  const author = provenance?.author ?? "Alder";
+  const tool = provenance?.tool ?? data.tool ?? (data.brushes && data.brushes.length > 0 ? data.brushes.join(", ") : "ink");
+  const created = provenance?.created_at ?? null;
+  const planner = provenance?.planner ?? data.planner ?? null;
+  const plannerLabel = planner === "small_model" ? "planned by Alder (small model)" : planner === "pad_rules" ? "Alder's pad rules (offline)" : planner === "fallback" ? "procedural fallback" : "legacy archive";
+  const svgHref = artifactId ? apiUrl(`/api/v1/artifacts/${artifactId}/export.svg`) : null;
+  const pngHref = artifactId ? apiUrl(`/api/v1/artifacts/${artifactId}/export.png`) : null;
+
+  return (
+    <div className="space-y-3 rounded-xl border border-white/10 bg-[#0a1019] p-3 sm:p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-white/45">Authorship &amp; print</p>
+        {check ? (
+          <span
+            className={`rounded-full border px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.12em] ${
+              check.ok ? "border-emerald-300/35 bg-emerald-300/10 text-emerald-100" : "border-rose-300/35 bg-rose-300/10 text-rose-100"
+            }`}
+          >
+            {check.ok ? "Print ready" : `${check.issues.length} print ${check.issues.length === 1 ? "issue" : "issues"}`}
+          </span>
+        ) : checkFailed ? (
+          <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-white/40">Print check unavailable</span>
+        ) : artifactId ? (
+          <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-white/40">Checking print…</span>
+        ) : null}
+      </div>
+
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-[11px] leading-relaxed sm:grid-cols-3">
+        <div><dt className="font-mono text-[9px] uppercase tracking-[0.14em] text-white/40">Author</dt><dd className="text-hollow-parchment">{author}</dd></div>
+        <div><dt className="font-mono text-[9px] uppercase tracking-[0.14em] text-white/40">Tool</dt><dd className="text-hollow-parchment">{tool}</dd></div>
+        <div><dt className="font-mono text-[9px] uppercase tracking-[0.14em] text-white/40">Seed</dt><dd className="truncate font-mono text-hollow-parchment">{data.seed}</dd></div>
+        <div className="col-span-2"><dt className="font-mono text-[9px] uppercase tracking-[0.14em] text-white/40">Motif</dt><dd className="text-hollow-parchment">{provenance?.motif ?? data.motif}</dd></div>
+        <div><dt className="font-mono text-[9px] uppercase tracking-[0.14em] text-white/40">Source</dt><dd className="text-white/65">{plannerLabel}</dd></div>
+        <div className="col-span-2 sm:col-span-3"><dt className="font-mono text-[9px] uppercase tracking-[0.14em] text-white/40">Made</dt><dd className="text-white/65">{created ? new Date(created).toLocaleString("en-GB") : "recorded in the archive"}</dd></div>
+      </dl>
+
+      {check ? (
+        <div className="grid gap-1.5 text-[11px] text-white/55 sm:grid-cols-2">
+          <p>Print: {check.print_size_in.width} × {check.print_size_in.height} in · {check.dpi} DPI · {check.pixels.width} × {check.pixels.height} px · transparent</p>
+          <p>Thinnest stroke {check.checks.min_stroke_mm.value} mm · {check.checks.palette_count.value}/{check.checks.palette_count.max} colours · contrast light {check.checks.light_contrast.max_ratio}:1 · dark {check.checks.dark_contrast.max_ratio}:1</p>
+          {check.issues.length > 0 ? (
+            <ul className="col-span-full list-inside list-disc text-rose-100/80">
+              {check.issues.map((issue) => <li key={issue}>{issue}</li>)}
+            </ul>
+          ) : null}
+        </div>
+      ) : null}
+
+      {svgHref && pngHref ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <a
+            href={svgHref}
+            download={`alder-print-${artifactId}.svg`}
+            className="inline-flex min-h-[44px] items-center rounded-lg border border-white/15 bg-white/[0.04] px-3 text-xs text-hollow-parchment transition hover:border-hollow-lantern/60 hover:text-hollow-lantern focus-visible:outline focus-visible:outline-2 focus-visible:outline-hollow-lantern"
+          >
+            Download SVG master
+          </a>
+          <a
+            href={pngHref}
+            download={`alder-print-${artifactId}.png`}
+            className="inline-flex min-h-[44px] items-center rounded-lg border border-hollow-lantern/45 bg-hollow-lantern/10 px-3 text-xs text-hollow-lantern transition hover:bg-hollow-lantern/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-hollow-lantern"
+          >
+            Download PNG · 300 DPI
+          </a>
+        </div>
+      ) : null}
+
+      <div>
+        <p className="mb-2 font-mono text-[10px] uppercase tracking-[0.14em] text-white/40">Shirt mockup · safe print area</p>
+        <div className="grid grid-cols-2 gap-2">
+          <ShirtMockup data={data} tone="light" />
+          <ShirtMockup data={data} tone="dark" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /* --------------------------------- Pad UI --------------------------------- */
 
-export default function DrawingPad({ data }: { data: DrawingContent }) {
+export default function DrawingPad({ data, artifactId }: { data: DrawingContent; artifactId?: number }) {
   const [tool, setTool] = useState<DrawingBrush>("pencil");
   const [shapeMode, setShapeMode] = useState<ShapeMode>("free");
   const [fill, setFill] = useState(false);
@@ -679,10 +848,12 @@ export default function DrawingPad({ data }: { data: DrawingContent }) {
         ) : null}
         {data.planner ? (
           <span className="rounded-full border border-white/10 px-2.5 py-1">
-            {data.planner === "small_model" ? "planned by Alder" : "Alder fallback"}
+            {data.planner === "small_model" ? "planned by Alder" : data.planner === "pad_rules" ? "Alder pad rules" : "Alder fallback"}
           </span>
         ) : null}
       </div>
+
+      <PrintProvenancePanel data={data} artifactId={artifactId} />
     </div>
   );
 }

@@ -156,6 +156,24 @@
         "height": 2.25
       },
       "wall_thickness": 0.35
+    },
+    "bank": {
+      "location_id": "bank",
+      "building_id": "bank",
+      "label_nl": "The Ember Bank",
+      "footprint": {
+        "minX": 25,
+        "maxX": 35,
+        "minZ": -62.35,
+        "maxZ": -53.35
+      },
+      "door": {
+        "x": 30,
+        "z": -53.35,
+        "width": 1.7,
+        "height": 2.25
+      },
+      "wall_thickness": 0.35
     }
   },
   "obstacles": [

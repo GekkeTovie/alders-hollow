@@ -1,0 +1,114 @@
+{
+  "at": "2026-12-27T22:59:33.731Z",
+  "cdp": "http://127.0.0.1:9222",
+  "db": "C:/Users/TovieIT/AppData/Local/Temp/alders-learning-demo-1798412371.db",
+  "request": {
+    "id": 1,
+    "topic": "honey bees",
+    "source_url": "https://simple.wikipedia.org/wiki/Honey_bee",
+    "domain": "simple.wikipedia.org",
+    "reason": "Demo: Alder asks to read a new subject",
+    "requested_by": "alder",
+    "status": "learned",
+    "error": null,
+    "created_at": "2026-12-27T22:59:32.519Z",
+    "reviewed_at": "2026-12-27T22:59:32.520Z",
+    "learned_at": "2026-12-27T22:59:33.720Z"
+  },
+  "note": {
+    "id": 1,
+    "request_id": 1,
+    "topic": "honey bees",
+    "title": "Honey bee - Simple English Wikipedia, the free encyclopedia",
+    "url": "https://simple.wikipedia.org/wiki/Honey_bee",
+    "domain": "simple.wikipedia.org",
+    "fetched_at": "2026-12-27T22:59:33.702Z",
+    "summary": "10:39 Buzzing bees on the flowering plum A honey bee (or honeybee) is any bee that is a member of the genus Apis. All honey bees are native to Afro-Eurasia.",
+    "facts": [
+      "10:39 Buzzing bees on the flowering plum A honey bee (or honeybee) is any bee that is a member of the genus Apis.",
+      "All honey bees are native to Afro-Eurasia.",
+      "There are both stinging and stingless honey bees.",
+      "Some other types of bees produce and store honey, but only members of the genus Apis are true honey bees.",
+      "The study of honey bees is known as ''melittology''.",
+      "The close relatives of modern honey bees – bumblebees and stingless bees – are also social, but with smaller numbers in their families.",
+      "All honey bees (and perhaps all bees) use scent as a way to co-ordinate their activities.",
+      "\"The taxonomy of recent and fossil honey bees (Hymenoptera: Apidae: Apis)\"."
+    ],
+    "words": [
+      {
+        "word": "honey",
+        "meaning": "A term about honey bees from simple.wikipedia.org.",
+        "example": "10:39 Buzzing bees on the flowering plum A honey bee (or honeybee) is any bee that is a member of the genus Apis."
+      },
+      {
+        "word": "queen",
+        "meaning": "A term about honey bees from simple.wikipedia.org.",
+        "example": "One queen per hive is usual."
+      },
+      {
+        "word": "species",
+        "meaning": "A term about honey bees from simple.wikipedia.org.",
+        "example": "There are only seven species of honey bee, with a total of 44 subspecies."
+      },
+      {
+        "word": "fossil",
+        "meaning": "Few fossil deposits is known from South Asia, the suspected region of honey bee origin",
+        "example": "Few fossil deposits are known from South Asia, the suspected region of honey bee origin."
+      },
+      {
+        "word": "mating",
+        "meaning": "A term about honey bees from simple.wikipedia.org.",
+        "example": "Mating takes place between a queen and drones from other colonies."
+      },
+      {
+        "word": "workers",
+        "meaning": "A term about honey bees from simple.wikipedia.org.",
+        "example": "The pheromone can attract workers to a settled swarm and draw bees who have lost their way back to the hive."
+      },
+      {
+        "word": "drones",
+        "meaning": "A term about honey bees from simple.wikipedia.org.",
+        "example": "Mating takes place between a queen and drones from other colonies."
+      },
+      {
+        "word": "female",
+        "meaning": "A term about honey bees from simple.wikipedia.org.",
+        "example": "A fertilized queen can lay male or female eggs."
+      }
+    ],
+    "created_at": "2026-12-27T22:59:33.720Z"
+  },
+  "speech": "I read about honey bees and learned the word \"female\": A term about honey bees from simple.wikipedia.org. For example: A fertilized queen can lay male or female eggs.",
+  "prompt": "Web facts: 10:39 Buzzing bees on the flowering plum A honey bee (or honeybee) is any bee that is a member of the genus Apis. All honey bees are native to Afro-Eurasia. There are both stinging and stingless honey bees. Some other types of bees produce and store honey, but only members of the genus Apis are true honey bees. New words: drones (A term about honey bees from simple.wikipedia.org.); workers (A term about honey bees from simple.wikipedia.org.); mating (A term about honey bees from simple.wikipedia.org.); fossil (Few fossil deposits is known from South Asia, the suspected region of honey bee origin); species (A term about honey bees from simple.wikipedia.org.); queen (A term about.",
+  "logs": [
+    {
+      "at": "2026-12-27T22:59:32.520Z",
+      "event": "request_picked",
+      "request_id": 1,
+      "topic": "honey bees",
+      "url": "https://simple.wikipedia.org/wiki/Honey_bee",
+      "domain": "simple.wikipedia.org",
+      "status": "approved"
+    },
+    {
+      "at": "2026-12-27T22:59:33.720Z",
+      "event": "page_fetched",
+      "request_id": 1,
+      "topic": "honey bees",
+      "url": "https://simple.wikipedia.org/wiki/Honey_bee",
+      "status": "ok"
+    },
+    {
+      "at": "2026-12-27T22:59:33.731Z",
+      "event": "note_stored",
+      "request_id": 1,
+      "note_id": 1,
+      "topic": "honey bees",
+      "url": "https://simple.wikipedia.org/wiki/Honey_bee",
+      "domain": "simple.wikipedia.org",
+      "status": "learned",
+      "facts": 8,
+      "words": 8
+    }
+  ]
+}

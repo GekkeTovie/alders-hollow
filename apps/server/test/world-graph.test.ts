@@ -62,7 +62,7 @@ describe("wereldconfig: 2,5x afstand, 16 locaties, 24 waypoints, zones en veilig
   });
 
   it("bevat de oude en nieuwe locaties met Nederlandse namen en beschrijvingen", () => {
-    expect(town.locations).toHaveLength(17);
+    expect(town.locations).toHaveLength(18);
     const expectedIds = [
       "roost",
       "bounty_board",
@@ -81,6 +81,7 @@ describe("wereldconfig: 2,5x afstand, 16 locaties, 24 waypoints, zones en veilig
       "watchtower",
       "dark_grove",
       "smithy",
+      "bank",
     ];
     expect(town.locations.map((l) => l.id).sort()).toEqual([...expectedIds].sort());
     const b = town.bounds;
@@ -168,8 +169,8 @@ describe("wereldconfig: 2,5x afstand, 16 locaties, 24 waypoints, zones en veilig
         degreeSum += 1;
       }
     }
-    expect(degreeSum).toBe(112);
-    expect(edges.size).toBe(56);
+    expect(degreeSum).toBe(116);
+    expect(edges.size).toBe(58);
 
     for (const edge of edges) {
       const [a, b] = edge.split("|") as [string, string];
@@ -205,7 +206,7 @@ describe("wereldconfig: 2,5x afstand, 16 locaties, 24 waypoints, zones en veilig
 
     // De open wereld (zonder afgesloten zones) is volledig bereikbaar via open knooppunten.
     const expectedOpen = nodeIds().filter((id) => isNodeOpen(town, id)).sort();
-    expect(expectedOpen).toHaveLength(37);
+    expect(expectedOpen).toHaveLength(38);
     expect(pathfinder.openNodeIds()).toEqual(expectedOpen);
     expect(pathfinder.openLocationIds()).toEqual(town.locations.map((l) => l.id).sort());
     expect(pathfinder.openNodeIds().some((id) => id === "orchard_gate" || id === "clock_yard" || id === "marsh_edge" || id === "ridge_path")).toBe(false);
@@ -281,7 +282,7 @@ describe("wereldconfig: 2,5x afstand, 16 locaties, 24 waypoints, zones en veilig
       expect(loc.actions.length, `${loc.id} acties`).toBeGreaterThanOrEqual(loc.id === "bounty_board" ? 2 : 4);
       expect(loc.actions.length, `${loc.id} acties`).toBeLessThanOrEqual(14);
     }
-    expect(locationActions).toBe(109);
+    expect(locationActions).toBe(113);
     expect(town.global_actions).toHaveLength(6);
     expect(defs).toHaveLength(locationActions + 6);
     expect(new Set(defs.map((d) => d.id)).size).toBe(defs.length);

@@ -22,7 +22,9 @@ import watchtowerJson from "../../../server/config/interiors/watchtower.json";
 import soundCornerJson from "../../../server/config/interiors/sound_corner.json";
 import museumNewsstandJson from "../../../server/config/interiors/museum_newsstand.json";
 import smithyJson from "../../../server/config/interiors/smithy.json";
+import bankJson from "../../../server/config/interiors/bank.json";
 import trellisPlacementsJson from "../../../server/config/trellis-placements.json";
+import { applyBankOverlay } from "../lib/townOverlay";
 
 const TRELLIS_PLACEMENTS = parseTrellisPlacements(trellisPlacementsJson);
 
@@ -32,7 +34,7 @@ const TRELLIS_PLACEMENTS = parseTrellisPlacements(trellisPlacementsJson);
  * The nav graph is built lazily so normal page load only pays for the portals.
  */
 
-export const SCENE_TOWN = townLayoutJson as unknown as TownLayout;
+export const SCENE_TOWN = applyBankOverlay(townLayoutJson as unknown as TownLayout);
 export const SCENE_COLLISION_WORLD = collisionWorldJson as unknown as ExteriorCollisionConfig;
 export const SCENE_ROOMS: InteriorRoomDef[] = [
   roostJson,
@@ -43,6 +45,7 @@ export const SCENE_ROOMS: InteriorRoomDef[] = [
   soundCornerJson,
   museumNewsstandJson,
   smithyJson,
+  bankJson,
 ].map((raw) => parseInteriorRoom(applyTrellisPlacements(parseInteriorRoom(raw), TRELLIS_PLACEMENTS)));
 
 let cachedBundle: V21CollisionBundle | null = null;

@@ -181,7 +181,14 @@ export async function replanDrawingArtifacts(
     options.onPlan?.(artifact, result);
 
     if (result.plan) {
-      const built = buildDrawingFromPlan(result.plan, { motif, seed, palette: options.palette ?? undefined });
+      const built = buildDrawingFromPlan(result.plan, {
+        motif,
+        seed,
+        palette: options.palette ?? undefined,
+        tool,
+        planner: "small_model",
+        created_at: nowIso(),
+      });
       const archive: NonNullable<DrawingContent["fallback_archive"]> = {
         previous_planner: previousPlanner ?? "fallback",
         archived_at: nowIso(),

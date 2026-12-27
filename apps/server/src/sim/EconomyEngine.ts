@@ -499,6 +499,58 @@ export class EconomyEngine {
   }
 
   /**
+   * Pay for an order from Alder's spendable purse. The bank reserves part of the
+   * balance as savings, so an order may never dip into those reserved Embers.
+   * Records a normal purchase line in the ledger (balance and ledger stay in sync).
+   */
+  purchaseOrder(input: {
+    item_slug: string;
+    quantity: number;
+    unit_price: number;
+    day: number;
+    nowIso: string;
+    max_spendable?: number;
+    label?: string;
+  }): EconomyResult<{ ok: true; entry: EconomyLedgerEntry; balance: number; total: number }> {
+    const db = this.db();
+    if (!db) return { ok: false, error: "ledger_unavailable", message: "The ledger is not available." };
+    const slug = input.item_slug.trim();
+    const quantity = Math.floor(input.quantity);
+    const unitPrice = Math.floor(input.unit_price);
+    if (!slug) return { ok: false, error: "unknown_item", message: "Choose an item to order." };
+    if (!Number.isFinite(quantity) || quantity < 1 || quantity > 10) {
+      return { ok: false, error: "invalid_quantity", message: "Order between one and ten items at a time." };
+    }
+    if (!Number.isFinite(unitPrice) || unitPrice <= 0) {
+      return { ok: false, error: "invalid_quantity", message: "The order price must be positive." };
+    }
+    const total = unitPrice * quantity;
+    if (input.max_spendable !== undefined && total > Math.max(0, Math.floor(input.max_spendable))) {
+      return {
+        ok: false,
+        error: "insufficient_funds",
+        message: "Not enough spendable Embers; part of the purse is set aside in savings.",
+      };
+    }
+    if (this.balance() < total) {
+      return { ok: false, error: "insufficient_funds", message: "Not enough Embers." };
+    }
+    const entry = this.applyEntry(db, {
+      ts: input.nowIso,
+      day: Math.max(1, Math.floor(input.day)),
+      kind: "purchase",
+      item_slug: slug,
+      quantity,
+      unit_price: unitPrice,
+      amount: -total,
+      counterparty: "bank",
+      note: `Ordered ${quantity} x ${input.label?.trim() || slug} via The Ember Bank`,
+    });
+    if (!entry) return { ok: false, error: "insufficient_funds", message: "Not enough Embers." };
+    return { ok: true, entry, balance: this.balance(), total };
+  }
+
+  /**
    * Credit a visitor purchase into Alder's purse (Alder's Winkel). The amount is
    * positive Embers and is recorded as a normal sale in the ledger, so the
    * ledger sum keeps matching the balance.

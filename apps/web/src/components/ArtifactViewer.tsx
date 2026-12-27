@@ -457,7 +457,15 @@ function parseArtifact(artifact: ArtifactRecord): ViewModel {
             ? parsed.palette.filter((value): value is string => typeof value === "string").slice(0, 12)
             : undefined,
           style: typeof parsed.style === "string" ? parsed.style : undefined,
-          planner: parsed.planner === "small_model" || parsed.planner === "fallback" ? parsed.planner : undefined,
+          planner:
+            parsed.planner === "small_model" || parsed.planner === "pad_rules" || parsed.planner === "fallback"
+              ? parsed.planner
+              : undefined,
+          tool: typeof parsed.tool === "string" ? parsed.tool : undefined,
+          provenance:
+            parsed.provenance && typeof parsed.provenance === "object"
+              ? (parsed.provenance as DrawingContent["provenance"])
+              : undefined,
         },
       };
     }
@@ -544,7 +552,7 @@ export function ArtifactViewer({ artifact }: { artifact: ArtifactRecord }) {
   const model = useMemo(() => parseArtifact(artifact), [artifact]);
 
   if (model.kind === "drawing") {
-    return <DrawingPad data={model.data} />;
+    return <DrawingPad data={model.data} artifactId={artifact.id} />;
   }
 
   if (model.kind === "code") return <CodeArtifactView data={model.data} />;

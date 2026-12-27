@@ -19,6 +19,7 @@ import watchtowerJson from "../../../server/config/interiors/watchtower.json";
 import soundCornerJson from "../../../server/config/interiors/sound_corner.json";
 import museumNewsstandJson from "../../../server/config/interiors/museum_newsstand.json";
 import smithyJson from "../../../server/config/interiors/smithy.json";
+import bankJson from "../../../server/config/interiors/bank.json";
 import trellisPlacementsJson from "../../../server/config/trellis-placements.json";
 import { town } from "./config";
 
@@ -46,6 +47,7 @@ export const INTERIOR_ROOMS: InteriorRoomDef[] = [
   soundCornerJson,
   museumNewsstandJson,
   smithyJson,
+  bankJson,
 ].map((raw) => parseInteriorRoom(applyTrellisPlacements(parseInteriorRoom(raw), TRELLIS_PLACEMENTS)));
 
 export const INTERIORS_BY_BUILDING: Record<string, InteriorRoomDef> = Object.fromEntries(

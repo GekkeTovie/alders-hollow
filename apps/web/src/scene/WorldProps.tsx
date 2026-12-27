@@ -397,7 +397,7 @@ export function addLantern(
 export type LocationBuilder = (ctx: WorldCtx, loc: TownLocation) => THREE.Group;
 
 export interface ExteriorShellStyle {
-  buildingId: "roost" | "atelier" | "terminal" | "archive" | "watchtower";
+  buildingId: "roost" | "atelier" | "terminal" | "archive" | "watchtower" | "bank";
   wall: string;
   trim: string;
   roof: string;
@@ -520,6 +520,18 @@ const buildTerminal: LocationBuilder = (ctx) =>
     roof: "#2A2B34",
     glow: "#5CE28D",
     roofStyle: "flat",
+  });
+
+const buildBank: LocationBuilder = (ctx) =>
+  buildInteriorExterior(ctx, {
+    buildingId: "bank",
+    wall: "#4A4F58",
+    trim: "#B98A45",
+    roof: "#2A2E38",
+    glow: "#FFD27A",
+    roofStyle: "hip",
+    woodFrame: false,
+    chimney: false,
   });
 
 const buildShrine: LocationBuilder = (ctx) => {
@@ -987,6 +999,7 @@ export const BUILDERS: Record<string, LocationBuilder> = {
   small_stone_tower_with_warm_window: buildRoost,
   timber_workshop_with_easel: buildAtelier,
   retro_crt_booth_with_green_glow: buildTerminal,
+  stone_bank_with_brass_vault_door: buildBank,
   stone_shrine_with_candles: buildShrine,
   brass_payphone_booth: buildPayphone,
   upright_piano_and_mini_synth: buildSoundCorner,
@@ -1026,6 +1039,7 @@ export const PROP_OFFSET_Z: Record<string, number> = {
   small_stone_tower_with_warm_window: -5.85,
   timber_workshop_with_easel: -5.85,
   retro_crt_booth_with_green_glow: -5.85,
+  stone_bank_with_brass_vault_door: -5.85,
   stone_shrine_with_candles: -3.5,
   brass_payphone_booth: -2.0,
   upright_piano_and_mini_synth: -2.4,

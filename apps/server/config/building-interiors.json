@@ -3766,6 +3766,416 @@
         "glb_present": 6,
         "fits_room": 6
       }
+    },
+    "bank": {
+      "label": "The Ember Bank",
+      "interior_config": "apps/server/config/interiors/bank.json",
+      "building_asset": {
+        "id": "building_bank",
+        "file": "assets/trellis/building_bank.glb",
+        "triangles": 7112,
+        "dimensions_m": {
+          "x": 10,
+          "y": 6.5,
+          "z": 9
+        },
+        "live_in_manifest": false
+      },
+      "exterior": {
+        "width_m": 10,
+        "depth_m": 9,
+        "height_m": 6.5,
+        "footprint_world": {
+          "minX": 13,
+          "maxX": 23,
+          "minZ": -53.35,
+          "maxZ": -44.35
+        },
+        "footprint_glb": {
+          "minX": -5,
+          "maxX": 5,
+          "minZ": -4.5,
+          "maxZ": 4.5
+        }
+      },
+      "door": {
+        "wall": "south (maxZ)",
+        "x_world": 18,
+        "z_world": -44.35,
+        "width_m": 1.7,
+        "height_m": 2.25,
+        "wall_thickness_m": 0.35,
+        "interior_wall_thickness_m": 0.28,
+        "interior_local": {
+          "x": 0,
+          "z": 4.5
+        }
+      },
+      "storeys": {
+        "interior_levels": 1,
+        "interior_floors": [
+          {
+            "level": 0,
+            "y_m": 0,
+            "ceiling_height_m": 3.2,
+            "use": "ground floor; playable interior"
+          }
+        ],
+        "exterior_height_m": 6.5,
+        "note": "Procedural bank exterior and interior; no TRELLIS building GLB in the manifest."
+      },
+      "floor": {
+        "y_m": 0,
+        "ceiling_height_m": 3.2,
+        "entry_point": {
+          "x": 0,
+          "y": 0,
+          "z": 3.4
+        },
+        "exit_trigger": {
+          "x": 0,
+          "z": 4.15,
+          "radius": 0.85
+        },
+        "outside_door": {
+          "x": 18,
+          "y": 0,
+          "z": -43.4
+        }
+      },
+      "room": {
+        "bounds": {
+          "minX": -5,
+          "maxX": 5,
+          "minZ": -4.5,
+          "maxZ": 4.5
+        },
+        "width_m": 10,
+        "depth_m": 9,
+        "wall_height_m": 3.2,
+        "door": {
+          "x": 0,
+          "z": 4.5,
+          "width": 1.7,
+          "height": 2.25
+        },
+        "ambience": {
+          "floor_color": "#3A342D",
+          "wall_color": "#2E3540",
+          "trim_color": "#B98A45",
+          "ceiling_color": "#171A21",
+          "light_color": "#FFD27A",
+          "fog_color": "#15161D"
+        },
+        "lights": [
+          {
+            "x": 0,
+            "y": 2.6,
+            "z": 0.3,
+            "color": "#FFD27A",
+            "intensity": 20,
+            "distance": 11
+          },
+          {
+            "x": -3.4,
+            "y": 1.9,
+            "z": -3.0,
+            "color": "#FFB84C",
+            "intensity": 11,
+            "distance": 8
+          },
+          {
+            "x": 3.2,
+            "y": 1.8,
+            "z": -2.2,
+            "color": "#F0D9A8",
+            "intensity": 8,
+            "distance": 7
+          }
+        ]
+      },
+      "style": {
+        "exterior": "stone bank with a brass vault door and warm lantern lights",
+        "materials": "dark slate grey stone, warm brown timber, aged brass trim and amber window glow",
+        "palette": "slate #2E3540, warm brown #4A3320, brass #B98A45, amber #FFD27A",
+        "source_prompt": "Low-poly stylized stone bank with a brass vault door and warm windows, matte hand-painted dusk palette.",
+        "measured_texture_palette": [
+          {
+            "hex": "#2E3540",
+            "share": 0.35
+          },
+          {
+            "hex": "#4A4F58",
+            "share": 0.3
+          },
+          {
+            "hex": "#B98A45",
+            "share": 0.2
+          },
+          {
+            "hex": "#FFD27A",
+            "share": 0.15
+          }
+        ]
+      },
+      "props": [
+        {
+          "id": "bank_counter",
+          "role": "interactable",
+          "status": "new",
+          "model": "assets/models/interiors/bank/bank_counter.glb",
+          "building_id": "bank",
+          "position": [
+            2.8,
+            0,
+            -3.55
+          ],
+          "rotation_y": 0,
+          "dimensions_m": {
+            "width": 3.1,
+            "height": 1.3,
+            "depth": 0.85
+          },
+          "measured_glb": {
+            "triangles": 1000,
+            "dimensions_m": [
+              3.1,
+              1.3,
+              0.85
+            ]
+          },
+          "fit": {
+            "inside_room": true,
+            "wall_clear": true,
+            "floor_or_wall_mount_ok": true,
+            "door_clear": true,
+            "top_m": 1.3,
+            "aabb": {
+              "minX": 1.2499999999999998,
+              "maxX": 4.35,
+              "minZ": -3.9749999999999996,
+              "maxZ": -3.125
+            }
+          },
+          "walkable": false,
+          "actions": [
+            "check_balance",
+            "set_savings_goal"
+          ]
+        },
+        {
+          "id": "bank_vault",
+          "role": "interactable",
+          "status": "new",
+          "model": "assets/models/interiors/bank/bank_vault.glb",
+          "building_id": "bank",
+          "position": [
+            -3.6,
+            0,
+            -3.65
+          ],
+          "rotation_y": 0,
+          "dimensions_m": {
+            "width": 1.8,
+            "height": 1.7,
+            "depth": 1.05
+          },
+          "measured_glb": {
+            "triangles": 1000,
+            "dimensions_m": [
+              1.8,
+              1.7,
+              1.05
+            ]
+          },
+          "fit": {
+            "inside_room": true,
+            "wall_clear": true,
+            "floor_or_wall_mount_ok": true,
+            "door_clear": true,
+            "top_m": 1.7,
+            "aabb": {
+              "minX": -4.5,
+              "maxX": -2.7,
+              "minZ": -4.175,
+              "maxZ": -3.125
+            }
+          },
+          "walkable": false,
+          "actions": [
+            "deposit"
+          ]
+        },
+        {
+          "id": "bank_ledger",
+          "role": "interactable",
+          "status": "new",
+          "model": "assets/models/interiors/bank/bank_ledger.glb",
+          "building_id": "bank",
+          "position": [
+            0.2,
+            0,
+            -3.85
+          ],
+          "rotation_y": 0,
+          "dimensions_m": {
+            "width": 1.7,
+            "height": 0.95,
+            "depth": 0.8
+          },
+          "measured_glb": {
+            "triangles": 1000,
+            "dimensions_m": [
+              1.7,
+              0.95,
+              0.8
+            ]
+          },
+          "fit": {
+            "inside_room": true,
+            "wall_clear": true,
+            "floor_or_wall_mount_ok": true,
+            "door_clear": true,
+            "top_m": 0.95,
+            "aabb": {
+              "minX": -0.6499999999999999,
+              "maxX": 1.05,
+              "minZ": -4.25,
+              "maxZ": -3.45
+            }
+          },
+          "walkable": false,
+          "actions": [
+            "check_balance"
+          ]
+        },
+        {
+          "id": "bank_vault_door",
+          "role": "interactable",
+          "status": "new",
+          "model": "assets/models/interiors/bank/bank_vault_door.glb",
+          "building_id": "bank",
+          "position": [
+            -5.05,
+            0.35,
+            -1.0
+          ],
+          "rotation_y": 1.5708,
+          "dimensions_m": {
+            "width": 0.35,
+            "height": 2.4,
+            "depth": 2.0
+          },
+          "measured_glb": {
+            "triangles": 1000,
+            "dimensions_m": [
+              0.35,
+              2.4,
+              2.0
+            ]
+          },
+          "fit": {
+            "inside_room": true,
+            "wall_clear": true,
+            "floor_or_wall_mount_ok": true,
+            "door_clear": true,
+            "top_m": 2.75,
+            "aabb": {
+              "minX": -5.225,
+              "maxX": -4.875,
+              "minZ": -2.0,
+              "maxZ": 0.0
+            }
+          },
+          "walkable": false,
+          "actions": [
+            "deposit"
+          ]
+        },
+        {
+          "id": "bank_waiting_chair",
+          "role": "interactable",
+          "status": "new",
+          "model": "assets/models/interiors/bank/bank_waiting_chair.glb",
+          "building_id": "bank",
+          "position": [
+            4.7,
+            0,
+            1.0
+          ],
+          "rotation_y": -1.5708,
+          "dimensions_m": {
+            "width": 0.7,
+            "height": 0.9,
+            "depth": 0.7
+          },
+          "measured_glb": {
+            "triangles": 1000,
+            "dimensions_m": [
+              0.7,
+              0.9,
+              0.7
+            ]
+          },
+          "fit": {
+            "inside_room": true,
+            "wall_clear": true,
+            "floor_or_wall_mount_ok": true,
+            "door_clear": true,
+            "top_m": 0.9,
+            "aabb": {
+              "minX": 4.3500000000000005,
+              "maxX": 5.05,
+              "minZ": 0.65,
+              "maxZ": 1.35
+            }
+          },
+          "walkable": false,
+          "actions": [
+            "check_balance"
+          ]
+        }
+      ],
+      "decor": [
+        {
+          "id": "bank_pen",
+          "asset": "brush_pot",
+          "position": [
+            1.6,
+            1.32,
+            -3.5
+          ],
+          "rotation_y": 0.2
+        },
+        {
+          "id": "bank_ink",
+          "asset": "inkwell_set",
+          "position": [
+            2.9,
+            1.32,
+            -3.55
+          ],
+          "rotation_y": -0.2
+        },
+        {
+          "id": "bank_bench",
+          "asset": "stone_bench",
+          "position": [
+            0.2,
+            0,
+            1.35
+          ],
+          "rotation_y": 0.0
+        }
+      ],
+      "counts": {
+        "props_total": 5,
+        "reviewed_ok": 0,
+        "replaced": 0,
+        "new": 5,
+        "glb_present": 5,
+        "fits_room": 5
+      }
     }
   },
   "landmarks": {

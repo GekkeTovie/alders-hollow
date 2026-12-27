@@ -385,6 +385,12 @@ export default function AdminPage() {
                 >
                   Back to the world
                 </Link>
+                <Link
+                  href="/admin/learning"
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-hollow-lantern/40 px-4 text-[13px] font-medium text-hollow-lantern transition hover:border-hollow-lantern/70"
+                >
+                  Browser learning
+                </Link>
                 <button
                   type="button"
                   onClick={() => void refresh()}

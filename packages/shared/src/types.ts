@@ -608,6 +608,25 @@ export type DrawingShape =
   | { kind: "path"; d: string; fill?: string; stroke?: string; strokeWidth?: number; opacity?: number; brush?: DrawingBrush }
   | { kind: "text"; x: number; y: number; text: string; fill?: string; size?: number; opacity?: number; brush?: DrawingBrush };
 
+export interface DrawingProvenance {
+  version: 1;
+  /** The artist is always Alder. */
+  author: "Alder";
+  seed: number;
+  motif: string;
+  /** Main tool chosen for the sketch (stamp, marker, ink, brush...). */
+  tool: string;
+  /** All tools/brushes that left a mark on the canvas. */
+  tools: string[];
+  palette: string[];
+  style: string;
+  /** ISO timestamp when the drawing was made. */
+  created_at: string;
+  planner: "small_model" | "pad_rules" | "fallback";
+  /** Number of saved vector shapes (strokes and fills), excluding the background. */
+  strokes: number;
+}
+
 export interface DrawingContent {
   v: 1;
   type: "drawing";
@@ -624,9 +643,11 @@ export interface DrawingContent {
   /** Composition variant, for anti-repetition. */
   style?: string;
   /** Where the composition came from. Legacy drawings have no value. */
-  planner?: "small_model" | "fallback";
+  planner?: "small_model" | "pad_rules" | "fallback";
   /** Chosen drawing tool from the sketch title/action (stamp, marker, stipple...). */
   tool?: string;
+  /** Authorship record: who made this drawing, with which seed, motif, tools and data. */
+  provenance?: DrawingProvenance;
   /** Honest label when no model plan could be made and the procedural fallback stays. */
   fallback_label?: string;
   /** Snapshot of the procedural fallback content before a successful re-plan. */

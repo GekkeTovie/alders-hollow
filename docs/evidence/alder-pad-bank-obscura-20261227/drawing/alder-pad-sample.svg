@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="6in" height="6in" viewBox="0 0 6 6" role="img" aria-label="a hinged rune that opens like a door">
+  <title>a hinged rune that opens like a door — Alder · 2026-12-27T22:33:05.361Z</title>
+  <desc>Print-ready artwork by Alder. Transparent background, 0.5 in safe margin, 300 DPI target.</desc>
+  <g transform="translate(0.5 0.5) scale(0.007813)">
+    <rect x="76.8" y="473.6" width="486.4" height="32" fill="#4A3B32" stroke="#4A3B32" opacity="0.75"/>
+    <circle cx="300.8" cy="300.8" r="179.2" fill="#16263A" opacity="0.6"/>
+    <rect x="241.7" y="195.2" width="118.3" height="211.2" fill="#FFB84C" stroke="#FFB84C" stroke-width="3.8" opacity="0.343"/>
+    <rect x="261.4" y="219.1" width="78.8" height="78.8" fill="none" stroke="#FFB84C" stroke-width="3.8" opacity="0.98"/>
+    <rect x="261.4" y="317.7" width="78.8" height="64.8" fill="none" stroke="#FFB84C" stroke-width="3.8" opacity="0.98"/>
+    <circle cx="331.8" cy="303.6" r="11.3" fill="#FFB84C" opacity="0.98"/>
+    <line x1="213.5" y1="410.6" x2="388.1" y2="410.6" stroke="#FFB84C" stroke-width="6.4" stroke-linecap="round" opacity="0.98"/>
+    <rect x="204.8" y="160" width="192" height="288" fill="#4A3B32" stroke="#4A3B32" opacity="0.95"/>
+    <rect x="204.8" y="160" width="192" height="288" fill="none" stroke="#C88A3B" stroke-width="4.8" opacity="0.95"/>
+    <line x1="300.8" y1="172.8" x2="300.8" y2="435.2" stroke="#17130F" stroke-width="4" stroke-linecap="round" opacity="0.95"/>
+    <circle cx="352" cy="313.6" r="19.2" fill="#D49B54" stroke="#D49B54" stroke-width="3.2" opacity="0.95"/>
+    <line x1="89.6" y1="524.8" x2="550.4" y2="524.8" stroke="#E8D9B8" stroke-width="3.45" stroke-linecap="round" opacity="0.7" stroke-dasharray="2 3"/>
+    <text x="320" y="556.8" fill="#E8D9B8" font-size="24" opacity="0.95" text-anchor="middle" font-family="Georgia, Cambria, serif">A HINGED RUNE THAT O</text>
+    <text x="320" y="579.2" fill="#7C8FA6" font-size="20" opacity="0.75" text-anchor="middle" font-family="Georgia, Cambria, serif">ALDER · 135296</text>
+    <text x="320" y="584" fill="#7C8FA6" font-size="10" opacity="0.5" text-anchor="middle" font-family="Georgia, Cambria, serif">Alder's Hollow · pad study 135296</text>
+  </g>
+</svg>

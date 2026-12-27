@@ -6,6 +6,24 @@ import type { CharacterCore, HelpActionsConfig, NeedsConfig, PacingConfig, Profe
 import type { CraftingLimits, InterestLibraryEntry, LlmTier } from "./contracts";
 import type { WeatherConfig } from "./sim/WeatherSystem";
 
+export interface BankConfig {
+  version: number;
+  name: string;
+  tagline: string;
+  default_goal: {
+    id: string;
+    title: string;
+    why: string;
+    target_embers: number;
+  };
+  default_deposit: number;
+  max_recent_ledger: number;
+  location: TownLayout["locations"][number];
+  waypoint: NonNullable<TownLayout["waypoints"]>[number];
+  waypoint_links: string[];
+  collision_building: Record<string, unknown>;
+}
+
 export interface WinkelConfig {
   name: string;
   tagline: string;
@@ -78,6 +96,8 @@ export interface AppConfig {
   pacing: PacingConfig;
   /** Alder's Winkel en spaardoel van zijn beurs (winkel.json). */
   winkel: WinkelConfig;
+  /** The Ember Bank: savings goal and overlay building (bank.json). */
+  bank: BankConfig;
   /** Pad naar maker-requests.json (standaard apps/server/config/maker-requests.json). */
   makerRequestsPath: string;
   /** Bearer-token voor de TRELLIS pull-worker endpoints (v2.1). Leeg = uitgeschakeld. */
@@ -204,6 +224,7 @@ export function loadConfig(options: { env?: NodeJS.ProcessEnv; rootDir?: string;
   const rawCharacter = readJson<CharacterCore & { crafting_limits?: Partial<CraftingLimits> }>(
     path.join(configDir, "character-core.json"),
   );
+  const bankAssignments: { bank?: BankConfig } = {};
   const character: CharacterCore = rawCharacter;
   // Daglengte en bestaande v2.1-schalen moeten geldig en positief zijn.
   const rhythm = character.rhythm;
@@ -251,6 +272,64 @@ export function loadConfig(options: { env?: NodeJS.ProcessEnv; rootDir?: string;
   const help = readJson<HelpActionsConfig>(path.join(configDir, "help-actions.json"));
   const weather = readJson<WeatherConfig>(path.join(configDir, "weather.json"));
   const pacing = readJson<PacingConfig>(path.join(configDir, "pacing.json"));
+  const bankPath = path.join(configDir, "bank.json");
+  if (fs.existsSync(bankPath)) {
+    const overlay = readJson<BankConfig>(bankPath);
+    const bankConfig: BankConfig = {
+      version: positiveInt(overlay.version, 1),
+      name: typeof overlay.name === "string" && overlay.name.trim() ? overlay.name.trim() : "The Ember Bank",
+      tagline: typeof overlay.tagline === "string" ? overlay.tagline.trim() : "",
+      default_goal: {
+        id: typeof overlay.default_goal?.id === "string" ? overlay.default_goal.id : "brass_spyglass",
+        title: typeof overlay.default_goal?.title === "string" ? overlay.default_goal.title : "A brass spyglass for The Roost",
+        why: typeof overlay.default_goal?.why === "string" ? overlay.default_goal.why : "",
+        target_embers: positiveInt(overlay.default_goal?.target_embers, 500),
+      },
+      default_deposit: positiveInt(overlay.default_deposit, 25),
+      max_recent_ledger: positiveInt(overlay.max_recent_ledger, 20),
+      location: overlay.location,
+      waypoint: overlay.waypoint,
+      waypoint_links: asStringArray(overlay.waypoint_links),
+      collision_building: overlay.collision_building ?? {},
+    };
+    if (bankConfig.location && !town.locations.some((loc) => loc.id === bankConfig.location.id)) {
+      town.locations.push(bankConfig.location);
+    }
+    const waypoints = town.waypoints ?? (town.waypoints = []);
+    if (
+      bankConfig.waypoint &&
+      bankConfig.location &&
+      bankConfig.waypoint.id !== bankConfig.location.id &&
+      !waypoints.some((wp) => wp.id === bankConfig.waypoint.id)
+    ) {
+      waypoints.push(bankConfig.waypoint);
+    }
+    if (bankConfig.waypoint && bankConfig.waypoint_links.length > 0) {
+      const graph = town.waypoint_graph ?? (town.waypoint_graph = {});
+      const bankId = bankConfig.waypoint.id;
+      graph[bankId] = [...new Set([...(graph[bankId] ?? []), ...bankConfig.waypoint_links])];
+      for (const link of bankConfig.waypoint_links) {
+        if (!graph[link]) graph[link] = [];
+        if (!graph[link]!.includes(bankId)) graph[link]!.push(bankId);
+      }
+    }
+    Object.assign(bankAssignments, { bank: bankConfig });
+  } else {
+    Object.assign(bankAssignments, {
+      bank: {
+        version: 1,
+        name: "The Ember Bank",
+        tagline: "",
+        default_goal: { id: "brass_spyglass", title: "A brass spyglass for The Roost", why: "", target_embers: 500 },
+        default_deposit: 25,
+        max_recent_ledger: 20,
+        location: { id: "bank", name_nl: "The Ember Bank", description_nl: "", position: { x: 18, y: 0, z: -43 }, prop_style: "stone_bank_with_brass_vault_door", waypoints: ["bank"], lanterns: [], actions: [], zone: "hearth_ring" },
+        waypoint: { id: "bank", name_nl: "The Ember Bank", position: { x: 18, y: 0, z: -37.5 }, kind: "building", lantern: true, zone: "hearth_ring" },
+        waypoint_links: [],
+        collision_building: {},
+      },
+    });
+  }
   const winkelPath = path.join(configDir, "winkel.json");
   const rawWinkel = fs.existsSync(winkelPath)
     ? readJson<Partial<WinkelConfig>>(winkelPath)
@@ -365,6 +444,7 @@ export function loadConfig(options: { env?: NodeJS.ProcessEnv; rootDir?: string;
     weather,
     pacing,
     winkel,
+    bank: bankAssignments.bank as BankConfig,
     makerRequestsPath,
     trellisWorkerToken,
     publicWebDir,

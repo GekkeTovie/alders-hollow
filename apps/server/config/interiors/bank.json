@@ -1,0 +1,332 @@
+{
+  "building_id": "bank",
+  "location_id": "bank",
+  "name_nl": "The Ember Bank",
+  "has_interior": true,
+  "room_bounds": {
+    "minX": -5,
+    "maxX": 5,
+    "minZ": -4.5,
+    "maxZ": 4.5
+  },
+  "wall_height": 3.2,
+  "entry_point": {
+    "x": 0,
+    "y": 0,
+    "z": 3.4
+  },
+  "exit_point": {
+    "x": 0,
+    "y": 0,
+    "z": 4
+  },
+  "exit_trigger": {
+    "x": 0,
+    "z": 4.15,
+    "radius": 0.85
+  },
+  "outside_door": {
+    "x": 30,
+    "y": 0,
+    "z": -52.4
+  },
+  "door": {
+    "x": 0,
+    "z": 4.5,
+    "width": 1.7,
+    "height": 2.25
+  },
+  "ambience": {
+    "floor_color": "#3A342D",
+    "wall_color": "#2E3540",
+    "trim_color": "#B98A45",
+    "ceiling_color": "#171A21",
+    "light_color": "#FFD27A",
+    "fog_color": "#15161D"
+  },
+  "lights": [
+    {
+      "x": 0,
+      "y": 2.6,
+      "z": 0.3,
+      "color": "#FFD27A",
+      "intensity": 20,
+      "distance": 11
+    },
+    {
+      "x": -3.4,
+      "y": 1.9,
+      "z": -3.0,
+      "color": "#FFB84C",
+      "intensity": 11,
+      "distance": 8
+    },
+    {
+      "x": 3.2,
+      "y": 1.8,
+      "z": -2.2,
+      "color": "#F0D9A8",
+      "intensity": 8,
+      "distance": 7
+    }
+  ],
+  "props": [
+    {
+      "id": "bank_counter",
+      "name": "Bank counter",
+      "name_nl": "Bank counter",
+      "model": "assets/models/interiors/bank/bank_counter.glb",
+      "position": [
+        2.8,
+        0,
+        -3.55
+      ],
+      "rotation_y": 0,
+      "collider": {
+        "type": "box",
+        "width": 3.1,
+        "depth": 0.85,
+        "height": 1.3,
+        "padding": 0.05
+      },
+      "interact_point": [
+        2.8,
+        0,
+        -2.35
+      ],
+      "placeholder": "table",
+      "interactions": [
+        {
+          "action": "check_balance",
+          "label": "Check the ledger and savings balance",
+          "duration_sec": 18,
+          "mood_effect": "focused",
+          "need_deltas": {
+            "curiosity": 0.06,
+            "quiet": 0.04
+          },
+          "reactions_nl": [
+            "I count what is in my purse and what rests in the vault.",
+            "The ledger is neat: every Ember has a line.",
+            "My savings and my spendable purse, side by side."
+          ]
+        },
+        {
+          "action": "set_savings_goal",
+          "label": "Set a savings goal with the clerk",
+          "duration_sec": 24,
+          "mood_effect": "calm",
+          "need_deltas": {
+            "quiet": 0.06,
+            "curiosity": 0.04
+          },
+          "reactions_nl": [
+            "A goal makes the empty page less empty.",
+            "I name what I am saving for and write the number down.",
+            "A small target, a clear line in the ledger."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bank_vault",
+      "name": "Brass vault",
+      "name_nl": "Brass vault",
+      "model": "assets/models/interiors/bank/bank_vault.glb",
+      "position": [
+        -3.6,
+        0,
+        -3.65
+      ],
+      "rotation_y": 0,
+      "collider": {
+        "type": "box",
+        "width": 1.8,
+        "depth": 1.05,
+        "height": 1.7,
+        "padding": 0.05
+      },
+      "interact_point": [
+        -3.6,
+        0,
+        -2.4
+      ],
+      "placeholder": "chest",
+      "interactions": [
+        {
+          "action": "deposit",
+          "label": "Set Embers aside in the vault",
+          "duration_sec": 20,
+          "mood_effect": "calm",
+          "need_deltas": {
+            "quiet": 0.08,
+            "expression": 0.03
+          },
+          "reactions_nl": [
+            "I set a few Embers aside; the vault door clicks shut.",
+            "The weight of the purse shifts from spendable to saved.",
+            "A small deposit, a quieter mind."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bank_ledger",
+      "name": "Open ledger on its desk",
+      "name_nl": "Open ledger",
+      "model": "assets/models/interiors/bank/bank_ledger.glb",
+      "position": [
+        0.2,
+        0,
+        -3.85
+      ],
+      "rotation_y": 0,
+      "collider": {
+        "type": "box",
+        "width": 1.7,
+        "depth": 0.8,
+        "height": 0.95,
+        "padding": 0.05
+      },
+      "interact_point": [
+        0.2,
+        0,
+        -2.8
+      ],
+      "placeholder": "desk",
+      "interactions": [
+        {
+          "action": "check_balance",
+          "label": "Read the open ledger",
+          "duration_sec": 16,
+          "mood_effect": "focused",
+          "need_deltas": {
+            "curiosity": 0.07,
+            "quiet": 0.03
+          },
+          "reactions_nl": [
+            "The ink is dry and the sums agree.",
+            "Each deposit has its own line and date.",
+            "I trace the balance with one feather."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bank_vault_door",
+      "name": "Brass vault door",
+      "name_nl": "Brass vault door",
+      "model": "assets/models/interiors/bank/bank_vault_door.glb",
+      "position": [
+        -5.2,
+        0.35,
+        -1.0
+      ],
+      "rotation_y": 0,
+      "collider": {
+        "type": "box",
+        "width": 0.35,
+        "depth": 2.0,
+        "height": 2.4,
+        "padding": 0.04
+      },
+      "interact_point": [
+        -4.35,
+        0,
+        -1.0
+      ],
+      "placeholder": "archive_shelf",
+      "interactions": [
+        {
+          "action": "deposit",
+          "label": "Deposit at the vault door",
+          "duration_sec": 20,
+          "mood_effect": "focused",
+          "need_deltas": {
+            "quiet": 0.06,
+            "curiosity": 0.04
+          },
+          "reactions_nl": [
+            "The round door turns on a heavy hinge.",
+            "Brass studs, a cold handle, a promise kept inside.",
+            "I slide a few Embers through the slot."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bank_waiting_chair",
+      "name": "Waiting chair by the vault",
+      "name_nl": "Waiting chair",
+      "model": "assets/models/interiors/bank/bank_waiting_chair.glb",
+      "position": [
+        4.7,
+        0,
+        1.0
+      ],
+      "rotation_y": -1.5708,
+      "collider": {
+        "type": "box",
+        "width": 0.7,
+        "depth": 0.7,
+        "height": 0.9,
+        "padding": 0.04
+      },
+      "interact_point": [
+        3.95,
+        0,
+        1.0
+      ],
+      "placeholder": "chair",
+      "interactions": [
+        {
+          "action": "check_balance",
+          "label": "Sit and count what is saved",
+          "duration_sec": 16,
+          "mood_effect": "calm",
+          "need_deltas": {
+            "quiet": 0.07,
+            "curiosity": 0.03
+          },
+          "reactions_nl": [
+            "I sit and count what is set aside.",
+            "The vault hums quietly behind the wall.",
+            "A quiet chair is a good place to plan a purchase."
+          ]
+        }
+      ]
+    }
+  ],
+  "decor": [
+    {
+      "id": "bank_pen",
+      "asset": "brush_pot",
+      "position": [
+        1.6,
+        1.32,
+        -3.5
+      ],
+      "rotation_y": 0.2
+    },
+    {
+      "id": "bank_ink",
+      "asset": "inkwell_set",
+      "position": [
+        2.9,
+        1.32,
+        -3.55
+      ],
+      "rotation_y": -0.2
+    },
+    {
+      "id": "bank_bench",
+      "asset": "stone_bench",
+      "position": [
+        0.2,
+        0,
+        1.35
+      ],
+      "rotation_y": 0.0
+    }
+  ]
+}

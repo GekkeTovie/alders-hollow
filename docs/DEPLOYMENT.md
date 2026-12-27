@@ -371,7 +371,7 @@ Deze ronde (toen 80 × 58, 19 waypoints, 5 zones en 80 + 6 acties; inmiddels 200
 Deze ronde gebruikt geen nieuwe env-variabelen, poorten of services en verandert de modelconfiguratie of het llama.cpp-endpoint niet. Deploy met `git archive --format=tar.gz <commit>` uit een schone commit; de TRELLIS-map van de andere sessie hoort niet in dat archief. Maak vóór uitpakken opnieuw een backup van `data/*.db*`.
 
 - **Nieuwe controle:** de wereld is 200 × 145, met 17 locaties, 24 waypoints, 41 knopen, 56 paden en 5 zones. `/api/v1/now` moet wakker zijn vanaf ongeveer 16:00 en slapen 09:00–16:00 (wereldtijd); de wereldklok loopt 3× (`world.time_scale: 3`) en is niet gelijk aan de klok in Europe/Amsterdam.
-- **Interieurs:** de acht footprints (54 props) volgen exact `room_bounds`. Deurhoogte is 2,25; de buiten- en binnentrigger hebben straal 0,85. Oude opgeslagen posities worden bij de herstart op de nieuwe Roost-positie (0, −30) gezet; hulp/needs blijven behouden.
+- **Interieurs:** de acht footprints (59 props) volgen exact `room_bounds`. Deurhoogte is 2,25; de buiten- en binnentrigger hebben straal 0,85. Oude opgeslagen posities worden bij de herstart op de nieuwe Roost-positie (0, −30) gezet; hulp/needs blijven behouden.
 - **Licht en prestaties:** de scène gebruikt emissive markers en poelen; er zijn maximaal 3 echte point lights dicht bij de camera. De procedurele terugval blijft werken wanneer TRELLIS-assets nog ontbreken.
 
 ## 9. Beveiligingschecklist vóór publieke livegang

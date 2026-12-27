@@ -40,6 +40,9 @@ import { InventoryEngine } from "../sim/v21/InventoryEngine";
 import { V21Repository } from "../sim/v21/V21Repository";
 import { cooldownCyclesForRealTime } from "../sim/TimeSystem";
 import { registerV21Routes } from "./v21Routes";
+import { registerDrawingRoutes } from "./drawingRoutes";
+import { registerBankRoutes } from "./bankRoutes";
+import { registerLearningRoutes } from "./learningRoutes";
 import type { RealtimeHub } from "./wsHub";
 
 export interface WorkerWithStatus extends DecisionWorkerPort {
@@ -868,6 +871,29 @@ export async function buildServer(deps: BuildServerDeps): Promise<FastifyInstanc
       const ms = Date.parse(iso);
       return Number.isFinite(ms) ? ms : Date.now();
     },
+  });
+  registerDrawingRoutes(app, { store, fail, envelope });
+  registerBankRoutes(app, {
+    config,
+    store,
+    engine,
+    inventory: v21Inventory,
+    hub,
+    envelope,
+    fail,
+    nowIso,
+  });
+  registerLearningRoutes(app, {
+    config,
+    store,
+    limiter,
+    nowIso,
+    nowMs: () => {
+      const iso = nowIso();
+      const ms = Date.parse(iso);
+      return Number.isFinite(ms) ? ms : Date.now();
+    },
+    fail,
   });
 
   return app;

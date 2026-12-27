@@ -402,6 +402,9 @@ export interface PlanBuildMeta {
   motif: string;
   seed: number;
   palette?: Partial<TownPalette> | null;
+  tool?: string;
+  planner?: "small_model" | "pad_rules";
+  created_at?: string;
 }
 
 /** Convert a validated compact LLM drawing plan into renderable DrawingContent. */
@@ -444,7 +447,7 @@ export function buildDrawingFromPlan(plan: DrawingPlan, meta: PlanBuildMeta): Dr
   shapes.push({
     kind: "text",
     x: CANVAS / 2,
-    y: 624,
+    y: 584,
     text: `Alder's Hollow · pad study ${meta.seed.toString(16).slice(0, 6)}`,
     fill: colors.day,
     size: 10,
@@ -452,6 +455,12 @@ export function buildDrawingFromPlan(plan: DrawingPlan, meta: PlanBuildMeta): Dr
     brush: "pencil",
   });
 
+  const planner = meta.planner ?? "small_model";
+  const style = plan.style?.trim() || drawingStyleFor(meta.seed);
+  const tool = meta.tool?.trim() || usedBrushes[0] || "ink";
+  const tools = [...new Set([...(meta.tool?.trim() ? [meta.tool.trim()] : []), ...usedBrushes])];
+  const palette = [...usedColors].slice(0, 12);
+  const createdAt = meta.created_at ?? new Date().toISOString();
   return {
     v: 1,
     type: "drawing",
@@ -462,8 +471,22 @@ export function buildDrawingFromPlan(plan: DrawingPlan, meta: PlanBuildMeta): Dr
     seed: meta.seed,
     shapes,
     brushes: usedBrushes,
-    palette: [...usedColors].slice(0, 12),
-    style: plan.style?.trim() || drawingStyleFor(meta.seed),
-    planner: "small_model",
+    palette,
+    style,
+    planner,
+    tool,
+    provenance: {
+      version: 1,
+      author: "Alder",
+      seed: meta.seed,
+      motif: meta.motif,
+      tool,
+      tools,
+      palette,
+      style,
+      created_at: createdAt,
+      planner,
+      strokes: Math.max(0, shapes.length - 1),
+    },
   };
 }
