@@ -792,10 +792,6 @@ export default function TownScene({
       },
     });
     controllerRef.current = controller;
-    const debugInteriorParam = new URLSearchParams(window.location.search).get("debugInterior");
-    if (debugInteriorParam && INTERIORS_BY_BUILDING[debugInteriorParam]) {
-      controller.enterPortal(debugInteriorParam);
-    }
     const initialAlder = new THREE.Vector3(initialSnap.position.x, initialSnap.position.y, initialSnap.position.z);
     if (modeRef.current === "first") {
       controller.placeFirst(initialAlder);
@@ -805,6 +801,10 @@ export default function TownScene({
         camera.position.set(8.1, 9.2, -0.7);
         camera.lookAt(initialSnap.position.x, 1.7, initialSnap.position.z);
       }
+    }
+    const debugInteriorParam = new URLSearchParams(window.location.search).get("debugInterior");
+    if (debugInteriorParam && INTERIORS_BY_BUILDING[debugInteriorParam]) {
+      controller.enterPortal(debugInteriorParam);
     }
     canvas.style.cursor = modeRef.current === "first" ? "crosshair" : "grab";
 
