@@ -395,4 +395,37 @@ describe("v2.1 TRELLIS item pipeline: auto-enqueue, style brief, worker mock, re
     );
     expect((event.data as { asset_status: string }).asset_status).toBe("ready");
   });
+
+  it("keeps a long worker error within the server error_msg limit so the job is requeued", async () => {
+    const h = await setup();
+    const gift = await h.app.inject({
+      method: "POST",
+      url: "/api/v1/vending/gift",
+      payload: { visitor_name: "Merlijn", item_slug: "parchment_paper" },
+    });
+    expect(gift.statusCode).toBe(201);
+    const longError = `RuntimeError: forge failed ${'x'.repeat(900)}`;
+    const run = await runWorker([
+      "--api-base",
+      `http://127.0.0.1:${h.port}`,
+      "--token",
+      TOKEN,
+      "--worker-id",
+      "home-pc-mock",
+      "--mock",
+      "--mock-fail",
+      longError,
+      "--once",
+    ]);
+    expect(run.status, `${run.stdout}\n${run.stderr}`).toBe(0);
+    expect(run.stderr).not.toContain("could not report failure");
+    const queued = json(
+      await h.app.inject({ method: "GET", url: "/api/v1/trellis/jobs?status=queued", headers: auth }),
+    );
+    const job = queued.jobs.find((j: { target_slug: string }) => j.target_slug === "parchment_paper");
+    expect(job).toBeTruthy();
+    expect(job.attempts).toBe(1);
+    expect(job.error_msg.length).toBeLessThanOrEqual(500);
+    expect(job.error_msg).toContain("forge failed");
+  });
 });

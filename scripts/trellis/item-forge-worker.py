@@ -142,6 +142,9 @@ def http_json(
         raise WorkerError(message) from exc
     except urllib.error.URLError as exc:
         raise WorkerError(f"{method} {url} -> network error: {exc.reason}") from exc
+    except (TimeoutError, OSError) as exc:
+        # ComfyUI's /queue en /history kunnen tijdens zware CPU-stadia even timeout geven.
+        raise WorkerError(f"{method} {url} -> network error: {type(exc).__name__}: {exc}") from exc
     if not raw:
         return None
     try:
@@ -230,6 +233,80 @@ def wait_for_comfy_idle(comfy_url: str, timeout: float) -> None:
         if time.time() >= deadline:
             raise WorkerError(f"ComfyUI still busy after {int(timeout)}s")
         time.sleep(1.5)
+
+
+MAX_ERROR_CHARS = 480  # server-schema staat max. 500 tekens toe voor error_msg
+
+
+def compact_error(exc: BaseException, limit: int = MAX_ERROR_CHARS) -> str:
+    """Eén regel fouttekst die altijd binnen de 500-tekengrens van de server past."""
+    text = " ".join(str(exc).split())
+    message = f"{type(exc).__name__}: {text}" if text else type(exc).__name__
+    return message if len(message) <= limit else message[: limit - 1] + "…"
+
+
+def wait_for_comfy_resume(comfy_url: str, pause_file: str, poll: float = 5.0) -> None:
+    """Wacht tot de pauze-vlag weg is en ComfyUI weer antwoordt (Merlijn weg)."""
+    announced = False
+    while True:
+        paused = bool(pause_file and os.path.exists(pause_file))
+        if not paused and comfy_reachable(comfy_url):
+            return
+        if not announced:
+            log("ComfyUI gepauzeerd of niet bereikbaar; wacht tot hij weer klaar is")
+            announced = True
+        time.sleep(max(1.0, min(10.0, poll)))
+
+
+def write_status(path: str, **fields: Any) -> None:
+    """Werk het statusbestand bij voor de healthcheck (atomair, fouten stil negeren)."""
+    if not path:
+        return
+    target = Path(path)
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        status: dict[str, Any] = {}
+        if target.exists():
+            try:
+                status = json.loads(target.read_text(encoding="utf-8"))
+            except Exception:  # noqa: BLE001
+                status = {}
+        status.update(fields)
+        status["pid"] = os.getpid()
+        status["updated_at"] = time.time()
+        status["updated"] = time.strftime("%Y-%m-%d %H:%M:%S")
+        tmp = target.with_suffix(target.suffix + ".tmp")
+        tmp.write_text(json.dumps(status, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        os.replace(tmp, target)
+    except OSError:
+        pass
+
+
+def acquire_instance_lock(path: str) -> Any | None:
+    """Houd een lockbestand vast zolang deze worker draait; None als er al een worker is."""
+    if not path:
+        return True
+    lock_path = Path(path)
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    handle = open(lock_path, "a+b")
+    try:
+        handle.seek(0, os.SEEK_END)
+        if handle.tell() == 0:
+            handle.write(b"0")
+            handle.flush()
+        handle.seek(0)
+        if os.name == "nt":
+            import msvcrt
+
+            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        handle.close()
+        return None
+    return handle
 
 
 # ------------------------------------------------------------- pipeline wrapper
@@ -531,24 +608,43 @@ def process_job(
                 pipeline_holder["module"] = load_pipeline(Path(args.pipeline))
             if "style" not in pipeline_holder:
                 pipeline_holder["style"] = load_style(Path(args.style) if args.style else None)
-            result = forge_with_pipeline(
-                job,
-                pipeline=pipeline_holder["module"],
-                pipeline_path=Path(args.pipeline),
-                work_root=Path(args.work_root),
-                comfy_url=args.comfy,
-                comfy_timeout=args.comfy_timeout,
-                keep_work=args.keep_work,
-                style=pipeline_holder["style"],
-            )
+            while True:
+                try:
+                    result = forge_with_pipeline(
+                        job,
+                        pipeline=pipeline_holder["module"],
+                        pipeline_path=Path(args.pipeline),
+                        work_root=Path(args.work_root),
+                        comfy_url=args.comfy,
+                        comfy_timeout=args.comfy_timeout,
+                        keep_work=args.keep_work,
+                        style=pipeline_holder["style"],
+                    )
+                    break
+                except FatalWorkerError:
+                    raise
+                except Exception as exc:  # noqa: BLE001
+                    # Een pauze (Merlijn actief) of een ComfyUI-herstart is geen jobfout:
+                    # houd de claim vast en forge opnieuw zodra ComfyUI weer klaar is.
+                    paused = bool(args.pause_file and os.path.exists(args.pause_file))
+                    if not paused and comfy_reachable(args.comfy):
+                        raise
+                    log(
+                        f"job {job_id}: ComfyUI weg of pauze actief ({type(exc).__name__}); "
+                        "wacht en forge opnieuw"
+                    )
+                    write_status(args.status_file, state="waiting-comfy", job_id=job_id)
+                    wait_for_comfy_resume(args.comfy, args.pause_file, args.poll)
+                    log(f"job {job_id}: ComfyUI is terug; forge opnieuw")
         complete_job(args.api_base, args.token, args.worker_id, job_id, result)
         log(f"job {job_id}: completed and uploaded")
         return "completed"
     except FatalWorkerError:
         raise
     except Exception as exc:  # noqa: BLE001 - report every job failure to the server
-        message = f"{type(exc).__name__}: {exc}"[:900]
+        message = compact_error(exc)
         log(f"job {job_id}: failed ({message})")
+        write_status(args.status_file, last_error=message)
         try:
             complete_job(
                 args.api_base,
@@ -593,6 +689,16 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=os.environ.get("ALDER_ITEM_FORGE_PAUSE_FILE", ""),
         help="while this file exists, claim no new job (ComfyUI presence pause)",
     )
+    parser.add_argument(
+        "--status-file",
+        default=os.environ.get("TRELLIS_WORKER_STATUS_FILE", ""),
+        help="optional JSON file the worker updates with its state for the healthcheck",
+    )
+    parser.add_argument(
+        "--lock-file",
+        default=os.environ.get("TRELLIS_WORKER_LOCK_FILE", ""),
+        help="optional lock file so only one worker runs at a time",
+    )
     parser.add_argument("--once", action="store_true", help="fetch and process at most one job, then exit")
     parser.add_argument("--max-jobs", type=int, default=0, help="stop after N jobs (0 = unlimited)")
     parser.add_argument("--mock", action="store_true", help="skip ComfyUI and upload a synthetic GLB/PNG")
@@ -608,9 +714,14 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     if not args.token:
         log("error: TRELLIS_WORKER_TOKEN (or --token) is required")
+        write_status(args.status_file, worker_id=args.worker_id, state="fatal", last_error="TRELLIS_WORKER_TOKEN ontbreekt")
         return 2
     if not args.mock and not Path(args.work_root).exists():
         Path(args.work_root).mkdir(parents=True, exist_ok=True)
+    lock = acquire_instance_lock(args.lock_file)
+    if lock is None:
+        log("worker draait al (lock bezet); stop")
+        return 3
     stop = {"flag": False}
 
     def handle_signal(_signum: int, _frame: Any) -> None:
@@ -623,6 +734,7 @@ def main(argv: list[str] | None = None) -> int:
     processed = 0
     pause_logged = False
     comfy_logged = False
+    write_status(args.status_file, worker_id=args.worker_id, state="starting")
     try:
         while not stop["flag"]:
             if args.pause_file and os.path.exists(args.pause_file):
@@ -630,6 +742,7 @@ def main(argv: list[str] | None = None) -> int:
                 if not pause_logged:
                     log("ComfyUI alleen bij afwezigheid (pauze-vlag); wacht met nieuw werk")
                     pause_logged = True
+                write_status(args.status_file, worker_id=args.worker_id, state="paused", paused=True, job_id=None)
                 time.sleep(max(0.5, min(5.0, args.poll)))
                 continue
             pause_logged = False
@@ -638,6 +751,14 @@ def main(argv: list[str] | None = None) -> int:
                 if not comfy_logged:
                     log("ComfyUI niet bereikbaar; wacht met nieuw werk (nog geen job claimen)")
                     comfy_logged = True
+                write_status(
+                    args.status_file,
+                    worker_id=args.worker_id,
+                    state="comfy-down",
+                    paused=False,
+                    comfy_reachable=False,
+                    job_id=None,
+                )
                 time.sleep(max(0.5, min(5.0, args.poll)))
                 continue
             comfy_logged = False
@@ -647,23 +768,67 @@ def main(argv: list[str] | None = None) -> int:
                 raise
             except WorkerError as exc:
                 log(f"poll failed: {exc}")
+                write_status(args.status_file, worker_id=args.worker_id, state="api-error", last_error=compact_error(exc))
                 if args.once:
                     return 1
                 time.sleep(max(0.5, args.poll))
                 continue
             if job is None:
+                write_status(
+                    args.status_file,
+                    worker_id=args.worker_id,
+                    state="idle",
+                    paused=False,
+                    comfy_reachable=True,
+                    job_id=None,
+                    polled_at=time.time(),
+                )
                 if args.once:
                     log("no queued job")
                     return 0
                 time.sleep(max(0.2, args.poll))
                 continue
-            process_job(job, args, pipeline_holder)
+            write_status(
+                args.status_file,
+                worker_id=args.worker_id,
+                state="forging",
+                paused=False,
+                comfy_reachable=True,
+                job_id=job.get("id"),
+                job_slug=job.get("target_slug"),
+                job_started_at=time.time(),
+            )
+            outcome = process_job(job, args, pipeline_holder)
             processed += 1
+            if outcome == "completed":
+                write_status(
+                    args.status_file,
+                    state="idle",
+                    job_id=None,
+                    last_completed_at=time.time(),
+                    last_completed_job=job.get("id"),
+                    last_completed_slug=job.get("target_slug"),
+                    last_error=None,
+                )
+            else:
+                write_status(args.status_file, state="idle", job_id=None, last_failed_job=job.get("id"), last_failed_at=time.time())
+                if not args.once:
+                    # Kleine pauze na een fout: niet meteen dezelfde job opnieuw claimen.
+                    time.sleep(max(1.0, args.poll))
             if args.once or (args.max_jobs > 0 and processed >= args.max_jobs):
                 break
     except FatalWorkerError as exc:
         log(f"fatal: {exc}")
+        write_status(args.status_file, worker_id=args.worker_id, state="fatal", last_error=compact_error(exc))
         return 2
+    except KeyboardInterrupt:
+        log("worker gestopt (onderbroken)")
+    finally:
+        try:
+            if lock not in (True, None):
+                lock.close()
+        except OSError:
+            pass
     return 0
 
 
