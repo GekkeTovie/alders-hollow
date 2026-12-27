@@ -792,6 +792,10 @@ export default function TownScene({
       },
     });
     controllerRef.current = controller;
+    const debugInteriorParam = new URLSearchParams(window.location.search).get("debugInterior");
+    if (debugInteriorParam && INTERIORS_BY_BUILDING[debugInteriorParam]) {
+      controller.enterPortal(debugInteriorParam);
+    }
     const initialAlder = new THREE.Vector3(initialSnap.position.x, initialSnap.position.y, initialSnap.position.z);
     if (modeRef.current === "first") {
       controller.placeFirst(initialAlder);
