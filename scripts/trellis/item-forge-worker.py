@@ -282,13 +282,22 @@ def write_status(path: str, **fields: Any) -> None:
         pass
 
 
+_LOCK_HANDLE: Any | None = None
+
+
 def acquire_instance_lock(path: str) -> Any | None:
     """Houd een lockbestand vast zolang deze worker draait; None als er al een worker is."""
+    global _LOCK_HANDLE
     if not path:
         return True
+    if _LOCK_HANDLE is not None:
+        return None
     lock_path = Path(path)
-    lock_path.parent.mkdir(parents=True, exist_ok=True)
-    handle = open(lock_path, "a+b")
+    try:
+        lock_path.parent.mkdir(parents=True, exist_ok=True)
+        handle = open(lock_path, "a+b")
+    except OSError:
+        return None
     try:
         handle.seek(0, os.SEEK_END)
         if handle.tell() == 0:
@@ -306,6 +315,7 @@ def acquire_instance_lock(path: str) -> Any | None:
     except OSError:
         handle.close()
         return None
+    _LOCK_HANDLE = handle
     return handle
 
 

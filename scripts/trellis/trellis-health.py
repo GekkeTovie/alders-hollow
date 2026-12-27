@@ -114,6 +114,23 @@ def comfy_reachable() -> bool:
         return False
 
 
+def comfy_booting() -> bool:
+    """ComfyUI is aan het opstarten: de starter (trellis.py server) of main.py leeft."""
+    if psutil is None:
+        return False
+    for proc in psutil.process_iter(["pid", "name", "cmdline"]):
+        try:
+            name = (proc.info.get("name") or "").lower()
+            if not name.startswith("python"):
+                continue
+            cmd = " ".join(proc.info.get("cmdline") or [])
+            if "trellis.py server" in cmd or ("main.py" in cmd and "--port 8188" in cmd):
+                return True
+        except (psutil.Error, OSError):
+            continue
+    return False
+
+
 def matching_pids(pattern: str) -> list[int]:
     if psutil is None:
         return []
@@ -182,7 +199,7 @@ def watcher_info() -> dict[str, Any]:
 
 
 def launch_wacos_telemetrie() -> bool:
-    """Start de WacOS-telemetriedienst die game_watcher in-process draait (primaire eigenaar)."""
+    """Start de WacOS-telemetriedienst (draait game_watcher in-process) en controleer dat hij leeft."""
     if not (WACOS_TELEMETRY.exists() and WACOS_PY.exists()):
         return False
     try:
@@ -200,9 +217,13 @@ def launch_wacos_telemetrie() -> bool:
             creationflags=flags,
             close_fds=True,
         )
-        return True
     except OSError:
         return False
+    for _ in range(10):
+        time.sleep(1)
+        if matching_pids(WACOS_TELEMETRY_MARK):
+            return True
+    return False
 
 
 def collect(queue_limit: int = 200) -> dict[str, Any]:
@@ -216,6 +237,7 @@ def collect(queue_limit: int = 200) -> dict[str, Any]:
         except OSError:
             pause_text = ""
     status = read_json(STATUS_FILE)
+    comfy_up = comfy_reachable()
     result: dict[str, Any] = {
         "at": now_iso(),
         "api_base": base,
@@ -232,7 +254,7 @@ def collect(queue_limit: int = 200) -> dict[str, Any]:
             "log_age_s": file_age(WORKER_LOG),
         },
         "watcher": watcher_info(),
-        "comfy": {"reachable": comfy_reachable()},
+        "comfy": {"reachable": comfy_up, "booting": (not comfy_up) and comfy_booting()},
         "paused": {"active": paused, "text": pause_text},
         "queue": {"ok": False, "error": None, "counts": {}, "claimed": [], "failed": [], "oldest_queued_id": None},
         "last_delivery": None,
@@ -293,6 +315,7 @@ def evaluate(data: dict[str, Any]) -> tuple[str, list[str], list[str]]:
     worker = data["worker"]
     paused = data["paused"]["active"]
     comfy_up = data["comfy"]["reachable"]
+    booting = bool(data["comfy"].get("booting"))
     queue = data["queue"]
 
     if not worker["pids"]:
@@ -302,14 +325,19 @@ def evaluate(data: dict[str, Any]) -> tuple[str, list[str], list[str]]:
     elif worker["status_age_s"] is not None and worker["status_age_s"] > 180 and worker["state"] in ("idle", "paused", "comfy-down"):
         warnings.append(f"worker-status is {worker['status_age_s']}s oud (worker hangt?)")
     watcher = data["watcher"]
+    stuck_watcher = False
     if not watcher["pids"] and not watcher.get("wacos_pids"):
         errors.append("aanwezigheidswatcher draait niet (game_watcher.py of WacOS-telemetrie)")
-    elif watcher.get("provider") == "wacos-telemetrie":
-        if watcher.get("wacos_status_age_s") is not None and watcher["wacos_status_age_s"] > 180:
-            warnings.append(f"WacOS-telemetrie-status is {watcher['wacos_status_age_s']}s oud")
-        if paused and not comfy_up and int(watcher.get("wacos_idle_s") or 0) >= 180 and int(queue.get("queued") or 0) > 0:
-            warnings.append("pauze-vlag actief terwijl WacOS-telemetrie IDLE meldt; game_watcher kan vastzitten")
-    if not paused and not comfy_up:
+    else:
+        if watcher["pids"] and watcher.get("wacos_pids"):
+            warnings.append("twee watchers actief (standalone game_watcher + WacOS-telemetrie); houd er één aan")
+        if watcher.get("provider") == "wacos-telemetrie" and not booting:
+            if watcher.get("wacos_status_age_s") is not None and watcher["wacos_status_age_s"] > 180:
+                warnings.append(f"WacOS-telemetrie-status is {watcher['wacos_status_age_s']}s oud")
+            if paused and not comfy_up and int(watcher.get("wacos_idle_s") or 0) >= 180 and int(queue.get("queued") or 0) > 0:
+                stuck_watcher = True
+                warnings.append("pauze-vlag actief terwijl WacOS-telemetrie IDLE meldt; game_watcher kan vastzitten")
+    if not paused and not comfy_up and not booting:
         errors.append("ComfyUI is niet bereikbaar terwijl de pauze-vlag niet actief is")
     if not queue["ok"]:
         errors.append(f"queue niet leesbaar: {queue.get('error')}")
@@ -321,11 +349,13 @@ def evaluate(data: dict[str, Any]) -> tuple[str, list[str], list[str]]:
                 warnings.append("jobs staan op claimed zonder actieve forge: " + ", ".join(f"#{c['id']} {c['slug']}" for c in stuck))
         if queue.get("failed"):
             warnings.append("mislukte jobs wachten op requeue: " + ", ".join(f"#{f['id']} {f['slug']}" for f in queue["failed"]))
-        if paused and int(queue.get("queued") or 0) > 0:
+        if paused and int(queue.get("queued") or 0) > 0 and not booting and not stuck_watcher:
             warnings.append(f"gepauzeerd (Merlijn actief): {queue.get('queued')} jobs wachten")
         delivery = data.get("last_delivery") or {}
         if delivery and delivery.get("glb_path") and delivery.get("glb_http") not in (200, 206):
             errors.append(f"laatste model {delivery.get('slug')} geeft HTTP {delivery.get('glb_http')}")
+        if delivery and delivery.get("photo_path") and delivery.get("photo_http") not in (200, 206):
+            errors.append(f"laatste preview {delivery.get('slug')} geeft HTTP {delivery.get('photo_http')}")
     if data["wants"].get("pending"):
         warnings.append(f"{data['wants']['pending']} Maker-verzoek(en) open")
     if errors:
@@ -387,7 +417,7 @@ def main(argv: list[str] | None = None) -> int:
         if not data["watcher"]["pids"] and not data["watcher"].get("wacos_pids"):
             if launch_wacos_telemetrie():
                 actions.append("WacOS-telemetrie (met game_watcher) opnieuw gestart")
-                time.sleep(5)
+                time.sleep(2)
             elif launch_hidden(WATCHER_LAUNCHER):
                 actions.append("watcher (standalone) opnieuw gestart")
                 time.sleep(3)
