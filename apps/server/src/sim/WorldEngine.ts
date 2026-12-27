@@ -3401,6 +3401,14 @@ export class WorldEngine implements WorldEnginePort {
     if (!move.help) {
       const explicitSpeech = move.speech && move.speech.trim() ? move.speech.trim() : null;
       effectiveSpeech = explicitSpeech;
+      if (!explicitSpeech && move.action !== "sleep_roost" && !this.sleeping) {
+        try {
+          const learnedLine = this.learningBrowser.consumeSpeechLine(new Date(this.simNowMs).toISOString());
+          if (learnedLine) effectiveSpeech = learnedLine;
+        } catch {
+          // Learned speech is best effort and never blocks an action.
+        }
+      }
       if (move.action === "speak_aloud" && !effectiveSpeech) effectiveSpeech = this.thought;
       if (!effectiveSpeech) {
         effectiveSpeech = pickReaction(def.reactions_nl, [this.day, Math.round(this.minute), move.action, this.ticks]) || null;
