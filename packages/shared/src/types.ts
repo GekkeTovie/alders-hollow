@@ -543,6 +543,8 @@ export interface ArtifactRecord {
   content: string;
   world_day: number;
   created_at: string;
+  /** Gallery slot (1..40) once a drawing hangs on the art wall in The Ruins. */
+  wall_slot?: number | null;
 }
 
 export interface LlmCallRecord {

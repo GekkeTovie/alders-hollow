@@ -28,8 +28,11 @@ import {
   type VendingGiftResponse,
   type WantRecord,
   type WantsResponse,
+  type WallArtEntry,
+  type WallArtResponse,
   type WorldLayoutResponse,
   type WorldSpaceResponse,
+  WALL_ART_CAPACITY,
 } from "@alders-hollow/shared";
 import type { AppConfig } from "../config";
 import type { WorldEnginePort, WorldStore } from "../contracts";
@@ -580,6 +583,17 @@ export function registerV21Routes(app: FastifyInstance, deps: V21RouteDeps): voi
   app.get("/api/v1/world/layout", async (_request, reply) => {
     const layout = buildWorldLayout(config);
     const response: WorldLayoutResponse = envelope(layout);
+    reply.header("Cache-Control", "no-store");
+    return response;
+  });
+
+  app.get("/api/v1/world/art-wall", async (_request, reply) => {
+    const items = store
+      .listArtifacts({ kind: "drawing", limit: 500 })
+      .filter((artifact): artifact is WallArtEntry => typeof artifact.wall_slot === "number")
+      .sort((a, b) => a.wall_slot - b.wall_slot)
+      .slice(0, WALL_ART_CAPACITY);
+    const response: WallArtResponse = envelope({ items, capacity: WALL_ART_CAPACITY });
     reply.header("Cache-Control", "no-store");
     return response;
   });

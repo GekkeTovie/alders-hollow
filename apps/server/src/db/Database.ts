@@ -1891,6 +1891,7 @@ export class AppDatabase implements WorldStore, V21Store {
       content: String(row.content),
       world_day: Number(row.world_day),
       created_at: String(row.created_at),
+      ...(row.wall_slot !== null && row.wall_slot !== undefined ? { wall_slot: Number(row.wall_slot) } : {}),
     };
   }
 

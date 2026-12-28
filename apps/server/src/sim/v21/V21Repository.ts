@@ -1,3 +1,4 @@
+import { WALL_ART_CAPACITY } from "@alders-hollow/shared";
 import type {
   Bounty,
   BountyModerationStatus,
@@ -203,7 +204,7 @@ export class V21Repository {
       ),
     );
     let slot: number | null = null;
-    for (let i = 1; i <= 40; i += 1) {
+    for (let i = 1; i <= WALL_ART_CAPACITY; i += 1) {
       if (!used.has(i)) {
         slot = i;
         break;

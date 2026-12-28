@@ -265,3 +265,9 @@
 - **Trigger:** je voegt een nieuw gebouw toe via een overlay (`config/bank.json`) en merget die in de gedeelde webconfig (`lib/config.ts`), terwijl de 3D-scene het ruwe `town-layout.json` zelf inleest.
 - **Les:** grep na een overlay-merge alle directe importeurs van het ruwe layoutbestand (hier `TownScene.tsx`: `townLayoutJson`) en pas dezelfde merge daar toe; anders tonen HUD/minimap en API het gebouw wel, maar rendert de 3D-wereld het niet en werkt camerafocus niet. Test buiten en binnen op de live site met een screenshot.
 - **Bewijs/referentie:** `apps/web/src/scene/TownScene.tsx` (`applyBankOverlay`), commit `fd7dbb2`; live screenshots `docs/evidence/alder-pad-bank-obscura-20261227/screenshots/bank-exterior.png` en `bank-interior.png`; server 465/465, web 216/216.
+
+## 2026-12-28 — Alder's Hollow: wall_slot bestond wel op de server, niet in de wereld
+
+- **Trigger:** je wilt een bestaand gegeven (hier `artifacts.wall_slot` + het `wall_art_updated`-event) zichtbaar maken in de 3D-wereld en de API-tests zijn al groen.
+- **Les:** controleer eerst of een consument het veld echt rendert: de server gaf al sinds v2.1 een slot 1–40 uit en zond een event, maar geen enkele scène las het. Voeg een kleine read-route toe (`GET /api/v1/world/art-wall`), laat de webparser kwaadwillige of kapotte items droppen en test daarna de wereld zelf met `?debugInterior=archive` op een tijdelijke DB; anders blijft de mechanic onzichtbaar ondanks groene server-tests.
+- **Bewijs/referentie:** `apps/server/src/api/v21Routes.ts`, `apps/web/src/lib/wallArt.ts`, `apps/web/src/scene/WallArtBoard.ts`, `apps/web/src/scene/TownScene.tsx`; tests `apps/server/test/artWall.test.ts` (2/2) en `apps/web/test/wallArt.test.ts` (3/3); lokale preview in `docs/evidence/klein-mauritius-phase1-20261228/`.

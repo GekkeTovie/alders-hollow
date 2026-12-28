@@ -235,6 +235,13 @@ export const ENDPOINTS: EndpointDoc[] = [
   },
   {
     method: "GET",
+    path: "/api/v1/world/art-wall",
+    group: "data",
+    summary: "Art wall in The Ruins",
+    detail: "Drawings that hang in The Ruins, sorted by wall_slot (1–40), with capacity. New drawings take the next free slot; the 3D archive shows them automatically.",
+  },
+  {
+    method: "GET",
     path: "/api/v1/world/space",
     group: "data",
     summary: "World space state",

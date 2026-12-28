@@ -28,6 +28,8 @@ import { createTikMesh } from "./TikMesh";
 import { TownCameraController, type CameraMode, type CameraRoomInfo } from "./CameraController";
 import { createTownWorld } from "./TownWorld";
 import { createInteriorRoom, type InteriorRig } from "./InteriorWorld";
+import { createWallArtBoard, type WallArtBoard } from "./WallArtBoard";
+import { parseWallArtResponse } from "@/lib/wallArt";
 import { createColliderDebug, disposeColliderDebug } from "./ColliderDebug";
 import { createWalkDebug, disposeWalkDebug } from "./WalkDebug";
 import { setDitherQuality } from "./DitherMaterial";
@@ -572,6 +574,19 @@ export default function TownScene({
         .then((payload) => applyBountyBoardPayload(payload))
         .catch(() => undefined);
     };
+    let wallArtBoard: WallArtBoard | null = null;
+    let wallArtRequest = 0;
+    const refreshWallArt = (): void => {
+      if (disposed || !apiBase || !wallArtBoard) return;
+      const requestId = ++wallArtRequest;
+      void fetch(`${apiBase}/api/v1/world/art-wall`, { cache: "no-store" })
+        .then((response) => (response.ok ? response.json() : null))
+        .then((payload) => {
+          if (disposed || requestId !== wallArtRequest || !wallArtBoard) return;
+          wallArtBoard.setArtifacts(parseWallArtResponse(payload));
+        })
+        .catch(() => undefined);
+    };
     const onWindowItemAsset = (event: Event): void => {
       const detail = (event as CustomEvent).detail;
       applyItemAssetReadyEvent(detail);
@@ -602,6 +617,8 @@ export default function TownScene({
             scheduleInventoryRefresh();
           } else if (parsed.type === "bounty_board_updated") {
             applyBountyBoardPayload(parsed.data ?? parsed);
+          } else if (parsed.type === "wall_art_updated") {
+            refreshWallArt();
           }
         } catch {
           // Ignore malformed live messages.
@@ -680,6 +697,11 @@ export default function TownScene({
       if (interiorRig) {
         interiorRig.group.visible = true;
         if (interiorRig.group.parent !== scene) scene.add(interiorRig.group);
+      }
+      if (buildingId === "archive" && interiorRig) {
+        if (!wallArtBoard) wallArtBoard = createWallArtBoard();
+        if (wallArtBoard.group.parent !== interiorRig.group) interiorRig.group.add(wallArtBoard.group);
+        refreshWallArt();
       }
       if (debugColliders) {
         if (interiorDebug) {
@@ -1466,6 +1488,8 @@ export default function TownScene({
         scene.remove(interiorDebug);
         disposeColliderDebug(interiorDebug);
       }
+      wallArtBoard?.dispose();
+      wallArtBoard = null;
       for (const rig of interiorRigs.values()) {
         scene.remove(rig.group);
         rig.dispose();

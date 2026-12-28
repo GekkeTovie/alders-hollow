@@ -478,6 +478,7 @@ Naast de hierboven uitgewerkte routes kent de server deze actieve endpoints (zie
 | POST | `/api/v1/bounties/:id/submit` | Inzending toevoegen: body `{ "visitor_name", "image_url", "caption"? }` (http(s)-URL max 500, caption max 300); `201 { submission }`, `404` bij onbekende bounty |
 | GET | `/api/v1/world/space` | Actuele wereldruimte: stations (capaciteit, gebruikt, vrij), wereldgrid, bounds en `expanded` |
 | GET | `/api/v1/world/layout` | `layout` (17 locaties, 24 waypoints, bounds, zones, waypoint_graph), `interiors`, `colliders` en `trellis_manifest` |
+| GET | `/api/v1/world/art-wall` | Kunstmuur in The Ruins: `items` met de tekeningen die een `wall_slot` (1–40) hebben, gesorteerd op slot, plus `capacity: 40` |
 | GET | `/api/v1/inventory` | Buidel, plank, atelierbank en werelditems, recepten, actieve effecten, uitrusting, beroepen en daglimieten |
 | GET | `/api/v1/crafting` | Recepten per ambacht (`alchemy`, `smithing`, `runecrafting`), beroepen en daglimieten |
 | GET | `/api/v1/economy` | Ember-saldo, laatste 50 ledgerregels, dagtotalen en Echo's dagstatus |

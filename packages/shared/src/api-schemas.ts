@@ -308,6 +308,18 @@ export interface ArtifactsResponse extends ApiEnvelope {
   count: number;
 }
 
+/** Number of hanging spots on the art wall in The Ruins. */
+export const WALL_ART_CAPACITY = 40;
+
+export interface WallArtEntry extends ArtifactRecord {
+  wall_slot: number;
+}
+
+export interface WallArtResponse extends ApiEnvelope {
+  items: WallArtEntry[];
+  capacity: number;
+}
+
 export interface OfferingsResponse extends ApiEnvelope {
   items: OfferingRecord[];
   count: number;
