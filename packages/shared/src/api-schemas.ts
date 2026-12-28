@@ -330,5 +330,22 @@ export interface CreateOfferingResponse extends ApiEnvelope {
   queued: boolean;
 }
 
+/** Visitor points at a spot on the ground. World bounds and zone gating are checked by the engine. */
+export const InteractPointInputSchema = z
+  .object({
+    x: z.number().finite().min(-1000).max(1000),
+    z: z.number().finite().min(-1000).max(1000),
+    visitor_id: z
+      .string()
+      .trim()
+      .min(1)
+      .max(40)
+      .regex(/^[\p{L}\p{N} ._'’-]+$/u, "use only letters, digits and simple punctuation")
+      .optional(),
+  })
+  .strict();
+
+export type InteractPointInput = z.infer<typeof InteractPointInputSchema>;
+
 /** WebSocket-berichten. */
 export type ClientWsMessage = { type: "ping" } | { type: "subscribe" };

@@ -10,7 +10,7 @@ De server draait standaard op `http://127.0.0.1:8787`. De browser praat via Next
 - **Bodylimiet:** 32 kB (behalve `POST /api/v1/trellis/jobs/:id/complete`: 64 MB voor de GLB en preview). `Content-Type: application/json` voor POST.
 - **Rate limit POST:** briefjes 5 per minuut en 20 per dag per IP; hulpacties 30 per minuut en 300 per dag per IP (plus per-soort cooldown en een wachtrijlimiet van 5). Bij overschrijding: `429 RATE_LIMITED` met `Retry-After` (seconden).
 - **Herstartmodus:** als het brein start op of herstart, geven alle `/api/v1/*`-routes behalve `/api/v1/health` tijdelijk `503 BRAIN_RESTARTING` met `Retry-After: 2`. Als Alder slaapt is dat géén 503: `/now` geeft dan `world.sleeping: true`.
-- **Schrijfacties:** `POST /api/v1/shrine/offerings`, `POST /api/v1/shrine/offerings/:id/like`, `POST /api/v1/help/actions`, `POST /api/v1/bounties/:id/submit`, `POST /api/v1/admin/wants/:id`, `POST /api/v1/vending/gift`, `POST /api/v1/economy/sell`, `POST /api/v1/economy/buy` en `POST /api/v1/trellis/jobs/:id/complete`. De GET-routes zijn read-only.
+- **Schrijfacties:** `POST /api/v1/shrine/offerings`, `POST /api/v1/shrine/offerings/:id/like`, `POST /api/v1/help/actions`, `POST /api/v1/interact/point`, `POST /api/v1/bounties/:id/submit`, `POST /api/v1/admin/wants/:id`, `POST /api/v1/vending/gift`, `POST /api/v1/economy/sell`, `POST /api/v1/economy/buy` en `POST /api/v1/trellis/jobs/:id/complete`. De GET-routes zijn read-only.
 - **Worker-token:** `POST /api/v1/economy/sell`, `POST /api/v1/economy/buy`, `GET /api/v1/trellis/jobs`, `GET /api/v1/trellis/jobs/next` en `POST /api/v1/trellis/jobs/:id/complete` vereisen `Authorization: Bearer <TRELLIS_WORKER_TOKEN>`; zonder geldig token volgt `401 UNAUTHORIZED` met `WWW-Authenticate: Bearer`.
 - **Tijd:** wereldtijd is `world.day` (vanaf 1) en `world.minute` (0–1440, 1080 = 18:00). `clock` is `UU:MM` in wereldtijd, niet de klok in Europe/Amsterdam. De wereldklok loopt **3×** (`day_length_sec: 28800`, `world.time_scale: 3`): één werelddag duurt 8 echte uren en één wereldminuut 20 echte seconden. `active_time_scale` (4,7) en `sleep_time_scale` (30) schalen alleen de behoefte-daling per echte seconde. De klok hervat na een herstart op de bewaarde dag en minuut. Alder wordt rond 16:00 (wereldtijd) wakker, wordt in de schemering en nacht actiever en slaapt van 09:00 tot 16:00; tijdens slaap is `world.sleeping` dus `true` en blijven hulpacties in de wachtrij staan.
 
@@ -479,6 +479,7 @@ Naast de hierboven uitgewerkte routes kent de server deze actieve endpoints (zie
 | GET | `/api/v1/world/space` | Actuele wereldruimte: stations (capaciteit, gebruikt, vrij), wereldgrid, bounds en `expanded` |
 | GET | `/api/v1/world/layout` | `layout` (17 locaties, 24 waypoints, bounds, zones, waypoint_graph), `interiors`, `colliders` en `trellis_manifest` |
 | GET | `/api/v1/world/art-wall` | Kunstmuur in The Ruins: `items` met de tekeningen die een `wall_slot` (1–40) hebben, gesorteerd op slot, plus `capacity: 40` |
+| POST | `/api/v1/interact/point` | Bezoeker wijst een grondpunt aan: body `{ "x", "z", "visitor_id"? }` (strikt); Alder krijgt een neutrale `recent_events`-regel, kijkt naar het punt als hij vrij is en krijgt een beslissingstrigger. `200 { point, text, place, cooldown_ms }`, `400` bij ongeldige body of buiten de wereld, `409 ZONE_LOCKED` in een gesloten zone, `429 RATE_LIMITED` met `Retry-After` tijdens de cooldown van 6 s per bezoeker of IP. Broadcast `visitor_point` |
 | GET | `/api/v1/inventory` | Buidel, plank, atelierbank en werelditems, recepten, actieve effecten, uitrusting, beroepen en daglimieten |
 | GET | `/api/v1/crafting` | Recepten per ambacht (`alchemy`, `smithing`, `runecrafting`), beroepen en daglimieten |
 | GET | `/api/v1/economy` | Ember-saldo, laatste 50 ledgerregels, dagtotalen en Echo's dagstatus |
@@ -539,6 +540,7 @@ Elk event heeft de vorm `{ "type": "...", "at": "<ISO>", "data": ... }`:
 | `companion_gift` | Tik brengt iets: `item_name`, `item_slug`, `found_location`, `gifted_at` |
 | `interior_transition` | Alder gaat naar binnen of buiten: `building_id`, `location_id`, `room_id`, `direction`, `position` |
 | `wall_art_updated` | kunstmuur: `artifact_id`, `wall_slot`, `title`, `image_url`, `archived_to_ruins` |
+| `visitor_point` | bezoeker wijst een punt aan: `x`, `z`, `visitor_id`, `text`, `place` (de 3D-scène toont een rimpel) |
 | `inventory_updated` | `reason`, `item_slug`, `quantity`, `storage_slot`, `source` |
 | `effect_started` | actief effect: `effect_key`, `source_item_slug`, `label`, `visual_fx`, `started_at`, `expires_at` |
 | `item_asset_ready` | `item_slug`, `target_type`, `model_glb_url`, `photo_url`, `asset_status` |

@@ -206,6 +206,23 @@ export async function fetchHelpActions(): Promise<HelpActionsResponse> {
   return request<HelpActionsResponse>("/api/v1/help/actions");
 }
 
+export interface VisitorPointInput {
+  x: number;
+  z: number;
+  visitor_id?: string;
+}
+
+export interface VisitorPointResponse {
+  point: { x: number; z: number };
+  text: string;
+  place: string | null;
+  cooldown_ms: number;
+}
+
+export async function postVisitorPoint(input: VisitorPointInput): Promise<VisitorPointResponse> {
+  return request<VisitorPointResponse>("/api/v1/interact/point", { method: "POST", body: JSON.stringify(input) }, 10000);
+}
+
 export interface CreateHelpActionInput {
   kind: HelpKind;
   payload: Record<string, unknown>;

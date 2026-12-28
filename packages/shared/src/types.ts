@@ -720,6 +720,7 @@ export type RealtimeEventType =
   | "companion_gift"
   | "interior_transition"
   | "wall_art_updated"
+  | "visitor_point"
   | "inventory_updated"
   | "effect_started"
   | "item_asset_ready"

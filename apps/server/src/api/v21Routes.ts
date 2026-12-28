@@ -6,6 +6,7 @@ import {
   BountySubmissionInputSchema,
   EconomyBuyInputSchema,
   EconomySellInputSchema,
+  InteractPointInputSchema,
   ShopClaimInputSchema,
   TrellisJobCompleteInputSchema,
   TrellisJobNextQuerySchema,
@@ -133,6 +134,9 @@ export function registerV21Routes(app: FastifyInstance, deps: V21RouteDeps): voi
     const end = config.weather?.night_end_minute ?? 360;
     return minute >= start || minute < end;
   };
+
+  const POINT_COOLDOWN_MS = 6000;
+  const pointCooldowns = new Map<string, number>();
 
   const requireWorker = (request: FastifyRequest, reply: FastifyReply): boolean => {
     if (hasWorkerAuth(request, config)) return true;
@@ -576,6 +580,66 @@ export function registerV21Routes(app: FastifyInstance, deps: V21RouteDeps): voi
     const response: ShopClaimResponse = envelope({ sale: result.sale, purse: result.purse });
     reply.header("Cache-Control", "no-store");
     return reply.code(201).send(response);
+  });
+
+  /* --------------------------- Visitor world point ------------------------- */
+
+  app.post("/api/v1/interact/point", async (request, reply) => {
+    const parsed = InteractPointInputSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return fail(reply, 400, "VALIDATION_ERROR", "The point is not valid.", {
+        issues: validationIssues(parsed.error),
+      });
+    }
+    const nowMs = deps.nowMs();
+    const key = parsed.data.visitor_id
+      ? `visitor:${parsed.data.visitor_id.toLowerCase()}`
+      : `ip:${request.ip || request.socket.remoteAddress || "unknown"}`;
+    const last = pointCooldowns.get(key);
+    if (last !== undefined && nowMs - last < POINT_COOLDOWN_MS) {
+      const retryAfterSec = Math.max(1, Math.ceil((last + POINT_COOLDOWN_MS - nowMs) / 1000));
+      reply.header("Retry-After", String(retryAfterSec));
+      return fail(reply, 429, "RATE_LIMITED", "Wait a moment before pointing again.", {
+        retry_after_seconds: retryAfterSec,
+      });
+    }
+    if (typeof engine.receiveVisitorPoint !== "function") {
+      return fail(reply, 503, "UNAVAILABLE", "Pointing is temporarily unavailable.");
+    }
+    const result = engine.receiveVisitorPoint({
+      x: parsed.data.x,
+      z: parsed.data.z,
+      visitor_id: parsed.data.visitor_id ?? null,
+    });
+    if (!result.ok) {
+      if (result.error === "locked_zone") return fail(reply, 409, "ZONE_LOCKED", "That place is still closed.");
+      if (result.error === "outside_bounds") {
+        return fail(reply, 400, "VALIDATION_ERROR", "That point lies outside the Hollow.");
+      }
+      return fail(reply, 503, "UNAVAILABLE", "Pointing is temporarily unavailable.");
+    }
+    if (pointCooldowns.size > 5000) pointCooldowns.clear();
+    pointCooldowns.set(key, nowMs);
+    const at = nowIso();
+    hub.broadcast({
+      type: "visitor_point",
+      at,
+      data: {
+        x: parsed.data.x,
+        z: parsed.data.z,
+        visitor_id: parsed.data.visitor_id ?? null,
+        text: result.text ?? null,
+        place: result.place ?? null,
+      },
+    });
+    const response = envelope({
+      point: { x: parsed.data.x, z: parsed.data.z },
+      text: result.text ?? "",
+      place: result.place ?? null,
+      cooldown_ms: POINT_COOLDOWN_MS,
+    });
+    reply.header("Cache-Control", "no-store");
+    return response;
   });
 
   /* ------------------------------- World layout ---------------------------- */

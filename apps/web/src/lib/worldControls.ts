@@ -44,6 +44,28 @@ export interface InteriorInteractInfo {
   interactionLabel: string;
 }
 
+/** A spot in front of the viewer on the ground: forward is (-sin(yaw), -cos(yaw)). */
+export function pointTarget(
+  viewer: Pick<ViewerState, "viewerX" | "viewerZ" | "viewerYaw">,
+  distance = 4,
+): { x: number; z: number } {
+  const safeDistance = Number.isFinite(distance) ? Math.max(0.5, Math.min(20, distance)) : 4;
+  const yaw = Number.isFinite(viewer.viewerYaw) ? viewer.viewerYaw : 0;
+  return {
+    x: Math.round((viewer.viewerX - Math.sin(yaw) * safeDistance) * 100) / 100,
+    z: Math.round((viewer.viewerZ - Math.cos(yaw) * safeDistance) * 100) / 100,
+  };
+}
+
+/** Ripple animation for a visitor point: grows from 1 to 6 while fading out over the duration. */
+export function rippleFrame(ageSeconds: number, durationSeconds = 1.4): { visible: boolean; scale: number; opacity: number } {
+  const duration = Number.isFinite(durationSeconds) && durationSeconds > 0.1 ? durationSeconds : 1.4;
+  const age = Number.isFinite(ageSeconds) ? ageSeconds : 0;
+  if (age < 0 || age >= duration) return { visible: false, scale: 1, opacity: 0 };
+  const progress = age / duration;
+  return { visible: true, scale: 1 + progress * 5, opacity: 0.85 * Math.pow(1 - progress, 1.4) };
+}
+
 export interface WorldSceneExtras {
   joystick?: JoystickVector | null;
   focusRequest?: FocusRequest | null;

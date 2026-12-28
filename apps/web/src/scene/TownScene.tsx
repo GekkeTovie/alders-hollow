@@ -30,6 +30,7 @@ import { createTownWorld } from "./TownWorld";
 import { createInteriorRoom, type InteriorRig } from "./InteriorWorld";
 import { createWallArtBoard, type WallArtBoard } from "./WallArtBoard";
 import { parseWallArtResponse } from "@/lib/wallArt";
+import { rippleFrame } from "@/lib/worldControls";
 import { createColliderDebug, disposeColliderDebug } from "./ColliderDebug";
 import { createWalkDebug, disposeWalkDebug } from "./WalkDebug";
 import { setDitherQuality } from "./DitherMaterial";
@@ -619,6 +620,9 @@ export default function TownScene({
             applyBountyBoardPayload(parsed.data ?? parsed);
           } else if (parsed.type === "wall_art_updated") {
             refreshWallArt();
+          } else if (parsed.type === "visitor_point") {
+            const data = (parsed.data ?? parsed) as { x?: unknown; z?: unknown };
+            if (typeof data.x === "number" && typeof data.z === "number") spawnRipple(data.x, data.z);
           }
         } catch {
           // Ignore malformed live messages.
@@ -842,6 +846,46 @@ export default function TownScene({
 
     alder.update(initialSnap, 0, 0);
     tik.update(initialSnap.companion, 0, 0);
+
+    /* --------------------------- Visitor point ripple --------------------------- */
+    const visitorRipple = new THREE.Group();
+    const rippleRingGeo = new THREE.RingGeometry(0.32, 0.5, 48);
+    const rippleRingMat = new THREE.MeshBasicMaterial({
+      color: 0xffd27d,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const rippleRing = new THREE.Mesh(rippleRingGeo, rippleRingMat);
+    rippleRing.rotation.x = -Math.PI / 2;
+    rippleRing.position.y = 0.07;
+    const rippleDotGeo = new THREE.CircleGeometry(0.14, 24);
+    const rippleDotMat = new THREE.MeshBasicMaterial({
+      color: 0xffe6b0,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const rippleDot = new THREE.Mesh(rippleDotGeo, rippleDotMat);
+    rippleDot.rotation.x = -Math.PI / 2;
+    rippleDot.position.y = 0.08;
+    visitorRipple.add(rippleRing, rippleDot);
+    visitorRipple.visible = false;
+    scene.add(visitorRipple);
+    let rippleStart = -1;
+    const spawnRipple = (x: number, z: number): void => {
+      if (!Number.isFinite(x) || !Number.isFinite(z)) return;
+      visitorRipple.position.set(x, 0, z);
+      rippleStart = performance.now() / 1000;
+      visitorRipple.visible = true;
+    };
+    const onWindowVisitorPoint = (event: Event): void => {
+      const detail = (event as CustomEvent).detail as { x?: unknown; z?: unknown } | undefined;
+      if (detail && typeof detail.x === "number" && typeof detail.z === "number") spawnRipple(detail.x, detail.z);
+    };
+    window.addEventListener("alder:visitor-point", onWindowVisitorPoint);
 
     /* ------------------------------ Raycasting ------------------------------ */
     const raycaster = new THREE.Raycaster();
@@ -1384,6 +1428,18 @@ export default function TownScene({
       }
       applyHover();
 
+      if (rippleStart >= 0) {
+        const ripple = rippleFrame(performance.now() / 1000 - rippleStart, 1.4);
+        visitorRipple.visible = ripple.visible;
+        if (ripple.visible) {
+          visitorRipple.scale.setScalar(ripple.scale);
+          rippleRingMat.opacity = ripple.opacity;
+          rippleDotMat.opacity = Math.min(1, ripple.opacity * 1.5);
+        } else {
+          rippleStart = -1;
+        }
+      }
+
       /* Praatbubbel boven Alder's hoofd. */
       const expiresAt = snap.speech_expires_at ? Date.parse(snap.speech_expires_at) : NaN;
       const speechExpired = Number.isFinite(expiresAt) && expiresAt <= Date.now();
@@ -1464,6 +1520,12 @@ export default function TownScene({
       if (inventoryTimer) clearTimeout(inventoryTimer);
       if (socketRetry) clearTimeout(socketRetry);
       window.removeEventListener("alder:item-asset-ready", onWindowItemAsset);
+      window.removeEventListener("alder:visitor-point", onWindowVisitorPoint);
+      scene.remove(visitorRipple);
+      rippleRingGeo.dispose();
+      rippleRingMat.dispose();
+      rippleDotGeo.dispose();
+      rippleDotMat.dispose();
       if (sceneSocket) {
         sceneSocket.onmessage = null;
         sceneSocket.onclose = null;

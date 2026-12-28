@@ -666,6 +666,15 @@ export class WorldEngine implements WorldEnginePort {
       .sort((a, b) => a.d - b.d)[0];
     const placeName = place && place.d <= 10 ? place.id : null;
     const where = placeName ? `near ${placeName}` : `at (${Math.round(x)}, ${Math.round(z)})`;
+    // Alder looks at the spot when he is free; the triggered decision may make him walk there.
+    if (!this.sleeping && !this.interior && this.isIdle && !this.pause) {
+      const dx = x - this.position.x;
+      const dz = z - this.position.z;
+      if (Math.hypot(dx, dz) > 0.05) {
+        this.alderYaw = Math.atan2(dx, dz);
+        this.emitActorPositions();
+      }
+    }
     this.recordWorldEvent("visitor_point", `A visitor pointed ${where}.`, "visitor_point");
     return { ok: true, text: `A visitor pointed ${where}.`, place: placeName ?? undefined, trigger: "visitor_point" };
   }

@@ -173,6 +173,13 @@ export const ENDPOINTS: EndpointDoc[] = [
     summary: "Visitor action status",
     detail: "One help action with status (queued, active, completed, expired, cancelled), applied effects and linked task or project progress.",
   },
+  {
+    method: "POST",
+    path: "/api/v1/interact/point",
+    group: "visitor",
+    summary: "Point at a spot",
+    detail: "Body: x and z world coordinates and an optional visitor_id. Alder gets a neutral event and looks or walks to the spot when free. 409 ZONE_LOCKED inside a closed zone, 429 with Retry-After during the 6 second cooldown per visitor or IP.",
+  },
 
   // Maker & bounties
   {
@@ -472,6 +479,7 @@ export const EVENTS = [
   "companion_gift",
   "interior_transition",
   "wall_art_updated",
+  "visitor_point",
   "inventory_updated",
   "effect_started",
   "item_asset_ready",

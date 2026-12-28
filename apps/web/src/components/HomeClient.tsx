@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import type { InventoryResponse, NowResponse } from "@alders-hollow/shared";
-import { fetchInventory } from "@/lib/api";
+import { ApiError, fetchInventory, postVisitorPoint } from "@/lib/api";
 import { locationName, locationShortName } from "@/lib/config";
 import { errorMessage } from "@/lib/format";
 import { useNowMs } from "@/lib/hooks";
@@ -26,6 +26,7 @@ import {
   cameraModeLabel,
   cycleCameraMode,
   nextFocusRequest,
+  pointTarget,
   resolveWorldShortcut,
   type CameraMode,
   type FocusRequest,
@@ -159,6 +160,8 @@ export default function HomeClient() {
   const [viewerState, setViewerState] = useState<ViewerState | null>(null);
   const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null);
   const [joystick, setJoystick] = useState<JoystickVector | null>(null);
+  const [pointCooldownUntil, setPointCooldownUntil] = useState(0);
+  const [pointNote, setPointNote] = useState<string | null>(null);
   const [mapOpen, setMapOpen] = useState(false);
   const [chromeHidden, setChromeHidden] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -355,6 +358,25 @@ export default function HomeClient() {
     lastViewerPushRef.current = stamp;
     setViewerState(state);
   }, []);
+
+  const pointCooldownSec = Math.max(0, Math.ceil((pointCooldownUntil - nowMs) / 1000));
+  const handlePoint = useCallback(async () => {
+    if (!viewerState || pointCooldownSec > 0) return;
+    const target = pointTarget(viewerState, 4);
+    try {
+      const result = await postVisitorPoint({ x: target.x, z: target.z });
+      setPointCooldownUntil(Date.now() + (result.cooldown_ms ?? 6000));
+      setPointNote(result.place ? `Pointed near ${result.place}` : "Pointed at the ground");
+      window.dispatchEvent(new CustomEvent("alder:visitor-point", { detail: { x: target.x, z: target.z } }));
+    } catch (err) {
+      if (err instanceof ApiError) {
+        if (err.retryAfterSeconds) setPointCooldownUntil(Date.now() + err.retryAfterSeconds * 1000);
+        setPointNote(err.code === "ZONE_LOCKED" ? "That place is still closed." : errorMessage(err));
+      } else {
+        setPointNote(errorMessage(err));
+      }
+    }
+  }, [viewerState, pointCooldownSec]);
 
   const handleJoystick = useCallback((vector: JoystickVector | null) => {
     if (!vector) {
@@ -654,6 +676,16 @@ export default function HomeClient() {
               </p>
               <div className="flex items-center gap-1.5">
                 <ToolButton
+                  testId="world-point"
+                  label={pointCooldownSec > 0 ? `Point again in ${pointCooldownSec}s` : "Point at the ground in front of you"}
+                  onClick={() => {
+                    void handlePoint();
+                  }}
+                  disabled={!viewerState || pointCooldownSec > 0}
+                >
+                  <Icon name="ring" />
+                </ToolButton>
+                <ToolButton
                   testId="world-map-toggle"
                   label={mapOpen ? "Close map" : "Open map"}
                   pressed={mapOpen}
@@ -847,6 +879,16 @@ export default function HomeClient() {
                 {cameraModeLabel(cameraMode)}
               </span>
               <ToolButton
+                testId="world-point-mobile"
+                label={pointCooldownSec > 0 ? `Point again in ${pointCooldownSec}s` : "Point at the ground in front of you"}
+                onClick={() => {
+                  void handlePoint();
+                }}
+                disabled={!viewerState || pointCooldownSec > 0}
+              >
+                <Icon name="ring" />
+              </ToolButton>
+              <ToolButton
                 testId="world-camera-cycle-mobile"
                 label={`Switch camera mode (now ${cameraModeLabel(cameraMode)})`}
                 onClick={() => setCameraMode((mode) => cycleCameraMode(mode))}
@@ -894,6 +936,12 @@ export default function HomeClient() {
                 <span className="truncate">{locationShortName(nearbyLocationId)}</span>
                 <span className="hidden rounded-full border border-current px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] lg:inline">E</span>
               </button>
+            </div>
+          ) : null}
+
+          {pointNote && !chromeHidden ? (
+            <div className="pointer-events-none absolute left-1/2 top-4 z-50 -translate-x-1/2 rounded-full border border-hollow-lantern/35 bg-[#080d16]/90 px-3 py-1 text-[11px] text-hollow-lantern backdrop-blur-md">
+              {pointNote}
             </div>
           ) : null}
 

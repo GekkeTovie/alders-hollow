@@ -10,6 +10,8 @@ import {
   minimapPoint,
   nextFocusRequest,
   normalizeJoystick,
+  pointTarget,
+  rippleFrame,
   resolveWorldShortcut,
   worldPaceLabel,
 } from "../src/lib/worldControls";
@@ -65,6 +67,26 @@ describe("camera and shortcuts", () => {
     const second = nextFocusRequest(first, "location", "atelier");
     expect(second).toEqual({ seq: 2, target: "location", locationId: "atelier" });
     expect(nextFocusRequest(second, "location").target).toBe("alder");
+  });
+});
+
+describe("visitor point", () => {
+  it("targets a spot in front of the viewer on the ground", () => {
+    expect(pointTarget({ viewerX: 0, viewerZ: 0, viewerYaw: 0 }, 4)).toEqual({ x: 0, z: -4 });
+    expect(pointTarget({ viewerX: 2, viewerZ: 3, viewerYaw: Math.PI / 2 }, 4)).toEqual({ x: -2, z: 3 });
+    expect(pointTarget({ viewerX: 0, viewerZ: 0, viewerYaw: Number.NaN }, 100)).toEqual({ x: 0, z: -20 });
+  });
+
+  it("grows and fades the ripple ring over its duration", () => {
+    expect(rippleFrame(-1)).toEqual({ visible: false, scale: 1, opacity: 0 });
+    const early = rippleFrame(0.1);
+    const late = rippleFrame(1.2);
+    expect(early.visible).toBe(true);
+    expect(early.scale).toBeGreaterThan(1);
+    expect(early.scale).toBeLessThan(late.scale);
+    expect(early.opacity).toBeGreaterThan(late.opacity);
+    expect(late.opacity).toBeGreaterThan(0);
+    expect(rippleFrame(1.5).visible).toBe(false);
   });
 });
 
