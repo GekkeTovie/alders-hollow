@@ -9,7 +9,8 @@ import { InventoryEngine } from "../src/sim/v21/InventoryEngine";
 import { V21Repository } from "../src/sim/v21/V21Repository";
 import { registerV21Routes, type V21RouteDeps } from "../src/api/v21Routes";
 import { WorldEngine } from "../src/sim/WorldEngine";
-import type { RealtimeEvent, TriggerReason } from "@alders-hollow/shared";
+import type { RealtimeEvent } from "@alders-hollow/shared";
+import type { TriggerReason } from "../src/contracts";
 
 const T0 = Date.UTC(2026, 11, 16, 17, 0, 0);
 const NOW_ISO = "2026-12-28T10:00:00.000Z";

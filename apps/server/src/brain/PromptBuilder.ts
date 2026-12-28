@@ -43,6 +43,8 @@ export interface SleepPromptInput {
   recent_creations?: string[];
   /** 1-2 compact library sparks for cross-pollination (no long details in the first prompt). */
   interest_sparks?: { id: string; topic: string; spark: string }[];
+  /** Fresh web learning notes with their source title, ready to be folded into the diary and beliefs. */
+  learning_notes?: string[];
 }
 
 export interface PromptBuilderOptions {
@@ -1228,7 +1230,8 @@ export class PromptBuilder {
       "- cross_pollination: optional but encouraged when two active interests can meet: { title, hypothesis, first_experiment, source_interests: [interest, interest] }.",
       "- interest_sparks (if present) are optional library hints for a fresh crossover; do not copy them verbatim.",
       "- compass_update: 1-3 open questions about Alder's world in his own words.",
-      "- Use only what is present in the daybook, patterns, memories, interests, and critiques. Do not invent events.",
+      "- Use only what is present in the daybook, patterns, memories, interests, critiques and learning_notes. Do not invent events.",
+      "- When you mention a web fact from learning_notes, name its source title and domain in the same sentence.",
       "- Make memories specific and worth keeping: the mind holds only 50 slots across five hard partitions.",
       "- Respond ONLY with one compact JSON object matching the schema, all values in English, no markdown.",
       "",
@@ -1257,6 +1260,7 @@ export class PromptBuilder {
       interest_sparks: (input.interest_sparks ?? []).slice(0, 2).map((s) => ({ id: s.id, spark: trimText(s.spark, 100) })),
       hobby_critiques: (input.hobby_critiques ?? []).slice(0, 4).map((c) => trimText(c, 140)),
       recent_creations: (input.recent_creations ?? []).slice(0, 4),
+      learning_notes: (input.learning_notes ?? []).slice(0, 3).map((line) => trimText(line, 150)),
     };
     const build = () => [
       { role: "system" as const, content: system },

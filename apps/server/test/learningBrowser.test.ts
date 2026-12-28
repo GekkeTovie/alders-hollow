@@ -19,6 +19,10 @@ import { registerLearningRoutes } from "../src/api/learningRoutes";
 import { PromptBuilder } from "../src/brain/PromptBuilder";
 import { processApprovedOnce, type WorkerLogLine } from "../src/scripts/learningWorker";
 import { makeContext } from "./helpers/brainTestUtils";
+import { SleepConsolidator } from "../src/brain/SleepConsolidator";
+import { MemoryManager } from "../src/brain/MemoryManager";
+import { CharacterSheetManager } from "../src/brain/CharacterSheetManager";
+import { InterestManager } from "../src/brain/InterestManager";
 
 const ROOT = findProjectRoot(process.cwd());
 const tmpDirs: string[] = [];
@@ -292,6 +296,55 @@ describe("learning requests and storage", () => {
     const second = engine.consumeSpeechLine("2026-12-27T12:11:00.000Z");
     expect(second).toBeTruthy();
     expect(second).not.toBe(line);
+  });
+});
+
+describe("learning notes into memories, diary and beliefs", () => {
+  it("folds fresh notes into sleep consolidation with source title and URL", async () => {
+    const { engine, store, config } = makeEngine();
+    const request = expectOk(engine.requestTopic({ topic: "honey bees", source_url: "https://simple.wikipedia.org/wiki/Honey_bee" }));
+    engine.reviewRequest(request.id, "approved");
+    expectOk(
+      engine.ingestPage(request.id, {
+        url: "https://simple.wikipedia.org/wiki/Honey_bee",
+        title: "Honey bee",
+        text: HONEY_BEE_TEXT,
+        fetched_at: "2026-12-27T10:05:00.000Z",
+      }),
+    );
+    const nowMs = () => Date.parse("2026-12-27T16:10:00.000Z");
+    const consolidator = new SleepConsolidator({
+      config,
+      store,
+      llm: { chat: async () => {
+        throw new Error("offline");
+      } } as never,
+      promptBuilder: new PromptBuilder(config, store),
+      memoryManager: new MemoryManager(store, config.character.evolution_rules.max_long_term_memories, { nowMs }),
+      sheetManager: new CharacterSheetManager(store, config.character.evolution_rules, { nowMs }),
+      interestManager: new InterestManager(store),
+      nowMs,
+    });
+    const result = await consolidator.consolidate(3);
+    expect(result.diary).toContain('From "Honey bee" (simple.wikipedia.org)');
+
+    const diary = store.getLatestArtifact("diary");
+    expect(diary?.content).toContain('From "Honey bee" (simple.wikipedia.org)');
+    expect(diary?.content).toContain("Honey bees");
+
+    const learningMemories = store.getMemories().filter((m) => (m.meta_json ?? "").includes('"source":"learning"'));
+    expect(learningMemories.length).toBe(1);
+    expect(learningMemories[0]!.text).toContain('"Honey bee" (simple.wikipedia.org)');
+    expect(learningMemories[0]!.meta_json).toContain("https://simple.wikipedia.org/wiki/Honey_bee");
+    expect(learningMemories[0]!.created_day).toBe(3);
+
+    const sourceBelief = store.getBeliefs().find((b) => b.text.includes('"Honey bee" (simple.wikipedia.org)'));
+    expect(sourceBelief).toBeDefined();
+
+    // A second consolidation for the same day is idempotent and does not duplicate the note.
+    const again = await consolidator.consolidate(3);
+    expect(again.sheetOutcome).toBe("already_consolidated");
+    expect(store.getMemories().filter((m) => (m.meta_json ?? "").includes('"source":"learning"')).length).toBe(1);
   });
 });
 

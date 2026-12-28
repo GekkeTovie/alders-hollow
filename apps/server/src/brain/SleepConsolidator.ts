@@ -9,6 +9,7 @@ import {
 import { llmFallbackTiers, type AppConfig } from "../config";
 import type { LlmClientPort, LlmTier, V21Store, WorldStore, ZoneUnlockRecord } from "../contracts";
 import type { CharacterSheetManager } from "./CharacterSheetManager";
+import { LearningBrowserEngine, loadLearningBrowserConfig, type LearningNote } from "./LearningBrowserEngine";
 import { HobbySkillManager } from "./HobbySkillManager";
 import type { InterestManager } from "./InterestManager";
 import { LEGACY_KIND_BY_PARTITION, type MemoryManager } from "./MemoryManager";
@@ -250,6 +251,7 @@ export class SleepConsolidator {
   private readonly interestManager: InterestManager;
   private readonly hobby: HobbySkillManager;
   private readonly zoneUnlocks: ZoneUnlockManager;
+  private readonly learning: LearningBrowserEngine;
   private readonly nowMs: () => number;
   private readonly onEvent?: (event: RealtimeEvent) => void;
 
@@ -263,6 +265,7 @@ export class SleepConsolidator {
     this.interestManager = deps.interestManager;
     this.hobby = new HobbySkillManager(deps.store, { nowMs: deps.nowMs });
     this.zoneUnlocks = new ZoneUnlockManager(deps.config, deps.store, { nowMs: deps.nowMs });
+    this.learning = new LearningBrowserEngine(deps.store, loadLearningBrowserConfig(deps.config.rootDir), deps.nowMs);
     this.nowMs = deps.nowMs ?? (() => Date.now());
     this.onEvent = deps.onEvent;
   }
@@ -280,6 +283,22 @@ export class SleepConsolidator {
   locationName(locationId: string): string {
     if (!locationId || locationId === "unknown") return "somewhere in the Hollow";
     return this.config.town.locations.find((l) => l.id === locationId)?.name_nl ?? locationId.replace(/_/g, " ");
+  }
+
+  /** Learning notes not yet folded into Alder's memories, diary and beliefs. */
+  private pendingLearningNotes(limit = 3): LearningNote[] {
+    const raw = this.store.getKv("learning_notes_consolidated_through");
+    const through = Math.max(0, Math.floor(Number(raw ?? 0) || 0));
+    return this.learning
+      .listNotes(30)
+      .filter((note) => note.id > through)
+      .sort((a, b) => a.id - b.id)
+      .slice(0, Math.max(1, limit));
+  }
+
+  private learningLine(note: LearningNote): string {
+    const fact = (note.facts[0] ?? note.summary ?? note.topic).replace(/\s+/g, " ").trim();
+    return `From "${note.title}" (${note.domain}): ${fact}`.slice(0, 220);
   }
 
   private buildPromptInput(day: number, logs: ActionLogRecord[]): SleepPromptInput {
@@ -385,6 +404,7 @@ export class SleepConsolidator {
       interest_sparks: interestSparks,
       hobby_critiques: hobbyCritiques,
       recent_creations: recentCreations,
+      learning_notes: this.pendingLearningNotes(3).map((note) => this.learningLine(note)),
     };
   }
 
@@ -680,10 +700,50 @@ export class SleepConsolidator {
       source = "fallback";
     }
 
+    const learningNotes = this.pendingLearningNotes(3);
+    const learningDiaryLines: string[] = [];
+    let learningMemoriesAdded = 0;
+    let learningBeliefsUpdated = 0;
+    for (const note of learningNotes) {
+      const fact = (note.facts[0] ?? note.summary ?? note.topic).replace(/\s+/g, " ").trim();
+      const line = this.learningLine(note);
+      learningDiaryLines.push(line);
+      const stored = this.memoryManager.add({
+        text: `From "${note.title}" (${note.domain}): ${fact}`.slice(0, 240),
+        kind: "discovery",
+        partition: "discovery",
+        strength: 0.6,
+        created_day: day,
+        created_at: nowIso,
+        meta_json: JSON.stringify({
+          source: "learning",
+          note_id: note.id,
+          title: note.title,
+          url: note.url,
+          domain: note.domain,
+          fetched_at: note.fetched_at,
+        }),
+      });
+      if (stored.id > 0) learningMemoriesAdded += 1;
+      this.store.upsertBelief({
+        text: `I read "${note.title}" (${note.domain}): ${fact}`.slice(0, 240),
+        confidence: 0.5,
+        evidenceDelta: 1,
+        updated_at: nowIso,
+      });
+      learningBeliefsUpdated += 1;
+    }
+    const diaryContent = learningDiaryLines.length
+      ? `${output.diary_entry}\n\nFrom my reading:\n${learningDiaryLines.join("\n")}`.slice(0, 4000)
+      : output.diary_entry;
+    if (learningNotes.length > 0) {
+      const lastId = learningNotes[learningNotes.length - 1]!.id;
+      this.store.setKv("learning_notes_consolidated_through", String(lastId));
+    }
     const diaryArtifact = this.store.insertArtifact({
       kind: "diary",
       title: `Diary — Day ${day}`,
-      content: output.diary_entry,
+      content: diaryContent,
       world_day: day,
       created_at: nowIso,
     });
@@ -697,7 +757,7 @@ export class SleepConsolidator {
     this.emitArtifact(diaryArtifact, nowIso);
     this.emitArtifact(compassArtifact, nowIso);
 
-    let memoriesAdded = 0;
+    let memoriesAdded = learningMemoriesAdded;
     for (const memory of output.new_memories) {
       const stored = this.memoryManager.add({
         text: memory.text,
@@ -709,7 +769,7 @@ export class SleepConsolidator {
       if (stored.id > 0) memoriesAdded += 1;
     }
 
-    let beliefsUpdated = 0;
+    let beliefsUpdated = learningBeliefsUpdated;
     for (const update of output.belief_updates) {
       this.store.upsertBelief({
         text: update.text,
@@ -800,7 +860,7 @@ export class SleepConsolidator {
     return {
       day,
       source,
-      diary: output.diary_entry,
+      diary: diaryContent,
       compass: output.compass_update,
       diaryArtifactId: diaryArtifact.id,
       compassArtifactId: compassArtifact.id,
