@@ -253,6 +253,23 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_interest_library_topic ON interest_library
 `;
 
 /** Terugval als het migratiebestand niet naast schema.sql staat (bijv. in een gebouwde bundel). */
+/** Terugval voor de wereld-propstaatmigratie (2026-12-28). */
+const WORLD_PROPS_SQL_FALLBACK = `
+CREATE TABLE IF NOT EXISTS world_props_state (
+  id TEXT PRIMARY KEY,
+  kind TEXT NOT NULL CHECK (kind IN ('door','cabinet','shard','water','storage')),
+  zone_id TEXT,
+  building_id TEXT,
+  location_id TEXT,
+  label TEXT NOT NULL DEFAULT '',
+  state_json TEXT NOT NULL DEFAULT '{}',
+  updated_at TEXT NOT NULL,
+  updated_by TEXT NOT NULL DEFAULT 'seed'
+);
+CREATE INDEX IF NOT EXISTS idx_world_props_kind ON world_props_state(kind);
+CREATE INDEX IF NOT EXISTS idx_world_props_zone ON world_props_state(zone_id);
+`;
+
 /** Terugval voor de winkel-/beursmigratie (2026-12-24). */
 const WINKEL_SQL_FALLBACK = `
 CREATE TABLE IF NOT EXISTS winkel_sales (
@@ -742,6 +759,11 @@ export class AppDatabase implements WorldStore, V21Store {
     let winkelSql = WINKEL_SQL_FALLBACK;
     if (fs.existsSync(winkelMigrationPath)) winkelSql = fs.readFileSync(winkelMigrationPath, "utf8");
     this.raw.exec(winkelSql);
+    // World prop state (2026-12-28): one table for doors, cabinets, shards, pond level and stored items.
+    const worldPropsMigrationPath = path.join(path.dirname(schemaPath), "migrations", "20261228_world_props_state.sql");
+    let worldPropsSql = WORLD_PROPS_SQL_FALLBACK;
+    if (fs.existsSync(worldPropsMigrationPath)) worldPropsSql = fs.readFileSync(worldPropsMigrationPath, "utf8");
+    this.raw.exec(worldPropsSql);
     this.ensureColumn("item_catalog", "item_kind", "TEXT NOT NULL DEFAULT 'misc'");
     this.ensureColumn("item_catalog", "stats_json", "TEXT");
     this.ensureColumn("item_catalog", "enchant_slots", "INTEGER NOT NULL DEFAULT 0");

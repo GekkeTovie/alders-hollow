@@ -8,6 +8,7 @@ import {
   EconomySellInputSchema,
   InteractPointInputSchema,
   ShopClaimInputSchema,
+  WorldPropPatchSchema,
   TrellisJobCompleteInputSchema,
   TrellisJobNextQuerySchema,
   VendingGiftInputSchema,
@@ -41,6 +42,7 @@ import { buildBountyBoardCards, buildBountyBoardPayload, buildWantsBoardMeta } f
 import { buildBrainMri } from "../sim/v21/BrainMri";
 import { EconomyEngine } from "../sim/EconomyEngine";
 import { WinkelEngine } from "../sim/WinkelEngine";
+import { WorldPropsState } from "../sim/WorldPropsState";
 import { ProfessionManager } from "../sim/ProfessionManager";
 import { InventoryEngine } from "../sim/v21/InventoryEngine";
 import { V21Repository } from "../sim/v21/V21Repository";
@@ -137,6 +139,7 @@ export function registerV21Routes(app: FastifyInstance, deps: V21RouteDeps): voi
 
   const POINT_COOLDOWN_MS = 6000;
   const pointCooldowns = new Map<string, number>();
+  const worldProps = new WorldPropsState(store, config, { nowMs: deps.nowMs });
 
   const requireWorker = (request: FastifyRequest, reply: FastifyReply): boolean => {
     if (hasWorkerAuth(request, config)) return true;
@@ -580,6 +583,33 @@ export function registerV21Routes(app: FastifyInstance, deps: V21RouteDeps): voi
     const response: ShopClaimResponse = envelope({ sale: result.sale, purse: result.purse });
     reply.header("Cache-Control", "no-store");
     return reply.code(201).send(response);
+  });
+
+  /* ----------------------------- World prop state -------------------------- */
+
+  app.get("/api/v1/world/props", async (_request, reply) => {
+    reply.header("Cache-Control", "no-store");
+    return envelope({ props: worldProps.list() });
+  });
+
+  app.post("/api/v1/world/props/:id", async (request, reply) => {
+    const id = decodeURIComponent(String((request.params as { id?: string }).id ?? ""));
+    const parsed = WorldPropPatchSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return fail(reply, 400, "VALIDATION_ERROR", "The prop state is not valid.", {
+        issues: validationIssues(parsed.error),
+      });
+    }
+    const result = worldProps.update(id, parsed.data, { actor: parsed.data.visitor_id ?? "visitor", now: nowIso() });
+    if (!result.ok) {
+      if (result.error === "not_found") return fail(reply, 404, "NOT_FOUND", result.message);
+      if (result.error === "locked_zone") return fail(reply, 409, "ZONE_LOCKED", result.message);
+      if (result.error === "invalid_state") return fail(reply, 400, "VALIDATION_ERROR", result.message);
+      return fail(reply, 503, "UNAVAILABLE", result.message);
+    }
+    hub.broadcast({ type: "world_props_updated", at: nowIso(), data: { prop: result.prop } });
+    reply.header("Cache-Control", "no-store");
+    return envelope({ prop: result.prop });
   });
 
   /* --------------------------- Visitor world point ------------------------- */

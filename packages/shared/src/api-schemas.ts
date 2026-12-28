@@ -347,5 +347,36 @@ export const InteractPointInputSchema = z
 
 export type InteractPointInput = z.infer<typeof InteractPointInputSchema>;
 
+/** Stored item entry inside a cabinet or storage prop. */
+export const WorldPropStoredItemSchema = z
+  .object({
+    slug: z.string().regex(/^[a-z0-9_]{2,48}$/),
+    quantity: z.number().int().min(1).max(99),
+  })
+  .strict();
+
+/** Patch for one world prop. Allowed keys depend on the prop kind and are checked by the server. */
+export const WorldPropPatchSchema = z
+  .object({
+    open: z.boolean().optional(),
+    stored_items: z.array(WorldPropStoredItemSchema).max(24).optional(),
+    items: z.array(WorldPropStoredItemSchema).max(24).optional(),
+    count: z.number().int().min(0).max(500).optional(),
+    level: z.number().finite().min(0).max(1).optional(),
+    visitor_id: z
+      .string()
+      .trim()
+      .min(1)
+      .max(40)
+      .regex(/^[\p{L}\p{N} ._'’-]+$/u, "use only letters, digits and simple punctuation")
+      .optional(),
+  })
+  .strict()
+  .refine((value) => Object.keys(value).some((key) => key !== "visitor_id"), {
+    message: "at least one state field is required",
+  });
+
+export type WorldPropPatch = z.infer<typeof WorldPropPatchSchema>;
+
 /** WebSocket-berichten. */
 export type ClientWsMessage = { type: "ping" } | { type: "subscribe" };

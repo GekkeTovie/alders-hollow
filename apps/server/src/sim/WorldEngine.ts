@@ -93,6 +93,7 @@ import { V21Repository } from "./v21/V21Repository";
 import { EconomyEngine } from "./EconomyEngine";
 import { BankEngine } from "./BankEngine";
 import { LearningBrowserEngine, loadLearningBrowserConfig } from "../brain/LearningBrowserEngine";
+import { WorldPropsState } from "./WorldPropsState";
 import { WorldSpaceManager } from "./v21/WorldSpaceManager";
 import { canonicalLocationId, canonicalRoomId } from "./v21/db";
 import { FOOD_DRINK_SLUGS, SCAVENGE_SLUGS, TRINKET_SLUGS } from "./v21/seedCatalog";
@@ -540,6 +541,7 @@ export class WorldEngine implements WorldEnginePort {
   private readonly economy: EconomyEngine;
   private readonly bank: BankEngine;
   private readonly learningBrowser: LearningBrowserEngine;
+  private readonly worldProps: WorldPropsState;
   private readonly repo: V21Repository;
   private readonly worldSpace: WorldSpaceManager;
   private readonly makerProtocol: MakerProtocolManager;
@@ -597,6 +599,7 @@ export class WorldEngine implements WorldEnginePort {
     });
     this.bank = new BankEngine(store, this.economy, config.bank, this.inventory);
     this.learningBrowser = new LearningBrowserEngine(store, loadLearningBrowserConfig(config.rootDir));
+    this.worldProps = new WorldPropsState(store, config, { nowMs: () => Date.now() });
     this.repo = new V21Repository(store);
     const makerCfg = (config.character as unknown as {
       maker_protocol?: { cooldown_cycles?: number; max_open_requests?: number };
@@ -2653,6 +2656,11 @@ export class WorldEngine implements WorldEnginePort {
     this.lastDecisionRequestMs = this.simNowMs;
     this.idleSinceMs = this.simNowMs;
     if (!this.callbacks.onDecisionNeeded) {
+      // Without a brain callback, let an active pause finish first so its idle micro still gets logged.
+      if (this.pause) {
+        this.awaitingDecision = false;
+        return;
+      }
       this.applyFallback(trigger, { error: "geen decision-callback" });
       return;
     }
@@ -3691,6 +3699,7 @@ export class WorldEngine implements WorldEnginePort {
     const energyBefore = this.energy;
     const extras: Record<string, unknown> = {};
     let effectiveSpeech = move.speech;
+    let hungNewArt = false;
     let helpCfg: HelpActionConfig | null = null;
     let helpReaction: string | null = null;
 
@@ -3898,6 +3907,7 @@ export class WorldEngine implements WorldEnginePort {
       if (desc.ok) {
         extras.interior_building = desc.room.building_id;
         if (desc.kind === "enter") {
+          this.worldProps.update(`door:${desc.room.building_id}`, { open: true }, { actor: "alder", now: nowIso });
           const scope = this.movement.roomKey(desc.room.building_id);
           const entry = this.movement.nearestFreePoint(scope, desc.room.entry_point.x, desc.room.entry_point.z);
           this.interior = {
@@ -3926,6 +3936,7 @@ export class WorldEngine implements WorldEnginePort {
             });
           }
         } else if (desc.kind === "exit") {
+          this.worldProps.update(`door:${desc.room.building_id}`, { open: false }, { actor: "alder", now: nowIso });
           this.interior = null;
           this.interiorWalk = null;
           this.location = desc.room.location_id;
@@ -3953,6 +3964,13 @@ export class WorldEngine implements WorldEnginePort {
           extras.prop_id = desc.prop.id;
           extras.interaction = desc.interaction.action;
           if (this.interior) this.interior.prop_id = desc.prop.id;
+          if (/cabinet/i.test(desc.prop.id)) {
+            this.worldProps.update(
+              `cabinet:${desc.room.building_id}:${desc.prop.id}`,
+              { open: true },
+              { actor: "alder", now: nowIso },
+            );
+          }
           const bankResult = this.bank.applyAlderAction(desc.interaction.action, {
             day: this.day,
             nowIso,
@@ -4090,7 +4108,8 @@ export class WorldEngine implements WorldEnginePort {
           image_url: null,
           archived_to_ruins: wall.archived_to_ruins,
         });
-        this.recordWorldEvent("new_art", "A new drawing was hung on the archive wall.", "new_art");
+        this.recordWorldEvent("new_art", "A new drawing was hung on the archive wall.");
+        hungNewArt = true;
       }
     }
 
@@ -4201,6 +4220,7 @@ export class WorldEngine implements WorldEnginePort {
       return;
     }
     this.beginPauseAfterAction(move.action, actionLocation, nowIso);
+    if (hungNewArt) this.requestDecision("new_art");
   }
 
   /** Start na een actie een pauze (of echte rustpauze) met idlemicrogedrag. */

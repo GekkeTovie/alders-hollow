@@ -249,6 +249,20 @@ export const ENDPOINTS: EndpointDoc[] = [
   },
   {
     method: "GET",
+    path: "/api/v1/world/props",
+    group: "data",
+    summary: "World prop state",
+    detail: "Single source of truth for doors, cabinets, glass shards, the pond water level and stored items. Each prop lists kind, zone_id, state, updated_at/updated_by and whether its zone is still locked.",
+  },
+  {
+    method: "POST",
+    path: "/api/v1/world/props/:id",
+    group: "data",
+    summary: "Change one prop",
+    detail: "Body is a strict state patch: open (door/cabinet), stored_items or items (slug/quantity lists), count (shard 0–500) or level (water 0–1), plus optional visitor_id. Allowed keys depend on the prop kind. 404 for unknown props, 409 ZONE_LOCKED inside a closed zone, 400 VALIDATION_ERROR for wrong keys or values. Broadcasts world_props_updated.",
+  },
+  {
+    method: "GET",
     path: "/api/v1/world/space",
     group: "data",
     summary: "World space state",
@@ -480,6 +494,7 @@ export const EVENTS = [
   "interior_transition",
   "wall_art_updated",
   "visitor_point",
+  "world_props_updated",
   "inventory_updated",
   "effect_started",
   "item_asset_ready",

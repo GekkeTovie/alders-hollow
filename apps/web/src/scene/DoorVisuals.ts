@@ -27,6 +27,8 @@ export interface DoorMarkerRig {
   markers: DoorMarker[];
   /** Werkt de deurgloed en de "Alder is binnen"-ring bij. */
   update(elapsed: number, alderRoomId?: string | null): void;
+  /** Opens or closes door markers from world_props_state (buildingId -> open). */
+  setOpenState(openByBuilding: Record<string, boolean>): void;
   dispose(): void;
 }
 
@@ -249,13 +251,23 @@ export function createDoorMarkers(
     });
   }
 
+  const openByBuilding = new Map<string, boolean>();
+  const setOpenState = (next: Record<string, boolean>): void => {
+    openByBuilding.clear();
+    for (const [buildingId, open] of Object.entries(next)) {
+      if (open) openByBuilding.set(buildingId, true);
+    }
+  };
+
   const update = (elapsed: number, alderRoomId?: string | null): void => {
     for (let i = 0; i < group.children.length; i += 1) {
       const child = group.children[i]!;
       const glowMat = child.userData?.glowMat as THREE.MeshBasicMaterial | null | undefined;
       const ring = child.userData?.ring as THREE.Mesh | null | undefined;
       const pulse = 0.5 + 0.5 * Math.sin(elapsed * 1.8 + i * 1.3);
-      if (glowMat) glowMat.opacity = ((child.userData.baseGlow as number) ?? 0.26) + pulse * 0.14;
+      const buildingId = typeof child.userData?.buildingId === "string" ? child.userData.buildingId : "";
+      const open = openByBuilding.has(buildingId);
+      if (glowMat) glowMat.opacity = (open ? 0.55 : 0) + ((child.userData.baseGlow as number) ?? 0.26) + pulse * 0.14;
       if (ring) {
         const inside =
           Boolean(alderRoomId) &&
@@ -276,5 +288,5 @@ export function createDoorMarkers(
     group.clear();
   };
 
-  return { group, markers, update, dispose };
+  return { group, markers, update, setOpenState, dispose };
 }

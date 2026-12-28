@@ -623,6 +623,8 @@ export default function TownScene({
           } else if (parsed.type === "visitor_point") {
             const data = (parsed.data ?? parsed) as { x?: unknown; z?: unknown };
             if (typeof data.x === "number" && typeof data.z === "number") spawnRipple(data.x, data.z);
+          } else if (parsed.type === "world_props_updated") {
+            refreshWorldProps();
           }
         } catch {
           // Ignore malformed live messages.
@@ -795,6 +797,27 @@ export default function TownScene({
 
     const doorMarkers = createDoorMarkers(V21_PORTALS, INTERIORS_BY_BUILDING);
     scene.add(doorMarkers.group);
+    const refreshWorldProps = (): void => {
+      if (disposed || !apiBase) return;
+      void fetch(`${apiBase}/api/v1/world/props`, { cache: "no-store" })
+        .then((response) => (response.ok ? response.json() : null))
+        .then((payload: unknown) => {
+          if (disposed || !payload || typeof payload !== "object") return;
+          const raw = (payload as { props?: unknown }).props;
+          if (!Array.isArray(raw)) return;
+          const openByBuilding: Record<string, boolean> = {};
+          for (const entry of raw) {
+            if (!entry || typeof entry !== "object") continue;
+            const prop = entry as { kind?: unknown; building_id?: unknown; state?: { open?: unknown } };
+            if (prop.kind === "door" && typeof prop.building_id === "string" && prop.state?.open === true) {
+              openByBuilding[prop.building_id] = true;
+            }
+          }
+          doorMarkers.setOpenState(openByBuilding);
+        })
+        .catch(() => undefined);
+    };
+    refreshWorldProps();
 
     const controller = new TownCameraController(camera, canvas, {
       bounds: TOWN.bounds,

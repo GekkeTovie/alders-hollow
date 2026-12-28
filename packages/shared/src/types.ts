@@ -700,6 +700,33 @@ export interface MusicPatchContent {
   layers?: MusicPatchLayer[];
 }
 
+/* --------------------------- World prop state --------------------------- */
+
+export type WorldPropKind = "door" | "cabinet" | "shard" | "water" | "storage";
+
+export interface WorldPropStoredItem {
+  slug: string;
+  quantity: number;
+}
+
+export interface WorldPropRecord {
+  id: string;
+  kind: WorldPropKind;
+  zone_id: string | null;
+  building_id: string | null;
+  location_id: string | null;
+  label: string;
+  state: Record<string, unknown>;
+  /** True while the surrounding future zone is still locked; updates return 409 ZONE_LOCKED. */
+  locked: boolean;
+  updated_at: string;
+  updated_by: string;
+}
+
+export interface WorldPropsResponse {
+  props: WorldPropRecord[];
+}
+
 export type RealtimeEventType =
   | "hello"
   | "state"
@@ -721,6 +748,7 @@ export type RealtimeEventType =
   | "interior_transition"
   | "wall_art_updated"
   | "visitor_point"
+  | "world_props_updated"
   | "inventory_updated"
   | "effect_started"
   | "item_asset_ready"
