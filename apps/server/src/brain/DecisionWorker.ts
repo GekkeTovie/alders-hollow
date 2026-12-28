@@ -72,13 +72,16 @@ interface DecisionJob {
 const TRIGGER_PRIORITY: Record<TriggerReason, number> = {
   offering: 0,
   companion_flipped: 1,
+  visitor_point: 1,
   startup: 2,
   action_complete: 3,
+  weather_shift: 4,
+  new_art: 4,
   idle: 4,
 };
 
 function isRoutine(trigger: TriggerReason): boolean {
-  return trigger !== "offering" && trigger !== "companion_flipped";
+  return trigger !== "offering" && trigger !== "companion_flipped" && trigger !== "visitor_point";
 }
 
 const DRAWING_ACTIONS = new Set([

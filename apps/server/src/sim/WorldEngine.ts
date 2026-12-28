@@ -46,7 +46,10 @@ import type {
   EngineCallbacks,
   TriggerReason,
   WorldEnginePort,
+  WorldEvent,
+  WorldEventKind,
   WorldStore,
+  VisitorPointResult,
 } from "../contracts";
 import { Autopilot } from "./Autopilot";
 import {
@@ -502,6 +505,8 @@ export class WorldEngine implements WorldEnginePort {
   private speech: string | null = null;
   private speechExpiresAtMs: number | null = null;
   private weatherMod = 0;
+  private lastWeatherKind: string | null = null;
+  private worldEvents: WorldEvent[] = [];
   private lastDateKey: string | null = null;
   private shortageKeys = new Set<NeedKey>();
 
@@ -609,6 +614,7 @@ export class WorldEngine implements WorldEnginePort {
     this.roostId = this.locations.has("roost") ? "roost" : config.town.spawn_location;
 
     this.restoreOrInit();
+    this.lastWeatherKind = this.currentWeather().kind;
     this.inventory.ensureSeedCatalog(this.day, this.isoNow());
     this.refreshRuneStepBonus();
     this.companion = new CompanionNpc(config, () => this.rng.next(), this.store.getCompanionState(), {
@@ -626,6 +632,42 @@ export class WorldEngine implements WorldEnginePort {
 
   private currentWeather() {
     return this.time.weatherFor(this.day, this.minute);
+  }
+
+  /** One path for neutral world events: store a short fact and optionally ask for a decision. */
+  recordWorldEvent(kind: WorldEventKind, text: string, trigger?: TriggerReason): void {
+    const clean = text.replace(/\s+/g, " ").trim().slice(0, 180);
+    if (!clean) return;
+    this.worldEvents = [
+      ...this.worldEvents,
+      { kind, text: clean, world_day: this.day, world_minute: Math.round(this.minute) },
+    ].slice(-8);
+    if (trigger) this.requestDecision(trigger);
+  }
+
+  /** A visitor points at a world point: neutral event plus a look/walk reaction when Alder is idle. */
+  receiveVisitorPoint(input: { x: number; z: number; visitor_id?: string | null }): VisitorPointResult {
+    const x = Number(input.x);
+    const z = Number(input.z);
+    if (!Number.isFinite(x) || !Number.isFinite(z)) return { ok: false, error: "outside_bounds" };
+    const bounds = this.config.town.bounds;
+    if (x < bounds.minX || x > bounds.maxX || z < bounds.minZ || z > bounds.maxZ) {
+      return { ok: false, error: "outside_bounds" };
+    }
+    const zone = (this.config.town.zones ?? []).find(
+      (entry) =>
+        entry.unlocked !== true &&
+        entry.radius > 0 &&
+        Math.hypot(x - entry.center.x, z - entry.center.z) <= entry.radius,
+    );
+    if (zone) return { ok: false, error: "locked_zone" };
+    const place = [...this.locations.values()]
+      .map((loc) => ({ id: loc.id, name: loc.name_nl, d: Math.hypot(x - loc.position.x, z - loc.position.z) }))
+      .sort((a, b) => a.d - b.d)[0];
+    const placeName = place && place.d <= 10 ? place.id : null;
+    const where = placeName ? `near ${placeName}` : `at (${Math.round(x)}, ${Math.round(z)})`;
+    this.recordWorldEvent("visitor_point", `A visitor pointed ${where}.`, "visitor_point");
+    return { ok: true, text: `A visitor pointed ${where}.`, place: placeName ?? undefined, trigger: "visitor_point" };
   }
 
   private inventoryStationFor(action: string, params: Record<string, unknown>): CraftingStation | null {
@@ -1438,6 +1480,7 @@ export class WorldEngine implements WorldEnginePort {
             image_url: null,
             archived_to_ruins: wall.archived_to_ruins,
           });
+          this.recordWorldEvent("new_art", "A new drawing was hung on the archive wall.", "new_art");
         }
         const lines = [
           `I ink ${motif} onto the parchment and study the lines.`,
@@ -2411,6 +2454,12 @@ export class WorldEngine implements WorldEnginePort {
     const deltaSeconds = (needScale * this.tickMs) / 1000;
     this.needs = applyNeedDecay(this.needs, deltaSeconds, this.sleeping, this.config.needs);
     this.refreshWeather();
+    const weatherKind = this.currentWeather().kind;
+    if (this.lastWeatherKind !== null && weatherKind !== this.lastWeatherKind) {
+      const label = weatherKind.replace(/_/g, " ");
+      this.recordWorldEvent("weather_shift", `The weather changed to ${label}.`, "weather_shift");
+    }
+    this.lastWeatherKind = weatherKind;
     this.recentEventBonus *= Math.pow(0.9985, this.tickMs / 1000);
     this.recomputeVitals();
     this.tickActiveEffects(deltaSeconds);
@@ -2886,7 +2935,8 @@ export class WorldEngine implements WorldEnginePort {
     if (meta.source !== "fallback" && meta.source !== "autopilot") {
       this.queue = this.queue.filter((move) => !move.paced && move.source !== "fallback" && move.source !== "autopilot");
     }
-    const highPriority = meta.trigger === "offering" || meta.trigger === "companion_flipped";
+    const highPriority =
+      meta.trigger === "offering" || meta.trigger === "companion_flipped" || meta.trigger === "visitor_point";
     if (highPriority) {
       this.queue = [...accepted, ...this.queue].slice(0, MAX_QUEUE_LENGTH);
     } else {
@@ -3738,6 +3788,7 @@ export class WorldEngine implements WorldEnginePort {
         extras.help_kind = move.help.kind;
         extras.help_actor = actor;
         extras.help_effects = deltas;
+        this.recordWorldEvent("help_completed", `A visitor helped with ${move.help.kind.replace(/_/g, " ")}.`);
         extras.memory_id = memory.id;
         extras.help_status = updatedHelp?.status ?? "completed";
         this.emit("help", {
@@ -4030,6 +4081,7 @@ export class WorldEngine implements WorldEnginePort {
           image_url: null,
           archived_to_ruins: wall.archived_to_ruins,
         });
+        this.recordWorldEvent("new_art", "A new drawing was hung on the archive wall.", "new_art");
       }
     }
 
@@ -5298,6 +5350,7 @@ export class WorldEngine implements WorldEnginePort {
       world_minute: l.world_minute,
     }));
     const recentThoughts = [...this.recentThoughts];
+    const recentEvents = [...this.worldEvents].reverse().slice(0, 5);
     const recentSpeech = [
       ...new Set([
         ...this.recentSpeech,
@@ -5357,6 +5410,7 @@ export class WorldEngine implements WorldEnginePort {
       feeling_words: this.feelingWords || describeFeeling(this.mood, this.energy),
       companion: this.companion.getState(),
       recent_moves: recentMoves,
+      recent_events: recentEvents,
       recent_thoughts: recentThoughts,
       recent_speech: recentSpeech,
       top_memories: memories,
@@ -5462,6 +5516,7 @@ export class WorldEngine implements WorldEnginePort {
     } catch {
       alreadyLogged = false;
     }
+    this.recordWorldEvent("zone_unlocked", `A new area opened: ${details.zone_name}.`);
     if (!alreadyLogged) {
       try {
         this.store.insertActionLog({

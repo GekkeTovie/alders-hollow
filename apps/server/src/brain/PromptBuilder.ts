@@ -637,6 +637,10 @@ export class PromptBuilder {
       target: canonicalPlace(move.target_location),
       why: englishPromptValue(move.why, 70, null),
     }));
+    const recentEvents = (context.recent_events ?? [])
+      .slice(0, 5)
+      .map((event) => englishPromptValue(event.text, 100, "") ?? "")
+      .filter((text) => text.length > 0);
     const recentCreations = (context.recent_creations ?? this.recentCreations(3))
       .slice(0, 1)
       .map((creation) => ({
@@ -728,6 +732,7 @@ export class PromptBuilder {
       mood: round2(context.mood),
       energy: round2(context.energy),
       recent_moves: recentMoves,
+      ...(recentEvents.length > 0 ? { recent_events: recentEvents } : {}),
       ...(recentThoughts.length > 0 ? { recent_thoughts: recentThoughts } : {}),
       ...(recentSpeech.length > 0 ? { recent_speech: recentSpeech } : {}),
       recent_creations: recentCreations,
@@ -810,11 +815,15 @@ export class PromptBuilder {
         if (Array.isArray(payload.top_memories)) payload.top_memories = (payload.top_memories as unknown[]).slice(0, 1);
         if (Array.isArray(payload.causal_hints)) payload.causal_hints = (payload.causal_hints as unknown[]).slice(0, 1);
         if (Array.isArray(payload.recent_moves)) payload.recent_moves = (payload.recent_moves as unknown[]).slice(0, 1);
+        if (Array.isArray(payload.recent_events)) payload.recent_events = (payload.recent_events as unknown[]).slice(0, 2);
         delete payload.spark_nudge;
         delete payload.hobby_last_critique;
         delete payload.inventory_summary;
         delete payload.active_effects;
         delete payload.nearby_props;
+      },
+      () => {
+        if (Array.isArray(payload.recent_events)) payload.recent_events = (payload.recent_events as unknown[]).slice(0, 1);
       },
       () => {
         // Keep the action list compact before dropping memory, reflection or Maker context.
@@ -866,6 +875,7 @@ export class PromptBuilder {
         if (Array.isArray(payload.recent_thoughts)) payload.recent_thoughts = (payload.recent_thoughts as unknown[]).slice(0, 1);
         if (Array.isArray(payload.recent_speech)) payload.recent_speech = (payload.recent_speech as unknown[]).slice(0, 1);
         if (Array.isArray(payload.recent_moves)) payload.recent_moves = (payload.recent_moves as unknown[]).slice(0, 1);
+        if (Array.isArray(payload.recent_events)) payload.recent_events = (payload.recent_events as unknown[]).slice(0, 1);
       },
       () => {
         const map = payload.map as Record<string, unknown> | undefined;
@@ -1094,6 +1104,7 @@ export class PromptBuilder {
       () => {
         // Keep the map (places, waypoints, interiors) as long as possible: drop history and extras first.
         delete payload.recent_moves;
+        delete payload.recent_events;
         delete payload.top_memories;
         delete payload.causal_hints;
         if (Array.isArray(payload.active_requests)) payload.active_requests = (payload.active_requests as unknown[]).slice(0, 1);

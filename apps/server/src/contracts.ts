@@ -518,7 +518,25 @@ export interface WorldStore {
 
 /* ------------------------------ Engine / Brain ------------------------------ */
 
-export type TriggerReason = "startup" | "action_complete" | "offering" | "companion_flipped" | "idle";
+export type TriggerReason =
+  | "startup"
+  | "action_complete"
+  | "offering"
+  | "companion_flipped"
+  | "weather_shift"
+  | "new_art"
+  | "visitor_point"
+  | "idle";
+
+export type WorldEventKind = "weather_shift" | "new_art" | "help_completed" | "zone_unlocked" | "visitor_point";
+
+/** One neutral, factual world change for the decision prompt. No feelings, no jokes. */
+export interface WorldEvent {
+  kind: WorldEventKind;
+  text: string;
+  world_day: number;
+  world_minute: number;
+}
 
 export interface AvailableAction {
   action: string;
@@ -577,6 +595,8 @@ export interface DecisionContext {
   feeling_words: string;
   companion: CompanionState;
   recent_moves: { action_type: string; target_location: string | null; why: string | null; world_day: number; world_minute: number }[];
+  /** Neutral recent world events (weather shift, new art hung, help completed, zone unlocked, visitor point). */
+  recent_events?: WorldEvent[];
   /** Last distinct thoughts/sentences to block back-to-back repetition in prompt and fallback. */
   recent_thoughts?: string[];
   recent_speech?: string[];
@@ -655,6 +675,14 @@ export interface ApplyDecisionResult {
   rejected: { action: string; reason: string }[];
 }
 
+export interface VisitorPointResult {
+  ok: boolean;
+  error?: "locked_zone" | "outside_bounds" | "unavailable";
+  text?: string;
+  place?: string;
+  trigger?: TriggerReason;
+}
+
 export interface HelpReactionRequest {
   help_action_id: string;
   kind: HelpKind;
@@ -681,6 +709,10 @@ export interface EnginePort {
   applyMakerResponse?(requestId: string, status: "granted" | "declined", text: string): boolean | void;
   /** Optioneel: ontgrendel een zone in de simulatie (gate open, pad/kaart bijwerken). */
   unlockZone?(zoneId: string, details: { gate_id: string; zone_name: string; message: string; world_day: number; trigger_kind: ZoneUnlockTriggerKind }): boolean | void;
+  /** Optioneel: een neutrale wereldgebeurtenis vastleggen en zo nodig een beslissing vragen. */
+  recordWorldEvent?(kind: WorldEventKind, text: string, trigger?: TriggerReason): void;
+  /** Optioneel: bezoeker wijst een punt in de wereld aan; cooldown en validatie zitten in de route. */
+  receiveVisitorPoint?(input: { x: number; z: number; visitor_id?: string | null }): VisitorPointResult;
 }
 
 export interface WorldEnginePort extends EnginePort {
