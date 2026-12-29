@@ -271,3 +271,9 @@
 - **Trigger:** je wilt een bestaand gegeven (hier `artifacts.wall_slot` + het `wall_art_updated`-event) zichtbaar maken in de 3D-wereld en de API-tests zijn al groen.
 - **Les:** controleer eerst of een consument het veld echt rendert: de server gaf al sinds v2.1 een slot 1–40 uit en zond een event, maar geen enkele scène las het. Voeg een kleine read-route toe (`GET /api/v1/world/art-wall`), laat de webparser kwaadwillige of kapotte items droppen en test daarna de wereld zelf met `?debugInterior=archive` op een tijdelijke DB; anders blijft de mechanic onzichtbaar ondanks groene server-tests.
 - **Bewijs/referentie:** `apps/server/src/api/v21Routes.ts`, `apps/web/src/lib/wallArt.ts`, `apps/web/src/scene/WallArtBoard.ts`, `apps/web/src/scene/TownScene.tsx`; tests `apps/server/test/artWall.test.ts` (2/2) en `apps/web/test/wallArt.test.ts` (3/3); lokale preview in `docs/evidence/klein-mauritius-phase1-20261228/`.
+
+## 2026-12-28 — Alder's Hollow golf 2: nieuwe waarde in een bestaande SQLite CHECK
+
+- **Trigger:** je voegt een nieuwe waarde toe aan een bestaande CHECK-enum in SQLite (hier `action_log.decision_source = 'want_plan'`) en alleen `schema.sql` aanpassen.
+- **Les:** pas `schema.sql` aan voor nieuwe DB's én voeg in `applyMigrations` een guarded rebuild toe die alleen draait als `sqlite_master.sql` de nieuwe waarde nog mist; test zowel een verse DB als de bestaande DB. Zo niet, dan blokkeert de oude CHECK de eerste schrijfactie in productie terwijl alle unit-tests op een verse DB groen zijn.
+- **Bewijs/referentie:** `apps/server/src/db/Database.ts` (`migrateActionLogDecisionSource`), `apps/server/src/db/schema.sql`, `apps/server/test/golf2WantsBounties.test.ts` 5/5; live na deploy commit `94d28eb`: server actief, `action_log` bevat 1 `want_plan`-rij en `resident_wants` 3 rijen.

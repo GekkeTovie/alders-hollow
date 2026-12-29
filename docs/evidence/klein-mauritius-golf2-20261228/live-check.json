@@ -1,0 +1,470 @@
+{
+  "at": "2026-12-29T00:24:04.010Z",
+  "base": "https://alder.tovie.it.com",
+  "pages": {
+    "map-desktop": {
+      "url": "/map",
+      "viewport": "1440x900",
+      "status": 200,
+      "title": "Map · Alder's Hollow",
+      "h1": "The Hollow, surveyed",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "overflowX": false,
+      "textLength": 8434,
+      "textSample": "Alder's Hollow AT THE EDGE OF THE INTERNET World Brain MRI Memories Wants Bounties Winkel Dagboek Admin Developers MAP / FIELD ATLAS PLATE I The Hollow, surveyed One plate for the whole valley: the lantern paths, the water, the hills, and every place where Alder stops to work or rest. Circles mark open places, diamonds mark the rooms you can step into, and small brass marks follow the surveyed waypoints between them. Enter the Hollow Brain MRI PLATE I: ALDER'S HOLLOW 18 places · 9 rooms · 24 waypoints · 5 zones Refresh · POIs & waypoints 24 i Callout ◆ Live props 19 19 lantern waypoints · 1 bridge · 0 zones still locked THE HEARTH RING THE SUNKEN ORCHARD THE CLOCKMAKER'S YARD THE REED MARSH THE OBSERVATORY RIDGE 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 ROOM 01 The Roost The Hearth Ring · 6 props 1 Open place or landmark 2 Building · enterable room Waypoint / POI (lantern, bridge, gate) ✓ Selected place & callout SELECTED PLACE The Roost Marker 1 of 18 / The Hearth Ring 1 Alder's home base on a small rise, with a nest, lantern and his compass diary. SURVEY POINT E 0.0 / N -30.0 REGION The Hearth Ring (open) BUILDING / ROOM The Roost ROOM SIZE 10.0 × 9.0 m · 3.2 m high FURNISHINGS 6 props in the room LIGHTS 2 lamps WAYPOINTS & POIS HERE JUNCTION Market Junction PATH CROSSING North Fields JUNCTION Altar Walk STEPS Archive Steps ALDER'S ACTIONS HERE Rest / Sleep in the Roost Read the compass and diary Polish my monocle Tidy up the nest Walk there in the world What Alder remembers here INDEX OF PLACES All 18 places All 18 Rooms 9 Open 9 1 The Roost The Hearth Ring / E 0.0, N",
+      "mapPropLayer": 19,
+      "mapPropMarkers": 19,
+      "mapZoneOverlays": 5,
+      "mapPropsSection": true,
+      "mapPropList": 19,
+      "mapPropTestIds": [
+        "map-prop-layer",
+        "map-prop-cabinet:archive:archive_shelf",
+        "map-prop-cabinet:museum_newsstand:museum_fossil_cabinet",
+        "map-prop-cabinet:sound_corner:sound_record_cabinet",
+        "map-prop-door:archive",
+        "map-prop-door:atelier",
+        "map-prop-door:bank",
+        "map-prop-door:gate:clockmaker_yard",
+        "map-prop-door:gate:observatory_ridge",
+        "map-prop-door:gate:reed_marsh",
+        "map-prop-door:gate:sunken_orchard",
+        "map-prop-door:museum_newsstand",
+        "map-prop-door:roost",
+        "map-prop-door:smithy",
+        "map-prop-door:sound_corner",
+        "map-prop-door:terminal",
+        "map-prop-door:watchtower",
+        "map-prop-shards:glass",
+        "map-prop-storage:archive:crate",
+        "map-prop-water:pond",
+        "map-prop-list"
+      ],
+      "residentWantsPanel": false,
+      "residentCards": 0,
+      "residentWantRows": 0,
+      "rewardNodes": 0,
+      "selected": "LIVE WORLD STATE 19 props from world_props_state doors · cabinets · shards · pond water · storage High filing cabinet Cabinet · The Hearth Ring · Closed · 0 entries · 0 items Unlocked zone · updated by seed Glass fossil cabinet Cabinet · The Hearth Ring · Open · 0 entries · 0 items Unlocked zone · updated by alder Record cabinet Cabinet · The Hearth Ring · Closed · 0 entries · 0 items Unlocked zone · updated by seed archive door Door · The Hearth Ring · Closed Unlocked zone · updated by alder atelier door Door · The Hearth Ring · Closed Unlocked zone · updated by alder bank door Door · The Hearth Ring · Closed Unlocked zone · updated by alder The Clockmaker's Yard gate Door · The Clockmaker'",
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failed": [],
+      "screenshot": "C:\\Users\\TovieIT\\Projects\\alders-hollow\\docs\\evidence\\klein-mauritius-golf2-20261228\\screenshots\\map-desktop.png"
+    },
+    "map-390": {
+      "url": "/map",
+      "viewport": "390x844",
+      "status": 200,
+      "title": "Map · Alder's Hollow",
+      "h1": "The Hollow, surveyed",
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "overflowX": false,
+      "textLength": 8478,
+      "textSample": "Alder's Hollow World Brain MRI Memories Wants Bounties Winkel Dagboek Admin Developers MAP / FIELD ATLAS PLATE I The Hollow, surveyed One plate for the whole valley: the lantern paths, the water, the hills, and every place where Alder stops to work or rest. Circles mark open places, diamonds mark the rooms you can step into, and small brass marks follow the surveyed waypoints between them. Enter the Hollow Brain MRI PLATE I: ALDER'S HOLLOW 18 places · 9 rooms · 24 waypoints · 5 zones Refresh · POIs & waypoints 24 i Callout ◆ Live props 19 19 lantern waypoints · 1 bridge · 0 zones still locked THE HEARTH RING THE SUNKEN ORCHARD THE CLOCKMAKER'S YARD THE REED MARSH THE OBSERVATORY RIDGE 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 ROOM 01 The Roost The Hearth Ring · 6 props 1 Open place or landmark 2 Building · enterable room Waypoint / POI (lantern, bridge, gate) ✓ Selected place & callout Swipe the plate sideways to pan across all 18 markers and 24 waypoints. SELECTED PLACE The Roost Marker 1 of 18 / The Hearth Ring 1 Alder's home base on a small rise, with a nest, lantern and his compass diary. SURVEY POINT E 0.0 / N -30.0 REGION The Hearth Ring (open) BUILDING / ROOM The Roost ROOM SIZE 10.0 × 9.0 m · 3.2 m high FURNISHINGS 6 props in the room LIGHTS 2 lamps WAYPOINTS & POIS HERE JUNCTION Market Junction PATH CROSSING North Fields JUNCTION Altar Walk STEPS Archive Steps ALDER'S ACTIONS HERE Rest / Sleep in the Roost Read the compass and diary Polish my monocle Tidy up the nest Walk there in the world What Alder remembers here INDEX OF PLACES All 18 places All 18 Rooms 9 O",
+      "mapPropLayer": 19,
+      "mapPropMarkers": 19,
+      "mapZoneOverlays": 5,
+      "mapPropsSection": true,
+      "mapPropList": 19,
+      "mapPropTestIds": [
+        "map-prop-layer",
+        "map-prop-cabinet:archive:archive_shelf",
+        "map-prop-cabinet:museum_newsstand:museum_fossil_cabinet",
+        "map-prop-cabinet:sound_corner:sound_record_cabinet",
+        "map-prop-door:archive",
+        "map-prop-door:atelier",
+        "map-prop-door:bank",
+        "map-prop-door:gate:clockmaker_yard",
+        "map-prop-door:gate:observatory_ridge",
+        "map-prop-door:gate:reed_marsh",
+        "map-prop-door:gate:sunken_orchard",
+        "map-prop-door:museum_newsstand",
+        "map-prop-door:roost",
+        "map-prop-door:smithy",
+        "map-prop-door:sound_corner",
+        "map-prop-door:terminal",
+        "map-prop-door:watchtower",
+        "map-prop-shards:glass",
+        "map-prop-storage:archive:crate",
+        "map-prop-water:pond",
+        "map-prop-list"
+      ],
+      "residentWantsPanel": false,
+      "residentCards": 0,
+      "residentWantRows": 0,
+      "rewardNodes": 0,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failed": [],
+      "screenshot": "C:\\Users\\TovieIT\\Projects\\alders-hollow\\docs\\evidence\\klein-mauritius-golf2-20261228\\screenshots\\map-390.png"
+    },
+    "developers-desktop": {
+      "url": "/developers",
+      "viewport": "1440x900",
+      "status": 200,
+      "title": "Developers · Alder's Hollow",
+      "h1": "Build along the edge",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "overflowX": false,
+      "textLength": 10044,
+      "textSample": "Alder's Hollow AT THE EDGE OF THE INTERNET World Brain MRI Memories Wants Bounties Winkel Dagboek Admin Developers DEVELOPERS · API V1 FIELD MANUAL Build along the edge Everything the Hollow knows is readable through one small JSON API. Writing is possible in a few places: a note at the Offering Altar, a visitor action, a bounty entry or a vending gift. API reachable API v1, ready Test connection REQUEST PATH Browser Next.js UI Fastify API /api/v1 SQLite WAL world state Local LLM event-driven hello state speech brain_mri_tick inventory_updated FIELD MANUAL Quick start 01 Endpoints 02 Examples 03 Realtime 04 Agreements 05 61 endpoints in 7 groups. Public reads are always open; worker routes need a Bearer token. Quick start Base URL, envelope and live health BASE URL https://alder.tovie.it.com/api/v1 Copy URL Every response carries an envelope with a version and timestamp. The browser talk",
+      "mapPropLayer": 0,
+      "mapPropMarkers": 0,
+      "mapZoneOverlays": 0,
+      "mapPropsSection": false,
+      "mapPropList": 0,
+      "mapPropTestIds": [],
+      "residentWantsPanel": false,
+      "residentCards": 0,
+      "residentWantRows": 0,
+      "rewardNodes": 0,
+      "present": {
+        "/api/v1/wants/residents": true,
+        "/api/v1/bounties/:id/review": true,
+        "/api/v1/bounties/:id/close": true,
+        "resident_wants_updated": true,
+        "/api/v1/world/props": true
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failed": [],
+      "screenshot": "C:\\Users\\TovieIT\\Projects\\alders-hollow\\docs\\evidence\\klein-mauritius-golf2-20261228\\screenshots\\developers-desktop.png"
+    },
+    "developers-390": {
+      "url": "/developers",
+      "viewport": "390x844",
+      "status": 200,
+      "title": "Developers · Alder's Hollow",
+      "h1": "Build along the edge",
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "overflowX": false,
+      "textLength": 9897,
+      "textSample": "Alder's Hollow World Brain MRI Memories Wants Bounties Winkel Dagboek Admin Developers DEVELOPERS · API V1 FIELD MANUAL Build along the edge Everything the Hollow knows is readable through one small JSON API. Writing is possible in a few places: a note at the Offering Altar, a visitor action, a bounty entry or a vending gift. API reachable API v1, ready Test connection REQUEST PATH Browser Next.js UI Fastify API /api/v1 SQLite WAL world state Local LLM event-driven hello state speech brain_mri_tick inventory_updated Quick start Endpoints Examples Realtime Agreements Quick start Base URL, envelope and live health BASE URL https://alder.tovie.it.com/api/v1 Copy URL Every response carries an envelope with a version and timestamp. The browser talks only to this server; the server talks to SQLite and the local model. WORLD CLOCK 3× pace: one world day is 8 real hours. RAW DATA Read every sour",
+      "mapPropLayer": 0,
+      "mapPropMarkers": 0,
+      "mapZoneOverlays": 0,
+      "mapPropsSection": false,
+      "mapPropList": 0,
+      "mapPropTestIds": [],
+      "residentWantsPanel": false,
+      "residentCards": 0,
+      "residentWantRows": 0,
+      "rewardNodes": 0,
+      "present": {
+        "/api/v1/wants/residents": true,
+        "/api/v1/bounties/:id/review": true,
+        "/api/v1/bounties/:id/close": true,
+        "resident_wants_updated": true,
+        "/api/v1/world/props": true
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failed": [],
+      "screenshot": "C:\\Users\\TovieIT\\Projects\\alders-hollow\\docs\\evidence\\klein-mauritius-golf2-20261228\\screenshots\\developers-390.png"
+    },
+    "wants-desktop": {
+      "url": "/wants",
+      "viewport": "1440x900",
+      "status": 200,
+      "title": "Wants · Alder's Hollow",
+      "h1": "What Alder wants built",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "overflowX": false,
+      "textLength": 5057,
+      "textSample": "Alder's Hollow AT THE EDGE OF THE INTERNET World Brain MRI Memories Wants Bounties Winkel Dagboek Admin Developers WANTS · THE MAKER'S WORKBENCH What Alder wants built When a wish keeps pulling at Alder, he walks to the Bounty Board and pins a request slip: a photograph, something to make, a drawing, or something else. Every slip is the same card you see on the board. Here on the workbench you answer it with a place or a take-down and a short note for him. Live · refreshes every 15 s Same data as the Bounty Board Maker decides WORKBENCH PLAN · BOUNTY BOARD Plate IV bench 240 cm · tools rest here REQUEST SLIP 2 OPEN MAKER place / take down ON THE DESK 2 open · 3 logged COOLDOWN 5 cycles CAN ASK NOW Not yet 0/2 SLOTS OPEN 2 waiting No new card can be pinned right now: the cooldown or open-slot limit holds it back. OPEN ON THE BOARD 2 slips waiting for you PLACED 1 granted and brought into ",
+      "mapPropLayer": 0,
+      "mapPropMarkers": 0,
+      "mapZoneOverlays": 0,
+      "mapPropsSection": false,
+      "mapPropList": 0,
+      "mapPropTestIds": [],
+      "residentWantsPanel": true,
+      "residentCards": 3,
+      "residentWantRows": 3,
+      "rewardNodes": 0,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failed": [],
+      "screenshot": "C:\\Users\\TovieIT\\Projects\\alders-hollow\\docs\\evidence\\klein-mauritius-golf2-20261228\\screenshots\\wants-desktop.png"
+    },
+    "wants-390": {
+      "url": "/wants",
+      "viewport": "390x844",
+      "status": 200,
+      "title": "Wants · Alder's Hollow",
+      "h1": "What Alder wants built",
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "overflowX": false,
+      "textLength": 5029,
+      "textSample": "Alder's Hollow World Brain MRI Memories Wants Bounties Winkel Dagboek Admin Developers WANTS · THE MAKER'S WORKBENCH What Alder wants built When a wish keeps pulling at Alder, he walks to the Bounty Board and pins a request slip: a photograph, something to make, a drawing, or something else. Every slip is the same card you see on the board. Here on the workbench you answer it with a place or a take-down and a short note for him. Live · refreshes every 15 s Same data as the Bounty Board Maker decides WORKBENCH PLAN · BOUNTY BOARD Plate IV bench 240 cm · tools rest here REQUEST SLIP 2 OPEN MAKER place / take down ON THE DESK 2 open · 3 logged COOLDOWN 5 cycles CAN ASK NOW Not yet 0/2 SLOTS OPEN 2 waiting No new card can be pinned right now: the cooldown or open-slot limit holds it back. OPEN ON THE BOARD 2 slips waiting for you PLACED 1 granted and brought into the Hollow TAKEN DOWN 0 decl",
+      "mapPropLayer": 0,
+      "mapPropMarkers": 0,
+      "mapZoneOverlays": 0,
+      "mapPropsSection": false,
+      "mapPropList": 0,
+      "mapPropTestIds": [],
+      "residentWantsPanel": true,
+      "residentCards": 3,
+      "residentWantRows": 3,
+      "rewardNodes": 0,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failed": [],
+      "screenshot": "C:\\Users\\TovieIT\\Projects\\alders-hollow\\docs\\evidence\\klein-mauritius-golf2-20261228\\screenshots\\wants-390.png"
+    },
+    "bounties-desktop": {
+      "url": "/bounties",
+      "viewport": "1440x900",
+      "status": 200,
+      "title": "Bounties · Alder's Hollow",
+      "h1": "Bounties for Alder",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "overflowX": false,
+      "textLength": 2759,
+      "textSample": "Alder's Hollow AT THE EDGE OF THE INTERNET World Brain MRI Memories Wants Bounties Winkel Dagboek Admin Developers VISITOR NOTICEBOARD Bounties for Alder Alder pins small creative prompts to this board. Send an image link and a caption; once the Maker approves your entry, it is pinned here and Alder can write a reply beside it. OPEN BOUNTIES 3 FULFILLED 0 ENTRIES RECEIVED 0 PINNED ON THE BOARD 0 100% OPEN SHARE 3 of 3 prompts still take entries Live from the Hollow. Refreshes every 15 seconds. Refresh The visitor board Open prompts are pinned at the top. Approved entries hang below their prompt like small prints. 3 BOUNTIES LEGEND Open: still taking entries. Fulfilled: closed by the Maker; pinned entries stay up. Closed: no longer takes new entries. SAMPLE PROMPT Sample prompt: one of the three starter questions, not posted by Alder. PINNED ENTRY Pinned entry: an approved visitor entry, ",
+      "mapPropLayer": 0,
+      "mapPropMarkers": 0,
+      "mapZoneOverlays": 0,
+      "mapPropsSection": false,
+      "mapPropList": 0,
+      "mapPropTestIds": [],
+      "residentWantsPanel": false,
+      "residentCards": 0,
+      "residentWantRows": 0,
+      "rewardNodes": 3,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failed": [],
+      "screenshot": "C:\\Users\\TovieIT\\Projects\\alders-hollow\\docs\\evidence\\klein-mauritius-golf2-20261228\\screenshots\\bounties-desktop.png"
+    },
+    "bounties-390": {
+      "url": "/bounties",
+      "viewport": "390x844",
+      "status": 200,
+      "title": "Bounties · Alder's Hollow",
+      "h1": "Bounties for Alder",
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "overflowX": false,
+      "textLength": 2731,
+      "textSample": "Alder's Hollow World Brain MRI Memories Wants Bounties Winkel Dagboek Admin Developers VISITOR NOTICEBOARD Bounties for Alder Alder pins small creative prompts to this board. Send an image link and a caption; once the Maker approves your entry, it is pinned here and Alder can write a reply beside it. OPEN BOUNTIES 3 FULFILLED 0 ENTRIES RECEIVED 0 PINNED ON THE BOARD 0 100% OPEN SHARE 3 of 3 prompts still take entries Live from the Hollow. Refreshes every 15 seconds. Refresh The visitor board Open prompts are pinned at the top. Approved entries hang below their prompt like small prints. 3 BOUNTIES LEGEND Open: still taking entries. Fulfilled: closed by the Maker; pinned entries stay up. Closed: no longer takes new entries. SAMPLE PROMPT Sample prompt: one of the three starter questions, not posted by Alder. PINNED ENTRY Pinned entry: an approved visitor entry, shown as a print under its p",
+      "mapPropLayer": 0,
+      "mapPropMarkers": 0,
+      "mapZoneOverlays": 0,
+      "mapPropsSection": false,
+      "mapPropList": 0,
+      "mapPropTestIds": [],
+      "residentWantsPanel": false,
+      "residentCards": 0,
+      "residentWantRows": 0,
+      "rewardNodes": 3,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failed": [],
+      "screenshot": "C:\\Users\\TovieIT\\Projects\\alders-hollow\\docs\\evidence\\klein-mauritius-golf2-20261228\\screenshots\\bounties-390.png"
+    }
+  },
+  "api": {
+    "health": {
+      "status": 200,
+      "bytes": 103,
+      "keys": [
+        "v",
+        "at",
+        "ok",
+        "ready",
+        "service",
+        "world_day"
+      ],
+      "ok": true
+    },
+    "wants": {
+      "status": 200,
+      "bytes": 5030,
+      "keys": [
+        "v",
+        "at",
+        "meta",
+        "requests",
+        "pending_count",
+        "open_slots",
+        "can_submit",
+        "residents",
+        "resident_wants"
+      ],
+      "summary": {
+        "requests": 3,
+        "residents": [
+          "alder",
+          "tik",
+          "echo"
+        ],
+        "resident_wants": 3
+      }
+    },
+    "wantsResidents": {
+      "status": 200,
+      "bytes": 3562,
+      "keys": [
+        "v",
+        "at",
+        "residents",
+        "wants",
+        "active_count",
+        "fulfilled_count"
+      ],
+      "summary": {
+        "residents": [
+          "alder",
+          "tik",
+          "echo"
+        ],
+        "wants": 3,
+        "active_count": 1,
+        "fulfilled_count": 2,
+        "sample": [
+          {
+            "resident_id": "alder",
+            "status": "active",
+            "need_key": "food",
+            "action_id": "eat_snack",
+            "steps": 2,
+            "reaction": ""
+          },
+          {
+            "resident_id": "echo",
+            "status": "fulfilled",
+            "need_key": "social",
+            "action_id": "haggle_with_echo",
+            "steps": 1,
+            "reaction": "Echo is content: company is steadier after \"call out to the path and tend the night-market stall\"."
+          }
+        ]
+      }
+    },
+    "bounties": {
+      "status": 200,
+      "bytes": 948,
+      "keys": [
+        "v",
+        "at",
+        "items",
+        "count"
+      ],
+      "summary": {
+        "count": 3,
+        "rewards": [
+          {
+            "id": 3,
+            "title": "The lantern you would follow home",
+            "reward_embers": 15,
+            "status": "open"
+          },
+          {
+            "id": 2,
+            "title": "A small clockwork thing",
+            "reward_embers": 24,
+            "status": "open"
+          },
+          {
+            "id": 1,
+            "title": "Rain on the pond",
+            "reward_embers": 18,
+            "status": "open"
+          }
+        ]
+      }
+    },
+    "worldProps": {
+      "status": 200,
+      "bytes": 4740,
+      "keys": [
+        "v",
+        "at",
+        "props"
+      ],
+      "summary": {
+        "count": 19,
+        "keys": [
+          "v",
+          "at",
+          "props"
+        ]
+      },
+      "sample": [
+        {
+          "id": "cabinet:archive:archive_shelf",
+          "kind": "cabinet",
+          "locked": false,
+          "state": {
+            "open": false,
+            "stored_items": []
+          }
+        },
+        {
+          "id": "cabinet:museum_newsstand:museum_fossil_cabinet",
+          "kind": "cabinet",
+          "locked": false,
+          "state": {
+            "open": true,
+            "stored_items": []
+          }
+        },
+        {
+          "id": "cabinet:sound_corner:sound_record_cabinet",
+          "kind": "cabinet",
+          "locked": false,
+          "state": {
+            "open": false,
+            "stored_items": []
+          }
+        },
+        {
+          "id": "door:archive",
+          "kind": "door",
+          "locked": false,
+          "state": {
+            "open": false
+          }
+        },
+        {
+          "id": "door:atelier",
+          "kind": "door",
+          "locked": false,
+          "state": {
+            "open": false
+          }
+        },
+        {
+          "id": "door:bank",
+          "kind": "door",
+          "locked": false,
+          "state": {
+            "open": false
+          }
+        }
+      ]
+    },
+    "reviewUnknown": {
+      "status": 404,
+      "error": "NOT_FOUND"
+    },
+    "closeUnknown": {
+      "status": 404,
+      "error": "NOT_FOUND"
+    },
+    "reviewInvalid": {
+      "status": 400,
+      "error": "VALIDATION_ERROR"
+    }
+  },
+  "errors": [],
+  "failures": [],
+  "verdict": "PASS"
+}
