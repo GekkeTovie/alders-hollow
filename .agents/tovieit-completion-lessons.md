@@ -307,3 +307,9 @@
 - **Trigger:** een live browsercheck wil een verplaatsing binnen de rusttijd van een notitie (10 s) aantonen, maar tussen de eerste notitie en de tweede verplaatsing zit een screenshot of andere trage stap.
 - **Les:** zet de timinggevoelige stap meteen na het vastleggen van de eerste notitie klaar en klik daarna de observe-knop; maak screenshots en trage checks pas daarna. Meet de rusttijd als het verschil tussen het observe-antwoordtijdstip en `note.created_at` en eis dat dit kleiner is dan de cooldown; anders is de tweede verplaatsing terecht een nieuwe notitie en lijkt de suppressie te falen.
 - **Bewijs/referentie:** `docs/evidence/klein-mauritius-golf7-moved-20261229/verify-moved.mjs`; eerste run faalde met 11,0 s (na screenshot), tweede run PASS met `cooldownElapsedMs: 7911`, `note: null`, `notes: 1`, en daarna één pending notitie na de rusttijd.
+
+## 2026-12-29 — Alder's Hollow golf 8: seed-tijd van WorldEngine naast een fake klok in care-tests
+
+- **Trigger:** een integratietest maakt een `WorldEngine` met vaste `nowMs` (T0) en daarnaast een `WorldPropsState`/service met een fake klok, terwijl de engine zijn eigen `WorldPropsState` met `Date.now()` seedt. Een care-rij kreeg daardoor de echte wandklok als `last_tick_at`; lag T0 in de toekomst, dan rekende `CareService.view()` direct uren passieve stijging en stonden dorst en honger op 1.
+- **Les:** stem in zulke tests de seed-tijd af op de fake klok (overschrijf de care-rij met `last_tick_at = new Date(T0).toISOString()` in de setup) voordat je de eerste view test, en controleer de ruwe seedwaarden apart. Zo test je de echte passieve stijging zonder dat de engine-seed de beginstand beïnvloedt.
+- **Bewijs/referentie:** `apps/server/test/care.test.ts` faalde eerst met `thirst: 1, hunger: 1` en `movement_scale: 0.55` in de seedtest; na het stempelen van `care:alder` op T0 in `setup()` gaven `care.test.ts`, `worldPropsState.test.ts` en `notebook.test.ts` 15/15 groen.

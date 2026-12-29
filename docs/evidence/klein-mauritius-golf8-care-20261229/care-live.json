@@ -1,0 +1,1192 @@
+{
+  "at": "2026-12-29T04:52:18.469Z",
+  "base": "https://alder.tovie.it.com",
+  "apiRefusals": [
+    {
+      "label": "drink empty butt",
+      "path": "/api/v1/care/drink",
+      "payload": {
+        "visitor_id": "Golf8 Live",
+        "source": "butt"
+      },
+      "status": 409,
+      "code": "WATER_EMPTY",
+      "actualStatus": 409,
+      "actualCode": "WATER_EMPTY",
+      "message": "The water butt is empty.",
+      "ok": true
+    },
+    {
+      "label": "eat empty trough",
+      "path": "/api/v1/care/eat",
+      "payload": {
+        "visitor_id": "Golf8 Live"
+      },
+      "status": 409,
+      "code": "TROUGH_EMPTY",
+      "actualStatus": 409,
+      "actualCode": "TROUGH_EMPTY",
+      "message": "The feed trough is empty. Refill it from Alder's pocket first.",
+      "ok": true
+    },
+    {
+      "label": "empty already empty trough",
+      "path": "/api/v1/care/trough/empty",
+      "payload": {
+        "visitor_id": "Golf8 Live"
+      },
+      "status": 409,
+      "code": "TROUGH_ALREADY_EMPTY",
+      "actualStatus": 409,
+      "actualCode": "TROUGH_ALREADY_EMPTY",
+      "message": "The feed trough is already empty.",
+      "ok": true
+    },
+    {
+      "label": "fill with empty pocket",
+      "path": "/api/v1/care/trough/fill",
+      "payload": {
+        "visitor_id": "Golf8 Live"
+      },
+      "status": 409,
+      "code": "POCKET_EMPTY",
+      "actualStatus": 409,
+      "actualCode": "POCKET_EMPTY",
+      "message": "Alder's pocket has no feed left.",
+      "ok": true
+    },
+    {
+      "label": "fill full trough",
+      "path": "/api/v1/care/trough/fill",
+      "status": 409,
+      "code": "TROUGH_FULL",
+      "actualStatus": 409,
+      "actualCode": "TROUGH_FULL",
+      "message": "The feed trough is already full.",
+      "ok": true
+    },
+    {
+      "label": "drink extra field",
+      "path": "/api/v1/care/drink",
+      "status": 400,
+      "code": "VALIDATION_ERROR",
+      "actualStatus": 400,
+      "actualCode": "VALIDATION_ERROR",
+      "message": "The drink action is not valid.",
+      "ok": true
+    },
+    {
+      "label": "drink invalid source",
+      "path": "/api/v1/care/drink",
+      "status": 400,
+      "code": "VALIDATION_ERROR",
+      "actualStatus": 400,
+      "actualCode": "VALIDATION_ERROR",
+      "message": "The drink action is not valid.",
+      "ok": true
+    },
+    {
+      "label": "eat missing visitor",
+      "path": "/api/v1/care/eat",
+      "status": 400,
+      "code": "VALIDATION_ERROR",
+      "actualStatus": 400,
+      "actualCode": "VALIDATION_ERROR",
+      "message": "The eat action is not valid.",
+      "ok": true
+    }
+  ],
+  "staged": [
+    {
+      "label": "desktop-high-warning",
+      "at": "2026-12-29T04:52:25.757Z",
+      "previous": {
+        "thirst": 0.168,
+        "hunger": 0.183
+      },
+      "next": {
+        "thirst": 0.92,
+        "hunger": 0.86,
+        "last_tick_at": "2026-12-29T04:52:25.757Z"
+      }
+    },
+    {
+      "label": "mobile-high-warning",
+      "at": "2026-12-29T04:52:47.703Z",
+      "previous": {
+        "thirst": 0.025,
+        "hunger": 0.412
+      },
+      "next": {
+        "thirst": 0.92,
+        "hunger": 0.86,
+        "last_tick_at": "2026-12-29T04:52:47.703Z"
+      }
+    }
+  ],
+  "before": {
+    "thirst": 0.92,
+    "hunger": 0.86,
+    "thresholds": {
+      "warn": 0.7,
+      "slow": 0.5
+    },
+    "effects": {
+      "quiet": true,
+      "movement_scale": 0.62,
+      "pace_scale": 1.5,
+      "label": "Quiet and slowed (movement ×0.62)"
+    },
+    "warning": {
+      "active": true,
+      "kind": "both",
+      "message": "Alder is getting thirsty and hungry. A drink and a bite would help."
+    },
+    "waters": [
+      {
+        "source": "butt",
+        "label": "Roost water butt",
+        "level": 1,
+        "cost": 0.08,
+        "can_drink": true
+      },
+      {
+        "source": "ditch",
+        "label": "Kitchen garden ditch",
+        "level": 1,
+        "cost": 0.04,
+        "can_drink": true
+      }
+    ],
+    "trough": {
+      "prop_id": "trough:roost",
+      "label": "Roost feed trough",
+      "feed": 2,
+      "capacity": 4,
+      "pocket_feed": 3,
+      "can_eat": true,
+      "can_fill": true,
+      "can_empty": true
+    },
+    "updated_at": "2026-12-29T04:52:25.757Z"
+  },
+  "pages": {
+    "390": {
+      "status": 200,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "alert": {
+        "text": "Alder is getting thirsty and hungry. A drink and a bite would help.",
+        "kind": "both"
+      },
+      "warningInPanel": "Alder is getting thirsty and hungry. A drink and a bite would help.",
+      "bar": {
+        "innerWidth": 390,
+        "overflowX": false,
+        "buttons": 10,
+        "labels": [
+          "Now",
+          "Needs",
+          "Log",
+          "Menu",
+          "Letters",
+          "Hands",
+          "Bench",
+          "Nest",
+          "Notes",
+          "Care"
+        ],
+        "gridRect": {
+          "left": 8,
+          "right": 382
+        }
+      },
+      "done": {
+        "thirst": 0.472,
+        "hunger": 0.411,
+        "quiet": "false",
+        "movementScale": 1,
+        "butt": 0.84,
+        "ditch": 0.96,
+        "feed": 1,
+        "pocket": 1,
+        "note": "Alder filled the feed trough from his pocket (1 left in his pocket).",
+        "alertVisible": false
+      },
+      "calls": [
+        {
+          "at": "2026-12-29T04:52:56.190Z",
+          "method": "POST",
+          "path": "/api/v1/care/drink",
+          "status": 200,
+          "note": "Alder drank from the Roost water butt. Thirst eased to 47%.",
+          "care": {
+            "thirst": 0.472,
+            "hunger": 0.861,
+            "thresholds": {
+              "warn": 0.7,
+              "slow": 0.5
+            },
+            "effects": {
+              "quiet": true,
+              "movement_scale": 0.68,
+              "pace_scale": 1.43,
+              "label": "Quiet and slowed (movement ×0.68)"
+            },
+            "warning": {
+              "active": true,
+              "kind": "hunger",
+              "message": "Alder is getting hungry. A little feed in the trough would help."
+            },
+            "waters": [
+              {
+                "source": "butt",
+                "label": "Roost water butt",
+                "level": 0.84,
+                "cost": 0.08,
+                "can_drink": true
+              },
+              {
+                "source": "ditch",
+                "label": "Kitchen garden ditch",
+                "level": 0.96,
+                "cost": 0.04,
+                "can_drink": true
+              }
+            ],
+            "trough": {
+              "prop_id": "trough:roost",
+              "label": "Roost feed trough",
+              "feed": 1,
+              "capacity": 4,
+              "pocket_feed": 2,
+              "can_eat": true,
+              "can_fill": true,
+              "can_empty": true
+            },
+            "updated_at": "2026-12-29T04:52:56.150Z"
+          },
+          "changed_props": [
+            {
+              "id": "care:alder",
+              "kind": "care",
+              "state": {
+                "thirst": 0.472,
+                "hunger": 0.861,
+                "last_tick_at": "2026-12-29T04:52:56.150Z",
+                "last_drink_at": "2026-12-29T04:52:56.150Z",
+                "last_eat_at": "2026-12-29T04:52:41.559Z"
+              }
+            },
+            {
+              "id": "water:butt",
+              "kind": "water",
+              "state": {
+                "x": -3.2,
+                "z": -29.8,
+                "level": 0.84
+              }
+            }
+          ]
+        },
+        {
+          "at": "2026-12-29T04:52:56.559Z",
+          "method": "POST",
+          "path": "/api/v1/care/eat",
+          "status": 200,
+          "note": "Alder ate from the feed trough. Hunger eased to 41%.",
+          "care": {
+            "thirst": 0.472,
+            "hunger": 0.411,
+            "thresholds": {
+              "warn": 0.7,
+              "slow": 0.5
+            },
+            "effects": {
+              "quiet": false,
+              "movement_scale": 1,
+              "pace_scale": 1,
+              "label": "Steady"
+            },
+            "warning": {
+              "active": false,
+              "kind": null,
+              "message": null
+            },
+            "waters": [
+              {
+                "source": "butt",
+                "label": "Roost water butt",
+                "level": 0.84,
+                "cost": 0.08,
+                "can_drink": true
+              },
+              {
+                "source": "ditch",
+                "label": "Kitchen garden ditch",
+                "level": 0.96,
+                "cost": 0.04,
+                "can_drink": true
+              }
+            ],
+            "trough": {
+              "prop_id": "trough:roost",
+              "label": "Roost feed trough",
+              "feed": 0,
+              "capacity": 4,
+              "pocket_feed": 2,
+              "can_eat": false,
+              "can_fill": true,
+              "can_empty": false
+            },
+            "updated_at": "2026-12-29T04:52:56.517Z"
+          },
+          "changed_props": [
+            {
+              "id": "care:alder",
+              "kind": "care",
+              "state": {
+                "thirst": 0.472,
+                "hunger": 0.411,
+                "last_tick_at": "2026-12-29T04:52:56.517Z",
+                "last_drink_at": "2026-12-29T04:52:56.150Z",
+                "last_eat_at": "2026-12-29T04:52:56.517Z"
+              }
+            },
+            {
+              "id": "trough:roost",
+              "kind": "trough",
+              "state": {
+                "feed": 0,
+                "capacity": 4,
+                "pocket_feed": 2,
+                "last_filled_at": "2026-12-29T04:52:43.855Z",
+                "last_emptied_at": "2026-12-29T04:52:42.726Z"
+              }
+            }
+          ]
+        },
+        {
+          "at": "2026-12-29T04:52:56.970Z",
+          "method": "POST",
+          "path": "/api/v1/care/trough/fill",
+          "status": 200,
+          "note": "Alder filled the feed trough from his pocket (1 left in his pocket).",
+          "care": {
+            "thirst": 0.472,
+            "hunger": 0.411,
+            "thresholds": {
+              "warn": 0.7,
+              "slow": 0.5
+            },
+            "effects": {
+              "quiet": false,
+              "movement_scale": 1,
+              "pace_scale": 1,
+              "label": "Steady"
+            },
+            "warning": {
+              "active": false,
+              "kind": null,
+              "message": null
+            },
+            "waters": [
+              {
+                "source": "butt",
+                "label": "Roost water butt",
+                "level": 0.84,
+                "cost": 0.08,
+                "can_drink": true
+              },
+              {
+                "source": "ditch",
+                "label": "Kitchen garden ditch",
+                "level": 0.96,
+                "cost": 0.04,
+                "can_drink": true
+              }
+            ],
+            "trough": {
+              "prop_id": "trough:roost",
+              "label": "Roost feed trough",
+              "feed": 1,
+              "capacity": 4,
+              "pocket_feed": 1,
+              "can_eat": true,
+              "can_fill": true,
+              "can_empty": true
+            },
+            "updated_at": "2026-12-29T04:52:56.517Z"
+          },
+          "changed_props": [
+            {
+              "id": "trough:roost",
+              "kind": "trough",
+              "state": {
+                "feed": 1,
+                "capacity": 4,
+                "pocket_feed": 1,
+                "last_filled_at": "2026-12-29T04:52:56.920Z",
+                "last_emptied_at": "2026-12-29T04:52:42.726Z"
+              }
+            }
+          ]
+        }
+      ],
+      "layout": {
+        "innerWidth": 390,
+        "innerHeight": 844,
+        "docScrollWidth": 390,
+        "overflowX": false,
+        "panel": {
+          "left": 8,
+          "right": 382,
+          "top": 394,
+          "bottom": 767,
+          "scrollWidth": 372,
+          "clientWidth": 372
+        }
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failed": [],
+      "badResponses": []
+    },
+    "desktop": {
+      "status": 200,
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "alert": {
+        "text": "Alder is getting thirsty and hungry. A drink and a bite would help.",
+        "kind": "both"
+      },
+      "warningInPanel": "Alder is getting thirsty and hungry. A drink and a bite would help.",
+      "initial": {
+        "thirst": 0.92,
+        "hunger": 0.86,
+        "quiet": "true",
+        "movementScale": 0.62,
+        "butt": 1,
+        "ditch": 1,
+        "feed": 2,
+        "pocket": 3
+      },
+      "alertAfterButt": "Alder is getting hungry. A little feed in the trough would help.",
+      "afterDrinkButt": {
+        "note": "Alder drank from the Roost water butt. Thirst eased to 47%.",
+        "care": {
+          "thirst": 0.474,
+          "hunger": 0.862,
+          "thresholds": {
+            "warn": 0.7,
+            "slow": 0.5
+          },
+          "effects": {
+            "quiet": true,
+            "movement_scale": 0.67,
+            "pace_scale": 1.43,
+            "label": "Quiet and slowed (movement ×0.67)"
+          },
+          "warning": {
+            "active": true,
+            "kind": "hunger",
+            "message": "Alder is getting hungry. A little feed in the trough would help."
+          },
+          "waters": [
+            {
+              "source": "butt",
+              "label": "Roost water butt",
+              "level": 0.92,
+              "cost": 0.08,
+              "can_drink": true
+            },
+            {
+              "source": "ditch",
+              "label": "Kitchen garden ditch",
+              "level": 1,
+              "cost": 0.04,
+              "can_drink": true
+            }
+          ],
+          "trough": {
+            "prop_id": "trough:roost",
+            "label": "Roost feed trough",
+            "feed": 2,
+            "capacity": 4,
+            "pocket_feed": 3,
+            "can_eat": true,
+            "can_fill": true,
+            "can_empty": true
+          },
+          "updated_at": "2026-12-29T04:52:38.697Z"
+        }
+      },
+      "afterDrinkDitch": {
+        "note": "Alder drank from the kitchen garden ditch. Thirst eased to 2%.",
+        "care": {
+          "thirst": 0.024,
+          "hunger": 0.862,
+          "thresholds": {
+            "warn": 0.7,
+            "slow": 0.5
+          },
+          "effects": {
+            "quiet": true,
+            "movement_scale": 0.67,
+            "pace_scale": 1.43,
+            "label": "Quiet and slowed (movement ×0.67)"
+          },
+          "warning": {
+            "active": true,
+            "kind": "hunger",
+            "message": "Alder is getting hungry. A little feed in the trough would help."
+          },
+          "waters": [
+            {
+              "source": "butt",
+              "label": "Roost water butt",
+              "level": 0.92,
+              "cost": 0.08,
+              "can_drink": true
+            },
+            {
+              "source": "ditch",
+              "label": "Kitchen garden ditch",
+              "level": 0.96,
+              "cost": 0.04,
+              "can_drink": true
+            }
+          ],
+          "trough": {
+            "prop_id": "trough:roost",
+            "label": "Roost feed trough",
+            "feed": 2,
+            "capacity": 4,
+            "pocket_feed": 3,
+            "can_eat": true,
+            "can_fill": true,
+            "can_empty": true
+          },
+          "updated_at": "2026-12-29T04:52:40.388Z"
+        }
+      },
+      "afterEat": {
+        "note": "Alder ate from the feed trough. Hunger eased to 41%.",
+        "care": {
+          "thirst": 0.024,
+          "hunger": 0.412,
+          "thresholds": {
+            "warn": 0.7,
+            "slow": 0.5
+          },
+          "effects": {
+            "quiet": false,
+            "movement_scale": 1,
+            "pace_scale": 1,
+            "label": "Steady"
+          },
+          "warning": {
+            "active": false,
+            "kind": null,
+            "message": null
+          },
+          "waters": [
+            {
+              "source": "butt",
+              "label": "Roost water butt",
+              "level": 0.92,
+              "cost": 0.08,
+              "can_drink": true
+            },
+            {
+              "source": "ditch",
+              "label": "Kitchen garden ditch",
+              "level": 0.96,
+              "cost": 0.04,
+              "can_drink": true
+            }
+          ],
+          "trough": {
+            "prop_id": "trough:roost",
+            "label": "Roost feed trough",
+            "feed": 1,
+            "capacity": 4,
+            "pocket_feed": 3,
+            "can_eat": true,
+            "can_fill": true,
+            "can_empty": true
+          },
+          "updated_at": "2026-12-29T04:52:41.559Z"
+        }
+      },
+      "afterEmpty": {
+        "note": "The feed trough is empty.",
+        "care": {
+          "thirst": 0.024,
+          "hunger": 0.412,
+          "thresholds": {
+            "warn": 0.7,
+            "slow": 0.5
+          },
+          "effects": {
+            "quiet": false,
+            "movement_scale": 1,
+            "pace_scale": 1,
+            "label": "Steady"
+          },
+          "warning": {
+            "active": false,
+            "kind": null,
+            "message": null
+          },
+          "waters": [
+            {
+              "source": "butt",
+              "label": "Roost water butt",
+              "level": 0.92,
+              "cost": 0.08,
+              "can_drink": true
+            },
+            {
+              "source": "ditch",
+              "label": "Kitchen garden ditch",
+              "level": 0.96,
+              "cost": 0.04,
+              "can_drink": true
+            }
+          ],
+          "trough": {
+            "prop_id": "trough:roost",
+            "label": "Roost feed trough",
+            "feed": 0,
+            "capacity": 4,
+            "pocket_feed": 3,
+            "can_eat": false,
+            "can_fill": true,
+            "can_empty": false
+          },
+          "updated_at": "2026-12-29T04:52:41.559Z"
+        },
+        "eatDisabledWhenEmpty": true
+      },
+      "afterFill": {
+        "note": "Alder filled the feed trough from his pocket (2 left in his pocket).",
+        "care": {
+          "thirst": 0.025,
+          "hunger": 0.412,
+          "thresholds": {
+            "warn": 0.7,
+            "slow": 0.5
+          },
+          "effects": {
+            "quiet": false,
+            "movement_scale": 1,
+            "pace_scale": 1,
+            "label": "Steady"
+          },
+          "warning": {
+            "active": false,
+            "kind": null,
+            "message": null
+          },
+          "waters": [
+            {
+              "source": "butt",
+              "label": "Roost water butt",
+              "level": 0.92,
+              "cost": 0.08,
+              "can_drink": true
+            },
+            {
+              "source": "ditch",
+              "label": "Kitchen garden ditch",
+              "level": 0.96,
+              "cost": 0.04,
+              "can_drink": true
+            }
+          ],
+          "trough": {
+            "prop_id": "trough:roost",
+            "label": "Roost feed trough",
+            "feed": 1,
+            "capacity": 4,
+            "pocket_feed": 2,
+            "can_eat": true,
+            "can_fill": true,
+            "can_empty": true
+          },
+          "updated_at": "2026-12-29T04:52:43.855Z"
+        }
+      },
+      "done": {
+        "thirst": 0.025,
+        "hunger": 0.412,
+        "quiet": "false",
+        "movementScale": 1,
+        "butt": 0.92,
+        "ditch": 0.96,
+        "feed": 1,
+        "pocket": 2,
+        "note": "Alder filled the feed trough from his pocket (2 left in his pocket).",
+        "alertVisible": false
+      },
+      "calls": [
+        {
+          "at": "2026-12-29T04:52:38.765Z",
+          "method": "POST",
+          "path": "/api/v1/care/drink",
+          "status": 200,
+          "note": "Alder drank from the Roost water butt. Thirst eased to 47%.",
+          "care": {
+            "thirst": 0.474,
+            "hunger": 0.862,
+            "thresholds": {
+              "warn": 0.7,
+              "slow": 0.5
+            },
+            "effects": {
+              "quiet": true,
+              "movement_scale": 0.67,
+              "pace_scale": 1.43,
+              "label": "Quiet and slowed (movement ×0.67)"
+            },
+            "warning": {
+              "active": true,
+              "kind": "hunger",
+              "message": "Alder is getting hungry. A little feed in the trough would help."
+            },
+            "waters": [
+              {
+                "source": "butt",
+                "label": "Roost water butt",
+                "level": 0.92,
+                "cost": 0.08,
+                "can_drink": true
+              },
+              {
+                "source": "ditch",
+                "label": "Kitchen garden ditch",
+                "level": 1,
+                "cost": 0.04,
+                "can_drink": true
+              }
+            ],
+            "trough": {
+              "prop_id": "trough:roost",
+              "label": "Roost feed trough",
+              "feed": 2,
+              "capacity": 4,
+              "pocket_feed": 3,
+              "can_eat": true,
+              "can_fill": true,
+              "can_empty": true
+            },
+            "updated_at": "2026-12-29T04:52:38.697Z"
+          },
+          "changed_props": [
+            {
+              "id": "care:alder",
+              "kind": "care",
+              "state": {
+                "thirst": 0.474,
+                "hunger": 0.862,
+                "last_tick_at": "2026-12-29T04:52:38.697Z",
+                "last_drink_at": "2026-12-29T04:52:38.697Z",
+                "last_eat_at": null
+              }
+            },
+            {
+              "id": "water:butt",
+              "kind": "water",
+              "state": {
+                "x": -3.2,
+                "z": -29.8,
+                "level": 0.92
+              }
+            }
+          ]
+        },
+        {
+          "at": "2026-12-29T04:52:40.439Z",
+          "method": "POST",
+          "path": "/api/v1/care/drink",
+          "status": 200,
+          "note": "Alder drank from the kitchen garden ditch. Thirst eased to 2%.",
+          "care": {
+            "thirst": 0.024,
+            "hunger": 0.862,
+            "thresholds": {
+              "warn": 0.7,
+              "slow": 0.5
+            },
+            "effects": {
+              "quiet": true,
+              "movement_scale": 0.67,
+              "pace_scale": 1.43,
+              "label": "Quiet and slowed (movement ×0.67)"
+            },
+            "warning": {
+              "active": true,
+              "kind": "hunger",
+              "message": "Alder is getting hungry. A little feed in the trough would help."
+            },
+            "waters": [
+              {
+                "source": "butt",
+                "label": "Roost water butt",
+                "level": 0.92,
+                "cost": 0.08,
+                "can_drink": true
+              },
+              {
+                "source": "ditch",
+                "label": "Kitchen garden ditch",
+                "level": 0.96,
+                "cost": 0.04,
+                "can_drink": true
+              }
+            ],
+            "trough": {
+              "prop_id": "trough:roost",
+              "label": "Roost feed trough",
+              "feed": 2,
+              "capacity": 4,
+              "pocket_feed": 3,
+              "can_eat": true,
+              "can_fill": true,
+              "can_empty": true
+            },
+            "updated_at": "2026-12-29T04:52:40.388Z"
+          },
+          "changed_props": [
+            {
+              "id": "care:alder",
+              "kind": "care",
+              "state": {
+                "thirst": 0.024,
+                "hunger": 0.862,
+                "last_tick_at": "2026-12-29T04:52:40.388Z",
+                "last_drink_at": "2026-12-29T04:52:40.388Z",
+                "last_eat_at": null
+              }
+            },
+            {
+              "id": "water:ditch",
+              "kind": "water",
+              "state": {
+                "x": 33.8,
+                "z": -16.5,
+                "level": 0.96
+              }
+            }
+          ]
+        },
+        {
+          "at": "2026-12-29T04:52:41.618Z",
+          "method": "POST",
+          "path": "/api/v1/care/eat",
+          "status": 200,
+          "note": "Alder ate from the feed trough. Hunger eased to 41%.",
+          "care": {
+            "thirst": 0.024,
+            "hunger": 0.412,
+            "thresholds": {
+              "warn": 0.7,
+              "slow": 0.5
+            },
+            "effects": {
+              "quiet": false,
+              "movement_scale": 1,
+              "pace_scale": 1,
+              "label": "Steady"
+            },
+            "warning": {
+              "active": false,
+              "kind": null,
+              "message": null
+            },
+            "waters": [
+              {
+                "source": "butt",
+                "label": "Roost water butt",
+                "level": 0.92,
+                "cost": 0.08,
+                "can_drink": true
+              },
+              {
+                "source": "ditch",
+                "label": "Kitchen garden ditch",
+                "level": 0.96,
+                "cost": 0.04,
+                "can_drink": true
+              }
+            ],
+            "trough": {
+              "prop_id": "trough:roost",
+              "label": "Roost feed trough",
+              "feed": 1,
+              "capacity": 4,
+              "pocket_feed": 3,
+              "can_eat": true,
+              "can_fill": true,
+              "can_empty": true
+            },
+            "updated_at": "2026-12-29T04:52:41.559Z"
+          },
+          "changed_props": [
+            {
+              "id": "care:alder",
+              "kind": "care",
+              "state": {
+                "thirst": 0.024,
+                "hunger": 0.412,
+                "last_tick_at": "2026-12-29T04:52:41.559Z",
+                "last_drink_at": "2026-12-29T04:52:40.388Z",
+                "last_eat_at": "2026-12-29T04:52:41.559Z"
+              }
+            },
+            {
+              "id": "trough:roost",
+              "kind": "trough",
+              "state": {
+                "feed": 1,
+                "capacity": 4,
+                "pocket_feed": 3,
+                "last_filled_at": null,
+                "last_emptied_at": null
+              }
+            }
+          ]
+        },
+        {
+          "at": "2026-12-29T04:52:42.782Z",
+          "method": "POST",
+          "path": "/api/v1/care/trough/empty",
+          "status": 200,
+          "note": "The feed trough is empty.",
+          "care": {
+            "thirst": 0.024,
+            "hunger": 0.412,
+            "thresholds": {
+              "warn": 0.7,
+              "slow": 0.5
+            },
+            "effects": {
+              "quiet": false,
+              "movement_scale": 1,
+              "pace_scale": 1,
+              "label": "Steady"
+            },
+            "warning": {
+              "active": false,
+              "kind": null,
+              "message": null
+            },
+            "waters": [
+              {
+                "source": "butt",
+                "label": "Roost water butt",
+                "level": 0.92,
+                "cost": 0.08,
+                "can_drink": true
+              },
+              {
+                "source": "ditch",
+                "label": "Kitchen garden ditch",
+                "level": 0.96,
+                "cost": 0.04,
+                "can_drink": true
+              }
+            ],
+            "trough": {
+              "prop_id": "trough:roost",
+              "label": "Roost feed trough",
+              "feed": 0,
+              "capacity": 4,
+              "pocket_feed": 3,
+              "can_eat": false,
+              "can_fill": true,
+              "can_empty": false
+            },
+            "updated_at": "2026-12-29T04:52:41.559Z"
+          },
+          "changed_props": [
+            {
+              "id": "trough:roost",
+              "kind": "trough",
+              "state": {
+                "feed": 0,
+                "capacity": 4,
+                "pocket_feed": 3,
+                "last_filled_at": null,
+                "last_emptied_at": "2026-12-29T04:52:42.726Z"
+              }
+            }
+          ]
+        },
+        {
+          "at": "2026-12-29T04:52:43.901Z",
+          "method": "POST",
+          "path": "/api/v1/care/trough/fill",
+          "status": 200,
+          "note": "Alder filled the feed trough from his pocket (2 left in his pocket).",
+          "care": {
+            "thirst": 0.025,
+            "hunger": 0.412,
+            "thresholds": {
+              "warn": 0.7,
+              "slow": 0.5
+            },
+            "effects": {
+              "quiet": false,
+              "movement_scale": 1,
+              "pace_scale": 1,
+              "label": "Steady"
+            },
+            "warning": {
+              "active": false,
+              "kind": null,
+              "message": null
+            },
+            "waters": [
+              {
+                "source": "butt",
+                "label": "Roost water butt",
+                "level": 0.92,
+                "cost": 0.08,
+                "can_drink": true
+              },
+              {
+                "source": "ditch",
+                "label": "Kitchen garden ditch",
+                "level": 0.96,
+                "cost": 0.04,
+                "can_drink": true
+              }
+            ],
+            "trough": {
+              "prop_id": "trough:roost",
+              "label": "Roost feed trough",
+              "feed": 1,
+              "capacity": 4,
+              "pocket_feed": 2,
+              "can_eat": true,
+              "can_fill": true,
+              "can_empty": true
+            },
+            "updated_at": "2026-12-29T04:52:43.855Z"
+          },
+          "changed_props": [
+            {
+              "id": "trough:roost",
+              "kind": "trough",
+              "state": {
+                "feed": 1,
+                "capacity": 4,
+                "pocket_feed": 2,
+                "last_filled_at": "2026-12-29T04:52:43.855Z",
+                "last_emptied_at": "2026-12-29T04:52:42.726Z"
+              }
+            }
+          ]
+        }
+      ],
+      "layout": {
+        "innerWidth": 1440,
+        "innerHeight": 900,
+        "docScrollWidth": 1440,
+        "overflowX": false,
+        "panel": {
+          "left": 18,
+          "right": 344,
+          "top": 494,
+          "bottom": 884,
+          "scrollWidth": 324,
+          "clientWidth": 324
+        }
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failed": [],
+      "badResponses": []
+    }
+  },
+  "after": {
+    "thirst": 0.472,
+    "hunger": 0.411,
+    "thresholds": {
+      "warn": 0.7,
+      "slow": 0.5
+    },
+    "effects": {
+      "quiet": false,
+      "movement_scale": 1,
+      "pace_scale": 1,
+      "label": "Steady"
+    },
+    "warning": {
+      "active": false,
+      "kind": null,
+      "message": null
+    },
+    "waters": [
+      {
+        "source": "butt",
+        "label": "Roost water butt",
+        "level": 0.84,
+        "cost": 0.08,
+        "can_drink": true
+      },
+      {
+        "source": "ditch",
+        "label": "Kitchen garden ditch",
+        "level": 0.96,
+        "cost": 0.04,
+        "can_drink": true
+      }
+    ],
+    "trough": {
+      "prop_id": "trough:roost",
+      "label": "Roost feed trough",
+      "feed": 1,
+      "capacity": 4,
+      "pocket_feed": 1,
+      "can_eat": true,
+      "can_fill": true,
+      "can_empty": true
+    },
+    "updated_at": "2026-12-29T04:52:56.517Z"
+  },
+  "finalDb": {
+    "care": {
+      "thirst": 0.472,
+      "hunger": 0.411,
+      "last_tick_at": "2026-12-29T04:52:56.517Z",
+      "last_drink_at": "2026-12-29T04:52:56.150Z",
+      "last_eat_at": "2026-12-29T04:52:56.517Z"
+    },
+    "butt": {
+      "x": -3.2,
+      "z": -29.8,
+      "level": 0.84
+    },
+    "ditch": {
+      "x": 33.8,
+      "z": -16.5,
+      "level": 0.96
+    },
+    "trough": {
+      "feed": 1,
+      "capacity": 4,
+      "pocket_feed": 1,
+      "last_filled_at": "2026-12-29T04:52:56.920Z",
+      "last_emptied_at": "2026-12-29T04:52:42.726Z"
+    }
+  },
+  "failures": [],
+  "verdict": "PASS"
+}

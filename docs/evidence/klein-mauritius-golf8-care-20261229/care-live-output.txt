@@ -1,0 +1,88 @@
+{
+  "at": "2026-12-29T04:52:18.469Z",
+  "verdict": "PASS",
+  "failures": [],
+  "apiRefusals": [
+    "drink empty butt:409:WATER_EMPTY",
+    "eat empty trough:409:TROUGH_EMPTY",
+    "empty already empty trough:409:TROUGH_ALREADY_EMPTY",
+    "fill with empty pocket:409:POCKET_EMPTY",
+    "fill full trough:409:TROUGH_FULL",
+    "drink extra field:400:VALIDATION_ERROR",
+    "drink invalid source:400:VALIDATION_ERROR",
+    "eat missing visitor:400:VALIDATION_ERROR"
+  ],
+  "desktopAlert": {
+    "text": "Alder is getting thirsty and hungry. A drink and a bite would help.",
+    "kind": "both"
+  },
+  "desktopDone": {
+    "thirst": 0.025,
+    "hunger": 0.412,
+    "quiet": "false",
+    "movementScale": 1,
+    "butt": 0.92,
+    "ditch": 0.96,
+    "feed": 1,
+    "pocket": 2,
+    "note": "Alder filled the feed trough from his pocket (2 left in his pocket).",
+    "alertVisible": false
+  },
+  "mobileAlert": {
+    "text": "Alder is getting thirsty and hungry. A drink and a bite would help.",
+    "kind": "both"
+  },
+  "mobileDone": {
+    "thirst": 0.472,
+    "hunger": 0.411,
+    "quiet": "false",
+    "movementScale": 1,
+    "butt": 0.84,
+    "ditch": 0.96,
+    "feed": 1,
+    "pocket": 1,
+    "note": "Alder filled the feed trough from his pocket (1 left in his pocket).",
+    "alertVisible": false
+  },
+  "after": {
+    "thirst": 0.472,
+    "hunger": 0.411,
+    "effects": {
+      "quiet": false,
+      "movement_scale": 1,
+      "pace_scale": 1,
+      "label": "Steady"
+    },
+    "warning": {
+      "active": false,
+      "kind": null,
+      "message": null
+    },
+    "trough": {
+      "prop_id": "trough:roost",
+      "label": "Roost feed trough",
+      "feed": 1,
+      "capacity": 4,
+      "pocket_feed": 1,
+      "can_eat": true,
+      "can_fill": true,
+      "can_empty": true
+    },
+    "waters": [
+      {
+        "source": "butt",
+        "label": "Roost water butt",
+        "level": 0.84,
+        "cost": 0.08,
+        "can_drink": true
+      },
+      {
+        "source": "ditch",
+        "label": "Kitchen garden ditch",
+        "level": 0.96,
+        "cost": 0.04,
+        "can_drink": true
+      }
+    ]
+  }
+}
