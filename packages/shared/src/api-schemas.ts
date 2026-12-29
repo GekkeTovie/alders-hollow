@@ -417,5 +417,20 @@ export const HandsHatInputSchema = z
 
 export type HandsHatInput = z.infer<typeof HandsHatInputSchema>;
 
+/** Leave one short letter on the Roost letter board. */
+export const LetterBoardPostInputSchema = z
+  .object({
+    visitor_id: VisitorIdSchema,
+    text: z
+      .string()
+      .trim()
+      .min(1, "write a short letter")
+      .max(140, "keep the letter to 140 characters")
+      .refine((value) => !/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(value), "use plain text only"),
+  })
+  .strict();
+
+export type LetterBoardPostInput = z.infer<typeof LetterBoardPostInputSchema>;
+
 /** WebSocket-berichten. */
 export type ClientWsMessage = { type: "ping" } | { type: "subscribe" };

@@ -91,6 +91,8 @@ describe("golf 2 — map props and zone overlays", () => {
   it("describes and positions golf 3 movable props from world_props_state", () => {
     expect(propKindLabel("item")).toBe("Movable item");
     expect(propKindLabel("hat")).toBe("Hat");
+    expect(propKindLabel("letter_board")).toBe("Letter board");
+    expect(describePropState({ kind: "letter_board", state: { letters: [{ id: "a" }, { id: "b" }] } })).toBe("2 letters");
     expect(describePropState({ kind: "hat", state: { x: 4.5, z: -31, held_by: null, hand: null, worn_by: "alder" } })).toBe(
       "worn by Alder · 4.5, -31.0",
     );

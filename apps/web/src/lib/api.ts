@@ -21,6 +21,8 @@ import type {
   HandsResponse,
   HelpKind,
   InventoryResponse,
+  LetterBoardPostResponse,
+  LetterBoardResponse,
   MakerRequestsResponse,
   MemoriesResponse,
   MindResponse,
@@ -389,6 +391,19 @@ export async function hatHandAction(
   return request<HandsActionResponse>(
     `/api/v1/hands/${encodeURIComponent(visitorId)}/hat`,
     { method: "POST", body: JSON.stringify(input) },
+    10000,
+  );
+}
+
+export async function fetchLetterBoard(visitorId?: string): Promise<LetterBoardResponse> {
+  const query = visitorId ? `?visitor_id=${encodeURIComponent(visitorId)}` : "";
+  return request<LetterBoardResponse>(`/api/v1/letter-board${query}`, {}, 10000);
+}
+
+export async function postLetterBoardLetter(visitorId: string, text: string): Promise<LetterBoardPostResponse> {
+  return request<LetterBoardPostResponse>(
+    "/api/v1/letter-board/letters",
+    { method: "POST", body: JSON.stringify({ visitor_id: visitorId, text }) },
     10000,
   );
 }

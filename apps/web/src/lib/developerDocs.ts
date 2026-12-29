@@ -312,6 +312,20 @@ export const ENDPOINTS: EndpointDoc[] = [
   },
   {
     method: "GET",
+    path: "/api/v1/letter-board",
+    group: "data",
+    summary: "Read the Roost letter board",
+    detail: "Returns board from world_props_state: prop_id, label, x, z, capacity (12), count, remaining, max_length (140), rate_limit (2 letters per 600 s) and letters (queue, oldest first). With visitor_id also visitor.remaining and visitor.retry_after_sec.",
+  },
+  {
+    method: "POST",
+    path: "/api/v1/letter-board/letters",
+    group: "data",
+    summary: "Leave a short letter",
+    detail: "Body: visitor_id and text (strict; 1–140 plain characters). Stores one letter in the bounded queue on world_props_state, returns 201 letter plus board and broadcasts world_props_updated. 400 VALIDATION_ERROR, 404 NOT_FOUND, 409 ZONE_LOCKED, 409 BOARD_FULL when the queue is full, 429 RATE_LIMITED with Retry-After after 2 letters per visitor in 10 minutes.",
+  },
+  {
+    method: "GET",
     path: "/api/v1/world/space",
     group: "data",
     summary: "World space state",

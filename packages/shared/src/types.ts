@@ -703,7 +703,7 @@ export interface MusicPatchContent {
 
 /* --------------------------- World prop state --------------------------- */
 
-export type WorldPropKind = "door" | "cabinet" | "shard" | "water" | "storage" | "item" | "hat";
+export type WorldPropKind = "door" | "cabinet" | "shard" | "water" | "storage" | "item" | "hat" | "letter_board";
 
 /** Hand slot for carrying a movable world prop. */
 export type HandName = "left" | "right";
@@ -746,6 +746,36 @@ export interface HandsResponse extends ApiEnvelope, HandsView {}
 
 export interface HandsActionResponse extends ApiEnvelope, HandsView {
   prop: WorldPropRecord;
+}
+
+export interface LetterBoardLetter {
+  id: string;
+  visitor_id: string;
+  text: string;
+  created_at: string;
+}
+
+export interface LetterBoardView {
+  prop_id: string;
+  label: string;
+  x: number;
+  z: number;
+  capacity: number;
+  count: number;
+  remaining: number;
+  max_length: number;
+  rate_limit: { max: number; window_sec: number };
+  letters: LetterBoardLetter[];
+  visitor?: { remaining: number; retry_after_sec: number };
+}
+
+export interface LetterBoardResponse extends ApiEnvelope {
+  board: LetterBoardView;
+}
+
+export interface LetterBoardPostResponse extends ApiEnvelope {
+  letter: LetterBoardLetter;
+  board: LetterBoardView;
 }
 
 export type RealtimeEventType =

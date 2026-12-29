@@ -38,6 +38,7 @@ import {
 import { ActionToasts } from "./ActionToasts";
 import { DayNightClock } from "./DayNightClock";
 import { HandsPanel } from "./HandsPanel";
+import { LetterBoardPanel } from "./LetterBoardPanel";
 import { Icon } from "./Icon";
 import { InventoryDrawer } from "./InventoryDrawer";
 import { MiniMap } from "./MiniMap";
@@ -162,6 +163,7 @@ export default function HomeClient() {
   const [viewerState, setViewerState] = useState<ViewerState | null>(null);
   const [visitorId, setVisitorId] = useState("");
   const [handsOpen, setHandsOpen] = useState(false);
+  const [letterOpen, setLetterOpen] = useState(false);
   const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null);
   const [joystick, setJoystick] = useState<JoystickVector | null>(null);
   const [pointCooldownUntil, setPointCooldownUntil] = useState(0);
@@ -732,6 +734,13 @@ export default function HomeClient() {
                 className="shrink-0"
               />
             ) : null}
+            {visitorId ? (
+              <LetterBoardPanel
+                visitorId={visitorId}
+                worldPropsTick={worldPropsTick}
+                className="shrink-0"
+              />
+            ) : null}
 
             <div className="world-card pointer-events-auto flex min-h-0 flex-1 flex-col rounded-[20px] p-3">
               <VoiceLog className="min-h-0 flex-1" now={now} feed={feed} liveSpeech={liveSpeech} nowMs={nowMs} showCurrent={false} />
@@ -862,7 +871,7 @@ export default function HomeClient() {
           {/* Mobile bottom bar */}
           {!chromeHidden ? (
             <div className="absolute inset-x-0 bottom-0 z-40 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:hidden">
-              <div className="world-card pointer-events-auto grid grid-cols-5 gap-1 rounded-[18px] p-1.5">
+              <div className="world-card pointer-events-auto grid grid-cols-6 gap-1 rounded-[18px] p-1.5">
                 {[
                   { id: "behavior" as const, label: "Now", icon: "spark", testId: "mobile-drawer-behavior" },
                   { id: "stats" as const, label: "Needs", icon: "stats", testId: "mobile-drawer-needs" },
@@ -888,11 +897,32 @@ export default function HomeClient() {
                 ))}
                 <button
                   type="button"
+                  data-testid="mobile-letter-button"
+                  aria-pressed={letterOpen}
+                  onClick={() => {
+                    setPanel(null);
+                    setMapOpen(false);
+                    setHandsOpen(false);
+                    setLetterOpen((value) => !value);
+                  }}
+                  className={cn(
+                    "inline-flex min-h-[46px] flex-col items-center justify-center gap-0.5 rounded-[13px] text-[10px] font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/50",
+                    letterOpen
+                      ? "bg-hollow-lantern/20 text-hollow-lantern"
+                      : "text-white/65 hover:bg-white/[0.06]",
+                  )}
+                >
+                  <Icon name="feather" className="h-4 w-4" />
+                  Letters
+                </button>
+                <button
+                  type="button"
                   data-testid="mobile-hands-button"
                   aria-pressed={handsOpen}
                   onClick={() => {
                     setPanel(null);
                     setMapOpen(false);
+                    setLetterOpen(false);
                     setHandsOpen((value) => !value);
                   }}
                   className={cn(
@@ -917,6 +947,18 @@ export default function HomeClient() {
                 worldPropsTick={worldPropsTick}
                 variant="mobile"
                 onClose={() => setHandsOpen(false)}
+                className="max-h-[62vh] overflow-y-auto"
+              />
+            </div>
+          ) : null}
+
+          {letterOpen && visitorId && !chromeHidden ? (
+            <div className="pointer-events-auto absolute bottom-[4.8rem] left-2 right-2 z-50 lg:hidden">
+              <LetterBoardPanel
+                visitorId={visitorId}
+                worldPropsTick={worldPropsTick}
+                variant="mobile"
+                onClose={() => setLetterOpen(false)}
                 className="max-h-[62vh] overflow-y-auto"
               />
             </div>

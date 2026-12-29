@@ -153,4 +153,38 @@ describe("Golf 3 — visible movable props", () => {
     rig.dispose();
     expect(rig.group.children).toHaveLength(0);
   });
+
+  it("renders the letter board as a grounded 3D model", () => {
+    const boardProp = {
+      ...base,
+      id: "letter_board:roost",
+      kind: "letter_board" as const,
+      label: "Roost letter board",
+      state: { x: 0.6, z: -27.4, letters: [], recent: {} },
+    };
+    expect(resolveMovablePose(boardProp)).toMatchObject({
+      model: "letter_board",
+      anchor: "ground",
+      x: 0.6,
+      z: -27.4,
+    });
+    const rig = createMovablePropsRig({ groundY: () => 1.5 });
+    const alder = new THREE.Group();
+    rig.setProps([boardProp]);
+    rig.update(1 / 60, 1, alder);
+    const board = rig.group.getObjectByName("movable-prop-letter_board:roost") as THREE.Group;
+    expect(board).toBeTruthy();
+    expect(board.position.y).toBeCloseTo(1.5);
+    expect(board.getObjectByName("model-letter-board-plank")).toBeTruthy();
+    expect(board.getObjectByName("model-letter-board-paper-1")).toBeTruthy();
+    expect(rig.debugState().props[0]).toMatchObject({
+      id: "letter_board:roost",
+      kind: "letter_board",
+      model: "letter_board",
+      anchor: "ground",
+      attachedTo: "ground",
+    });
+    rig.dispose();
+    expect(rig.group.children).toHaveLength(0);
+  });
 });

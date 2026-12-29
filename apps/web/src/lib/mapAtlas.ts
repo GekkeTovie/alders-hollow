@@ -383,6 +383,7 @@ const PROP_KIND_LABELS: Record<PropKind, string> = {
   storage: "Storage",
   item: "Movable item",
   hat: "Hat",
+  letter_board: "Letter board",
 };
 
 export interface PropMarker {
@@ -442,6 +443,10 @@ export function describePropState(prop: Pick<WorldPropRecord, "kind" | "state">)
     parts.push(`carried by ${state.held_by.trim()}${hand}`);
   }
   if (state.worn_by === "alder") parts.push("worn by Alder");
+  if (Array.isArray(state.letters)) {
+    const count = state.letters.length;
+    parts.push(`${count} ${count === 1 ? "letter" : "letters"}`);
+  }
   if (typeof state.x === "number" && typeof state.z === "number" && Number.isFinite(state.x) && Number.isFinite(state.z)) {
     parts.push(`${state.x.toFixed(1)}, ${state.z.toFixed(1)}`);
   }

@@ -12,6 +12,7 @@ import {
   HandsPickupInputSchema,
   HandsPlaceInputSchema,
   InteractPointInputSchema,
+  LetterBoardPostInputSchema,
   ShopClaimInputSchema,
   VisitorIdSchema,
   WorldPropPatchSchema,
@@ -30,6 +31,8 @@ import {
   type EconomyTradeResponse,
   type HandsActionResponse,
   type HandsResponse,
+  type LetterBoardPostResponse,
+  type LetterBoardResponse,
   type PurseResponse,
   type ResidentWantsResponse,
   type ShopClaimResponse,
@@ -55,6 +58,7 @@ import { EconomyEngine } from "../sim/EconomyEngine";
 import { WinkelEngine } from "../sim/WinkelEngine";
 import { WorldPropsState } from "../sim/WorldPropsState";
 import { HandsService, type HandsError } from "../sim/HandsService";
+import { LetterBoardService } from "../sim/LetterBoardService";
 import { ResidentWants } from "../sim/ResidentWants";
 import { ProfessionManager } from "../sim/ProfessionManager";
 import { InventoryEngine } from "../sim/v21/InventoryEngine";
@@ -158,6 +162,7 @@ export function registerV21Routes(app: FastifyInstance, deps: V21RouteDeps): voi
     const position = engine.getNow(nowIso()).position;
     return { x: Number(position.x), z: Number(position.z) };
   });
+  const letterBoard = new LetterBoardService(worldProps, { nowMs: deps.nowMs });
 
   const parseHandsVisitor = (raw: string | undefined): string | null => {
     try {
@@ -810,6 +815,51 @@ export function registerV21Routes(app: FastifyInstance, deps: V21RouteDeps): voi
     const response: HandsActionResponse = envelope({ ...result.view, prop: result.prop });
     reply.header("Cache-Control", "no-store");
     return response;
+  });
+
+  /* ----------------------------- Letter board ------------------------------ */
+
+  app.get("/api/v1/letter-board", async (request, reply) => {
+    const rawVisitor = (request.query as { visitor_id?: unknown }).visitor_id;
+    let visitorId: string | null = null;
+    if (rawVisitor !== undefined && rawVisitor !== "") {
+      visitorId = parseHandsVisitor(String(rawVisitor));
+      if (!visitorId) return fail(reply, 400, "VALIDATION_ERROR", "visitor_id is not valid.");
+    }
+    const result = letterBoard.view(visitorId);
+    if (!result.ok) {
+      if (result.error === "not_found") return fail(reply, 404, "NOT_FOUND", result.message);
+      return fail(reply, 503, "UNAVAILABLE", result.message);
+    }
+    const response: LetterBoardResponse = envelope({ board: result.board });
+    reply.header("Cache-Control", "no-store");
+    return response;
+  });
+
+  app.post("/api/v1/letter-board/letters", async (request, reply) => {
+    const parsed = LetterBoardPostInputSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return fail(reply, 400, "VALIDATION_ERROR", "The letter is not valid.", {
+        issues: validationIssues(parsed.error),
+      });
+    }
+    const result = letterBoard.post(parsed.data.visitor_id, parsed.data.text);
+    if (!result.ok) {
+      if (result.error === "not_found") return fail(reply, 404, "NOT_FOUND", result.message);
+      if (result.error === "locked_zone") return fail(reply, 409, "ZONE_LOCKED", result.message);
+      if (result.error === "invalid_letter") return fail(reply, 400, "VALIDATION_ERROR", result.message);
+      if (result.error === "board_full") return fail(reply, 409, "BOARD_FULL", result.message);
+      if (result.error === "rate_limited") {
+        const retryAfterSec = Math.max(1, Math.floor(result.retryAfterSec ?? 1));
+        reply.header("Retry-After", String(retryAfterSec));
+        return fail(reply, 429, "RATE_LIMITED", result.message, { retry_after_seconds: retryAfterSec });
+      }
+      return fail(reply, 503, "UNAVAILABLE", result.message);
+    }
+    hub.broadcast({ type: "world_props_updated", at: nowIso(), data: { prop: result.prop } });
+    const response: LetterBoardPostResponse = envelope({ letter: result.letter, board: result.board });
+    reply.header("Cache-Control", "no-store");
+    return reply.code(201).send(response);
   });
 
   /* --------------------------- Visitor world point ------------------------- */

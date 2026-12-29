@@ -28,6 +28,16 @@ interface InteriorFileShape {
 
 const SLUG_RE = /^[a-z0-9_]{2,48}$/;
 const MOVABLE_KINDS: WorldPropKind[] = ["item", "hat"];
+const LETTER_BOARD_SEED = { x: 0.6, z: -27.4 };
+const LETTER_TEXT_MAX = 140;
+export const LETTER_BOARD_ID = "letter_board:roost";
+
+export interface LetterBoardStoredState {
+  x: number;
+  z: number;
+  letters: Array<{ id: string; visitor_id: string; text: string; created_at: string }>;
+  recent: Record<string, number[]>;
+}
 const PLACE_MARGIN = 0.5;
 const PLACE_MIN_SPACING = 1.0;
 
@@ -109,7 +119,7 @@ export class WorldPropsState {
     const createSql = `
       CREATE TABLE IF NOT EXISTS world_props_state (
         id TEXT PRIMARY KEY,
-        kind TEXT NOT NULL CHECK (kind IN ('door','cabinet','shard','water','storage','item','hat')),
+        kind TEXT NOT NULL CHECK (kind IN ('door','cabinet','shard','water','storage','item','hat','letter_board')),
         zone_id TEXT,
         building_id TEXT,
         location_id TEXT,
@@ -125,8 +135,11 @@ export class WorldPropsState {
         db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'world_props_state'").get(),
       );
       const schemaSql = str(schemaRow?.sql);
-      if (schemaSql && (!schemaSql.includes("'item'") || !schemaSql.includes("'hat'"))) {
-        // Existing golf 2 tables have a CHECK without the movable kinds; rebuild in place.
+      if (
+        schemaSql &&
+        (!schemaSql.includes("'item'") || !schemaSql.includes("'hat'") || !schemaSql.includes("'letter_board'"))
+      ) {
+        // Existing tables have a CHECK without the newer prop kinds; rebuild in place.
         db.exec(`
           BEGIN;
           ALTER TABLE world_props_state RENAME TO world_props_state_golf2;
@@ -294,6 +307,17 @@ export class WorldPropsState {
       });
     }
 
+    // Golf 3 letter board at the Roost: one queue of short visitor letters on world_props_state.
+    seeds.push({
+      id: LETTER_BOARD_ID,
+      kind: "letter_board",
+      zone_id: this.zoneForPoint(LETTER_BOARD_SEED.x, LETTER_BOARD_SEED.z),
+      building_id: null,
+      location_id: "roost",
+      label: "Roost letter board",
+      state: { x: LETTER_BOARD_SEED.x, z: LETTER_BOARD_SEED.z, letters: [], recent: {} },
+    });
+
     return seeds;
   }
 
@@ -445,6 +469,65 @@ export class WorldPropsState {
     }
   }
 
+  /** Store the letter board queue and per-visitor rate history on world_props_state. */
+  setLetterBoardState(
+    id: string,
+    next: LetterBoardStoredState,
+    opts: { actor: string; now?: string },
+  ): WorldPropUpdateResult {
+    const db = this.db();
+    if (!db) return { ok: false, error: "unavailable", message: "World prop state is not available." };
+    const cleanId = String(id ?? "").trim();
+    const current = this.get(cleanId);
+    if (!current) return { ok: false, error: "not_found", message: "Unknown world prop." };
+    if (current.kind !== "letter_board") {
+      return { ok: false, error: "invalid_state", message: "Only a letter board stores letters." };
+    }
+    if (current.locked) return { ok: false, error: "locked_zone", message: "That place is still closed." };
+    if (!Number.isFinite(next.x) || !Number.isFinite(next.z)) {
+      return { ok: false, error: "invalid_state", message: "The board needs finite coordinates." };
+    }
+    const letters: LetterBoardStoredState["letters"] = [];
+    for (const entry of Array.isArray(next.letters) ? next.letters.slice(0, 40) : []) {
+      if (!entry || typeof entry !== "object") continue;
+      const letterId = String(entry.id ?? "").trim().slice(0, 64);
+      const visitorId = String(entry.visitor_id ?? "").trim().slice(0, 40);
+      const text = String(entry.text ?? "").trim().slice(0, LETTER_TEXT_MAX);
+      const createdAt = String(entry.created_at ?? "").trim().slice(0, 40);
+      if (!letterId || !visitorId || !text || !createdAt) continue;
+      letters.push({ id: letterId, visitor_id: visitorId, text, created_at: createdAt });
+    }
+    const recent: Record<string, number[]> = {};
+    const rawRecent = next.recent && typeof next.recent === "object" ? next.recent : {};
+    for (const [key, value] of Object.entries(rawRecent).slice(0, 500)) {
+      const cleanKey = String(key).trim().toLowerCase().slice(0, 40);
+      if (!cleanKey || !Array.isArray(value)) continue;
+      const stamps = value
+        .map((stamp) => Number(stamp))
+        .filter((stamp) => Number.isFinite(stamp))
+        .slice(-20);
+      if (stamps.length > 0) recent[cleanKey] = stamps;
+    }
+    const state: LetterBoardStoredState = {
+      x: round3(next.x),
+      z: round3(next.z),
+      letters,
+      recent,
+    };
+    const now = opts.now ?? this.nowIso();
+    const actor = String(opts.actor ?? "visitor").trim().slice(0, 40) || "visitor";
+    try {
+      db.prepare(
+        "UPDATE world_props_state SET state_json = ?, updated_at = ?, updated_by = ? WHERE id = ?",
+      ).run(JSON.stringify(state), now, actor, cleanId);
+      const updated = this.get(cleanId);
+      if (!updated) return { ok: false, error: "unavailable", message: "World prop state could not be read." };
+      return { ok: true, prop: updated };
+    } catch {
+      return { ok: false, error: "unavailable", message: "World prop state could not be stored." };
+    }
+  }
+
   private mapRow(row: Row): WorldPropRecord {
     let state: Record<string, unknown> = {};
     try {
@@ -507,6 +590,7 @@ export class WorldPropsState {
       storage: ["items"],
       item: [],
       hat: [],
+      letter_board: [],
     };
     for (const key of keys) {
       if (!allowed[kind].includes(key)) {

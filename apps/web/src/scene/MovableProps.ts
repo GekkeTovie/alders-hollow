@@ -7,12 +7,12 @@ import type { HandName, WorldPropRecord } from "@alders-hollow/shared";
  * carried props hang from Alder's left or right hand; a worn hat sits on Alder's head.
  */
 
-export type MovableModelKind = "cup" | "lantern" | "hat";
+export type MovableModelKind = "cup" | "lantern" | "hat" | "letter_board";
 export type MovableVisualAnchor = "ground" | "left-hand" | "right-hand" | "alder-head";
 
 export interface MovableVisualPose {
   id: string;
-  kind: "item" | "hat";
+  kind: "item" | "hat" | "letter_board";
   label: string;
   model: MovableModelKind;
   anchor: MovableVisualAnchor;
@@ -25,7 +25,7 @@ export interface MovableVisualPose {
 
 export interface MovableVisualDebugEntry {
   id: string;
-  kind: "item" | "hat";
+  kind: "item" | "hat" | "letter_board";
   label: string;
   model: MovableModelKind;
   anchor: MovableVisualAnchor;
@@ -50,6 +50,7 @@ export interface MovablePropsRig {
 }
 
 function modelFor(prop: Pick<WorldPropRecord, "id" | "kind">): MovableModelKind {
+  if (prop.kind === "letter_board") return "letter_board";
   if (prop.id === "item:paper_lantern") return "lantern";
   if (prop.id === "hat:spare" || prop.kind === "hat") return "hat";
   return "cup";
@@ -62,7 +63,7 @@ export function parseMovableProps(raw: unknown): WorldPropRecord[] {
     if (!entry || typeof entry !== "object") continue;
     const record = entry as Partial<WorldPropRecord>;
     if (typeof record.id !== "string" || !record.id.trim()) continue;
-    if (record.kind !== "item" && record.kind !== "hat") continue;
+    if (record.kind !== "item" && record.kind !== "hat" && record.kind !== "letter_board") continue;
     const state =
       record.state && typeof record.state === "object" && !Array.isArray(record.state)
         ? (record.state as Record<string, unknown>)
@@ -87,8 +88,24 @@ export function parseMovableProps(raw: unknown): WorldPropRecord[] {
 export function resolveMovablePose(
   prop: Pick<WorldPropRecord, "id" | "kind" | "label" | "state">,
 ): MovableVisualPose | null {
-  if (prop.kind !== "item" && prop.kind !== "hat") return null;
+  if (prop.kind !== "item" && prop.kind !== "hat" && prop.kind !== "letter_board") return null;
   const state = prop.state ?? {};
+  if (prop.kind === "letter_board") {
+    const bx = Number(state.x);
+    const bz = Number(state.z);
+    return {
+      id: prop.id,
+      kind: "letter_board",
+      label: prop.label || prop.id,
+      model: "letter_board",
+      anchor: "ground",
+      x: Number.isFinite(bx) ? bx : 0.6,
+      z: Number.isFinite(bz) ? bz : -27.4,
+      heldBy: null,
+      hand: null,
+      wornBy: null,
+    };
+  }
   const xRaw = Number(state.x);
   const zRaw = Number(state.z);
   const heldBy = typeof state.held_by === "string" && state.held_by.trim() ? state.held_by.trim() : null;
@@ -213,9 +230,56 @@ function buildHat(): THREE.Group {
   return group;
 }
 
+function buildLetterBoard(): THREE.Group {
+  const group = new THREE.Group();
+  group.name = "model-letter-board";
+  const wood = standard("#6d4a2d", { roughness: 0.85, metalness: 0.03 });
+  const darkWood = standard("#3c2a1c", { roughness: 0.9, metalness: 0.02 });
+  const paper = standard("#efe3c6", { roughness: 0.95, metalness: 0 });
+  const ink = standard("#4a3b2a", { roughness: 0.9, metalness: 0 });
+  const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.45, 0.16), darkWood);
+  post.name = "model-letter-board-post";
+  post.position.y = 0.725;
+  const plank = new THREE.Mesh(new THREE.BoxGeometry(1.65, 1.0, 0.11), wood);
+  plank.name = "model-letter-board-plank";
+  plank.position.y = 1.68;
+  const frameTop = new THREE.Mesh(new THREE.BoxGeometry(1.82, 0.1, 0.2), darkWood);
+  frameTop.name = "model-letter-board-top";
+  frameTop.position.y = 2.22;
+  const frameLeft = new THREE.Mesh(new THREE.BoxGeometry(0.09, 1.08, 0.16), darkWood);
+  frameLeft.name = "model-letter-board-left";
+  frameLeft.position.set(-0.88, 1.68, 0);
+  const frameRight = new THREE.Mesh(new THREE.BoxGeometry(0.09, 1.08, 0.16), darkWood);
+  frameRight.name = "model-letter-board-right";
+  frameRight.position.set(0.88, 1.68, 0);
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.07, 0.42), darkWood);
+  roof.name = "model-letter-board-roof";
+  roof.position.set(0, 2.3, 0.02);
+  roof.rotation.x = 0.12;
+  group.add(post, plank, frameTop, frameLeft, frameRight, roof);
+  const sheets: Array<[number, number, number, number]> = [
+    [-0.45, 1.92, 0.36, 0.26],
+    [0.12, 1.86, 0.44, 0.32],
+    [0.52, 1.42, 0.34, 0.24],
+  ];
+  sheets.forEach(([x, y, w, h], index) => {
+    const sheet = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.015), paper);
+    sheet.name = `model-letter-board-paper-${index + 1}`;
+    sheet.position.set(x, y, 0.065);
+    sheet.rotation.z = (index - 1) * 0.05;
+    const line = new THREE.Mesh(new THREE.BoxGeometry(w * 0.62, 0.018, 0.008), ink);
+    line.name = `model-letter-board-ink-${index + 1}`;
+    line.position.set(x, y + 0.02, 0.076);
+    line.rotation.z = sheet.rotation.z;
+    group.add(sheet, line);
+  });
+  return group;
+}
+
 function buildModel(model: MovableModelKind): THREE.Group {
   if (model === "cup") return buildCup();
   if (model === "lantern") return buildLantern();
+  if (model === "letter_board") return buildLetterBoard();
   return buildHat();
 }
 
@@ -307,7 +371,7 @@ export function createMovablePropsRig(options: { groundY?: (x: number, z: number
       if (pose.anchor === "ground") {
         propGroup.position.set(pose.x, groundY(pose.x, pose.z), pose.z);
         propGroup.quaternion.identity();
-        propGroup.rotation.y = Math.round(pose.x * 0.37 + pose.z * 0.21) * 0.35;
+        propGroup.rotation.y = pose.model === "letter_board" ? 0 : Math.round(pose.x * 0.37 + pose.z * 0.21) * 0.35;
         propGroup.scale.setScalar(1);
         propGroup.visible = true;
       } else {
