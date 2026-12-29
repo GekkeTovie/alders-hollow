@@ -1,0 +1,286 @@
+{
+  "at": "2026-12-29T01:38:35.748Z",
+  "base": "https://alder.tovie.it.com",
+  "pages": {
+    "desktop": {
+      "status": 200,
+      "initial": [
+        {
+          "id": "hat:spare",
+          "kind": "hat",
+          "label": "Spare brimmed hat",
+          "model": "hat",
+          "anchor": "ground",
+          "attachedTo": "ground",
+          "x": 4.5,
+          "z": -31,
+          "position": {
+            "x": 4.5,
+            "y": 3.28,
+            "z": -31
+          },
+          "visible": true
+        },
+        {
+          "id": "item:brass_cup",
+          "kind": "item",
+          "label": "Small brass cup",
+          "model": "cup",
+          "anchor": "ground",
+          "attachedTo": "ground",
+          "x": -28.7,
+          "z": 32.2,
+          "position": {
+            "x": -28.7,
+            "y": 1.056,
+            "z": 32.2
+          },
+          "visible": true
+        },
+        {
+          "id": "item:paper_lantern",
+          "kind": "item",
+          "label": "Paper lantern",
+          "model": "lantern",
+          "anchor": "ground",
+          "attachedTo": "ground",
+          "x": -4.5,
+          "z": -27,
+          "position": {
+            "x": -4.5,
+            "y": 2.172,
+            "z": -27
+          },
+          "visible": true
+        }
+      ],
+      "cupHeld": {
+        "id": "item:brass_cup",
+        "kind": "item",
+        "label": "Small brass cup",
+        "model": "cup",
+        "anchor": "left-hand",
+        "attachedTo": "alder",
+        "x": -28.7,
+        "z": 32.2,
+        "position": {
+          "x": -3.023,
+          "y": 2.625,
+          "z": -1.015
+        },
+        "visible": false
+      },
+      "lanternHeld": {
+        "id": "item:paper_lantern",
+        "kind": "item",
+        "label": "Paper lantern",
+        "model": "lantern",
+        "anchor": "right-hand",
+        "attachedTo": "alder",
+        "x": -4.5,
+        "z": -27,
+        "position": {
+          "x": -1.999,
+          "y": 2.445,
+          "z": -2.911
+        },
+        "visible": false
+      },
+      "cupPlaced": {
+        "visual": {
+          "id": "item:brass_cup",
+          "kind": "item",
+          "label": "Small brass cup",
+          "model": "cup",
+          "anchor": "ground",
+          "attachedTo": "ground",
+          "x": -30.9,
+          "z": 29.2,
+          "position": {
+            "x": -30.9,
+            "y": 1.568,
+            "z": 29.2
+          },
+          "visible": true
+        },
+        "state": {
+          "x": -30.9,
+          "z": 29.2,
+          "held_by": null,
+          "hand": null,
+          "worn_by": null
+        }
+      },
+      "hatOnAlder": {
+        "id": "hat:spare",
+        "kind": "hat",
+        "label": "Spare brimmed hat",
+        "model": "hat",
+        "anchor": "alder-head",
+        "attachedTo": "alder",
+        "x": 4.5,
+        "z": -31,
+        "position": {
+          "x": -0.114,
+          "y": 3.546,
+          "z": -3.214
+        },
+        "visible": false
+      },
+      "screenshot": "C:\\Users\\TovieIT\\Projects\\alders-hollow\\docs\\evidence\\klein-mauritius-golf3-slices-20261229\\screenshots\\step1-home-desktop.png",
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failed": []
+    },
+    "mobile": {
+      "status": 200,
+      "initial": [
+        {
+          "id": "hat:spare",
+          "kind": "hat",
+          "label": "Spare brimmed hat",
+          "model": "hat",
+          "anchor": "ground",
+          "attachedTo": "ground",
+          "x": 4.5,
+          "z": -31,
+          "position": {
+            "x": 4.5,
+            "y": 3.28,
+            "z": -31
+          },
+          "visible": true
+        },
+        {
+          "id": "item:brass_cup",
+          "kind": "item",
+          "label": "Small brass cup",
+          "model": "cup",
+          "anchor": "ground",
+          "attachedTo": "ground",
+          "x": -30.9,
+          "z": 29.2,
+          "position": {
+            "x": -30.9,
+            "y": 1.568,
+            "z": 29.2
+          },
+          "visible": true
+        },
+        {
+          "id": "item:paper_lantern",
+          "kind": "item",
+          "label": "Paper lantern",
+          "model": "lantern",
+          "anchor": "ground",
+          "attachedTo": "ground",
+          "x": -4.5,
+          "z": -27,
+          "position": {
+            "x": -4.5,
+            "y": 2.172,
+            "z": -27
+          },
+          "visible": true
+        }
+      ],
+      "overflowX": false,
+      "cupHeld": {
+        "id": "item:brass_cup",
+        "kind": "item",
+        "label": "Small brass cup",
+        "model": "cup",
+        "anchor": "left-hand",
+        "attachedTo": "alder",
+        "x": -30.9,
+        "z": 29.2,
+        "position": {
+          "x": 0.728,
+          "y": 2.303,
+          "z": -3.877
+        },
+        "visible": false
+      },
+      "screenshot": "C:\\Users\\TovieIT\\Projects\\alders-hollow\\docs\\evidence\\klein-mauritius-golf3-slices-20261229\\screenshots\\step1-home-390.png",
+      "cupPlaced": {
+        "id": "item:brass_cup",
+        "kind": "item",
+        "label": "Small brass cup",
+        "model": "cup",
+        "anchor": "ground",
+        "attachedTo": "ground",
+        "x": -28.7,
+        "z": 32.2,
+        "position": {
+          "x": -28.7,
+          "y": 1.056,
+          "z": 32.2
+        },
+        "visible": true
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failed": []
+    },
+    "roostView": {
+      "status": 200,
+      "visuals": [
+        {
+          "id": "hat:spare",
+          "kind": "hat",
+          "label": "Spare brimmed hat",
+          "model": "hat",
+          "anchor": "ground",
+          "attachedTo": "ground",
+          "x": 4.5,
+          "z": -31,
+          "position": {
+            "x": 4.5,
+            "y": 3.28,
+            "z": -31
+          },
+          "visible": true
+        },
+        {
+          "id": "item:brass_cup",
+          "kind": "item",
+          "label": "Small brass cup",
+          "model": "cup",
+          "anchor": "ground",
+          "attachedTo": "ground",
+          "x": -28.7,
+          "z": 32.2,
+          "position": {
+            "x": -28.7,
+            "y": 1.056,
+            "z": 32.2
+          },
+          "visible": true
+        },
+        {
+          "id": "item:paper_lantern",
+          "kind": "item",
+          "label": "Paper lantern",
+          "model": "lantern",
+          "anchor": "ground",
+          "attachedTo": "ground",
+          "x": -4.5,
+          "z": -27,
+          "position": {
+            "x": -4.5,
+            "y": 2.172,
+            "z": -27
+          },
+          "visible": true
+        }
+      ],
+      "screenshot": "C:\\Users\\TovieIT\\Projects\\alders-hollow\\docs\\evidence\\klein-mauritius-golf3-slices-20261229\\screenshots\\step1-roost-props.png",
+      "consoleErrors": [],
+      "pageErrors": []
+    }
+  },
+  "api": {},
+  "errors": [],
+  "failures": [],
+  "verdict": "PASS"
+}
