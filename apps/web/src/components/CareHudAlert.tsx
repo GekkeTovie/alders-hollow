@@ -40,7 +40,7 @@ export function CareHudAlert({ worldPropsTick }: { worldPropsTick: number }) {
       role="status"
       data-testid="care-hud-alert"
       data-kind={care?.warning.kind ?? ""}
-      className="pointer-events-none absolute left-1/2 top-[17.5rem] z-40 flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-1.5 rounded-full border border-amber-300/40 bg-[#080d16]/92 px-3 py-1.5 text-[11px] leading-snug text-amber-100 shadow-[0_8px_30px_rgba(0,0,0,0.4)] backdrop-blur-md lg:top-4"
+      className="pointer-events-none absolute bottom-[5.2rem] left-3 right-16 z-40 flex items-start gap-1.5 rounded-2xl border border-amber-300/40 bg-[#080d16]/92 px-3 py-1.5 text-[11px] leading-snug text-amber-100 shadow-[0_8px_30px_rgba(0,0,0,0.4)] backdrop-blur-md lg:bottom-auto lg:left-1/2 lg:right-auto lg:top-4 lg:max-w-[calc(100vw-1.5rem)] lg:-translate-x-1/2 lg:items-center lg:rounded-full"
     >
       <Icon name="alert" className="h-3.5 w-3.5 shrink-0" />
       <span className="min-w-0">{message}</span>
