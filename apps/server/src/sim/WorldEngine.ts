@@ -94,6 +94,7 @@ import { EconomyEngine } from "./EconomyEngine";
 import { BankEngine } from "./BankEngine";
 import { LearningBrowserEngine, loadLearningBrowserConfig } from "../brain/LearningBrowserEngine";
 import { WorldPropsState } from "./WorldPropsState";
+import { LetterBoardService } from "./LetterBoardService";
 import { ResidentWants } from "./ResidentWants";
 import { WorldSpaceManager } from "./v21/WorldSpaceManager";
 import { canonicalLocationId, canonicalRoomId } from "./v21/db";
@@ -449,6 +450,7 @@ function isConcreteRequest(message: string): boolean {
  */
 const PLAY_MUSIC_ACTION = /^play_(kalimba|glockenspiel|handpan|ocarina|frame_drum|piano|harp)$/;
 const COMPOSE_MUSIC_ACTIONS = new Set(["compose_small_song", "record_melody", "write_lullaby"]);
+const READ_LETTER_BOARD_ACTION = "read_letter_board";
 
 function effectiveMusicAction(move: { action: string; params?: Record<string, unknown> }): string {
   if (move.action === "interact_with_prop" && typeof move.params?.interaction === "string") {
@@ -475,6 +477,7 @@ export class WorldEngine implements WorldEnginePort {
   private readonly pathfinder: Pathfinder;
   private readonly interiors: InteriorSystem;
   private readonly autopilot: Autopilot;
+  private readonly letterBoard: LetterBoardService;
   private readonly tickMs: number;
   private readonly wallClock: boolean;
   private readonly speechTtlMs: number;
@@ -605,6 +608,7 @@ export class WorldEngine implements WorldEnginePort {
     this.bank = new BankEngine(store, this.economy, config.bank, this.inventory);
     this.learningBrowser = new LearningBrowserEngine(store, loadLearningBrowserConfig(config.rootDir));
     this.worldProps = new WorldPropsState(store, config, { nowMs: () => Date.now() });
+    this.letterBoard = new LetterBoardService(this.worldProps, { nowMs: () => this.simNowMs });
     this.repo = new V21Repository(store);
     this.residentWants = new ResidentWants(config, store, this.repo);
     this.residentWantsEnabled = options.residentWants === true;
@@ -734,6 +738,25 @@ export class WorldEngine implements WorldEnginePort {
       return this.pathfinder.hasNode(companionLocation) ? companionLocation : null;
     }
     return null;
+  }
+
+  private letterBoardActionDef(): ActionDef {
+    return {
+      id: READ_LETTER_BOARD_ACTION,
+      label: "Read the letters on the board",
+      duration_sec: 8,
+      need_deltas: { curiosity: 0.07, social: 0.05, quiet: 0.04 },
+      reactions_nl: [
+        "A letter from a visitor. I read it slowly.",
+        "The board has a note for me; I take it in.",
+        "Someone left words on the Roost board. I read them.",
+      ],
+    };
+  }
+
+  private waitingLetterCount(): number {
+    const view = this.letterBoard.view();
+    return view.ok ? view.board.count : 0;
   }
 
   private v21ActionDef(action: string): ActionDef | null {
@@ -2857,6 +2880,20 @@ export class WorldEngine implements WorldEnginePort {
       return { ok: true, move: { action: WALK_TO, target, params, why, speech } };
     }
 
+    if (action === READ_LETTER_BOARD_ACTION) {
+      if (projected.interiorBuilding) {
+        return { ok: false, reason: "Alder is binnen; ga eerst naar buiten met exit_building" };
+      }
+      if (this.waitingLetterCount() <= 0) {
+        return { ok: false, reason: "Geen brieven om te lezen" };
+      }
+      if (!this.pathfinder.isLocationOpen(this.roostId)) {
+        return { ok: false, reason: `Afgesloten zone: ${this.roostId}` };
+      }
+      projected.location = this.roostId;
+      return { ok: true, move: { action, target: this.roostId, params, why, speech } };
+    }
+
     if (this.isInventoryAction(action)) {
       if (projected.interiorBuilding && !INVENTORY_ACTIONS_ALLOWED_INSIDE.has(action)) {
         return { ok: false, reason: "Alder is binnen; ga eerst naar buiten met exit_building" };
@@ -3187,6 +3224,22 @@ export class WorldEngine implements WorldEnginePort {
       const def = this.v21ActionDef(move.action);
       if (!def) return false;
       this.beginAction(move, def, this.location);
+      return true;
+    }
+
+    if (move.action === READ_LETTER_BOARD_ACTION) {
+      if (this.interior || this.waitingLetterCount() <= 0) return false;
+      if (!this.pathfinder.isLocationOpen(this.roostId)) return false;
+      if (this.roostId !== this.location) return this.beginWalk(move, this.roostId, move, true);
+      const node = this.pathfinder.getNode(this.roostId);
+      this.location = this.roostId;
+      this.lastLocation = this.roostId;
+      this.position = {
+        x: node.position.x,
+        y: round3(surfaceHeightAt(this.config.town, node.position.x, node.position.z)),
+        z: node.position.z,
+      };
+      this.beginAction(move, this.letterBoardActionDef(), this.roostId);
       return true;
     }
 
@@ -3777,7 +3830,8 @@ export class WorldEngine implements WorldEnginePort {
     const def =
       findActionDef(this.config.town, move.action) ??
       this.interiorActionDef(move) ??
-      this.v21ActionDef(move.action);
+      this.v21ActionDef(move.action) ??
+      (move.action === READ_LETTER_BOARD_ACTION ? this.letterBoardActionDef() : null);
     const actionLocation = move.help
       ? (move.target ?? this.location)
       : (locationOfAction(this.config.town, move.action) ?? this.location);
@@ -3791,6 +3845,38 @@ export class WorldEngine implements WorldEnginePort {
     let hungNewArt = false;
     let helpCfg: HelpActionConfig | null = null;
     let helpReaction: string | null = null;
+
+    if (move.action === READ_LETTER_BOARD_ACTION) {
+      const result = this.letterBoard.readNext({ actor: "alder", now: nowIso });
+      if (result.ok) {
+        extras.letter_board = {
+          read_letter_id: result.letter.id,
+          visitor_id: result.letter.visitor_id,
+          priority: result.letter.priority,
+          count_after: result.board.count,
+          read_count: result.board.read_count,
+        };
+        const line = `I read the letter from ${result.letter.visitor_id}: "${result.letter.text}"`;
+        effectiveSpeech = line;
+        move.speech = line;
+        this.setSpeech(line, move.action);
+        this.emit("world_props_updated", { prop: result.prop });
+        try {
+          this.memoryManager.add({
+            text: `I read a letter from ${result.letter.visitor_id} on the Roost board.`,
+            kind: "social",
+            partition: "social",
+            strength: 0.5,
+            created_day: this.day,
+            meta_json: JSON.stringify({ type: "letter_board_read", letter_id: result.letter.id }),
+          });
+        } catch {
+          // A memory must not block reading the letter.
+        }
+      } else {
+        extras.letter_board = { error: result.error };
+      }
+    }
 
     if (move.help) {
       const stored = this.store.getHelpAction(move.help.id);
@@ -4302,6 +4388,7 @@ export class WorldEngine implements WorldEnginePort {
       help_action_id: extras.help_action_id ?? null,
       help_kind: extras.help_kind ?? null,
       ...(extras.music ? { music: extras.music } : {}),
+      ...(extras.letter_board ? { letter_board: extras.letter_board } : {}),
     });
     this.emit("action_toast", {
       icon: ACTION_TOAST_ICONS[move.action] ?? (def?.creates_artifact ? "spark" : "gear"),
@@ -5120,6 +5207,16 @@ export class WorldEngine implements WorldEnginePort {
         duration_sec: def.duration_sec,
         requires,
         kind: "global",
+      });
+    }
+
+    if (!this.interior && this.waitingLetterCount() > 0 && this.pathfinder.isLocationOpen(this.roostId)) {
+      actions.push({
+        action: READ_LETTER_BOARD_ACTION,
+        label: "Read the letters on the board",
+        target: this.roostId,
+        duration_sec: 8,
+        kind: "special",
       });
     }
 

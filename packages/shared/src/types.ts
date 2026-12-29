@@ -753,6 +753,12 @@ export interface LetterBoardLetter {
   visitor_id: string;
   text: string;
   created_at: string;
+  priority: number;
+}
+
+export interface LetterBoardReadLetter extends LetterBoardLetter {
+  read_at: string;
+  read_by: string;
 }
 
 export interface LetterBoardView {
@@ -766,6 +772,8 @@ export interface LetterBoardView {
   max_length: number;
   rate_limit: { max: number; window_sec: number };
   letters: LetterBoardLetter[];
+  read_count: number;
+  read_letters: LetterBoardReadLetter[];
   visitor?: { remaining: number; retry_after_sec: number };
 }
 
@@ -775,6 +783,18 @@ export interface LetterBoardResponse extends ApiEnvelope {
 
 export interface LetterBoardPostResponse extends ApiEnvelope {
   letter: LetterBoardLetter;
+  board: LetterBoardView;
+}
+
+export interface LetterBoardReadResponse extends ApiEnvelope {
+  requested: boolean;
+  action: "read_letter_board";
+  board: LetterBoardView;
+}
+
+export interface LetterBoardRemoveResponse extends ApiEnvelope {
+  removed: number;
+  removed_ids: string[];
   board: LetterBoardView;
 }
 

@@ -32,10 +32,24 @@ const LETTER_BOARD_SEED = { x: 0.6, z: -27.4 };
 const LETTER_TEXT_MAX = 140;
 export const LETTER_BOARD_ID = "letter_board:roost";
 
+export interface LetterBoardStoredLetter {
+  id: string;
+  visitor_id: string;
+  text: string;
+  created_at: string;
+  priority: number;
+}
+
+export interface LetterBoardStoredReadLetter extends LetterBoardStoredLetter {
+  read_at: string;
+  read_by: string;
+}
+
 export interface LetterBoardStoredState {
   x: number;
   z: number;
-  letters: Array<{ id: string; visitor_id: string; text: string; created_at: string }>;
+  letters: LetterBoardStoredLetter[];
+  read_letters?: LetterBoardStoredReadLetter[];
   recent: Record<string, number[]>;
 }
 const PLACE_MARGIN = 0.5;
@@ -487,6 +501,10 @@ export class WorldPropsState {
     if (!Number.isFinite(next.x) || !Number.isFinite(next.z)) {
       return { ok: false, error: "invalid_state", message: "The board needs finite coordinates." };
     }
+    const cleanPriority = (value: unknown): number => {
+      const parsed = Number(value);
+      return Number.isFinite(parsed) ? Math.max(0, Math.min(2, Math.round(parsed))) : 0;
+    };
     const letters: LetterBoardStoredState["letters"] = [];
     for (const entry of Array.isArray(next.letters) ? next.letters.slice(0, 40) : []) {
       if (!entry || typeof entry !== "object") continue;
@@ -495,7 +513,27 @@ export class WorldPropsState {
       const text = String(entry.text ?? "").trim().slice(0, LETTER_TEXT_MAX);
       const createdAt = String(entry.created_at ?? "").trim().slice(0, 40);
       if (!letterId || !visitorId || !text || !createdAt) continue;
-      letters.push({ id: letterId, visitor_id: visitorId, text, created_at: createdAt });
+      letters.push({ id: letterId, visitor_id: visitorId, text, created_at: createdAt, priority: cleanPriority(entry.priority) });
+    }
+    const readLetters: LetterBoardStoredReadLetter[] = [];
+    for (const entry of Array.isArray(next.read_letters) ? next.read_letters.slice(-50) : []) {
+      if (!entry || typeof entry !== "object") continue;
+      const letterId = String(entry.id ?? "").trim().slice(0, 64);
+      const visitorId = String(entry.visitor_id ?? "").trim().slice(0, 40);
+      const text = String(entry.text ?? "").trim().slice(0, LETTER_TEXT_MAX);
+      const createdAt = String(entry.created_at ?? "").trim().slice(0, 40);
+      const readAt = String(entry.read_at ?? "").trim().slice(0, 40);
+      const readBy = String(entry.read_by ?? "").trim().slice(0, 40) || "alder";
+      if (!letterId || !visitorId || !text || !createdAt || !readAt) continue;
+      readLetters.push({
+        id: letterId,
+        visitor_id: visitorId,
+        text,
+        created_at: createdAt,
+        priority: cleanPriority(entry.priority),
+        read_at: readAt,
+        read_by: readBy,
+      });
     }
     const recent: Record<string, number[]> = {};
     const rawRecent = next.recent && typeof next.recent === "object" ? next.recent : {};
@@ -512,6 +550,7 @@ export class WorldPropsState {
       x: round3(next.x),
       z: round3(next.z),
       letters,
+      read_letters: readLetters,
       recent,
     };
     const now = opts.now ?? this.nowIso();

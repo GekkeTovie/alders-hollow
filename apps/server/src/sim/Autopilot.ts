@@ -374,6 +374,9 @@ export class Autopilot {
     if (availableByAction.has("rest_at_roost") && context.needs.rest < 0.3) {
       scores.set("rest_at_roost", (scores.get("rest_at_roost") ?? 0) + 0.3);
     }
+    if (availableByAction.has("read_letter_board")) {
+      scores.set("read_letter_board", (scores.get("read_letter_board") ?? 0) + 0.55);
+    }
     if (availableByAction.has("eat_snack") && context.needs.food < this.config.needs.needs.food.shortage_threshold) {
       scores.set("eat_snack", (scores.get("eat_snack") ?? 0) + 0.4);
     }
@@ -467,6 +470,9 @@ export class Autopilot {
         if (action.target === lastTarget) score -= 0.12;
         if (weatherWetOrCold) score += 0.18;
         return score;
+      }
+      if (action.action === "read_letter_board") {
+        return 0.85 + (scores.get(action.action) ?? 0) + jitter * 0.05;
       }
       if (action.action === "exit_building") {
         // Stay long enough to actually do something inside: two prop interactions, then leave.

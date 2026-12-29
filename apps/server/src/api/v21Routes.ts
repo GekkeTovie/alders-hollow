@@ -13,6 +13,8 @@ import {
   HandsPlaceInputSchema,
   InteractPointInputSchema,
   LetterBoardPostInputSchema,
+  LetterBoardReadInputSchema,
+  LetterBoardRemoveInputSchema,
   ShopClaimInputSchema,
   VisitorIdSchema,
   WorldPropPatchSchema,
@@ -32,6 +34,8 @@ import {
   type HandsActionResponse,
   type HandsResponse,
   type LetterBoardPostResponse,
+  type LetterBoardReadResponse,
+  type LetterBoardRemoveResponse,
   type LetterBoardResponse,
   type PurseResponse,
   type ResidentWantsResponse,
@@ -860,6 +864,82 @@ export function registerV21Routes(app: FastifyInstance, deps: V21RouteDeps): voi
     const response: LetterBoardPostResponse = envelope({ letter: result.letter, board: result.board });
     reply.header("Cache-Control", "no-store");
     return reply.code(201).send(response);
+  });
+
+  app.post("/api/v1/letter-board/read", async (request, reply) => {
+    const parsed = LetterBoardReadInputSchema.safeParse(request.body ?? {});
+    if (!parsed.success) {
+      return fail(reply, 400, "VALIDATION_ERROR", "The read request is not valid.", {
+        issues: validationIssues(parsed.error),
+      });
+    }
+    const current = letterBoard.view();
+    if (!current.ok) {
+      if (current.error === "not_found") return fail(reply, 404, "NOT_FOUND", current.message);
+      return fail(reply, 503, "UNAVAILABLE", current.message);
+    }
+    if (current.board.count <= 0) {
+      return fail(reply, 409, "BOARD_EMPTY", "There are no letters on the board to read.");
+    }
+    const result = engine.applyDecision(
+      {
+        feeling_words: "curious",
+        thought: "A visitor asked me to read the letters on the board.",
+        moves: [
+          {
+            action: "read_letter_board",
+            target: "roost",
+            params: {},
+            why: "A visitor asked me to read the letter board.",
+            speech: "I will read the letter on the board.",
+          },
+        ],
+      },
+      { source: "fallback", trigger: "visitor_point" },
+    );
+    if (result.accepted <= 0) {
+      const reason = result.rejected[0]?.reason ?? "Alder cannot read the board right now.";
+      if (/slaapt/i.test(reason)) {
+        return fail(reply, 409, "ALDER_SLEEPING", "Alder is sleeping. Try again when he is awake.");
+      }
+      return fail(reply, 409, "ACTION_REJECTED", reason);
+    }
+    const response: LetterBoardReadResponse = envelope({
+      requested: true,
+      action: "read_letter_board" as const,
+      board: current.board,
+    });
+    reply.header("Cache-Control", "no-store");
+    return reply.code(202).send(response);
+  });
+
+  app.delete("/api/v1/letter-board/letters", async (request, reply) => {
+    if (!hasWorkerAuth(request, config)) {
+      return fail(reply, 401, "UNAUTHORIZED", "A valid TRELLIS worker bearer token is required.");
+    }
+    const parsed = LetterBoardRemoveInputSchema.safeParse(request.body ?? {});
+    if (!parsed.success) {
+      return fail(reply, 400, "VALIDATION_ERROR", "Choose one or more valid letters to remove.", {
+        issues: validationIssues(parsed.error),
+      });
+    }
+    const result = letterBoard.remove(parsed.data.ids);
+    if (!result.ok) {
+      if (result.error === "not_found") return fail(reply, 404, "NOT_FOUND", result.message);
+      if (result.error === "locked_zone") return fail(reply, 409, "ZONE_LOCKED", result.message);
+      if (result.error === "invalid_request") return fail(reply, 400, "VALIDATION_ERROR", result.message);
+      return fail(reply, 503, "UNAVAILABLE", result.message);
+    }
+    if (result.removed > 0) {
+      hub.broadcast({ type: "world_props_updated", at: nowIso(), data: { prop: result.prop } });
+    }
+    const response: LetterBoardRemoveResponse = envelope({
+      removed: result.removed,
+      removed_ids: result.removed_ids,
+      board: result.board,
+    });
+    reply.header("Cache-Control", "no-store");
+    return response;
   });
 
   /* --------------------------- Visitor world point ------------------------- */

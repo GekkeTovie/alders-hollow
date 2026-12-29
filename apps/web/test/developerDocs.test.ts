@@ -47,7 +47,8 @@ describe("developer docs truth", () => {
   it("documents every real server route and no invented route", () => {
     const real = extractServerRoutes().map((route) => `${route.method} ${route.path}`);
     const documented = ENDPOINTS.filter(
-      (endpoint) => endpoint.method === "GET" || endpoint.method === "POST" || endpoint.method === "SSE",
+      (endpoint) =>
+        endpoint.method === "GET" || endpoint.method === "POST" || endpoint.method === "DELETE" || endpoint.method === "SSE",
     ).map((endpoint) => `${endpoint.method === "SSE" ? "GET" : endpoint.method} ${endpoint.path}`);
 
     expect(documented.length).toBeGreaterThanOrEqual(30);
@@ -66,6 +67,7 @@ describe("developer docs truth", () => {
       (endpoint) => `${endpoint.method} ${endpoint.path}`,
     );
     expect(worker.sort()).toEqual([
+      "DELETE /api/v1/letter-board/letters",
       "GET /api/v1/trellis/jobs",
       "GET /api/v1/trellis/jobs/next",
       "POST /api/v1/bank/deposit",

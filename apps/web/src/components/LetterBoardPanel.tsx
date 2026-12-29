@@ -107,6 +107,7 @@ export function LetterBoardPanel({
 
   const maxLength = view?.max_length ?? 140;
   const letters = view?.letters ?? [];
+  const readLetters = view?.read_letters ?? [];
 
   return (
     <section
@@ -143,7 +144,10 @@ export function LetterBoardPanel({
         {letters.slice(-4).map((letter) => (
           <li key={letter.id} className="rounded-lg border border-white/8 bg-black/20 px-2 py-1">
             <p className="text-hollow-parchment">{letter.text}</p>
-            <p className="text-[9px] text-white/45">{letter.visitor_id}</p>
+            <p className="text-[9px] text-white/45">
+              {letter.visitor_id}
+              {letter.priority > 0 ? ` · priority ${letter.priority}` : ""}
+            </p>
           </li>
         ))}
         {view && letters.length === 0 ? (
@@ -152,6 +156,25 @@ export function LetterBoardPanel({
           </li>
         ) : null}
       </ul>
+
+      <div className="mt-2">
+        <p data-testid={`${prefix}-read-count`} className="font-mono text-[9px] uppercase tracking-[0.1em] text-white/45">
+          Read by Alder: {view?.read_count ?? 0}
+        </p>
+        <ul className="mt-1 max-h-[64px] space-y-1 overflow-y-auto pr-0.5 text-[10px]" data-testid={`${prefix}-read-letters`}>
+          {readLetters.slice(-3).reverse().map((letter) => (
+            <li key={letter.id} className="rounded-lg border border-white/8 bg-black/15 px-2 py-1">
+              <p className="text-white/70">{letter.text}</p>
+              <p className="text-[9px] text-white/40">
+                {letter.visitor_id} · read by {letter.read_by}
+              </p>
+            </li>
+          ))}
+          {view && readLetters.length === 0 ? (
+            <li className="text-white/35">No letters read yet.</li>
+          ) : null}
+        </ul>
+      </div>
 
       <form className="mt-2 space-y-1.5" onSubmit={(event) => void submit(event)}>
         <textarea

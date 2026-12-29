@@ -4,7 +4,7 @@
  * sources by apps/web/test/developerDocs.test.ts. Keep docs/API.md in sync too.
  */
 
-export type EndpointMethod = "GET" | "POST" | "WS" | "SSE";
+export type EndpointMethod = "GET" | "POST" | "DELETE" | "WS" | "SSE";
 export type EndpointKind = "read" | "write" | "live";
 export type EndpointGroupId = "world" | "brain" | "visitor" | "maker" | "data" | "worker" | "realtime";
 
@@ -315,14 +315,29 @@ export const ENDPOINTS: EndpointDoc[] = [
     path: "/api/v1/letter-board",
     group: "data",
     summary: "Read the Roost letter board",
-    detail: "Returns board from world_props_state: prop_id, label, x, z, capacity (12), count, remaining, max_length (140), rate_limit (2 letters per 600 s) and letters (queue, oldest first). With visitor_id also visitor.remaining and visitor.retry_after_sec.",
+    detail: "Returns board from world_props_state: prop_id, label, x, z, capacity (12), count, remaining, max_length (140), rate_limit (2 letters per 600 s), letters (queue with priority 0–2, oldest first), read_count and read_letters (read by Alder, with read_at and read_by). With visitor_id also visitor.remaining and visitor.retry_after_sec.",
   },
   {
     method: "POST",
     path: "/api/v1/letter-board/letters",
     group: "data",
     summary: "Leave a short letter",
-    detail: "Body: visitor_id and text (strict; 1–140 plain characters). Stores one letter in the bounded queue on world_props_state, returns 201 letter plus board and broadcasts world_props_updated. 400 VALIDATION_ERROR, 404 NOT_FOUND, 409 ZONE_LOCKED, 409 BOARD_FULL when the queue is full, 429 RATE_LIMITED with Retry-After after 2 letters per visitor in 10 minutes.",
+    detail: "Body: visitor_id, text and optional priority 0–2 (default 0; strict; 1–140 plain characters). Stores one letter in the bounded queue on world_props_state, returns 201 letter plus board and broadcasts world_props_updated. 400 VALIDATION_ERROR, 404 NOT_FOUND, 409 ZONE_LOCKED, 409 BOARD_FULL when the queue is full, 429 RATE_LIMITED with Retry-After after 2 letters per visitor in 10 minutes.",
+  },
+  {
+    method: "POST",
+    path: "/api/v1/letter-board/read",
+    group: "data",
+    summary: "Ask Alder to read the letter board",
+    detail: "Body: optional visitor_id (strict). Queues Alder's read_letter_board action at the Roost; on completion he reads the oldest waiting letter with the highest priority and moves it from letters to read_letters. Returns 202 requested, action and current board. 400 VALIDATION_ERROR, 409 BOARD_EMPTY, 409 ALDER_SLEEPING or ACTION_REJECTED.",
+  },
+  {
+    method: "DELETE",
+    path: "/api/v1/letter-board/letters",
+    group: "data",
+    auth: "worker",
+    summary: "Remove test letters from the board",
+    detail: "Worker-token route (Authorization: Bearer TRELLIS_WORKER_TOKEN). Body: ids array (strict, 1–24 letter ids). Removes matching letters from both the waiting queue and the read list, broadcasts world_props_updated and returns removed, removed_ids and board. 401 UNAUTHORIZED, 400 VALIDATION_ERROR, 404 NOT_FOUND, 409 ZONE_LOCKED.",
   },
   {
     method: "GET",

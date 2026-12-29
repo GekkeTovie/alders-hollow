@@ -52,6 +52,7 @@ function makeConfig(): AppConfig {
       PUBLIC_WEB_DIR: publicWebDir,
       LLM_ENABLED: "false",
       LOG_LEVEL: "silent",
+      TRELLIS_WORKER_TOKEN: "test-worker-token",
     },
   });
 }
@@ -69,7 +70,7 @@ function setup() {
   });
   inventory.ensureSeedCatalog(1, NOW_ISO);
   const repository = new V21Repository(store);
-  const engine = new WorldEngine(config, store, { nowMs: T0, tickMs: 1000, seed: 42 });
+  const engine = new WorldEngine(config, store, { nowMs: Date.UTC(2026, 11, 29, 20, 0, 0), tickMs: 1000, seed: 42 });
   const clock = { now: T0 };
   const props = new WorldPropsState(store, config, { nowMs: () => clock.now });
   const board = new LetterBoardService(props, { nowMs: () => clock.now });
@@ -285,5 +286,174 @@ describe("Golf 3 — letter board on world_props_state", () => {
     expect(json(full).error.code).toBe("BOARD_FULL");
     const view = await app.inject({ method: "GET", url: "/api/v1/letter-board" });
     expect(json(view).board).toMatchObject({ count: 12, remaining: 0 });
+  });
+
+  it("reads the oldest letter with the highest priority and moves it to the read list", () => {
+    const h = setup();
+    const normal = h.board.post("Rook", "Old normal letter.");
+    h.clock.now += 1000;
+    const urgent = h.board.post("Mira", "New urgent letter.", 2);
+    h.clock.now += 1000;
+    const urgentNewer = h.board.post("Noa", "Newer urgent letter.", 2);
+    expect(h.board.post("Rook", "Bad priority.", 3)).toMatchObject({ ok: false, error: "invalid_letter" });
+    expect(normal.ok && urgent.ok && urgentNewer.ok).toBe(true);
+    const normalId = normal.ok ? normal.letter.id : "";
+    const urgentId = urgent.ok ? urgent.letter.id : "";
+    const urgentNewerId = urgentNewer.ok ? urgentNewer.letter.id : "";
+    const before = h.board.view();
+    expect(before.ok).toBe(true);
+    if (before.ok) {
+      expect(before.board.count).toBe(3);
+      expect(before.board.letters.map((letter) => letter.priority)).toEqual([0, 2, 2]);
+      expect(before.board.read_count).toBe(0);
+      expect(before.board.read_letters).toEqual([]);
+    }
+
+    const first = h.board.readNext({ now: "2026-12-29T10:05:00.000Z" });
+    expect(first.ok).toBe(true);
+    if (first.ok) {
+      expect(first.letter).toMatchObject({
+        id: urgentId,
+        priority: 2,
+        read_by: "alder",
+        read_at: "2026-12-29T10:05:00.000Z",
+      });
+      expect(first.board.count).toBe(2);
+      expect(first.board.read_count).toBe(1);
+      expect(first.board.read_letters.map((letter) => letter.id)).toEqual([urgentId]);
+      expect(first.board.letters.map((letter) => letter.id)).toEqual([normalId, urgentNewerId]);
+    }
+
+    const second = h.board.readNext({ now: "2026-12-29T10:06:00.000Z" });
+    expect(second.ok).toBe(true);
+    if (second.ok) {
+      expect(second.letter.id).toBe(urgentNewerId);
+      expect(second.board.read_count).toBe(2);
+    }
+    const third = h.board.readNext();
+    expect(third.ok).toBe(true);
+    if (third.ok) {
+      expect(third.letter.id).toBe(normalId);
+      expect(third.board.count).toBe(0);
+      expect(third.board.read_count).toBe(3);
+      expect(third.board.read_letters.map((letter) => letter.id)).toEqual([urgentId, urgentNewerId, normalId]);
+    }
+    expect(h.board.readNext()).toMatchObject({ ok: false, error: "board_empty" });
+    const stored = h.props.get("letter_board:roost");
+    expect((stored?.state.letters as unknown[]).length).toBe(0);
+    expect((stored?.state.read_letters as unknown[]).length).toBe(3);
+  });
+
+  it("connects Alder's read_letter_board action to the waiting queue", () => {
+    const h = setup();
+    const events: RealtimeEvent[] = [];
+    h.engine.setCallbacks({ onEvent: (event) => events.push(event), onDecisionNeeded: () => {} });
+    const normal = h.board.post("Rook", "Normal first.");
+    h.clock.now += 1000;
+    const urgent = h.board.post("Mira", "Urgent second.", 2);
+    const normalId = normal.ok ? normal.letter.id : "";
+    const urgentId = urgent.ok ? urgent.letter.id : "";
+    expect(h.engine.getAvailableActions().some((action) => action.action === "read_letter_board")).toBe(true);
+    const accepted = h.engine.applyDecision(
+      {
+        feeling_words: "curious",
+        thought: "Someone left a letter on the board.",
+        moves: [
+          {
+            action: "read_letter_board",
+            target: "roost",
+            params: {},
+            why: "Read the letter board.",
+            speech: "Let me read the letter.",
+          },
+        ],
+      },
+      { source: "fallback", trigger: "visitor_point" },
+    );
+    expect(accepted).toMatchObject({ accepted: 1, rejected: [] });
+    h.engine.advance(15);
+    const view = h.board.view();
+    expect(view.ok).toBe(true);
+    if (view.ok) {
+      expect(view.board.count).toBe(1);
+      expect(view.board.read_count).toBe(1);
+      expect(view.board.read_letters[0]).toMatchObject({ id: urgentId, priority: 2, read_by: "alder" });
+      expect(view.board.letters.map((letter) => letter.id)).toEqual([normalId]);
+    }
+    expect(events.some((event) => event.type === "world_props_updated")).toBe(true);
+    expect(
+      events.some(
+        (event) => event.type === "action_completed" && (event.data as { action?: string }).action === "read_letter_board",
+      ),
+    ).toBe(true);
+  });
+
+  it("queues Alder's read action via route and exposes read state", async () => {
+    const h = setup();
+    const { app } = makeApp(h);
+    h.engine.setCallbacks({ onDecisionNeeded: () => {} });
+    const empty = await app.inject({ method: "POST", url: "/api/v1/letter-board/read", payload: {} });
+    expect(empty.statusCode).toBe(409);
+    expect(json(empty).error.code).toBe("BOARD_EMPTY");
+    const posted = h.board.post("Rook", "Read me.");
+    expect(posted).toMatchObject({ ok: true });
+    const asked = await app.inject({
+      method: "POST",
+      url: "/api/v1/letter-board/read",
+      payload: { visitor_id: "Rook" },
+    });
+    expect(asked.statusCode).toBe(202);
+    expect(json(asked)).toMatchObject({ requested: true, action: "read_letter_board" });
+    expect(
+      (await app.inject({ method: "POST", url: "/api/v1/letter-board/read", payload: { extra: true } })).statusCode,
+    ).toBe(400);
+    h.engine.advance(15);
+    const view = await app.inject({ method: "GET", url: "/api/v1/letter-board" });
+    expect(json(view).board).toMatchObject({ count: 0, read_count: 1 });
+    expect(json(view).board.read_letters[0]).toMatchObject({ text: "Read me.", read_by: "alder", priority: 0 });
+  });
+
+  it("removes test letters only with worker auth", async () => {
+    const h = setup();
+    const { app, events } = makeApp(h);
+    const a = h.board.post("Test A", "Test one.");
+    const b = h.board.post("Test B", "Test two.");
+    const c = h.board.post("Test C", "Test three.");
+    expect(a.ok && b.ok && c.ok).toBe(true);
+    const ids = [a.ok ? a.letter.id : "", b.ok ? b.letter.id : "", c.ok ? c.letter.id : ""];
+    h.board.readNext();
+    const noAuth = await app.inject({ method: "DELETE", url: "/api/v1/letter-board/letters", payload: { ids } });
+    expect(noAuth.statusCode).toBe(401);
+    expect(json(noAuth).error.code).toBe("UNAUTHORIZED");
+    const wrong = await app.inject({
+      method: "DELETE",
+      url: "/api/v1/letter-board/letters",
+      headers: { authorization: "Bearer wrong-token" },
+      payload: { ids },
+    });
+    expect(wrong.statusCode).toBe(401);
+    const bad = await app.inject({
+      method: "DELETE",
+      url: "/api/v1/letter-board/letters",
+      headers: { authorization: "Bearer test-worker-token" },
+      payload: { ids: [] },
+    });
+    expect(bad.statusCode).toBe(400);
+    const removed = await app.inject({
+      method: "DELETE",
+      url: "/api/v1/letter-board/letters",
+      headers: { authorization: "Bearer test-worker-token" },
+      payload: { ids },
+    });
+    expect(removed.statusCode).toBe(200);
+    expect(json(removed)).toMatchObject({
+      removed: 3,
+      removed_ids: ids,
+      board: { count: 0, remaining: 12, read_count: 0, read_letters: [] },
+    });
+    expect(events.some((event) => event.type === "world_props_updated")).toBe(true);
+    const stored = h.props.get("letter_board:roost");
+    expect((stored?.state.letters as unknown[]).length).toBe(0);
+    expect((stored?.state.read_letters as unknown[]).length).toBe(0);
   });
 });

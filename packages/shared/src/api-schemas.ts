@@ -427,10 +427,27 @@ export const LetterBoardPostInputSchema = z
       .min(1, "write a short letter")
       .max(140, "keep the letter to 140 characters")
       .refine((value) => !/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(value), "use plain text only"),
+    priority: z.number().int().min(0).max(2).optional(),
   })
   .strict();
 
 export type LetterBoardPostInput = z.infer<typeof LetterBoardPostInputSchema>;
+
+export const LetterBoardReadInputSchema = z
+  .object({
+    visitor_id: VisitorIdSchema.optional(),
+  })
+  .strict();
+
+export type LetterBoardReadInput = z.infer<typeof LetterBoardReadInputSchema>;
+
+export const LetterBoardRemoveInputSchema = z
+  .object({
+    ids: z.array(z.string().trim().min(1).max(64)).min(1).max(24),
+  })
+  .strict();
+
+export type LetterBoardRemoveInput = z.infer<typeof LetterBoardRemoveInputSchema>;
 
 /** WebSocket-berichten. */
 export type ClientWsMessage = { type: "ping" } | { type: "subscribe" };
