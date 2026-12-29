@@ -16,6 +16,7 @@
     "build": "pnpm -r build",
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck",
+    "verify": "node scripts/verify.mjs",
     "dev": "pnpm -r --parallel dev",
     "start": "pnpm --filter @alders-hollow/server start",
     "simulate:10d": "pnpm --filter @alders-hollow/server simulate:10d",

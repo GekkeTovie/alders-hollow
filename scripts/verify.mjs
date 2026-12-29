@@ -1,0 +1,79 @@
+#!/usr/bin/env node
+// Offline static checks for Alder's Hollow (golf 2 / Klein Mauritius).
+// No network, no database writes: every check reads the working tree.
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const read = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8");
+const exists = (rel) => fs.existsSync(path.join(ROOT, rel));
+const has = (rel, needle) => exists(rel) && read(rel).includes(needle);
+const hasAll = (rel, needles) => exists(rel) && needles.every((needle) => read(rel).includes(needle));
+
+const checks = [
+  ["root package.json exposes verify", () => JSON.parse(read("package.json")).scripts.verify === "node scripts/verify.mjs"],
+  ["root scripts keep build, test and typecheck", () => {
+    const s = JSON.parse(read("package.json")).scripts;
+    return Boolean(s.build && s.test && s.typecheck);
+  }],
+  ["shared types include want_plan and resident_wants_updated", () => hasAll("packages/shared/src/types.ts", ['"want_plan"', '"resident_wants_updated"'])],
+  ["shared rest exports resident want record and response", () => hasAll("packages/shared/src/v21/rest.ts", ["export interface ResidentWantRecord", "export interface ResidentWantsResponse"])],
+  ["shared rest validates bounty review and close input", () => hasAll("packages/shared/src/v21/rest.ts", ["export const BountyReviewInputSchema", "export const BountyCloseInputSchema"])],
+  ["shared Bounty carries reward_embers", () => has("packages/shared/src/v21/rest.ts", "reward_embers")],
+  ["residents config exists and parses", () => {
+    if (!exists("apps/server/config/residents.json")) return false;
+    const cfg = JSON.parse(read("apps/server/config/residents.json"));
+    return Array.isArray(cfg.residents) && cfg.residents.length === 2;
+  }],
+  ["residents config defines Tik and Echo", () => hasAll("apps/server/config/residents.json", ['"id": "tik"', '"id": "echo"', '"wants"'])],
+  ["config loads residents.json into AppConfig", () => hasAll("apps/server/src/config.ts", ["residents.json", "ResidentsConfig", "residents:"])],
+  ["migration creates resident_wants and bounty_rewards", () => hasAll("apps/server/src/db/migrations/20261228_resident_wants_bounty_rewards.sql", ["CREATE TABLE IF NOT EXISTS resident_wants", "CREATE TABLE IF NOT EXISTS bounty_rewards", "bounty_id INTEGER NOT NULL UNIQUE"])],
+  ["Database has resident_wants fallback schema", () => has("apps/server/src/db/Database.ts", "RESIDENT_WANTS_SQL_FALLBACK")],
+  ["Database backfills starter bounty rewards", () => has("apps/server/src/db/Database.ts", "UPDATE bounties SET reward_embers = ? WHERE title = ?")],
+  ["Database widens action_log CHECK for want_plan", () => has("apps/server/src/db/Database.ts", "migrateActionLogDecisionSource")],
+  ["schema.sql allows want_plan", () => has("apps/server/src/db/schema.sql", "'want_plan'")],
+  ["ResidentWants picks real actions with need deltas", () => hasAll("apps/server/src/sim/ResidentWants.ts", ["bestActionFor(", "need_deltas", "hasRealAction("])],
+  ["ResidentWants builds Alder plans from needs", () => has("apps/server/src/sim/ResidentWants.ts", "createAlderWant(")],
+  ["ResidentWants executes NPC ticks", () => has("apps/server/src/sim/ResidentWants.ts", "tickNpcResidents(")],
+  ["ResidentWants blocks locked-zone wants with a reaction", () => hasAll("apps/server/src/sim/ResidentWants.ts", ["zone_locked", "blockAlderWant(", "still locked"])],
+  ["ResidentWants summarizes residents and wants", () => hasAll("apps/server/src/sim/ResidentWants.ts", ["summarizeResidents(", "listWants("])],
+  ["V21Repository reviews submissions and closes bounties", () => hasAll("apps/server/src/sim/v21/V21Repository.ts", ["reviewBountySubmission(", "closeBounty(", "listBountyRewards("])],
+  ["V21Repository stores resident wants", () => hasAll("apps/server/src/sim/v21/V21Repository.ts", ["createResidentWant(", "activeResidentWant(", "updateResidentWant("])],
+  ["WorldEngine gates auto plans behind residentWants option", () => hasAll("apps/server/src/sim/WorldEngine.ts", ["residentWants?: boolean", "residentWantsEnabled", "tryStartAlderWantPlan("])],
+  ["WorldEngine logs want steps as want_plan", () => has("apps/server/src/sim/WorldEngine.ts", 'source: "want_plan"')],
+  ["WorldEngine ticks resident wants each tick", () => hasAll("apps/server/src/sim/WorldEngine.ts", ["tickResidentWants(", "resident_wants_updated"])],
+  ["production server enables resident wants", () => has("apps/server/src/index.ts", "residentWants: true")],
+  ["API exposes GET /api/v1/wants/residents", () => has("apps/server/src/api/v21Routes.ts", 'app.get("/api/v1/wants/residents"')],
+  ["API enriches GET /api/v1/wants with residents", () => hasAll("apps/server/src/api/v21Routes.ts", ["residents: residentWants.summarizeResidents()", "resident_wants: residentWants.listWants()"])],
+  ["API exposes POST /api/v1/bounties/:id/review", () => has("apps/server/src/api/v21Routes.ts", 'app.post("/api/v1/bounties/:id/review"')],
+  ["API exposes POST /api/v1/bounties/:id/close", () => has("apps/server/src/api/v21Routes.ts", 'app.post("/api/v1/bounties/:id/close"')],
+  ["docs/API.md documents all golf 2 routes and event", () => hasAll("docs/API.md", ["/api/v1/wants/residents", "/api/v1/bounties/:id/review", "/api/v1/bounties/:id/close", "resident_wants_updated"])],
+  ["developerDocs lists new endpoints and event", () => hasAll("apps/web/src/lib/developerDocs.ts", ['"/api/v1/wants/residents"', '"/api/v1/bounties/:id/review"', '"/api/v1/bounties/:id/close"', '"resident_wants_updated"'])],
+  ["developerDocs shows a /world/props example", () => has("apps/web/src/lib/developerDocs.ts", "/api/v1/world/props")],
+  ["public developers page exists", () => hasAll("apps/web/src/app/developers/page.tsx", ["developerDocs", "Developers"])],
+  ["web API fetches resident wants", () => has("apps/web/src/lib/api.ts", "fetchResidentWants")],
+  ["Wants page renders ResidentWantsBoard", () => hasAll("apps/web/src/app/wants/page.tsx", ["ResidentWantsBoard", "fetchResidentWants"])],
+  ["MapAtlas renders live props and zone overlays", () => hasAll("apps/web/src/components/MapAtlas.tsx", ["fetchAtlasProps", "buildPropMarkers", "buildZoneOverlays", "map-props-section"])],
+  ["map helpers read world_props_state", () => hasAll("apps/web/src/lib/mapAtlas.ts", ["WorldPropRecord", "describePropState", "buildPropMarkers", "buildZoneOverlays"])],
+  ["BountyBoard shows rewards", () => hasAll("apps/web/src/components/BountyBoard.tsx", ["formatBountyReward", "bounty-reward-"])],
+  ["golf 2 server tests exist", () => hasAll("apps/server/test/golf2WantsBounties.test.ts", ["want_plan", "BOUNTY_CLOSED", "/api/v1/wants/residents"])],
+  ["golf 2 web tests exist", () => hasAll("apps/web/test/golf2Views.test.ts", ["buildPropMarkers", "buildResidentWantsView", "formatBountyReward"])],
+];
+
+let passed = 0;
+const failed = [];
+for (const [name, fn] of checks) {
+  let ok = false;
+  try {
+    ok = Boolean(fn());
+  } catch (error) {
+    failed.push(`${name}: ${error instanceof Error ? error.message : String(error)}`);
+    continue;
+  }
+  if (ok) passed += 1;
+  else failed.push(name);
+}
+console.log(`verify: ${passed}/${checks.length} checks passed`);
+for (const item of failed) console.log(`FAIL ${item}`);
+process.exit(failed.length === 0 ? 0 : 1);
