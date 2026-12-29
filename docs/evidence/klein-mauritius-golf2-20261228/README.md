@@ -22,7 +22,7 @@ zijn niet gewijzigd, niet gestaged en niet meegedeployed.
 
 - **Af:** `reward_embers` op bounties (starter-opdrachten 18, 24 en 15 Embers), nieuwe tabel `bounty_rewards` met unieke `bounty_id` zodat één opdracht maximaal één keer betaalt; `review_note`/`reviewed_at` op inzendingen; `POST /api/v1/bounties/:id/review` (strikt: `approved` keert de beloning één keer uit en zet de bounty op `fulfilled`; `rejected` geeft een eerlijke notitie en geen beloning en houdt de bounty open; `409 ALREADY_REVIEWED`/`BOUNTY_CLOSED`, `404`, `400`, `429`) en `POST /api/v1/bounties/:id/close` (wachtende inzendingen worden afgewezen met notitie, geen beloning, `409 BOUNTY_NOT_OPEN`); `BountyBoard` toont de Ember-beloning per opdracht.
 - **Tests:** in `golf2WantsBounties.test.ts` lokaal tegen een test-DB: 3 voorbeelden met beloning, 3 inzendingen, afwijzen geeft geen beloning en bounty blijft open, opnieuw beoordelen geeft 409 `ALREADY_REVIEWED`, goedkeuren betaalt precies 18 Embers en zet op `fulfilled`, tweede goedkeuring geeft 409 en betaalt niet nogmaals, nieuwe inzending op fulfilled geeft 409 `BOUNTY_CLOSED`, sluiten wijst wachtende inzending af zonder beloning, daarna 409 `BOUNTY_NOT_OPEN`, validatie 400 en onbekend id 404. `BountyBoard`- en view-tests groen.
-- **Live bewijs:** `GET /api/v1/bounties` gaf 200 met 3 open opdrachten en beloningen 15/24/18 Embers; `/bounties` toont 3 beloningsnodes op desktop en 390px zonder fouten of overloop. Live zijn alleen lezende GET's en ongeldige/onbekende POST's gedaan (`review` onbekend → 404, `close` onbekend → 404, ongeldige `decision` → 400); er is live geen echte inzending ingestuurd, goedgekeurd of gesloten, dus de productie-DB en economie zijn niet gemuteerd (`bounty_rewards` telt live 0 rijen).
+- **Live bewijs:** `GET /api/v1/bounties` gaf 200 met 3 open opdrachten en beloningen 15/24/18 Embers; `/bounties` toont beloningsnodes op desktop en 390px zonder fouten of overloop. Op 2026-12-29 is de gelukkige reviewflow live gedemonstreerd op testbounty id 4; zie de sectie hieronder. Eerder zijn live alleen lezende GET's en ongeldige/onbekende POST's gedaan (`review` onbekend → 404, `close` onbekend → 404, ongeldige `decision` → 400).
 
 ## Fase 3 — Developers-pagina
 
@@ -36,6 +36,23 @@ zijn niet gewijzigd, niet gestaged en niet meegedeployed.
 - **Tests:** web `golf2Views.test.ts` 5/5 en `mapAtlas.test.ts` 7/7 groen; `pnpm -r build` groen.
 - **Live bewijs:** `/map` gaf 200 op desktop en 390px met 0 console/page-errors en `overflowX: false`; beide viewports tonen 19 prop-markers, 19 lijstitems, 5 zone-overlays en de "Live props 19"-toggle; klikken op een marker toont de echte staat in de lijst (bijv. "High filing cabinet · Cabinet · The Hearth Ring · Closed · 0 entries · 0 items · Unlocked zone · updated by seed"). Screenshots: `screenshots/map-desktop.png`, `screenshots/map-390.png`; volledige meting in `live-check.json`.
 
+## Aanvulling 2026-12-29 — CI en live bounty-review
+
+### CI
+
+De repo en `origin/main` hadden geen bestaande CI-workflow (geen `.github`, geen workflows op GitHub). Daarom is `.github/workflows/ci.yml` nieuw toegevoegd: job `build` draait checkout, pnpm 10.34.10, Node 22, `pnpm install --frozen-lockfile`, daarna `npm run verify` en pas als die slaagt `pnpm -r build`. Een kapotte statische check stopt dus de build. De workflow is nog niet op GitHub uitgevoerd in deze ronde; hij wordt actief na de push.
+
+### Live bounty-review (testbounty id 4)
+
+Uitgevoerd met `docs/evidence/klein-mauritius-golf2-20261228/live-bounty-demo.mjs`; ruwe responses en DB-rijen staan in `live-bounty-demo.json` (verdict PASS).
+
+- **Testbounty vooraf aangemaakt in de live DB:** id `4`, titel `TEST - Golf 2 live demo (1 Ember, niet voor bezoekers)`, prompt met `Veilig om te sluiten; niet voor bezoekers.`, `status = open`, `created_day = 37`, `is_example = 0`, `reward_embers = 1`.
+- **DB voor de review:** 3 bounties (ids 1–3, alle `open`, beloningen 18/24/15), 0 inzendingen, 0 rijen in `bounty_rewards`; testbounty id 4 had 2 nieuwe inzendingen: id 1 (`Live Demo`, `pending`) en id 2 (`Live Demo Twee`, `pending`), beide via `POST /api/v1/bounties/4/submit` met status 201.
+- **Goedkeuring:** `POST /api/v1/bounties/4/review` met `{ submission_id: 1, decision: "approved", note: "Live golf 2 demonstration: one approved test entry, exactly one Ember paid. Test bounty; safe to close.", alder_reaction: "A small test that held its shape. The rain stays on the pond." }` gaf status 200. Respons: `bounty.status = fulfilled`, `submission.moderation_status = approved`, `reward = { bounty_id: 4, submission_id: 1, visitor_name: "Live Demo", amount_embers: 1, paid_at: "2026-12-29T00:32:34.525Z" }`.
+- **Tweede goedkeuring geweigerd:** `POST /api/v1/bounties/4/review` met `{ submission_id: 2, decision: "approved" }` gaf status 409 met `error.code = BOUNTY_CLOSED`; inzending 2 bleef `pending` en er kwam geen tweede beloning bij.
+- **DB na de review:** bounty 4 staat `fulfilled`; inzending 1 staat `approved` met de notitie hierboven en `reviewed_at = 2026-12-29T00:32:34.525Z`; inzending 2 staat nog `pending`; `bounty_rewards` bevat precies één rij: `id = 1`, `bounty_id = 4`, `submission_id = 1`, `visitor_name = Live Demo`, `amount_embers = 1`, `paid_at = 2026-12-29T00:32:34.525Z`; query op dubbele beloningen per bounty gaf een lege lijst.
+- **Stand daarna:** de testbounty blijft staan als `fulfilled` met de duidelijke TEST-titel en reviewnotitie (veilig om te sluiten); de drie gewone starter-bounties zijn ongewijzigd open. De testbounty is niet verwijderd.
+
 ## Verificatie en deploy
 
 - `npm run verify` → **40/40 checks passed** (nieuw `scripts/verify.mjs` + root-script; de repo had nog geen `verify`-script).
@@ -44,8 +61,8 @@ zijn niet gewijzigd, niet gestaged en niet meegedeployed.
 
 ## Open punten / beslissingen voor Merlijn
 
-- `npm run verify` bestond niet in de repo; toegevoegd als offline statische check van 40 punten. Beslis of dit script blijft en/of in CI moet.
-- De `action_log`-CHECK is voor `want_plan` met een guarded table-rebuild uitgebreid (nodig voor bestaande DB's). Bestaande les zei terughoudend te zijn met herbouwen; hier is het getest op verse DB en live DB, maar een alternatief is `want_plan` op termijn op een bestaande bron te mappen als je geen tabelrebuild wilt.
-- De live wereld heeft alle zones al ontgrendeld; het blokkeren van een gesloten zone is daarom alleen lokaal in tests bewezen, niet op de live site.
-- Bounty-review/close is live alleen op foutpaden getest (404/400); de gelukkige flow is lokaal tegen een test-DB bewezen. Wil je dat er live een echte inzending/review wordt gedaan voor een demonstratie, dan moet die actie bewust worden uitgevoerd.
-- De developers-pagina was al aanwezig; golf 2 heeft de nieuwe endpoints, events en voorbeelden toegevoegd. Beslis of de pagina nog een aparte "golf 2"-sectie of meer voorbeeldcode nodig heeft.
+- **Besluit Merlijn:** `npm run verify` blijft (40/40) en staat nu als verplichte stap vóór de build in `.github/workflows/ci.yml`. De repo had geen bestaande workflow, dus deze workflow is nieuw aangemaakt; pas eventueel triggers of jobnaam aan.
+- **Besluit Merlijn:** de `action_log`-CHECK blijft zoals hij is (guarded rebuild voor `want_plan`); er komt geen omweg via een bestaande bron.
+- **Besluit Merlijn:** de live wereld heeft alle zones al ontgrendeld; het blokkeren van een gesloten zone blijft alleen lokaal in tests bewezen en is niet op de live site getest. Dit blijft zo.
+- **Besluit Merlijn:** de developers-pagina blijft zoals hij is; er komt geen aparte golf 2-sectie bij.
+- **Open:** testbounty id 4 staat na de live demo als `fulfilled` met de TEST-titel en notitie, en `bounty_rewards` heeft één rij voor die bounty. Beslis of je die testbounty later wilt sluiten of opruimen; de drie starter-bounties zijn ongewijzigd.

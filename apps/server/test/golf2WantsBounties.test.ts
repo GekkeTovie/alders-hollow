@@ -165,7 +165,7 @@ describe("golf 2 — resident wants plan themselves without an LLM per step", ()
     const tik = cfg.residents.residents.find((resident) => resident.id === "tik")!;
     tik.needs = { curiosity: 0.4, social: 0.8, rest: 0.8 };
     tik.wants[0]!.zone_id = "sunken_orchard";
-    cfg.town.zones.find((zone) => zone.id === "sunken_orchard")!.unlocked = false;
+    cfg.town.zones!.find((zone) => zone.id === "sunken_orchard")!.unlocked = false;
     const h2 = await setup();
     h2.store.setKv(cfg.residents.state_key || "resident_wants_v1", "");
     const rw2 = new ResidentWants(cfg, h2.store, h2.repo);
@@ -174,7 +174,7 @@ describe("golf 2 — resident wants plan themselves without an LLM per step", ()
     expect(blockedUpdate?.want.status).toBe("blocked");
     expect(blockedUpdate?.want.reason).toBe("zone_locked");
     expect(blockedUpdate?.want.reaction).toContain("still locked");
-    cfg.town.zones.find((zone) => zone.id === "sunken_orchard")!.unlocked = true;
+    cfg.town.zones!.find((zone) => zone.id === "sunken_orchard")!.unlocked = true;
     const unlocked = rw2.tickNpcResidents(1, 10 + 60, new Date(T0 + 60_000).toISOString(), 1);
     const activeUpdate = unlocked.find((entry) => entry.want.resident_id === "tik" && entry.event === "created");
     expect(activeUpdate?.want.status).toBe("active");

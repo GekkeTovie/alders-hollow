@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-29T00:24:04.010Z",
+  "at": "2026-12-29T00:37:05.681Z",
   "base": "https://alder.tovie.it.com",
   "pages": {
     "map-desktop": {
@@ -174,7 +174,7 @@
       "scrollWidth": 1440,
       "clientWidth": 1440,
       "overflowX": false,
-      "textLength": 5057,
+      "textLength": 5744,
       "textSample": "Alder's Hollow AT THE EDGE OF THE INTERNET World Brain MRI Memories Wants Bounties Winkel Dagboek Admin Developers WANTS · THE MAKER'S WORKBENCH What Alder wants built When a wish keeps pulling at Alder, he walks to the Bounty Board and pins a request slip: a photograph, something to make, a drawing, or something else. Every slip is the same card you see on the board. Here on the workbench you answer it with a place or a take-down and a short note for him. Live · refreshes every 15 s Same data as the Bounty Board Maker decides WORKBENCH PLAN · BOUNTY BOARD Plate IV bench 240 cm · tools rest here REQUEST SLIP 2 OPEN MAKER place / take down ON THE DESK 2 open · 3 logged COOLDOWN 5 cycles CAN ASK NOW Not yet 0/2 SLOTS OPEN 2 waiting No new card can be pinned right now: the cooldown or open-slot limit holds it back. OPEN ON THE BOARD 2 slips waiting for you PLACED 1 granted and brought into ",
       "mapPropLayer": 0,
       "mapPropMarkers": 0,
@@ -184,7 +184,7 @@
       "mapPropTestIds": [],
       "residentWantsPanel": true,
       "residentCards": 3,
-      "residentWantRows": 3,
+      "residentWantRows": 6,
       "rewardNodes": 0,
       "consoleErrors": [],
       "pageErrors": [],
@@ -200,7 +200,7 @@
       "scrollWidth": 390,
       "clientWidth": 390,
       "overflowX": false,
-      "textLength": 5029,
+      "textLength": 5715,
       "textSample": "Alder's Hollow World Brain MRI Memories Wants Bounties Winkel Dagboek Admin Developers WANTS · THE MAKER'S WORKBENCH What Alder wants built When a wish keeps pulling at Alder, he walks to the Bounty Board and pins a request slip: a photograph, something to make, a drawing, or something else. Every slip is the same card you see on the board. Here on the workbench you answer it with a place or a take-down and a short note for him. Live · refreshes every 15 s Same data as the Bounty Board Maker decides WORKBENCH PLAN · BOUNTY BOARD Plate IV bench 240 cm · tools rest here REQUEST SLIP 2 OPEN MAKER place / take down ON THE DESK 2 open · 3 logged COOLDOWN 5 cycles CAN ASK NOW Not yet 0/2 SLOTS OPEN 2 waiting No new card can be pinned right now: the cooldown or open-slot limit holds it back. OPEN ON THE BOARD 2 slips waiting for you PLACED 1 granted and brought into the Hollow TAKEN DOWN 0 decl",
       "mapPropLayer": 0,
       "mapPropMarkers": 0,
@@ -210,7 +210,7 @@
       "mapPropTestIds": [],
       "residentWantsPanel": true,
       "residentCards": 3,
-      "residentWantRows": 3,
+      "residentWantRows": 6,
       "rewardNodes": 0,
       "consoleErrors": [],
       "pageErrors": [],
@@ -226,8 +226,8 @@
       "scrollWidth": 1440,
       "clientWidth": 1440,
       "overflowX": false,
-      "textLength": 2759,
-      "textSample": "Alder's Hollow AT THE EDGE OF THE INTERNET World Brain MRI Memories Wants Bounties Winkel Dagboek Admin Developers VISITOR NOTICEBOARD Bounties for Alder Alder pins small creative prompts to this board. Send an image link and a caption; once the Maker approves your entry, it is pinned here and Alder can write a reply beside it. OPEN BOUNTIES 3 FULFILLED 0 ENTRIES RECEIVED 0 PINNED ON THE BOARD 0 100% OPEN SHARE 3 of 3 prompts still take entries Live from the Hollow. Refreshes every 15 seconds. Refresh The visitor board Open prompts are pinned at the top. Approved entries hang below their prompt like small prints. 3 BOUNTIES LEGEND Open: still taking entries. Fulfilled: closed by the Maker; pinned entries stay up. Closed: no longer takes new entries. SAMPLE PROMPT Sample prompt: one of the three starter questions, not posted by Alder. PINNED ENTRY Pinned entry: an approved visitor entry, ",
+      "textLength": 3411,
+      "textSample": "Alder's Hollow AT THE EDGE OF THE INTERNET World Brain MRI Memories Wants Bounties Winkel Dagboek Admin Developers VISITOR NOTICEBOARD Bounties for Alder Alder pins small creative prompts to this board. Send an image link and a caption; once the Maker approves your entry, it is pinned here and Alder can write a reply beside it. OPEN BOUNTIES 3 FULFILLED 1 ENTRIES RECEIVED 2 PINNED ON THE BOARD 1 75% OPEN SHARE 3 of 4 prompts still take entries Live from the Hollow. Refreshes every 15 seconds. Refresh The visitor board Open prompts are pinned at the top. Approved entries hang below their prompt like small prints. 4 BOUNTIES LEGEND Open: still taking entries. Fulfilled: closed by the Maker; pinned entries stay up. Closed: no longer takes new entries. SAMPLE PROMPT Sample prompt: one of the three starter questions, not posted by Alder. PINNED ENTRY Pinned entry: an approved visitor entry, s",
       "mapPropLayer": 0,
       "mapPropMarkers": 0,
       "mapZoneOverlays": 0,
@@ -237,10 +237,12 @@
       "residentWantsPanel": false,
       "residentCards": 0,
       "residentWantRows": 0,
-      "rewardNodes": 3,
+      "rewardNodes": 4,
       "consoleErrors": [],
       "pageErrors": [],
-      "failed": [],
+      "failed": [
+        "https://example.com/live-golf2-demo-1.png net::ERR_BLOCKED_BY_ORB"
+      ],
       "screenshot": "C:\\Users\\TovieIT\\Projects\\alders-hollow\\docs\\evidence\\klein-mauritius-golf2-20261228\\screenshots\\bounties-desktop.png"
     },
     "bounties-390": {
@@ -252,8 +254,8 @@
       "scrollWidth": 390,
       "clientWidth": 390,
       "overflowX": false,
-      "textLength": 2731,
-      "textSample": "Alder's Hollow World Brain MRI Memories Wants Bounties Winkel Dagboek Admin Developers VISITOR NOTICEBOARD Bounties for Alder Alder pins small creative prompts to this board. Send an image link and a caption; once the Maker approves your entry, it is pinned here and Alder can write a reply beside it. OPEN BOUNTIES 3 FULFILLED 0 ENTRIES RECEIVED 0 PINNED ON THE BOARD 0 100% OPEN SHARE 3 of 3 prompts still take entries Live from the Hollow. Refreshes every 15 seconds. Refresh The visitor board Open prompts are pinned at the top. Approved entries hang below their prompt like small prints. 3 BOUNTIES LEGEND Open: still taking entries. Fulfilled: closed by the Maker; pinned entries stay up. Closed: no longer takes new entries. SAMPLE PROMPT Sample prompt: one of the three starter questions, not posted by Alder. PINNED ENTRY Pinned entry: an approved visitor entry, shown as a print under its p",
+      "textLength": 3383,
+      "textSample": "Alder's Hollow World Brain MRI Memories Wants Bounties Winkel Dagboek Admin Developers VISITOR NOTICEBOARD Bounties for Alder Alder pins small creative prompts to this board. Send an image link and a caption; once the Maker approves your entry, it is pinned here and Alder can write a reply beside it. OPEN BOUNTIES 3 FULFILLED 1 ENTRIES RECEIVED 2 PINNED ON THE BOARD 1 75% OPEN SHARE 3 of 4 prompts still take entries Live from the Hollow. Refreshes every 15 seconds. Refresh The visitor board Open prompts are pinned at the top. Approved entries hang below their prompt like small prints. 4 BOUNTIES LEGEND Open: still taking entries. Fulfilled: closed by the Maker; pinned entries stay up. Closed: no longer takes new entries. SAMPLE PROMPT Sample prompt: one of the three starter questions, not posted by Alder. PINNED ENTRY Pinned entry: an approved visitor entry, shown as a print under its pr",
       "mapPropLayer": 0,
       "mapPropMarkers": 0,
       "mapZoneOverlays": 0,
@@ -263,7 +265,7 @@
       "residentWantsPanel": false,
       "residentCards": 0,
       "residentWantRows": 0,
-      "rewardNodes": 3,
+      "rewardNodes": 4,
       "consoleErrors": [],
       "pageErrors": [],
       "failed": [],
@@ -286,7 +288,7 @@
     },
     "wants": {
       "status": 200,
-      "bytes": 5030,
+      "bytes": 7638,
       "keys": [
         "v",
         "at",
@@ -305,12 +307,12 @@
           "tik",
           "echo"
         ],
-        "resident_wants": 3
+        "resident_wants": 6
       }
     },
     "wantsResidents": {
       "status": 200,
-      "bytes": 3562,
+      "bytes": 6170,
       "keys": [
         "v",
         "at",
@@ -325,32 +327,32 @@
           "tik",
           "echo"
         ],
-        "wants": 3,
-        "active_count": 1,
-        "fulfilled_count": 2,
+        "wants": 6,
+        "active_count": 0,
+        "fulfilled_count": 6,
         "sample": [
           {
-            "resident_id": "alder",
-            "status": "active",
-            "need_key": "food",
-            "action_id": "eat_snack",
-            "steps": 2,
-            "reaction": ""
-          },
-          {
-            "resident_id": "echo",
+            "resident_id": "tik",
             "status": "fulfilled",
             "need_key": "social",
-            "action_id": "haggle_with_echo",
+            "action_id": "browse_stall",
             "steps": 1,
-            "reaction": "Echo is content: company is steadier after \"call out to the path and tend the night-market stall\"."
+            "reaction": "Tik is content: company is steadier after \"watch the night market from the stall edge\"."
+          },
+          {
+            "resident_id": "alder",
+            "status": "fulfilled",
+            "need_key": "stimulation",
+            "action_id": "read_bounty_board",
+            "steps": 2,
+            "reaction": "That did me good: stimulation is steadier now."
           }
         ]
       }
     },
     "bounties": {
       "status": 200,
-      "bytes": 948,
+      "bytes": 1753,
       "keys": [
         "v",
         "at",
@@ -358,8 +360,14 @@
         "count"
       ],
       "summary": {
-        "count": 3,
+        "count": 4,
         "rewards": [
+          {
+            "id": 4,
+            "title": "TEST - Golf 2 live demo (1 Ember, niet voor bezoekers)",
+            "reward_embers": 1,
+            "status": "fulfilled"
+          },
           {
             "id": 3,
             "title": "The lantern you would follow home",

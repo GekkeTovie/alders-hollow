@@ -1,0 +1,406 @@
+{
+  "at": "2026-12-29T00:32:30.399Z",
+  "base": "https://alder.tovie.it.com",
+  "title": "TEST - Golf 2 live demo (1 Ember, niet voor bezoekers)",
+  "prompt_text": "Testbounty voor de live demonstratie van golf 2 op 2026-12-29. Veilig om te sluiten; niet voor bezoekers.",
+  "steps": [
+    "test bounty created on live DB",
+    "two submissions created via API",
+    "first submission approved via API",
+    "second approval refused with 409",
+    "DB rows captured before and after",
+    "test bounty left fulfilled with clear TEST title and review note"
+  ],
+  "requests": {
+    "submit_1": {
+      "method": "POST",
+      "path": "/api/v1/bounties/4/submit",
+      "request": {
+        "visitor_name": "Live Demo",
+        "image_url": "https://example.com/live-golf2-demo-1.png",
+        "caption": "Live golf 2 test entry 1. No production art was changed."
+      },
+      "status": 201,
+      "response": {
+        "v": 1,
+        "at": "2026-12-29T00:32:32.707Z",
+        "submission": {
+          "id": 1,
+          "bounty_id": 4,
+          "visitor_name": "Live Demo",
+          "image_url": "https://example.com/live-golf2-demo-1.png",
+          "caption": "Live golf 2 test entry 1. No production art was changed.",
+          "moderation_status": "pending",
+          "alder_reaction": null,
+          "review_note": "",
+          "reviewed_at": null,
+          "created_at": "2026-12-29T00:32:32.707Z"
+        }
+      }
+    },
+    "submit_2": {
+      "method": "POST",
+      "path": "/api/v1/bounties/4/submit",
+      "request": {
+        "visitor_name": "Live Demo Twee",
+        "image_url": "https://example.com/live-golf2-demo-2.png",
+        "caption": "Live golf 2 test entry 2, kept pending to prove one payout only."
+      },
+      "status": 201,
+      "response": {
+        "v": 1,
+        "at": "2026-12-29T00:32:32.720Z",
+        "submission": {
+          "id": 2,
+          "bounty_id": 4,
+          "visitor_name": "Live Demo Twee",
+          "image_url": "https://example.com/live-golf2-demo-2.png",
+          "caption": "Live golf 2 test entry 2, kept pending to prove one payout only.",
+          "moderation_status": "pending",
+          "alder_reaction": null,
+          "review_note": "",
+          "reviewed_at": null,
+          "created_at": "2026-12-29T00:32:32.720Z"
+        }
+      }
+    },
+    "approve_1": {
+      "method": "POST",
+      "path": "/api/v1/bounties/4/review",
+      "request": {
+        "submission_id": 1,
+        "decision": "approved",
+        "note": "Live golf 2 demonstration: one approved test entry, exactly one Ember paid. Test bounty; safe to close.",
+        "alder_reaction": "A small test that held its shape. The rain stays on the pond."
+      },
+      "status": 200,
+      "response": {
+        "v": 1,
+        "at": "2026-12-29T00:32:34.526Z",
+        "bounty": {
+          "id": 4,
+          "title": "TEST - Golf 2 live demo (1 Ember, niet voor bezoekers)",
+          "prompt_text": "Testbounty voor de live demonstratie van golf 2 op 2026-12-29. Veilig om te sluiten; niet voor bezoekers.",
+          "status": "fulfilled",
+          "created_day": 37,
+          "reward_embers": 1,
+          "is_example": false,
+          "submission_count": 2,
+          "approved_submissions": [
+            {
+              "id": 1,
+              "bounty_id": 4,
+              "visitor_name": "Live Demo",
+              "image_url": "https://example.com/live-golf2-demo-1.png",
+              "caption": "Live golf 2 test entry 1. No production art was changed.",
+              "moderation_status": "approved",
+              "alder_reaction": "A small test that held its shape. The rain stays on the pond.",
+              "review_note": "Live golf 2 demonstration: one approved test entry, exactly one Ember paid. Test bounty; safe to close.",
+              "reviewed_at": "2026-12-29T00:32:34.525Z",
+              "created_at": "2026-12-29T00:32:32.707Z"
+            }
+          ]
+        },
+        "submission": {
+          "id": 1,
+          "bounty_id": 4,
+          "visitor_name": "Live Demo",
+          "image_url": "https://example.com/live-golf2-demo-1.png",
+          "caption": "Live golf 2 test entry 1. No production art was changed.",
+          "moderation_status": "approved",
+          "alder_reaction": "A small test that held its shape. The rain stays on the pond.",
+          "review_note": "Live golf 2 demonstration: one approved test entry, exactly one Ember paid. Test bounty; safe to close.",
+          "reviewed_at": "2026-12-29T00:32:34.525Z",
+          "created_at": "2026-12-29T00:32:32.707Z"
+        },
+        "reward": {
+          "bounty_id": 4,
+          "submission_id": 1,
+          "visitor_name": "Live Demo",
+          "amount_embers": 1,
+          "paid_at": "2026-12-29T00:32:34.525Z"
+        }
+      }
+    },
+    "approve_2": {
+      "method": "POST",
+      "path": "/api/v1/bounties/4/review",
+      "request": {
+        "submission_id": 2,
+        "decision": "approved",
+        "note": "Second approval must be refused and must not pay again."
+      },
+      "status": 409,
+      "response": {
+        "v": 1,
+        "at": "2026-12-29T00:32:34.542Z",
+        "error": {
+          "code": "BOUNTY_CLOSED",
+          "message": "This bounty is no longer open for review."
+        }
+      }
+    }
+  },
+  "db": {
+    "bounties_before": [
+      {
+        "id": 1,
+        "title": "Rain on the pond",
+        "status": "open",
+        "reward_embers": 18,
+        "is_example": 1,
+        "created_day": 1
+      },
+      {
+        "id": 2,
+        "title": "A small clockwork thing",
+        "status": "open",
+        "reward_embers": 24,
+        "is_example": 1,
+        "created_day": 1
+      },
+      {
+        "id": 3,
+        "title": "The lantern you would follow home",
+        "status": "open",
+        "reward_embers": 15,
+        "is_example": 1,
+        "created_day": 1
+      }
+    ],
+    "bounty_submissions_before": [],
+    "bounty_rewards_before": [],
+    "test_bounty_before_review": [
+      {
+        "id": 4,
+        "title": "TEST - Golf 2 live demo (1 Ember, niet voor bezoekers)",
+        "prompt_text": "Testbounty voor de live demonstratie van golf 2 op 2026-12-29. Veilig om te sluiten; niet voor bezoekers.",
+        "status": "open",
+        "created_day": 37,
+        "is_example": 0,
+        "reward_embers": 1
+      }
+    ],
+    "bounty_submissions_before_review": [
+      {
+        "id": 1,
+        "bounty_id": 4,
+        "visitor_name": "Live Demo",
+        "image_url": "https://example.com/live-golf2-demo-1.png",
+        "caption": "Live golf 2 test entry 1. No production art was changed.",
+        "moderation_status": "pending",
+        "alder_reaction": null,
+        "review_note": "",
+        "reviewed_at": null,
+        "created_at": "2026-12-29T00:32:32.707Z"
+      },
+      {
+        "id": 2,
+        "bounty_id": 4,
+        "visitor_name": "Live Demo Twee",
+        "image_url": "https://example.com/live-golf2-demo-2.png",
+        "caption": "Live golf 2 test entry 2, kept pending to prove one payout only.",
+        "moderation_status": "pending",
+        "alder_reaction": null,
+        "review_note": "",
+        "reviewed_at": null,
+        "created_at": "2026-12-29T00:32:32.720Z"
+      }
+    ],
+    "bounty_rewards_before_review": [],
+    "test_bounty_after_review": [
+      {
+        "id": 4,
+        "title": "TEST - Golf 2 live demo (1 Ember, niet voor bezoekers)",
+        "prompt_text": "Testbounty voor de live demonstratie van golf 2 op 2026-12-29. Veilig om te sluiten; niet voor bezoekers.",
+        "status": "fulfilled",
+        "created_day": 37,
+        "is_example": 0,
+        "reward_embers": 1
+      }
+    ],
+    "bounty_submissions_after_review": [
+      {
+        "id": 1,
+        "bounty_id": 4,
+        "visitor_name": "Live Demo",
+        "image_url": "https://example.com/live-golf2-demo-1.png",
+        "caption": "Live golf 2 test entry 1. No production art was changed.",
+        "moderation_status": "approved",
+        "alder_reaction": "A small test that held its shape. The rain stays on the pond.",
+        "review_note": "Live golf 2 demonstration: one approved test entry, exactly one Ember paid. Test bounty; safe to close.",
+        "reviewed_at": "2026-12-29T00:32:34.525Z",
+        "created_at": "2026-12-29T00:32:32.707Z"
+      },
+      {
+        "id": 2,
+        "bounty_id": 4,
+        "visitor_name": "Live Demo Twee",
+        "image_url": "https://example.com/live-golf2-demo-2.png",
+        "caption": "Live golf 2 test entry 2, kept pending to prove one payout only.",
+        "moderation_status": "pending",
+        "alder_reaction": null,
+        "review_note": "",
+        "reviewed_at": null,
+        "created_at": "2026-12-29T00:32:32.720Z"
+      }
+    ],
+    "bounty_rewards_after_review": [
+      {
+        "id": 1,
+        "bounty_id": 4,
+        "submission_id": 1,
+        "visitor_name": "Live Demo",
+        "amount_embers": 1,
+        "paid_at": "2026-12-29T00:32:34.525Z"
+      }
+    ],
+    "reward_rows_for_test_bounty": [
+      {
+        "id": 1,
+        "bounty_id": 4,
+        "submission_id": 1,
+        "visitor_name": "Live Demo",
+        "amount_embers": 1,
+        "paid_at": "2026-12-29T00:32:34.525Z"
+      }
+    ],
+    "duplicate_reward_groups": [],
+    "bounties_after": [
+      {
+        "id": 1,
+        "title": "Rain on the pond",
+        "status": "open",
+        "reward_embers": 18,
+        "is_example": 1,
+        "created_day": 1
+      },
+      {
+        "id": 2,
+        "title": "A small clockwork thing",
+        "status": "open",
+        "reward_embers": 24,
+        "is_example": 1,
+        "created_day": 1
+      },
+      {
+        "id": 3,
+        "title": "The lantern you would follow home",
+        "status": "open",
+        "reward_embers": 15,
+        "is_example": 1,
+        "created_day": 1
+      },
+      {
+        "id": 4,
+        "title": "TEST - Golf 2 live demo (1 Ember, niet voor bezoekers)",
+        "status": "fulfilled",
+        "reward_embers": 1,
+        "is_example": 0,
+        "created_day": 37
+      }
+    ]
+  },
+  "assertions": [
+    {
+      "name": "live health ok",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "test bounty created with 1 Ember reward",
+      "ok": true,
+      "detail": "id=4"
+    },
+    {
+      "name": "test bounty is open before review",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "submission 1 accepted",
+      "ok": true,
+      "detail": "status=201"
+    },
+    {
+      "name": "submission 2 accepted",
+      "ok": true,
+      "detail": "status=201"
+    },
+    {
+      "name": "no reward exists before review",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "approval returns 200",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "bounty becomes fulfilled",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "submission becomes approved",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "response reward pays 1 Ember once",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "second approval is refused with 409",
+      "ok": true,
+      "detail": "status=409"
+    },
+    {
+      "name": "one reward row for the test bounty",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "reward row pays 1 Ember",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "reward row links approved submission",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no duplicate reward groups",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "first submission approved with note",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "second submission still pending",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "test bounty left fulfilled with clear test title and note",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "verdict": "PASS",
+  "health": {
+    "v": 1,
+    "at": "2026-12-29T00:32:30.484Z",
+    "ok": true,
+    "ready": true,
+    "service": "alders-hollow",
+    "world_day": 37
+  },
+  "test_bounty_id": 4
+}
