@@ -395,8 +395,22 @@ describe("Golf 3 — letter board on world_props_state", () => {
     const empty = await app.inject({ method: "POST", url: "/api/v1/letter-board/read", payload: {} });
     expect(empty.statusCode).toBe(409);
     expect(json(empty).error.code).toBe("BOARD_EMPTY");
-    const posted = h.board.post("Rook", "Read me.");
-    expect(posted).toMatchObject({ ok: true });
+    const posted = await app.inject({
+      method: "POST",
+      url: "/api/v1/letter-board/letters",
+      payload: { visitor_id: "Rook", text: "Read me.", priority: 2 },
+    });
+    expect(posted.statusCode).toBe(201);
+    expect(json(posted).letter.priority).toBe(2);
+    expect(
+      (
+        await app.inject({
+          method: "POST",
+          url: "/api/v1/letter-board/letters",
+          payload: { visitor_id: "Mira", text: "Bad priority.", priority: 3 },
+        })
+      ).statusCode,
+    ).toBe(400);
     const asked = await app.inject({
       method: "POST",
       url: "/api/v1/letter-board/read",
@@ -410,7 +424,7 @@ describe("Golf 3 — letter board on world_props_state", () => {
     h.engine.advance(15);
     const view = await app.inject({ method: "GET", url: "/api/v1/letter-board" });
     expect(json(view).board).toMatchObject({ count: 0, read_count: 1 });
-    expect(json(view).board.read_letters[0]).toMatchObject({ text: "Read me.", read_by: "alder", priority: 0 });
+    expect(json(view).board.read_letters[0]).toMatchObject({ text: "Read me.", read_by: "alder", priority: 2 });
   });
 
   it("removes test letters only with worker auth", async () => {

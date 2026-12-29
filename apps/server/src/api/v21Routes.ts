@@ -847,7 +847,7 @@ export function registerV21Routes(app: FastifyInstance, deps: V21RouteDeps): voi
         issues: validationIssues(parsed.error),
       });
     }
-    const result = letterBoard.post(parsed.data.visitor_id, parsed.data.text);
+    const result = letterBoard.post(parsed.data.visitor_id, parsed.data.text, parsed.data.priority);
     if (!result.ok) {
       if (result.error === "not_found") return fail(reply, 404, "NOT_FOUND", result.message);
       if (result.error === "locked_zone") return fail(reply, 409, "ZONE_LOCKED", result.message);
