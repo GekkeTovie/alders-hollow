@@ -1,0 +1,193 @@
+{
+  "verdict": "PASS",
+  "failures": [],
+  "pages": {
+    "home-desktop": {
+      "status": 200,
+      "errors": 0
+    },
+    "home-390": {
+      "status": 200,
+      "errors": 0,
+      "overflowX": false,
+      "handsPanel": true,
+      "handsProps": 3,
+      "mobileHandsPanel": true,
+      "mobileHandsProps": 3,
+      "mapPropList": 0,
+      "mapHasHat": false
+    },
+    "map-desktop": {
+      "status": 200,
+      "errors": 0,
+      "overflowX": false,
+      "handsPanel": false,
+      "handsProps": 0,
+      "mobileHandsPanel": false,
+      "mobileHandsProps": 0,
+      "mapPropList": 22,
+      "mapHasHat": true
+    },
+    "map-390": {
+      "status": 200,
+      "errors": 0,
+      "overflowX": false,
+      "handsPanel": false,
+      "handsProps": 0,
+      "mobileHandsPanel": false,
+      "mobileHandsProps": 0,
+      "mapPropList": 22,
+      "mapHasHat": true
+    },
+    "developers-desktop": {
+      "status": 200,
+      "errors": 0,
+      "overflowX": false
+    },
+    "developers-390": {
+      "status": 200,
+      "errors": 0,
+      "overflowX": false
+    }
+  },
+  "api": {
+    "bounties": {
+      "testbounty": {
+        "id": 4,
+        "status": "closed"
+      },
+      "starters": [
+        {
+          "id": 3,
+          "status": "open"
+        },
+        {
+          "id": 2,
+          "status": "open"
+        },
+        {
+          "id": 1,
+          "status": "open"
+        }
+      ]
+    },
+    "worldProps": {
+      "count": 22,
+      "movable": [
+        {
+          "id": "hat:spare",
+          "kind": "hat",
+          "label": "Spare brimmed hat",
+          "state": {
+            "x": 4.5,
+            "z": -31,
+            "held_by": null,
+            "hand": null,
+            "worn_by": null
+          }
+        },
+        {
+          "id": "item:brass_cup",
+          "kind": "item",
+          "label": "Small brass cup",
+          "state": {
+            "x": -24.3,
+            "z": 19.5,
+            "held_by": null,
+            "hand": null,
+            "worn_by": null
+          }
+        },
+        {
+          "id": "item:paper_lantern",
+          "kind": "item",
+          "label": "Paper lantern",
+          "state": {
+            "x": -4.5,
+            "z": -27,
+            "held_by": null,
+            "hand": null,
+            "worn_by": null
+          }
+        }
+      ]
+    },
+    "handsView": {
+      "status": 200,
+      "visitor_id": "Evidence Viewer",
+      "hands": {
+        "left": null,
+        "right": null
+      },
+      "hat_on_alder": false,
+      "movable_count": 3
+    },
+    "placeEmptyHand": {
+      "status": 409,
+      "code": "NOT_HELD"
+    },
+    "finalMovable": [
+      {
+        "id": "hat:spare",
+        "state": {
+          "x": 4.5,
+          "z": -31,
+          "held_by": null,
+          "hand": null,
+          "worn_by": null
+        }
+      },
+      {
+        "id": "item:brass_cup",
+        "state": {
+          "x": 42.8,
+          "z": -6.8,
+          "held_by": null,
+          "hand": null,
+          "worn_by": null
+        }
+      },
+      {
+        "id": "item:paper_lantern",
+        "state": {
+          "x": -4.5,
+          "z": -27,
+          "held_by": null,
+          "hand": null,
+          "worn_by": null
+        }
+      }
+    ]
+  },
+  "disconnect": {
+    "visitorId": "Visitor-84e50a3d",
+    "dropped": true,
+    "handsAfter": {
+      "left": null,
+      "right": null
+    },
+    "props": {
+      "lantern": {
+        "x": -4.5,
+        "z": -27,
+        "held_by": null,
+        "hand": null,
+        "worn_by": null
+      },
+      "hat": {
+        "x": 4.5,
+        "z": -31,
+        "held_by": null,
+        "hand": null,
+        "worn_by": null
+      },
+      "cup": {
+        "x": 40.6,
+        "z": -9.8,
+        "held_by": null,
+        "hand": null,
+        "worn_by": null
+      }
+    }
+  }
+}

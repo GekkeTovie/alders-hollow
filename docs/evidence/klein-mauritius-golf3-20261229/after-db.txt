@@ -1,0 +1,9 @@
+[{"id":1,"title":"Rain on the pond","status":"open","reward_embers":18,"is_example":1},
+{"id":2,"title":"A small clockwork thing","status":"open","reward_embers":24,"is_example":1},
+{"id":3,"title":"The lantern you would follow home","status":"open","reward_embers":15,"is_example":1},
+{"id":4,"title":"TEST - Golf 2 live demo (1 Ember, niet voor bezoekers)","status":"closed","reward_embers":1,"is_example":0}]
+---SUBMISSIONS---
+[{"id":1,"bounty_id":4,"visitor_name":"Live Demo","moderation_status":"approved","review_note":"Live golf 2 demonstration: one approved test entry, exactly one Ember paid. Test bounty; safe to close."},
+{"id":2,"bounty_id":4,"visitor_name":"Live Demo Twee","moderation_status":"rejected","review_note":"Testbounty: used only for the golf 2 live demo; closed as a test. The reward row stays as proof."}]
+---REWARDS---
+[{"id":1,"bounty_id":4,"submission_id":1,"visitor_name":"Live Demo","amount_embers":1,"paid_at":"2026-12-29T00:32:34.525Z"}]

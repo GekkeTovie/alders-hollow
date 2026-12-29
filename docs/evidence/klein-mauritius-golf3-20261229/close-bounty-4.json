@@ -1,0 +1,162 @@
+{
+  "at": "2026-12-29T01:09:01.918Z",
+  "endpoint": "POST https://alder.tovie.it.com/api/v1/bounties/4/close",
+  "request": {
+    "note": "Testbounty: used only for the golf 2 live demo; closed as a test. The reward row stays as proof."
+  },
+  "response_status": 200,
+  "response": {
+    "v": 1,
+    "at": "2026-12-29T01:09:01.918Z",
+    "bounty": {
+      "id": 4,
+      "title": "TEST - Golf 2 live demo (1 Ember, niet voor bezoekers)",
+      "prompt_text": "Testbounty voor de live demonstratie van golf 2 op 2026-12-29. Veilig om te sluiten; niet voor bezoekers.",
+      "status": "closed",
+      "created_day": 37,
+      "reward_embers": 1,
+      "is_example": false,
+      "submission_count": 2,
+      "approved_submissions": [
+        {
+          "id": 1,
+          "bounty_id": 4,
+          "visitor_name": "Live Demo",
+          "image_url": "https://example.com/live-golf2-demo-1.png",
+          "caption": "Live golf 2 test entry 1. No production art was changed.",
+          "moderation_status": "approved",
+          "alder_reaction": "A small test that held its shape. The rain stays on the pond.",
+          "review_note": "Live golf 2 demonstration: one approved test entry, exactly one Ember paid. Test bounty; safe to close.",
+          "reviewed_at": "2026-12-29T00:32:34.525Z",
+          "created_at": "2026-12-29T00:32:32.707Z"
+        }
+      ]
+    },
+    "rejected_entries": 1
+  },
+  "before": {
+    "bounties": [
+      {
+        "id": 1,
+        "title": "Rain on the pond",
+        "status": "open",
+        "reward_embers": 18,
+        "is_example": 1
+      },
+      {
+        "id": 2,
+        "title": "A small clockwork thing",
+        "status": "open",
+        "reward_embers": 24,
+        "is_example": 1
+      },
+      {
+        "id": 3,
+        "title": "The lantern you would follow home",
+        "status": "open",
+        "reward_embers": 15,
+        "is_example": 1
+      },
+      {
+        "id": 4,
+        "title": "TEST - Golf 2 live demo (1 Ember, niet voor bezoekers)",
+        "status": "fulfilled",
+        "reward_embers": 1,
+        "is_example": 0
+      }
+    ],
+    "submissions": [
+      {
+        "id": 1,
+        "bounty_id": 4,
+        "visitor_name": "Live Demo",
+        "moderation_status": "approved",
+        "review_note": "Live golf 2 demonstration: one approved test entry, exactly one Ember paid. Test bounty; safe to close."
+      },
+      {
+        "id": 2,
+        "bounty_id": 4,
+        "visitor_name": "Live Demo Twee",
+        "moderation_status": "pending",
+        "review_note": ""
+      }
+    ],
+    "rewards": [
+      {
+        "id": 1,
+        "bounty_id": 4,
+        "submission_id": 1,
+        "visitor_name": "Live Demo",
+        "amount_embers": 1,
+        "paid_at": "2026-12-29T00:32:34.525Z"
+      }
+    ]
+  },
+  "after": {
+    "bounties": [
+      {
+        "id": 1,
+        "title": "Rain on the pond",
+        "status": "open",
+        "reward_embers": 18,
+        "is_example": 1
+      },
+      {
+        "id": 2,
+        "title": "A small clockwork thing",
+        "status": "open",
+        "reward_embers": 24,
+        "is_example": 1
+      },
+      {
+        "id": 3,
+        "title": "The lantern you would follow home",
+        "status": "open",
+        "reward_embers": 15,
+        "is_example": 1
+      },
+      {
+        "id": 4,
+        "title": "TEST - Golf 2 live demo (1 Ember, niet voor bezoekers)",
+        "status": "closed",
+        "reward_embers": 1,
+        "is_example": 0
+      }
+    ],
+    "submissions": [
+      {
+        "id": 1,
+        "bounty_id": 4,
+        "visitor_name": "Live Demo",
+        "moderation_status": "approved",
+        "review_note": "Live golf 2 demonstration: one approved test entry, exactly one Ember paid. Test bounty; safe to close."
+      },
+      {
+        "id": 2,
+        "bounty_id": 4,
+        "visitor_name": "Live Demo Twee",
+        "moderation_status": "rejected",
+        "review_note": "Testbounty: used only for the golf 2 live demo; closed as a test. The reward row stays as proof."
+      }
+    ],
+    "rewards": [
+      {
+        "id": 1,
+        "bounty_id": 4,
+        "submission_id": 1,
+        "visitor_name": "Live Demo",
+        "amount_embers": 1,
+        "paid_at": "2026-12-29T00:32:34.525Z"
+      }
+    ]
+  },
+  "checks": {
+    "status_200": true,
+    "testbounty_closed": true,
+    "starters_open": true,
+    "reward_row_kept": true,
+    "approved_submission_kept": true,
+    "pending_submission_rejected_with_note": true,
+    "rejected_entries": true
+  }
+}

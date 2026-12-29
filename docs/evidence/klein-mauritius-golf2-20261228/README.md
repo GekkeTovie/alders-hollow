@@ -65,4 +65,4 @@ Uitgevoerd met `docs/evidence/klein-mauritius-golf2-20261228/live-bounty-demo.mj
 - **Besluit Merlijn:** de `action_log`-CHECK blijft zoals hij is (guarded rebuild voor `want_plan`); er komt geen omweg via een bestaande bron.
 - **Besluit Merlijn:** de live wereld heeft alle zones al ontgrendeld; het blokkeren van een gesloten zone blijft alleen lokaal in tests bewezen en is niet op de live site getest. Dit blijft zo.
 - **Besluit Merlijn:** de developers-pagina blijft zoals hij is; er komt geen aparte golf 2-sectie bij.
-- **Open:** testbounty id 4 staat na de live demo als `fulfilled` met de TEST-titel en notitie, en `bounty_rewards` heeft één rij voor die bounty. Beslis of je die testbounty later wilt sluiten of opruimen; de drie starter-bounties zijn ongewijzigd.
+- **Afgesloten op 2026-12-29:** testbounty id 4 is met een testnotitie gesloten (`status = closed`), waarbij de bestaande `bounty_rewards`-rij als bewijs blijft staan; de drie starter-bounties zijn ongewijzigd open. Bewijs: `docs/evidence/klein-mauritius-golf3-20261229/close-bounty-4.json`.

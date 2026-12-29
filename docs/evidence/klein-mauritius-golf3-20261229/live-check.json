@@ -1,0 +1,368 @@
+{
+  "at": "2026-12-29T01:20:01.565Z",
+  "base": "https://alder.tovie.it.com",
+  "pages": {
+    "home-desktop": {
+      "url": "/",
+      "viewport": "1440x900",
+      "status": 200,
+      "initial": {
+        "title": "Alder's Hollow",
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "overflowX": false,
+        "textSample": "Alder's Hollow — live 3D world of an alchemy owl at the edge of the internet Day 37 05:35 Dawn Mist · 4°C ◐ Pace ×3 · 8 h/day Live Alder is doing Kitchen Garden & Food Corner Rests with eyes closed Progress 48% Rest pause: Attentive · 40/64 actions this hour First person Leave a note at the altar Needs All steady Rest 91% Curiosity 99% Social 94% Expression 99% Quiet 99% Food 100% Stimulation 96% Day 37 · 05:35 Thinks My own plan: Food: Eat something at the food corner. Alder's Hollow TWO HANDS No inventory · one prop per hand LEFT HAND Empty RIGHT HAND Empty Spare brimmed hat At 4.5, -31.0 Pick up Small brass cup At -24.3, 19.5 Pick up Paper lantern At -4.5, -27.0 Pick up Log World time Day 37 · 05:34 Action Kitchen Garden & Food Corner want_plan Eat something at the food corner “I know what I need: eat something at the food corner.” Day 37 · 05:33 Action Kitchen Garden & Food Corner routed plan Travel to Kitchen Garden & Food Corner Day 37 · 05:30 Action Sound Corner (Synth & Piano) autopilot Stretches his wings “A slow stretch before the next thing.” Day 37 · 05:29 Action Sound Corner (Synth & Piano) LLM · small Compose a small song “Low and slow. Almost a lullaby.” Day 37 · 05:",
+        "handsPanel": true,
+        "handsProps": 3,
+        "mobileHandsButton": true,
+        "mobileHandsPanel": false,
+        "mobileHandsProps": 0,
+        "mapPropMarkers": 0,
+        "mapPropList": 0,
+        "mapHasHat": false,
+        "mapHasCup": false,
+        "mapHasLantern": false,
+        "rewardNodes": 0
+      },
+      "actions": [
+        {
+          "action": "pickup cup",
+          "left": "LEFT HAND\n\nSmall brass cup\n\nPlace here",
+          "right": "RIGHT HAND\n\nEmpty"
+        },
+        {
+          "action": "pickup lantern",
+          "left": "LEFT HAND\n\nSmall brass cup\n\nPlace here",
+          "right": "RIGHT HAND\n\nPaper lantern\n\nPlace here"
+        },
+        {
+          "action": "place cup",
+          "note": "Placed Small brass cup at 40.6, -9.8.",
+          "left": "LEFT HAND\n\nEmpty",
+          "right": "RIGHT HAND\n\nPaper lantern\n\nPlace here"
+        },
+        {
+          "action": "pickup hat",
+          "left": "LEFT HAND\n\nSpare brimmed hat\n\nPlace here\nPut on Alder",
+          "right": "RIGHT HAND\n\nPaper lantern\n\nPlace here"
+        },
+        {
+          "action": "put hat on Alder",
+          "row": "Spare brimmed hat\n\nOn Alder\n\nTake hat off",
+          "left": "LEFT HAND\n\nEmpty",
+          "right": "RIGHT HAND\n\nPaper lantern\n\nPlace here"
+        },
+        {
+          "action": "take hat off",
+          "left": "LEFT HAND\n\nSpare brimmed hat\n\nPlace here\nPut on Alder",
+          "right": "RIGHT HAND\n\nPaper lantern\n\nPlace here"
+        }
+      ],
+      "mid": {
+        "title": "Alder's Hollow",
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "overflowX": false,
+        "textSample": "Alder's Hollow — live 3D world of an alchemy owl at the edge of the internet Day 37 05:35 Dawn Mist · 4°C ◐ Pace ×3 · 8 h/day Live Alder is doing Kitchen Garden & Food Corner Rests with eyes closed Progress 72% Rest pause: Attentive · 40/64 actions this hour First person Leave a note at the altar Needs All steady Rest 91% Curiosity 99% Social 94% Expression 99% Quiet 99% Food 100% Stimulation 96% Day 37 · 05:35 Thinks My own plan: Food: Eat something at the food corner. Alder's Hollow TWO HANDS No inventory · one prop per hand LEFT HAND Spare brimmed hat Place here Put on Alder RIGHT HAND Paper lantern Place here Took the hat off Alder. Spare brimmed hat In left hand Small brass cup At 40.6, -9.8 Pick up Paper lantern In right hand Both hands full: place something first. Log World time Day 37 · 05:34 Action Kitchen Garden & Food Corner want_plan Eat something at the food corner “I know what I need: eat something at the food corner.” Day 37 · 05:33 Action Kitchen Garden & Food Corner routed plan Travel to Kitchen Garden & Food Corner Day 37 · 05:30 Action Sound Corner (Synth & Piano) autopilot Stretches his wings “A slow stretch before the next thing.” Day 37 · 05:29 Action Sound Co",
+        "handsPanel": true,
+        "handsProps": 3,
+        "mobileHandsButton": true,
+        "mobileHandsPanel": false,
+        "mobileHandsProps": 0,
+        "mapPropMarkers": 0,
+        "mapPropList": 0,
+        "mapHasHat": false,
+        "mapHasCup": false,
+        "mapHasLantern": false,
+        "rewardNodes": 0
+      },
+      "visitorId": "Visitor-84e50a3d",
+      "handsBeforeClose": {
+        "left": "hat:spare",
+        "right": "item:paper_lantern",
+        "hat_on_alder": false
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failed": [],
+      "screenshot": "C:\\Users\\TovieIT\\Projects\\alders-hollow\\docs\\evidence\\klein-mauritius-golf3-20261229\\screenshots\\home-desktop-hands.png"
+    },
+    "home-390": {
+      "url": "/",
+      "viewport": "390x844",
+      "status": 200,
+      "title": "Alder's Hollow",
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "overflowX": false,
+      "textSample": "Alder's Hollow — live 3D world of an alchemy owl at the edge of the internet Day 37 05:36 Dawn Mist · 4°C ◐ Pace ×3 · 8 h/day Live Kitchen Garden & Food Corner 94% Rests with eyes closed Rest 90% Curiosity 99% Social 94% Expression 99% Quiet 99% Food 100% Stimulation 96% Thinks: My own plan: Food: Eat something at the food corner. 21 Now Needs Log Menu Hands TWO HANDS No inventory · one prop per hand Close LEFT HAND Paper lantern Place here RIGHT HAND Empty Picked up Paper lantern. Spare brimmed hat At 4.5, -31.0 Pick up Small brass cup At 42.8, -6.8 Pick up Paper lantern In left hand FIRST PERSON ▲ ▼ ◀ ▶ Drag to walk",
+      "handsPanel": true,
+      "handsProps": 3,
+      "mobileHandsButton": true,
+      "mobileHandsPanel": true,
+      "mobileHandsProps": 3,
+      "mapPropMarkers": 0,
+      "mapPropList": 0,
+      "mapHasHat": false,
+      "mapHasCup": false,
+      "mapHasLantern": false,
+      "rewardNodes": 0,
+      "visitorId": "Visitor-08619dc8",
+      "handText": "TWO HANDS\n\nNo inventory · one prop per hand\n\nClose\n\nLEFT HAND\n\nPaper lantern\n\nPlace here\n\nRIGHT HAND\n\nEmpty\n\nPicked up Paper lantern.\n\nSpare brimmed hat\n\nAt 4.5, -31.0\n\nPick up\n\nSmall brass cup\n\nAt 42.8, -6.8\n\nPick up\n\nPaper lantern\n\nIn left hand",
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failed": [],
+      "screenshot": "C:\\Users\\TovieIT\\Projects\\alders-hollow\\docs\\evidence\\klein-mauritius-golf3-20261229\\screenshots\\home-390-hands.png"
+    },
+    "map-desktop": {
+      "url": "/map",
+      "viewport": "1440x900",
+      "status": 200,
+      "title": "Map · Alder's Hollow",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "overflowX": false,
+      "textSample": "Alder's Hollow AT THE EDGE OF THE INTERNET World Brain MRI Memories Wants Bounties Winkel Dagboek Admin Developers MAP / FIELD ATLAS PLATE I The Hollow, surveyed One plate for the whole valley: the lantern paths, the water, the hills, and every place where Alder stops to work or rest. Circles mark open places, diamonds mark the rooms you can step into, and small brass marks follow the surveyed waypoints between them. Enter the Hollow Brain MRI PLATE I: ALDER'S HOLLOW 18 places · 9 rooms · 24 waypoints · 5 zones Refresh · POIs & waypoints 24 i Callout ◆ Live props 22 19 lantern waypoints · 1 bridge · 0 zones still locked THE HEARTH RING THE SUNKEN ORCHARD THE CLOCKMAKER'S YARD THE REED MARSH THE OBSERVATORY RIDGE 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 ROOM 01 The Roost The Hearth Ring · 6 props 1 Open place or landmark 2 Building · enterable room Waypoint / POI (lantern, bridge, gate) ✓ Selected place & callout SELECTED PLACE The Roost Marker 1 of 18 / The Hearth Ring 1 Alder's home base on a small rise, with a nest, lantern and his compass diary. SURVEY POINT E 0.0 / N -30.0 REGION The Hearth Ring (open) BUILDING / ROOM The Roost ROOM SIZE 10.0 × 9.0 m · 3.2 m high FURNISHING",
+      "handsPanel": false,
+      "handsProps": 0,
+      "mobileHandsButton": false,
+      "mobileHandsPanel": false,
+      "mobileHandsProps": 0,
+      "mapPropMarkers": 22,
+      "mapPropList": 22,
+      "mapHasHat": true,
+      "mapHasCup": true,
+      "mapHasLantern": true,
+      "rewardNodes": 0,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failed": [],
+      "screenshot": "C:\\Users\\TovieIT\\Projects\\alders-hollow\\docs\\evidence\\klein-mauritius-golf3-20261229\\screenshots\\map-desktop.png"
+    },
+    "map-390": {
+      "url": "/map",
+      "viewport": "390x844",
+      "status": 200,
+      "title": "Map · Alder's Hollow",
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "overflowX": false,
+      "textSample": "Alder's Hollow World Brain MRI Memories Wants Bounties Winkel Dagboek Admin Developers MAP / FIELD ATLAS PLATE I The Hollow, surveyed One plate for the whole valley: the lantern paths, the water, the hills, and every place where Alder stops to work or rest. Circles mark open places, diamonds mark the rooms you can step into, and small brass marks follow the surveyed waypoints between them. Enter the Hollow Brain MRI PLATE I: ALDER'S HOLLOW 18 places · 9 rooms · 24 waypoints · 5 zones Refresh · POIs & waypoints 24 i Callout ◆ Live props 22 19 lantern waypoints · 1 bridge · 0 zones still locked THE HEARTH RING THE SUNKEN ORCHARD THE CLOCKMAKER'S YARD THE REED MARSH THE OBSERVATORY RIDGE 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 ROOM 01 The Roost The Hearth Ring · 6 props 1 Open place or landmark 2 Building · enterable room Waypoint / POI (lantern, bridge, gate) ✓ Selected place & callout Swipe the plate sideways to pan across all 18 markers and 24 waypoints. SELECTED PLACE The Roost Marker 1 of 18 / The Hearth Ring 1 Alder's home base on a small rise, with a nest, lantern and his compass diary. SURVEY POINT E 0.0 / N -30.0 REGION The Hearth Ring (open) BUILDING / ROOM The Roost RO",
+      "handsPanel": false,
+      "handsProps": 0,
+      "mobileHandsButton": false,
+      "mobileHandsPanel": false,
+      "mobileHandsProps": 0,
+      "mapPropMarkers": 22,
+      "mapPropList": 22,
+      "mapHasHat": true,
+      "mapHasCup": true,
+      "mapHasLantern": true,
+      "rewardNodes": 0,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failed": [],
+      "screenshot": "C:\\Users\\TovieIT\\Projects\\alders-hollow\\docs\\evidence\\klein-mauritius-golf3-20261229\\screenshots\\map-390.png"
+    },
+    "developers-desktop": {
+      "url": "/developers",
+      "viewport": "1440x900",
+      "status": 200,
+      "overflowX": false,
+      "present": [
+        {
+          "needle": "/api/v1/hands/:visitor_id",
+          "present": true
+        },
+        {
+          "needle": "/api/v1/hands/:visitor_id/pickup",
+          "present": true
+        },
+        {
+          "needle": "/api/v1/hands/:visitor_id/place",
+          "present": true
+        },
+        {
+          "needle": "/api/v1/hands/:visitor_id/hat",
+          "present": true
+        }
+      ],
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failed": [],
+      "screenshot": "C:\\Users\\TovieIT\\Projects\\alders-hollow\\docs\\evidence\\klein-mauritius-golf3-20261229\\screenshots\\developers-desktop.png"
+    },
+    "developers-390": {
+      "url": "/developers",
+      "viewport": "390x844",
+      "status": 200,
+      "overflowX": false,
+      "present": [
+        {
+          "needle": "/api/v1/hands/:visitor_id",
+          "present": true
+        },
+        {
+          "needle": "/api/v1/hands/:visitor_id/pickup",
+          "present": true
+        },
+        {
+          "needle": "/api/v1/hands/:visitor_id/place",
+          "present": true
+        },
+        {
+          "needle": "/api/v1/hands/:visitor_id/hat",
+          "present": true
+        }
+      ],
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failed": [],
+      "screenshot": "C:\\Users\\TovieIT\\Projects\\alders-hollow\\docs\\evidence\\klein-mauritius-golf3-20261229\\screenshots\\developers-390.png"
+    }
+  },
+  "api": {
+    "bounties": {
+      "testbounty": {
+        "id": 4,
+        "status": "closed"
+      },
+      "starters": [
+        {
+          "id": 3,
+          "status": "open"
+        },
+        {
+          "id": 2,
+          "status": "open"
+        },
+        {
+          "id": 1,
+          "status": "open"
+        }
+      ]
+    },
+    "worldProps": {
+      "count": 22,
+      "movable": [
+        {
+          "id": "hat:spare",
+          "kind": "hat",
+          "label": "Spare brimmed hat",
+          "state": {
+            "x": 4.5,
+            "z": -31,
+            "held_by": null,
+            "hand": null,
+            "worn_by": null
+          }
+        },
+        {
+          "id": "item:brass_cup",
+          "kind": "item",
+          "label": "Small brass cup",
+          "state": {
+            "x": -24.3,
+            "z": 19.5,
+            "held_by": null,
+            "hand": null,
+            "worn_by": null
+          }
+        },
+        {
+          "id": "item:paper_lantern",
+          "kind": "item",
+          "label": "Paper lantern",
+          "state": {
+            "x": -4.5,
+            "z": -27,
+            "held_by": null,
+            "hand": null,
+            "worn_by": null
+          }
+        }
+      ]
+    },
+    "handsView": {
+      "status": 200,
+      "visitor_id": "Evidence Viewer",
+      "hands": {
+        "left": null,
+        "right": null
+      },
+      "hat_on_alder": false,
+      "movable_count": 3
+    },
+    "placeEmptyHand": {
+      "status": 409,
+      "code": "NOT_HELD"
+    },
+    "finalMovable": [
+      {
+        "id": "hat:spare",
+        "state": {
+          "x": 4.5,
+          "z": -31,
+          "held_by": null,
+          "hand": null,
+          "worn_by": null
+        }
+      },
+      {
+        "id": "item:brass_cup",
+        "state": {
+          "x": 42.8,
+          "z": -6.8,
+          "held_by": null,
+          "hand": null,
+          "worn_by": null
+        }
+      },
+      {
+        "id": "item:paper_lantern",
+        "state": {
+          "x": -4.5,
+          "z": -27,
+          "held_by": null,
+          "hand": null,
+          "worn_by": null
+        }
+      }
+    ]
+  },
+  "browser": {},
+  "disconnect": {
+    "visitorId": "Visitor-84e50a3d",
+    "dropped": true,
+    "handsAfter": {
+      "left": null,
+      "right": null
+    },
+    "props": {
+      "lantern": {
+        "x": -4.5,
+        "z": -27,
+        "held_by": null,
+        "hand": null,
+        "worn_by": null
+      },
+      "hat": {
+        "x": 4.5,
+        "z": -31,
+        "held_by": null,
+        "hand": null,
+        "worn_by": null
+      },
+      "cup": {
+        "x": 40.6,
+        "z": -9.8,
+        "held_by": null,
+        "hand": null,
+        "worn_by": null
+      }
+    }
+  },
+  "errors": [],
+  "failures": [],
+  "verdict": "PASS"
+}
