@@ -301,3 +301,9 @@
 - **Trigger:** een live browsercheck telt consolefouten hard en de UI roept voor een verwachte weigering (te ver weg, plank vol, rate limit) een API-route aan die 4xx teruggeeft.
 - **Les:** Chrome logt elke `fetch` met 4xx als consolefout, ook als de app hem netjes afvangt. Doe de verwachte grenscontrole eerst client-side met dezelfde velden uit de view (zoals `alder`/`reach` of `visitor.remaining`) en toon de melding zonder netwerkcall; houd de servercontrole en test die apart via de API. Zo blijven de nette foutmelding en de happy path consolefoutvrij in de browser.
 - **Bewijs/referentie:** de step 2-livecheck faalde eerst op console-errors van 409 `TOO_FAR`; na `tooFarFromAlder` in `HandsPanel.tsx` en de lokale quota-check in `LetterBoardPanel.tsx` gaven `verify-step2.mjs` en `verify-step3.mjs` PASS met 0 consolefouten; commits `329e886` en `11fde08`.
+
+## 2026-12-29 — Alder's Hollow golf 7: rusttijd live bewijzen zonder de cooldown te missen
+
+- **Trigger:** een live browsercheck wil een verplaatsing binnen de rusttijd van een notitie (10 s) aantonen, maar tussen de eerste notitie en de tweede verplaatsing zit een screenshot of andere trage stap.
+- **Les:** zet de timinggevoelige stap meteen na het vastleggen van de eerste notitie klaar en klik daarna de observe-knop; maak screenshots en trage checks pas daarna. Meet de rusttijd als het verschil tussen het observe-antwoordtijdstip en `note.created_at` en eis dat dit kleiner is dan de cooldown; anders is de tweede verplaatsing terecht een nieuwe notitie en lijkt de suppressie te falen.
+- **Bewijs/referentie:** `docs/evidence/klein-mauritius-golf7-moved-20261229/verify-moved.mjs`; eerste run faalde met 11,0 s (na screenshot), tweede run PASS met `cooldownElapsedMs: 7911`, `note: null`, `notes: 1`, en daarna één pending notitie na de rusttijd.

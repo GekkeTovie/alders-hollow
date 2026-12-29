@@ -1,0 +1,484 @@
+{
+  "at": "2026-12-29T04:23:58.159Z",
+  "base": "https://alder.tovie.it.com",
+  "staged": [
+    {
+      "label": "moved-first",
+      "at": "2026-12-29T04:23:59.076Z",
+      "previous": {
+        "x": 2,
+        "z": -29
+      },
+      "next": {
+        "x": 2,
+        "z": -29,
+        "home_x": 4.5,
+        "home_z": -27
+      }
+    },
+    {
+      "label": "moved-during-cooldown",
+      "at": "2026-12-29T04:24:05.936Z",
+      "previous": {
+        "x": 2,
+        "z": -29
+      },
+      "next": {
+        "x": 2.6,
+        "z": -29.2,
+        "home_x": 4.5,
+        "home_z": -27
+      }
+    },
+    {
+      "label": "returned-home",
+      "at": "2026-12-29T04:24:26.902Z",
+      "previous": {
+        "x": 2.6,
+        "z": -29.2
+      },
+      "next": {
+        "x": 4.5,
+        "z": -27,
+        "home_x": 4.5,
+        "home_z": -27
+      }
+    }
+  ],
+  "before": {
+    "prop_id": "notebook:alder",
+    "label": "Alder's notebook",
+    "x": 0,
+    "z": -29.4,
+    "cooldown_ms": 10000,
+    "notes": [],
+    "places": [
+      {
+        "prop_id": "item:brass_cup",
+        "slug": "brass_cup",
+        "status": "moved",
+        "x": 2,
+        "z": -29,
+        "home_x": 4.5,
+        "home_z": -27,
+        "last_note_kind": null,
+        "note_count": 0
+      },
+      {
+        "prop_id": "item:paper_lantern",
+        "slug": "paper_lantern",
+        "status": "home",
+        "x": -4.5,
+        "z": -27,
+        "home_x": -4.5,
+        "home_z": -27,
+        "last_note_kind": null,
+        "note_count": 0
+      },
+      {
+        "prop_id": "hat:spare",
+        "slug": "spare_hat",
+        "status": "home",
+        "x": 4.5,
+        "z": -31,
+        "home_x": 4.5,
+        "home_z": -31,
+        "last_note_kind": null,
+        "note_count": 0
+      }
+    ],
+    "counts": {
+      "moved": 1,
+      "home": 2,
+      "carried": 0,
+      "worn": 0,
+      "notes": 0,
+      "max_notes": 60
+    }
+  },
+  "pages": {
+    "390": {
+      "status": 200,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "latestText": "Small brass cup is back in its fixed place at (4.5, -27).",
+      "place": {
+        "status": "home",
+        "x": 4.5,
+        "z": -27,
+        "homeX": 4.5,
+        "homeZ": -27
+      },
+      "noteRows": 3,
+      "noteKinds": [
+        "returned",
+        "moved",
+        "moved"
+      ],
+      "panelHasAll": true,
+      "layout": {
+        "innerWidth": 390,
+        "innerHeight": 844,
+        "docScrollWidth": 390,
+        "overflowX": false,
+        "panel": {
+          "left": 8,
+          "right": 382,
+          "top": 302,
+          "bottom": 767,
+          "scrollWidth": 372,
+          "clientWidth": 372
+        }
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failed": [],
+      "badResponses": []
+    },
+    "desktop": {
+      "status": 200,
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "firstNote": {
+        "id": "e61d5848-60a0-4b83-b612-c1c7163dc673",
+        "kind": "moved",
+        "prop_id": "item:brass_cup",
+        "label": "Small brass cup",
+        "x": 2,
+        "z": -29,
+        "home_x": 4.5,
+        "home_z": -27,
+        "text": "Small brass cup is no longer in its fixed place (4.5, -27). It now stands at (2, -29).",
+        "created_at": "2026-12-29T04:24:00.107Z",
+        "created_by": "Visitor-669de355"
+      },
+      "firstNoteText": "Small brass cup is no longer in its fixed place (4.5, -27). It now stands at (2, -29).",
+      "firstPlace": {
+        "status": "moved",
+        "x": 2,
+        "z": -29,
+        "homeX": 4.5,
+        "homeZ": -27,
+        "noteCount": 1
+      },
+      "suppressed": {
+        "at": "2026-12-29T04:24:08.018Z",
+        "cooldownElapsedMs": 7911,
+        "changed": true,
+        "note": null,
+        "notes": 1,
+        "place": {
+          "status": "moved",
+          "x": 2.6,
+          "z": -29.2
+        },
+        "latestTextUnchanged": true,
+        "stagedAt": "2026-12-29T04:24:06.673Z"
+      },
+      "pending": {
+        "note": {
+          "id": "4a2abcb9-84ed-4ebc-b343-f46b3c868156",
+          "kind": "moved",
+          "prop_id": "item:brass_cup",
+          "label": "Small brass cup",
+          "x": 2.6,
+          "z": -29.2,
+          "home_x": 4.5,
+          "home_z": -27,
+          "text": "Small brass cup is no longer in its fixed place (4.5, -27). It now stands at (2.6, -29.2).",
+          "created_at": "2026-12-29T04:24:12.615Z",
+          "created_by": "Visitor-669de355"
+        },
+        "notes": 2,
+        "text": "Small brass cup is no longer in its fixed place (4.5, -27). It now stands at (2.6, -29.2)."
+      },
+      "returned": {
+        "note": {
+          "id": "a1ec866a-899f-43f8-bcdb-e4cc513050c4",
+          "kind": "returned",
+          "prop_id": "item:brass_cup",
+          "label": "Small brass cup",
+          "x": 4.5,
+          "z": -27,
+          "home_x": 4.5,
+          "home_z": -27,
+          "text": "Small brass cup is back in its fixed place at (4.5, -27).",
+          "created_at": "2026-12-29T04:24:28.527Z",
+          "created_by": "Visitor-669de355"
+        },
+        "notes": 3,
+        "text": "Small brass cup is back in its fixed place at (4.5, -27).",
+        "place": {
+          "status": "home",
+          "x": 4.5,
+          "z": -27,
+          "homeX": 4.5,
+          "homeZ": -27,
+          "noteCount": 3
+        },
+        "domNotes": 3
+      },
+      "observeCalls": [
+        {
+          "at": "2026-12-29T04:24:00.106Z",
+          "status": 200,
+          "changed": true,
+          "observed": 3,
+          "noteKind": "moved",
+          "noteX": 2,
+          "noteZ": -29,
+          "notes": 1
+        },
+        {
+          "at": "2026-12-29T04:24:08.018Z",
+          "status": 200,
+          "changed": true,
+          "observed": 3,
+          "noteKind": null,
+          "noteX": null,
+          "noteZ": null,
+          "notes": 1
+        },
+        {
+          "at": "2026-12-29T04:24:08.036Z",
+          "status": 200,
+          "changed": false,
+          "observed": 3,
+          "noteKind": null,
+          "noteX": null,
+          "noteZ": null,
+          "notes": 1
+        },
+        {
+          "at": "2026-12-29T04:24:12.661Z",
+          "status": 200,
+          "changed": true,
+          "observed": 3,
+          "noteKind": "moved",
+          "noteX": 2.6,
+          "noteZ": -29.2,
+          "notes": 2
+        },
+        {
+          "at": "2026-12-29T04:24:12.674Z",
+          "status": 200,
+          "changed": false,
+          "observed": 3,
+          "noteKind": null,
+          "noteX": null,
+          "noteZ": null,
+          "notes": 2
+        },
+        {
+          "at": "2026-12-29T04:24:28.581Z",
+          "status": 200,
+          "changed": true,
+          "observed": 3,
+          "noteKind": "returned",
+          "noteX": 4.5,
+          "noteZ": -27,
+          "notes": 3
+        },
+        {
+          "at": "2026-12-29T04:24:28.596Z",
+          "status": 200,
+          "changed": false,
+          "observed": 3,
+          "noteKind": null,
+          "noteX": null,
+          "noteZ": null,
+          "notes": 3
+        }
+      ],
+      "layout": {
+        "innerWidth": 1440,
+        "innerHeight": 900,
+        "docScrollWidth": 1440,
+        "overflowX": false,
+        "panel": {
+          "left": 18,
+          "right": 344,
+          "top": 417,
+          "bottom": 882,
+          "scrollWidth": 324,
+          "clientWidth": 324
+        }
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failed": [],
+      "badResponses": []
+    }
+  },
+  "serverRefusals": {
+    "extraField": {
+      "status": 400,
+      "code": "VALIDATION_ERROR"
+    },
+    "emptyBody": {
+      "status": 400,
+      "code": "VALIDATION_ERROR"
+    },
+    "emptyVisitor": {
+      "status": 400,
+      "code": "VALIDATION_ERROR"
+    }
+  },
+  "after": {
+    "prop_id": "notebook:alder",
+    "label": "Alder's notebook",
+    "x": 0,
+    "z": -29.4,
+    "cooldown_ms": 10000,
+    "notes": [
+      {
+        "id": "a1ec866a-899f-43f8-bcdb-e4cc513050c4",
+        "kind": "returned",
+        "prop_id": "item:brass_cup",
+        "label": "Small brass cup",
+        "x": 4.5,
+        "z": -27,
+        "home_x": 4.5,
+        "home_z": -27,
+        "text": "Small brass cup is back in its fixed place at (4.5, -27).",
+        "created_by": "Visitor-669de355",
+        "created_at": "2026-12-29T04:24:28.527Z"
+      },
+      {
+        "id": "4a2abcb9-84ed-4ebc-b343-f46b3c868156",
+        "kind": "moved",
+        "prop_id": "item:brass_cup",
+        "label": "Small brass cup",
+        "x": 2.6,
+        "z": -29.2,
+        "home_x": 4.5,
+        "home_z": -27,
+        "text": "Small brass cup is no longer in its fixed place (4.5, -27). It now stands at (2.6, -29.2).",
+        "created_by": "Visitor-669de355",
+        "created_at": "2026-12-29T04:24:12.615Z"
+      },
+      {
+        "id": "e61d5848-60a0-4b83-b612-c1c7163dc673",
+        "kind": "moved",
+        "prop_id": "item:brass_cup",
+        "label": "Small brass cup",
+        "x": 2,
+        "z": -29,
+        "home_x": 4.5,
+        "home_z": -27,
+        "text": "Small brass cup is no longer in its fixed place (4.5, -27). It now stands at (2, -29).",
+        "created_by": "Visitor-669de355",
+        "created_at": "2026-12-29T04:24:00.107Z"
+      }
+    ],
+    "places": [
+      {
+        "prop_id": "item:brass_cup",
+        "slug": "brass_cup",
+        "status": "home",
+        "x": 4.5,
+        "z": -27,
+        "home_x": 4.5,
+        "home_z": -27,
+        "last_note_kind": "returned",
+        "note_count": 3
+      },
+      {
+        "prop_id": "item:paper_lantern",
+        "slug": "paper_lantern",
+        "status": "home",
+        "x": -4.5,
+        "z": -27,
+        "home_x": -4.5,
+        "home_z": -27,
+        "last_note_kind": null,
+        "note_count": 0
+      },
+      {
+        "prop_id": "hat:spare",
+        "slug": "spare_hat",
+        "status": "home",
+        "x": 4.5,
+        "z": -31,
+        "home_x": 4.5,
+        "home_z": -31,
+        "last_note_kind": null,
+        "note_count": 0
+      }
+    ],
+    "counts": {
+      "moved": 0,
+      "home": 3,
+      "carried": 0,
+      "worn": 0,
+      "notes": 3,
+      "max_notes": 60
+    }
+  },
+  "failures": [],
+  "verdict": "PASS",
+  "originalCup": {
+    "x": 2,
+    "z": -29,
+    "held_by": null,
+    "hand": null,
+    "worn_by": null,
+    "home_x": 4.5,
+    "home_z": -27
+  },
+  "beforeStaged": {
+    "prop_id": "notebook:alder",
+    "label": "Alder's notebook",
+    "x": 0,
+    "z": -29.4,
+    "cooldown_ms": 10000,
+    "notes": [],
+    "places": [
+      {
+        "prop_id": "item:brass_cup",
+        "slug": "brass_cup",
+        "status": "moved",
+        "x": 2,
+        "z": -29,
+        "home_x": 4.5,
+        "home_z": -27,
+        "last_note_kind": null,
+        "note_count": 0
+      },
+      {
+        "prop_id": "item:paper_lantern",
+        "slug": "paper_lantern",
+        "status": "home",
+        "x": -4.5,
+        "z": -27,
+        "home_x": -4.5,
+        "home_z": -27,
+        "last_note_kind": null,
+        "note_count": 0
+      },
+      {
+        "prop_id": "hat:spare",
+        "slug": "spare_hat",
+        "status": "home",
+        "x": 4.5,
+        "z": -31,
+        "home_x": 4.5,
+        "home_z": -31,
+        "last_note_kind": null,
+        "note_count": 0
+      }
+    ],
+    "counts": {
+      "moved": 1,
+      "home": 2,
+      "carried": 0,
+      "worn": 0,
+      "notes": 0,
+      "max_notes": 60
+    }
+  }
+}
