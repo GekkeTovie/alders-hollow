@@ -184,6 +184,27 @@ describe("revision 3: weather, limits and live state", () => {
     expect(inventory.listJobs?.({ status: "queued" }) ?? []).toHaveLength(0);
   });
 
+  it("does not advertise a ready model or photo whose file is missing", () => {
+    const { config, store, publicWebDir } = makeEngineDir();
+    const inventory = new InventoryEngine(store, {
+      publicWebDir,
+      limits: config.craftingLimits,
+    });
+    inventory.ensureSeedCatalog(1, new Date(T0).toISOString());
+    store.raw
+      .prepare(
+        "UPDATE item_catalog SET asset_status = 'ready', model_glb_url = '/models/items/glass_bead.glb', photo_url = '/images/items/glass_bead.webp' WHERE slug = 'glass_bead'",
+      )
+      .run();
+    const bead = inventory.getCatalogItem("glass_bead");
+    expect(bead?.asset_status).toBe("placeholder");
+    expect(bead?.model_glb_url).toBeNull();
+    expect(bead?.photo_url).toBeNull();
+    const listed = inventory.listInventory(new Date(T0).toISOString()).catalog.find((item) => item.slug === "glass_bead");
+    expect(listed?.asset_status).toBe("placeholder");
+    expect(listed?.model_glb_url).toBeNull();
+  });
+
   it("blocks repeated thoughts and speech back-to-back and carries recent lines into context and prompt", () => {
     const { config, engine } = makeEngineDir();
     const thought = "I watch the lamps and count the quiet.";

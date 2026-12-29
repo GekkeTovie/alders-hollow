@@ -443,9 +443,29 @@ export class InventoryEngine {
     }
   }
 
+  /** Only advertise asset files that really exist under the public web dir. */
+  private withExistingAssets(item: ItemCatalogEntry): ItemCatalogEntry {
+    const publicDir = this.options.publicWebDir;
+    if (!publicDir) return item;
+    const root = path.resolve(publicDir);
+    const exists = (url: string | null): boolean => {
+      if (!url) return false;
+      const abs = path.resolve(root, url.replace(/^\/+/, ""));
+      return abs.startsWith(root + path.sep) && fs.existsSync(abs);
+    };
+    const modelOk = exists(item.model_glb_url);
+    const photoOk = exists(item.photo_url);
+    return {
+      ...item,
+      model_glb_url: modelOk ? item.model_glb_url : null,
+      photo_url: photoOk ? item.photo_url : null,
+      asset_status: modelOk ? item.asset_status : item.asset_status === "ready" ? "placeholder" : item.asset_status,
+    };
+  }
+
   private rowToCatalog(row: Row | null): ItemCatalogEntry | null {
     if (!row) return null;
-    return mapCatalogRow(row);
+    return this.withExistingAssets(mapCatalogRow(row));
   }
 
   getCatalogItem(slug: string): ItemCatalogEntry | null {
@@ -458,7 +478,7 @@ export class InventoryEngine {
     if (!this.db) return [];
     this.ensureSeedCatalog();
     const rows = asRows(this.db.prepare("SELECT * FROM item_catalog ORDER BY category, name COLLATE NOCASE").all());
-    return rows.map((row) => mapCatalogRow(row));
+    return rows.map((row) => this.rowToCatalog(row)).filter((item): item is ItemCatalogEntry => item !== null);
   }
 
   private insertCatalogItem(input: {
