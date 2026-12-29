@@ -283,3 +283,9 @@
 - **Trigger:** een live browsercheck faalt alleen op een console-404 voor een model of foto (hier `/models/items/glass_bead.glb`) terwijl de code lokaal en in tests groen is.
 - **Les:** vergelijk catalogus-URL's (`item_catalog.asset_status = 'ready'`, `model_glb_url`, `photo_url`) met de bestanden die echt in de deploy staan. Laat de server alleen bestaande bestanden aanbieden en zet een ontbrekend model terug op `placeholder` (met unit-test op een ontbrekend bestand); een live check moet console- en paginafouten als harde failure tellen, ook als alle functionele acties slagen.
 - **Bewijs/referentie:** `apps/server/src/sim/v21/InventoryEngine.ts` (`withExistingAssets`), `apps/server/test/revision3.test.ts`; live `/api/v1/inventory` gaf daarna voor `glass_bead` `asset_status: "placeholder"`, `model_glb_url: null`; `docs/evidence/klein-mauritius-golf3-20261229/verify-live.mjs` PASS met 0 consolefouten; commits `202bbef` en `0e8b715`.
+
+## 2026-12-29 — Alder's Hollow golf 3: verwachte 4xx geeft consolefout in live browsercheck
+
+- **Trigger:** een live browsercheck telt consolefouten hard en de UI roept voor een verwachte weigering (te ver weg, plank vol, rate limit) een API-route aan die 4xx teruggeeft.
+- **Les:** Chrome logt elke `fetch` met 4xx als consolefout, ook als de app hem netjes afvangt. Doe de verwachte grenscontrole eerst client-side met dezelfde velden uit de view (zoals `alder`/`reach` of `visitor.remaining`) en toon de melding zonder netwerkcall; houd de servercontrole en test die apart via de API. Zo blijven de nette foutmelding en de happy path consolefoutvrij in de browser.
+- **Bewijs/referentie:** de step 2-livecheck faalde eerst op console-errors van 409 `TOO_FAR`; na `tooFarFromAlder` in `HandsPanel.tsx` en de lokale quota-check in `LetterBoardPanel.tsx` gaven `verify-step2.mjs` en `verify-step3.mjs` PASS met 0 consolefouten; commits `329e886` en `11fde08`.
