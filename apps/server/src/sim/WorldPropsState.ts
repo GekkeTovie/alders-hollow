@@ -1,15 +1,20 @@
 import fs from "node:fs";
 import path from "node:path";
 import {
+  MOVED_FIXED_PLACES,
   NEST_GIFTS,
   NEST_ID,
   NEST_POTS,
   NEST_SEED_POSITION,
+  NOTEBOOK_ID,
+  NOTEBOOK_POSITION,
   WORKBENCH_ID,
   WORKBENCH_PARTS,
   WORKBENCH_PROTOTYPE_HISTORY_MAX,
   WORKBENCH_SEED_POSITION,
   type HandName,
+  type MovedNote,
+  type NotebookTrack,
   type WorkbenchPart,
   type WorkbenchPrototype,
   type WorldPropKind,
@@ -113,6 +118,13 @@ export interface PotStoredState {
   message: string | null;
 }
 
+export interface NotebookStoredState {
+  x: number;
+  z: number;
+  notes: MovedNote[];
+  tracks: Record<string, NotebookTrack>;
+}
+
 export interface LetterBoardStoredState {
   x: number;
   z: number;
@@ -201,7 +213,7 @@ export class WorldPropsState {
     const createSql = `
       CREATE TABLE IF NOT EXISTS world_props_state (
         id TEXT PRIMARY KEY,
-        kind TEXT NOT NULL CHECK (kind IN ('door','cabinet','shard','water','storage','item','hat','letter_board','workbench','nest','gift','pot')),
+        kind TEXT NOT NULL CHECK (kind IN ('door','cabinet','shard','water','storage','item','hat','letter_board','workbench','nest','gift','pot','notebook')),
         zone_id TEXT,
         building_id TEXT,
         location_id TEXT,
@@ -225,7 +237,8 @@ export class WorldPropsState {
           !schemaSql.includes("'workbench'") ||
           !schemaSql.includes("'nest'") ||
           !schemaSql.includes("'gift'") ||
-          !schemaSql.includes("'pot'"))
+          !schemaSql.includes("'pot'") ||
+          !schemaSql.includes("'notebook'"))
       ) {
         // Existing tables have a CHECK without the newer prop kinds; rebuild in place.
         db.exec(`
@@ -384,6 +397,7 @@ export class WorldPropsState {
       { id: "hat:spare", kind: "hat", label: "Spare brimmed hat", x: 4.5, z: -31 },
     ];
     for (const seed of movableSeeds) {
+      const fixed = MOVED_FIXED_PLACES.find((entry) => entry.prop_id === seed.id);
       seeds.push({
         id: seed.id,
         kind: seed.kind,
@@ -391,7 +405,15 @@ export class WorldPropsState {
         building_id: null,
         location_id: "roost",
         label: seed.label,
-        state: { x: seed.x, z: seed.z, held_by: null, hand: null, worn_by: null },
+        state: {
+          x: seed.x,
+          z: seed.z,
+          held_by: null,
+          hand: null,
+          worn_by: null,
+          home_x: fixed?.home_x ?? seed.x,
+          home_z: fixed?.home_z ?? seed.z,
+        },
       });
     }
 
@@ -478,6 +500,17 @@ export class WorldPropsState {
       });
     }
 
+    // Golf 7 notebook at the Roost: one note per moved/returned prop with cooldown tracking.
+    seeds.push({
+      id: NOTEBOOK_ID,
+      kind: "notebook",
+      zone_id: this.zoneForPoint(NOTEBOOK_POSITION.x, NOTEBOOK_POSITION.z),
+      building_id: null,
+      location_id: "roost",
+      label: "Alder's notebook",
+      state: { x: NOTEBOOK_POSITION.x, z: NOTEBOOK_POSITION.z, notes: [], tracks: {} },
+    });
+
     return seeds;
   }
 
@@ -508,6 +541,17 @@ export class WorldPropsState {
           );
         const changes = Number((result as { changes?: unknown }).changes ?? 0);
         if (changes > 0) inserted += 1;
+      }
+      // Backfill the fixed place on movable rows that predate Golf 7 without touching their position.
+      for (const place of MOVED_FIXED_PLACES) {
+        const row = this.get(place.prop_id);
+        if (!row) continue;
+        const state = row.state ?? {};
+        if (Number(state.home_x) === place.home_x && Number(state.home_z) === place.home_z) continue;
+        db.prepare("UPDATE world_props_state SET state_json = ? WHERE id = ?").run(
+          JSON.stringify({ ...state, home_x: place.home_x, home_z: place.home_z }),
+          place.prop_id,
+        );
       }
       this.seeded = true;
     } catch {
@@ -613,7 +657,21 @@ export class WorldPropsState {
     if (heldBy === null && hand !== null) {
       return { ok: false, error: "invalid_state", message: "A prop without a holder cannot occupy a hand." };
     }
-    const state = { x: round3(next.x), z: round3(next.z), held_by: heldBy, hand, worn_by: wornBy };
+    const existingState = current.state ?? {};
+    const fixed = MOVED_FIXED_PLACES.find((entry) => entry.prop_id === cleanId);
+    const homeXRaw = Number(existingState.home_x);
+    const homeZRaw = Number(existingState.home_z);
+    const homeX = Number.isFinite(homeXRaw) ? homeXRaw : fixed?.home_x ?? round3(next.x);
+    const homeZ = Number.isFinite(homeZRaw) ? homeZRaw : fixed?.home_z ?? round3(next.z);
+    const state = {
+      x: round3(next.x),
+      z: round3(next.z),
+      held_by: heldBy,
+      hand,
+      worn_by: wornBy,
+      home_x: homeX,
+      home_z: homeZ,
+    };
     const zoneId = this.zoneForPoint(state.x, state.z);
     const now = opts.now ?? this.nowIso();
     const actor = String(opts.actor ?? "visitor").trim().slice(0, 40) || "visitor";
@@ -853,6 +911,93 @@ export class WorldPropsState {
     }
   }
 
+  /** Store Alder's notebook notes and tracked prop positions on world_props_state. */
+  setNotebookState(
+    id: string,
+    next: NotebookStoredState,
+    opts: { actor: string; now?: string },
+  ): WorldPropUpdateResult {
+    const db = this.db();
+    if (!db) return { ok: false, error: "unavailable", message: "World prop state is not available." };
+    const cleanId = String(id ?? "").trim();
+    const current = this.get(cleanId);
+    if (!current) return { ok: false, error: "not_found", message: "Unknown world prop." };
+    if (current.kind !== "notebook") return { ok: false, error: "invalid_state", message: "Only a notebook stores notes." };
+    if (current.locked) return { ok: false, error: "locked_zone", message: "That place is still closed." };
+    if (!Number.isFinite(next.x) || !Number.isFinite(next.z)) {
+      return { ok: false, error: "invalid_state", message: "The notebook needs finite coordinates." };
+    }
+    const notes: MovedNote[] = [];
+    for (const entry of Array.isArray(next.notes) ? next.notes.slice(-60) : []) {
+      if (!entry || typeof entry !== "object") continue;
+      const kind = entry.kind === "moved" || entry.kind === "returned" ? entry.kind : null;
+      const idValue = String(entry.id ?? "").trim().slice(0, 64);
+      const propId = String(entry.prop_id ?? "").trim().slice(0, 48);
+      const label = String(entry.label ?? "").trim().slice(0, 60);
+      const text = String(entry.text ?? "").trim().slice(0, 240);
+      const createdAt = String(entry.created_at ?? "").trim().slice(0, 40);
+      const createdBy = String(entry.created_by ?? "").trim().slice(0, 40) || "visitor";
+      const x = Number(entry.x);
+      const z = Number(entry.z);
+      const homeX = Number(entry.home_x);
+      const homeZ = Number(entry.home_z);
+      if (!idValue || !kind || !propId || !label || !text || !createdAt) continue;
+      if (![x, z, homeX, homeZ].every(Number.isFinite)) continue;
+      notes.push({
+        id: idValue,
+        kind,
+        prop_id: propId,
+        label,
+        x: round3(x),
+        z: round3(z),
+        home_x: round3(homeX),
+        home_z: round3(homeZ),
+        text,
+        created_at: createdAt,
+        created_by: createdBy,
+      });
+    }
+    const tracks: Record<string, NotebookTrack> = {};
+    const rawTracks = next.tracks && typeof next.tracks === "object" ? next.tracks : {};
+    for (const place of MOVED_FIXED_PLACES) {
+      const entry = rawTracks[place.prop_id];
+      if (!entry || typeof entry !== "object") continue;
+      const x = Number(entry.x);
+      const z = Number(entry.z);
+      if (!Number.isFinite(x) || !Number.isFinite(z)) continue;
+      const lastNotedMs = Number(entry.last_noted_ms);
+      tracks[place.prop_id] = {
+        x: round3(x),
+        z: round3(z),
+        displaced: entry.displaced === true,
+        last_note_kind: entry.last_note_kind === "moved" || entry.last_note_kind === "returned" ? entry.last_note_kind : null,
+        last_noted_at:
+          entry.last_noted_at === null || entry.last_noted_at === undefined
+            ? null
+            : String(entry.last_noted_at).trim().slice(0, 40) || null,
+        last_noted_ms: Number.isFinite(lastNotedMs) && lastNotedMs > 0 ? Math.floor(lastNotedMs) : 0,
+        note_count: Math.max(0, Math.min(9999, Math.floor(Number(entry.note_count) || 0))),
+        pending_kind: entry.pending_kind === "moved" || entry.pending_kind === "returned" ? entry.pending_kind : null,
+      };
+    }
+    const state: NotebookStoredState = { x: round3(next.x), z: round3(next.z), notes, tracks };
+    const now = opts.now ?? this.nowIso();
+    const actor = String(opts.actor ?? "visitor").trim().slice(0, 40) || "visitor";
+    try {
+      db.prepare("UPDATE world_props_state SET state_json = ?, updated_at = ?, updated_by = ? WHERE id = ?").run(
+        JSON.stringify(state),
+        now,
+        actor,
+        cleanId,
+      );
+      const updated = this.get(cleanId);
+      if (!updated) return { ok: false, error: "unavailable", message: "World prop state could not be read." };
+      return { ok: true, prop: updated };
+    } catch {
+      return { ok: false, error: "unavailable", message: "World prop state could not be stored." };
+    }
+  }
+
   /** Store the letter board queue and per-visitor rate history on world_props_state. */
   setLetterBoardState(
     id: string,
@@ -1004,6 +1149,7 @@ export class WorldPropsState {
       nest: [],
       gift: [],
       pot: [],
+      notebook: [],
     };
     for (const key of keys) {
       if (!allowed[kind].includes(key)) {

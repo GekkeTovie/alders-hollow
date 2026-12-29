@@ -4,6 +4,7 @@ export * from "./actions.js";
 export * from "./api-schemas.js";
 export * from "./workbench.js";
 export * from "./nest.js";
+export * from "./moved.js";
 export * from "./needs.js";
 export * from "./help.js";
 export * from "./world.js";

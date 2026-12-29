@@ -44,6 +44,8 @@ import type {
   NestPotActionResponse,
   NestPotId,
   NestResponse,
+  NotebookObserveResponse,
+  NotebookResponse,
 } from "@alders-hollow/shared";
 import type { ClaimShopResponse, PurseResponse, ShopResponse } from "./winkel";
 
@@ -477,6 +479,18 @@ export async function cleanNestPot(visitorId: string, potId: NestPotId): Promise
   return request<NestPotActionResponse>(
     "/api/v1/nest/pots/clean",
     { method: "POST", body: JSON.stringify({ visitor_id: visitorId, pot_id: potId }) },
+    10000,
+  );
+}
+
+export async function fetchNotebook(): Promise<NotebookResponse> {
+  return request<NotebookResponse>("/api/v1/notebook", {}, 10000);
+}
+
+export async function observeNotebook(visitorId: string): Promise<NotebookObserveResponse> {
+  return request<NotebookObserveResponse>(
+    "/api/v1/notebook/observe",
+    { method: "POST", body: JSON.stringify({ visitor_id: visitorId }) },
     10000,
   );
 }

@@ -404,6 +404,20 @@ export const ENDPOINTS: EndpointDoc[] = [
   },
   {
     method: "GET",
+    path: "/api/v1/notebook",
+    group: "data",
+    summary: "Read Alder's notebook",
+    detail: "Returns notebook from world_props_state: prop_id (notebook:alder), label, x, z, cooldown_ms, newest-first notes with kind (moved, returned), prop_id, label, current x/z, fixed home_x/home_z, text, created_by and created_at, fixed places for brass cup, paper lantern and spare hat with status (home, moved, carried, worn), home and current coordinates, and counts.",
+  },
+  {
+    method: "POST",
+    path: "/api/v1/notebook/observe",
+    group: "data",
+    summary: "Let Alder notice moved items",
+    detail: "Body: visitor_id (strict Zod object). Compares the resting movable props with their fixed place on world_props_state and writes at most one note per move or return with a 10 second rest per item; repeated moves during the rest period stay pending for one note after it. Returns observed count, changed flag, the new note or null, and notebook. Broadcasts world_props_updated when the notebook changes. 400 VALIDATION_ERROR, 404 NOT_FOUND, 409 ZONE_LOCKED, 503 UNAVAILABLE.",
+  },
+  {
+    method: "GET",
     path: "/api/v1/world/space",
     group: "data",
     summary: "World space state",

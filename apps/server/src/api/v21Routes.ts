@@ -16,6 +16,7 @@ import {
   NestGiftActionInputSchema,
   NestPotCleanInputSchema,
   NestPotPlaceInputSchema,
+  MovedObserveInputSchema,
   LetterBoardReadInputSchema,
   LetterBoardRemoveInputSchema,
   ShopClaimInputSchema,
@@ -45,6 +46,8 @@ import {
   type NestGiftId,
   type NestPotActionResponse,
   type NestResponse,
+  type NotebookObserveResponse,
+  type NotebookResponse,
   type PurseResponse,
   type ResidentWantsResponse,
   type ShopClaimResponse,
@@ -75,6 +78,7 @@ import { HandsService, type HandsError } from "../sim/HandsService";
 import { LetterBoardService } from "../sim/LetterBoardService";
 import { WorkbenchService } from "../sim/WorkbenchService";
 import { NestService, type NestError, type NestGiftResult, type NestPotResult } from "../sim/NestService";
+import { NotebookService, type NotebookError, type NotebookViewResult } from "../sim/NotebookService";
 import { ResidentWants } from "../sim/ResidentWants";
 import { ProfessionManager } from "../sim/ProfessionManager";
 import { InventoryEngine } from "../sim/v21/InventoryEngine";
@@ -181,6 +185,7 @@ export function registerV21Routes(app: FastifyInstance, deps: V21RouteDeps): voi
   const letterBoard = new LetterBoardService(worldProps, { nowMs: deps.nowMs });
   const workbench = new WorkbenchService(worldProps, { nowMs: deps.nowMs });
   const nest = new NestService(worldProps, { nowMs: deps.nowMs });
+  const notebook = new NotebookService(worldProps, { nowMs: deps.nowMs });
 
   const parseHandsVisitor = (raw: string | undefined): string | null => {
     try {
@@ -1124,6 +1129,45 @@ export function registerV21Routes(app: FastifyInstance, deps: V21RouteDeps): voi
       });
     }
     return sendNestPotResult(reply, nest.cleanPot(parsed.data.visitor_id, parsed.data.pot_id));
+  });
+
+  /* ------------------------------- Notebook -------------------------------- */
+
+  const failNotebook = (reply: FastifyReply, error: NotebookError, message: string): FastifyReply => {
+    if (error === "not_found") return fail(reply, 404, "NOT_FOUND", message);
+    if (error === "locked_zone") return fail(reply, 409, "ZONE_LOCKED", message);
+    return fail(reply, 503, "UNAVAILABLE", message);
+  };
+
+  const sendNotebookView = (reply: FastifyReply, result: NotebookViewResult) => {
+    if (!result.ok) return failNotebook(reply, result.error, result.message);
+    const response: NotebookResponse = envelope({ notebook: result.notebook });
+    reply.header("Cache-Control", "no-store");
+    return response;
+  };
+
+  app.get("/api/v1/notebook", async (_request, reply) => sendNotebookView(reply, notebook.view()));
+
+  app.post("/api/v1/notebook/observe", async (request, reply) => {
+    const parsed = MovedObserveInputSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return fail(reply, 400, "VALIDATION_ERROR", "The notebook check is not valid.", {
+        issues: validationIssues(parsed.error),
+      });
+    }
+    const result = notebook.observe(parsed.data.visitor_id);
+    if (!result.ok) return failNotebook(reply, result.error, result.message);
+    if (result.changed) {
+      hub.broadcast({ type: "world_props_updated", at: nowIso(), data: { prop: result.prop } });
+    }
+    const response: NotebookObserveResponse = envelope({
+      observed: result.observed,
+      changed: result.changed,
+      note: result.note,
+      notebook: result.notebook,
+    });
+    reply.header("Cache-Control", "no-store");
+    return response;
   });
 
   /* --------------------------- Visitor world point ------------------------- */

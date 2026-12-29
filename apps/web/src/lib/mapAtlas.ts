@@ -388,6 +388,7 @@ const PROP_KIND_LABELS: Record<PropKind, string> = {
   nest: "Nest",
   gift: "Nest gift",
   pot: "Nest pot",
+  notebook: "Notebook",
 };
 
 export interface PropMarker {
