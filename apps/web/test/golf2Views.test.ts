@@ -87,6 +87,34 @@ describe("golf 2 — map props and zone overlays", () => {
     expect(orchard.top).toBeCloseTo(13.8, 1);
     expect(buildZoneOverlays({ bounds: BOUNDS, locations: [] })).toEqual([]);
   });
+
+  it("describes and positions golf 3 movable props from world_props_state", () => {
+    expect(propKindLabel("item")).toBe("Movable item");
+    expect(propKindLabel("hat")).toBe("Hat");
+    expect(describePropState({ kind: "hat", state: { x: 4.5, z: -31, held_by: null, hand: null, worn_by: "alder" } })).toBe(
+      "worn by Alder · 4.5, -31.0",
+    );
+    expect(describePropState({ kind: "item", state: { x: 1, z: 2, held_by: "Rook", hand: "left" } })).toBe(
+      "carried by Rook (left hand) · 1.0, 2.0",
+    );
+    const hat: WorldPropRecord = {
+      id: "hat:spare",
+      kind: "hat",
+      zone_id: "hearth_ring",
+      building_id: null,
+      location_id: "roost",
+      label: "Spare brimmed hat",
+      state: { x: 4.5, z: -31, held_by: null, hand: null, worn_by: null },
+      locked: false,
+      updated_at: "2026-12-29T10:00:00.000Z",
+      updated_by: "seed",
+    };
+    const markers = buildPropMarkers(layout, [], [hat]);
+    expect(markers).toHaveLength(1);
+    expect(markers[0]!.kindLabel).toBe("Hat");
+    expect(markers[0]!.left).toBeCloseTo(52.25, 1);
+    expect(markers[0]!.detail).toBe("4.5, -31.0");
+  });
 });
 
 describe("golf 2 — resident wants view and bounty reward formatting", () => {

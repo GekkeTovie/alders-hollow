@@ -38,6 +38,8 @@ export interface WorldSocketState {
   liveSpeech: LiveSpeech | null;
   /** Increments on inventory_updated / effect_started events. */
   inventoryTick: number;
+  /** Increments on world_props_updated events (doors, hands and movable props). */
+  worldPropsTick: number;
   /** Stacked live action toasts (newest last). */
   toasts: ToastEntry[];
   dismissToast: (id: string) => void;
@@ -164,6 +166,7 @@ const SSE_EVENTS = [
   "item_asset_ready",
   "bounty_board_updated",
   "world_space_updated",
+  "world_props_updated",
 ];
 
 const MAX_TOASTS = 5;
@@ -178,6 +181,7 @@ export function useWorldSocket(): WorldSocketState {
   const [eventTick, setEventTick] = useState(0);
   const [helpTick, setHelpTick] = useState(0);
   const [inventoryTick, setInventoryTick] = useState(0);
+  const [worldPropsTick, setWorldPropsTick] = useState(0);
   const [liveSpeech, setLiveSpeech] = useState<LiveSpeech | null>(null);
   const [toasts, setToasts] = useState<ToastEntry[]>([]);
   const [retryTick, setRetryTick] = useState(0);
@@ -353,6 +357,10 @@ export function useWorldSocket(): WorldSocketState {
       }
       if (event.type === "bounty_board_updated" || event.type === "world_space_updated") {
         setEventTick((value) => value + 1);
+        return;
+      }
+      if (event.type === "world_props_updated") {
+        setWorldPropsTick((value) => value + 1);
         return;
       }
       if (event.type === "interior_transition") {
@@ -604,6 +612,7 @@ export function useWorldSocket(): WorldSocketState {
     helpTick,
     liveSpeech,
     inventoryTick,
+    worldPropsTick,
     toasts,
     dismissToast,
     refreshFeed,

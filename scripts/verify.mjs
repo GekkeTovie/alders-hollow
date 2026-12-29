@@ -59,6 +59,18 @@ const checks = [
   ["BountyBoard shows rewards", () => hasAll("apps/web/src/components/BountyBoard.tsx", ["formatBountyReward", "bounty-reward-"])],
   ["golf 2 server tests exist", () => hasAll("apps/server/test/golf2WantsBounties.test.ts", ["want_plan", "BOUNTY_CLOSED", "/api/v1/wants/residents"])],
   ["golf 2 web tests exist", () => hasAll("apps/web/test/golf2Views.test.ts", ["buildPropMarkers", "buildResidentWantsView", "formatBountyReward"])],
+  ["shared types include movable kinds and HandsView", () => hasAll("packages/shared/src/types.ts", ['"item"', '"hat"', "export type HandName", "export interface HandsView"])],
+  ["shared validates hands pickup, place and hat input", () => hasAll("packages/shared/src/api-schemas.ts", ["HandsPickupInputSchema", "HandsPlaceInputSchema", "HandsHatInputSchema", "VisitorIdSchema"])],
+  ["world_props_state CHECK allows item and hat", () => hasAll("apps/server/src/db/migrations/20261228_world_props_state.sql", ["'item'", "'hat'"]) && hasAll("apps/server/src/sim/WorldPropsState.ts", ["'door','cabinet','shard','water','storage','item','hat'", "world_props_state_golf2"])],
+  ["WorldPropsState seeds movable props and validates placement", () => hasAll("apps/server/src/sim/WorldPropsState.ts", ["movableSeeds", "validatePlacement(", "setMovableState(", "hat:spare"])],
+  ["HandsService implements pickup, place, hat and dropAll", () => hasAll("apps/server/src/sim/HandsService.ts", ["pickup(", "place(", "hat(", "dropAll(", "findDropSpot("])],
+  ["API exposes four hands routes", () => hasAll("apps/server/src/api/v21Routes.ts", ['app.get("/api/v1/hands/:visitor_id"', '"/api/v1/hands/:visitor_id/pickup"', '"/api/v1/hands/:visitor_id/place"', '"/api/v1/hands/:visitor_id/hat"'])],
+  ["wsHub parses visitor_id and drops on last disconnect", () => hasAll("apps/server/src/api/wsHub.ts", ["onVisitorDisconnect", "searchParams.get(\"visitor_id\")", "stillConnected"])],
+  ["server wires disconnect dropAll", () => hasAll("apps/server/src/index.ts", ["handsForDisconnect", "onVisitorDisconnect", "world_props_updated"])],
+  ["docs and developerDocs list hands routes", () => hasAll("docs/API.md", ["/api/v1/hands/:visitor_id", "/pickup", "/place", "/hat"]) && hasAll("apps/web/src/lib/developerDocs.ts", ['"/api/v1/hands/:visitor_id"', '"/api/v1/hands/:visitor_id/pickup"', '"/api/v1/hands/:visitor_id/place"', '"/api/v1/hands/:visitor_id/hat"'])],
+  ["web API and socket expose two hands", () => hasAll("apps/web/src/lib/api.ts", ["getVisitorId", "fetchHands", "pickupHandProp", "placeHandProp", "hatHandAction", "visitor_id="]) && hasAll("apps/web/src/lib/useWorldSocket.ts", ["worldPropsTick", "world_props_updated"])],
+  ["HandsPanel renders two hands and hat actions", () => hasAll("apps/web/src/components/HandsPanel.tsx", ["Two hands", "Place here", "Put on Alder", "Take hat off", "pickupHandProp", "placeHandProp", "hatHandAction"])],
+  ["golf 3 tests cover hands unit, routes and disconnect", () => hasAll("apps/server/test/hands.test.ts", ["HandsService", "pickup", "place", "hat", "dropAll", "WebSocket", "world_props_updated"]) && hasAll("apps/web/test/golf2Views.test.ts", ['propKindLabel("hat")', "carried by Rook", "worn by Alder"])],
 ];
 
 let passed = 0;

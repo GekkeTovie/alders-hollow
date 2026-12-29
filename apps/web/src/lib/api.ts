@@ -16,6 +16,9 @@ import type {
   FeedResponse,
   HelpActionStatusResponse,
   HelpActionsResponse,
+  HandName,
+  HandsActionResponse,
+  HandsResponse,
   HelpKind,
   InventoryResponse,
   MakerRequestsResponse,
@@ -321,20 +324,91 @@ export async function claimShopItem(artifactId: number, visitorName: string): Pr
   );
 }
 
+const VISITOR_ID_RE = /^[\p{L}\p{N} ._'’-]{1,40}$/u;
+let cachedVisitorId: string | null = null;
+
+/** Stable per-tab visitor id for the two-hand API and the hand-drop WebSocket. */
+export function getVisitorId(): string {
+  if (cachedVisitorId) return cachedVisitorId;
+  if (typeof window === "undefined") return "visitor";
+  try {
+    const stored = window.sessionStorage.getItem("alder.visitor_id");
+    if (stored && VISITOR_ID_RE.test(stored)) {
+      cachedVisitorId = stored;
+      return stored;
+    }
+  } catch {
+    // sessionStorage may be blocked; fall back to an in-memory id.
+  }
+  const bytes = new Uint8Array(4);
+  try {
+    crypto.getRandomValues(bytes);
+  } catch {
+    for (let i = 0; i < bytes.length; i += 1) bytes[i] = Math.floor(Math.random() * 255);
+  }
+  const suffix = [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  cachedVisitorId = `Visitor-${suffix}`;
+  try {
+    window.sessionStorage.setItem("alder.visitor_id", cachedVisitorId);
+  } catch {
+    // ignore storage failure
+  }
+  return cachedVisitorId;
+}
+
+export async function fetchHands(visitorId: string): Promise<HandsResponse> {
+  return request<HandsResponse>(`/api/v1/hands/${encodeURIComponent(visitorId)}`, {}, 10000);
+}
+
+export async function pickupHandProp(
+  visitorId: string,
+  input: { prop_id: string; hand?: HandName },
+): Promise<HandsActionResponse> {
+  return request<HandsActionResponse>(
+    `/api/v1/hands/${encodeURIComponent(visitorId)}/pickup`,
+    { method: "POST", body: JSON.stringify(input) },
+    10000,
+  );
+}
+
+export async function placeHandProp(
+  visitorId: string,
+  input: { hand: HandName; x: number; z: number },
+): Promise<HandsActionResponse> {
+  return request<HandsActionResponse>(
+    `/api/v1/hands/${encodeURIComponent(visitorId)}/place`,
+    { method: "POST", body: JSON.stringify(input) },
+    10000,
+  );
+}
+
+export async function hatHandAction(
+  visitorId: string,
+  input: { action: "put_on" | "take_off"; hand?: HandName },
+): Promise<HandsActionResponse> {
+  return request<HandsActionResponse>(
+    `/api/v1/hands/${encodeURIComponent(visitorId)}/hat`,
+    { method: "POST", body: JSON.stringify(input) },
+    10000,
+  );
+}
+
 /** WebSocket URL: locally on port 3000 directly to the server on 8787; otherwise same origin. */
 export function getWsUrl(): string {
+  const withVisitor = (base: string): string =>
+    `${base}?visitor_id=${encodeURIComponent(getVisitorId())}`;
   const envBase = API_BASE;
   if (envBase) {
-    return `${envBase.replace(/^http/i, "ws")}/ws/world`;
+    return withVisitor(`${envBase.replace(/^http/i, "ws")}/ws/world`);
   }
   if (typeof window === "undefined") return "";
   const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
   const host = window.location.hostname;
   const port = window.location.port;
   if ((host === "localhost" || host === "127.0.0.1") && port === "3000") {
-    return `${protocol}//${host}:8787/ws/world`;
+    return withVisitor(`${protocol}//${host}:8787/ws/world`);
   }
-  return `${protocol}//${window.location.host}/ws/world`;
+  return withVisitor(`${protocol}//${window.location.host}/ws/world`);
 }
 
 export function getSseUrl(): string {

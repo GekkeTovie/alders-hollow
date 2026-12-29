@@ -381,6 +381,8 @@ const PROP_KIND_LABELS: Record<PropKind, string> = {
   shard: "Glass shard",
   water: "Pond water",
   storage: "Storage",
+  item: "Movable item",
+  hat: "Hat",
 };
 
 export interface PropMarker {
@@ -435,6 +437,14 @@ export function describePropState(prop: Pick<WorldPropRecord, "kind" | "state">)
       parts.push(`${count} ${count === 1 ? "entry" : "entries"} · ${total} ${total === 1 ? "item" : "items"}`);
     }
   }
+  if (typeof state.held_by === "string" && state.held_by.trim()) {
+    const hand = state.hand === "left" || state.hand === "right" ? ` (${state.hand} hand)` : "";
+    parts.push(`carried by ${state.held_by.trim()}${hand}`);
+  }
+  if (state.worn_by === "alder") parts.push("worn by Alder");
+  if (typeof state.x === "number" && typeof state.z === "number" && Number.isFinite(state.x) && Number.isFinite(state.z)) {
+    parts.push(`${state.x.toFixed(1)}, ${state.z.toFixed(1)}`);
+  }
   return parts.length > 0 ? parts.join(" · ") : "State recorded";
 }
 
@@ -457,8 +467,11 @@ export function buildPropMarkers(
         (prop.location_id && item.location_id === prop.location_id),
     );
     const zone = prop.zone_id ? zones.find((item) => item.id === prop.zone_id) : undefined;
-    const x = room?.outside_door?.x ?? place?.position?.x ?? zone?.center?.x;
-    const z = room?.outside_door?.z ?? place?.position?.z ?? zone?.center?.z;
+    const state = prop.state ?? {};
+    const hasStatePosition =
+      typeof state.x === "number" && typeof state.z === "number" && Number.isFinite(state.x) && Number.isFinite(state.z);
+    const x = hasStatePosition ? (state.x as number) : (room?.outside_door?.x ?? place?.position?.x ?? zone?.center?.x);
+    const z = hasStatePosition ? (state.z as number) : (room?.outside_door?.z ?? place?.position?.z ?? zone?.center?.z);
     if (typeof x !== "number" || typeof z !== "number" || !Number.isFinite(x) || !Number.isFinite(z)) continue;
     const point = projectToPercent(layout.bounds, x, z);
     markers.push({

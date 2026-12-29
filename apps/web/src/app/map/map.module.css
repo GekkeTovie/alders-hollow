@@ -613,6 +613,17 @@
   background: #c1762f;
 }
 
+.propDot[data-kind="item"] {
+  border-radius: 999px;
+  background: #e8d9b8;
+}
+
+.propDot[data-kind="hat"] {
+  transform: none;
+  border-radius: 50% 50% 3px 3px;
+  background: #9f7aea;
+}
+
 .propMarkerLocked {
   opacity: 0.62;
 }

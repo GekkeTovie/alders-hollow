@@ -883,7 +883,7 @@ export function MapAtlas() {
                     </h2>
                   </div>
                   <span className="text-[11px] text-[rgba(232,217,184,0.62)]">
-                    doors · cabinets · shards · pond water · storage
+                    doors · cabinets · shards · pond water · storage · items · hats
                   </span>
                 </div>
                 {propsError ? (

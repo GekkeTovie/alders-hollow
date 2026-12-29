@@ -243,7 +243,7 @@ export const ENDPOINTS: EndpointDoc[] = [
     path: "/api/v1/bounties/:id/close",
     group: "maker",
     summary: "Close a bounty fairly",
-    detail: "Body: optional note (max 300). Closes an open bounty, marks every pending entry rejected with the note and pays no reward. Returns the bounty and rejected_entries; 404 for unknown bounty, 409 BOUNTY_NOT_OPEN when it is already closed or fulfilled.",
+    detail: "Body: optional note (max 300). Closes an open or fulfilled bounty, marks every pending entry rejected with the note and pays no reward. A fulfilled bounty keeps its bounty_rewards row. Returns the bounty and rejected_entries; 404 for unknown bounty, 409 BOUNTY_NOT_OPEN when it is already closed.",
   },
   {
     method: "POST",
@@ -281,6 +281,34 @@ export const ENDPOINTS: EndpointDoc[] = [
     group: "data",
     summary: "Change one prop",
     detail: "Body is a strict state patch: open (door/cabinet), stored_items or items (slug/quantity lists), count (shard 0–500) or level (water 0–1), plus optional visitor_id. Allowed keys depend on the prop kind. 404 for unknown props, 409 ZONE_LOCKED inside a closed zone, 400 VALIDATION_ERROR for wrong keys or values. Broadcasts world_props_updated.",
+  },
+  {
+    method: "GET",
+    path: "/api/v1/hands/:visitor_id",
+    group: "data",
+    summary: "Two hands view",
+    detail: "Returns visitor_id, hands.left, hands.right (WorldPropRecord or null), hat_on_alder and movable_props (kinds item and hat). 400 VALIDATION_ERROR for an invalid visitor id.",
+  },
+  {
+    method: "POST",
+    path: "/api/v1/hands/:visitor_id/pickup",
+    group: "data",
+    summary: "Pick up a movable prop",
+    detail: "Body: prop_id and optional hand (left or right, first free hand by default). Carries one item or hat in that hand on world_props_state. Returns the view plus prop and broadcasts world_props_updated. 404 NOT_FOUND, 409 NOT_MOVABLE, ALREADY_HELD, PROP_WORN, HAND_FULL or HANDS_FULL.",
+  },
+  {
+    method: "POST",
+    path: "/api/v1/hands/:visitor_id/place",
+    group: "data",
+    summary: "Place a carried prop",
+    detail: "Body: hand, x and z. Places the held prop at a valid spot inside the bounds, an open zone, outside the pond and clear of other resting props. Returns the view plus prop and broadcasts world_props_updated. 409 NOT_HELD, INVALID_PLACE or ZONE_LOCKED.",
+  },
+  {
+    method: "POST",
+    path: "/api/v1/hands/:visitor_id/hat",
+    group: "data",
+    summary: "Put a hat on Alder or take it off",
+    detail: "Body: action (put_on or take_off) and optional hand. put_on moves a carried hat onto Alder; take_off takes Alder's hat into a free hand. Returns the view plus prop and broadcasts world_props_updated. 409 NOT_HELD, ALREADY_WORN, NOT_WEARING, HAND_FULL or HANDS_FULL.",
   },
   {
     method: "GET",

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import type { InventoryResponse, NowResponse } from "@alders-hollow/shared";
-import { ApiError, fetchInventory, postVisitorPoint } from "@/lib/api";
+import { ApiError, fetchInventory, getVisitorId, postVisitorPoint } from "@/lib/api";
 import { locationName, locationShortName } from "@/lib/config";
 import { errorMessage } from "@/lib/format";
 import { useNowMs } from "@/lib/hooks";
@@ -37,6 +37,7 @@ import {
 } from "@/lib/worldControls";
 import { ActionToasts } from "./ActionToasts";
 import { DayNightClock } from "./DayNightClock";
+import { HandsPanel } from "./HandsPanel";
 import { Icon } from "./Icon";
 import { InventoryDrawer } from "./InventoryDrawer";
 import { MiniMap } from "./MiniMap";
@@ -143,6 +144,7 @@ export default function HomeClient() {
     eventTick,
     liveSpeech,
     inventoryTick,
+    worldPropsTick,
     toasts,
     dismissToast,
     refreshFeed,
@@ -158,6 +160,8 @@ export default function HomeClient() {
   const [objectPanelOpen, setObjectPanelOpen] = useState(false);
   const [nearbyLocationId, setNearbyLocationId] = useState<string | null>(null);
   const [viewerState, setViewerState] = useState<ViewerState | null>(null);
+  const [visitorId, setVisitorId] = useState("");
+  const [handsOpen, setHandsOpen] = useState(false);
   const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null);
   const [joystick, setJoystick] = useState<JoystickVector | null>(null);
   const [pointCooldownUntil, setPointCooldownUntil] = useState(0);
@@ -184,6 +188,10 @@ export default function HomeClient() {
   const lastViewerPushRef = useRef(-1);
   const lastJoystickPushRef = useRef(0);
   const isImmersive = isFullscreen || focusMode;
+
+  useEffect(() => {
+    setVisitorId(getVisitorId());
+  }, []);
 
   useEffect(() => {
     const stored = readQualityPreference();
@@ -451,6 +459,7 @@ export default function HomeClient() {
     setObjectPanelOpen(false);
     setMapOpen(false);
     setDrawerOpen(false);
+    setHandsOpen(false);
     setPanel(view);
   }, []);
 
@@ -715,6 +724,15 @@ export default function HomeClient() {
               </div>
             </div>
 
+            {visitorId ? (
+              <HandsPanel
+                visitorId={visitorId}
+                viewerState={viewerState}
+                worldPropsTick={worldPropsTick}
+                className="shrink-0"
+              />
+            ) : null}
+
             <div className="world-card pointer-events-auto flex min-h-0 flex-1 flex-col rounded-[20px] p-3">
               <VoiceLog className="min-h-0 flex-1" now={now} feed={feed} liveSpeech={liveSpeech} nowMs={nowMs} showCurrent={false} />
             </div>
@@ -844,7 +862,7 @@ export default function HomeClient() {
           {/* Mobile bottom bar */}
           {!chromeHidden ? (
             <div className="absolute inset-x-0 bottom-0 z-40 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:hidden">
-              <div className="world-card pointer-events-auto grid grid-cols-4 gap-1 rounded-[18px] p-1.5">
+              <div className="world-card pointer-events-auto grid grid-cols-5 gap-1 rounded-[18px] p-1.5">
                 {[
                   { id: "behavior" as const, label: "Now", icon: "spark", testId: "mobile-drawer-behavior" },
                   { id: "stats" as const, label: "Needs", icon: "stats", testId: "mobile-drawer-needs" },
@@ -868,7 +886,39 @@ export default function HomeClient() {
                     {item.label}
                   </button>
                 ))}
+                <button
+                  type="button"
+                  data-testid="mobile-hands-button"
+                  aria-pressed={handsOpen}
+                  onClick={() => {
+                    setPanel(null);
+                    setMapOpen(false);
+                    setHandsOpen((value) => !value);
+                  }}
+                  className={cn(
+                    "inline-flex min-h-[46px] flex-col items-center justify-center gap-0.5 rounded-[13px] text-[10px] font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/50",
+                    handsOpen
+                      ? "bg-hollow-lantern/20 text-hollow-lantern"
+                      : "text-white/65 hover:bg-white/[0.06]",
+                  )}
+                >
+                  <Icon name="satchel" className="h-4 w-4" />
+                  Hands
+                </button>
               </div>
+            </div>
+          ) : null}
+
+          {handsOpen && visitorId && !chromeHidden ? (
+            <div className="pointer-events-auto absolute bottom-[4.8rem] left-2 right-2 z-50 lg:hidden">
+              <HandsPanel
+                visitorId={visitorId}
+                viewerState={viewerState}
+                worldPropsTick={worldPropsTick}
+                variant="mobile"
+                onClose={() => setHandsOpen(false)}
+                className="max-h-[62vh] overflow-y-auto"
+              />
             </div>
           ) : null}
 
