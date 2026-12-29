@@ -1,3 +1,5 @@
+import type { WorldPropRecord } from "@alders-hollow/shared";
+
 /**
  * Pure view-model helpers for /map. Everything here is derived from the real
  * /api/v1/world/layout response: locations, waypoints (POIs), interiors
@@ -367,4 +369,141 @@ export function groupPoisByKind(pois: PoiMarker[]): Array<{ kind: PoiKind; label
     else map.set(poi.kind, { kind: poi.kind, label: poi.kindLabel, count: 1 });
   }
   return [...map.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+}
+
+/* --------------------- Live world_props_state overlays ------------------- */
+
+export type PropKind = WorldPropRecord["kind"];
+
+const PROP_KIND_LABELS: Record<PropKind, string> = {
+  door: "Door",
+  cabinet: "Cabinet",
+  shard: "Glass shard",
+  water: "Pond water",
+  storage: "Storage",
+};
+
+export interface PropMarker {
+  id: string;
+  name: string;
+  kind: PropKind;
+  kindLabel: string;
+  zoneId: string | null;
+  zoneName: string;
+  locationId: string | null;
+  buildingId: string | null;
+  locked: boolean;
+  left: number;
+  top: number;
+  detail: string;
+  updated_at: string;
+  updated_by: string;
+}
+
+export interface ZoneOverlay {
+  id: string;
+  name: string;
+  unlocked: boolean;
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+export function propKindLabel(kind: string | undefined): string {
+  return PROP_KIND_LABELS[(kind ?? "door") as PropKind] ?? "Prop";
+}
+
+/** Human-readable state straight from world_props_state (no invented values). */
+export function describePropState(prop: Pick<WorldPropRecord, "kind" | "state">): string {
+  const state = prop.state ?? {};
+  const parts: string[] = [];
+  if (typeof state.open === "boolean") parts.push(state.open ? "Open" : "Closed");
+  if (typeof state.count === "number" && Number.isFinite(state.count)) parts.push(`${Math.max(0, Math.floor(state.count))} shards`);
+  if (typeof state.level === "number" && Number.isFinite(state.level)) {
+    parts.push(`${Math.round(Math.max(0, Math.min(1, state.level)) * 100)}% water`);
+  }
+  for (const key of ["stored_items", "items"] as const) {
+    const list = state[key];
+    if (Array.isArray(list)) {
+      const total = list.reduce((sum, entry) => {
+        if (!entry || typeof entry !== "object") return sum;
+        const quantity = Number((entry as { quantity?: unknown }).quantity ?? 0);
+        return sum + (Number.isFinite(quantity) ? Math.max(0, Math.floor(quantity)) : 0);
+      }, 0);
+      const count = list.length;
+      parts.push(`${count} ${count === 1 ? "entry" : "entries"} · ${total} ${total === 1 ? "item" : "items"}`);
+    }
+  }
+  return parts.length > 0 ? parts.join(" · ") : "State recorded";
+}
+
+/** Project live props onto the surveyed plate using their real location, room or zone. */
+export function buildPropMarkers(
+  layout: LayoutLite,
+  interiors: RoomLite[],
+  props: WorldPropRecord[],
+): PropMarker[] {
+  const locations = Array.isArray(layout.locations) ? layout.locations : [];
+  const rooms = Array.isArray(interiors) ? interiors : [];
+  const zones = Array.isArray(layout.zones) ? layout.zones : [];
+  const markers: PropMarker[] = [];
+  for (const prop of Array.isArray(props) ? props : []) {
+    if (!prop || typeof prop.id !== "string") continue;
+    const place = prop.location_id ? locations.find((item) => item.id === prop.location_id) : undefined;
+    const room = rooms.find(
+      (item) =>
+        (prop.building_id && item.building_id === prop.building_id) ||
+        (prop.location_id && item.location_id === prop.location_id),
+    );
+    const zone = prop.zone_id ? zones.find((item) => item.id === prop.zone_id) : undefined;
+    const x = room?.outside_door?.x ?? place?.position?.x ?? zone?.center?.x;
+    const z = room?.outside_door?.z ?? place?.position?.z ?? zone?.center?.z;
+    if (typeof x !== "number" || typeof z !== "number" || !Number.isFinite(x) || !Number.isFinite(z)) continue;
+    const point = projectToPercent(layout.bounds, x, z);
+    markers.push({
+      id: prop.id,
+      name: prop.label?.trim() || `${propKindLabel(prop.kind)} ${prop.id}`,
+      kind: prop.kind,
+      kindLabel: propKindLabel(prop.kind),
+      zoneId: prop.zone_id ?? null,
+      zoneName: zoneName(zones, prop.zone_id),
+      locationId: prop.location_id ?? null,
+      buildingId: prop.building_id ?? null,
+      locked: Boolean(prop.locked),
+      left: point.left,
+      top: point.top,
+      detail: describePropState(prop),
+      updated_at: prop.updated_at ?? "",
+      updated_by: prop.updated_by ?? "seed",
+    });
+  }
+  return markers;
+}
+
+/** Real zone circles from the layout, ready to overlay on the plate. */
+export function buildZoneOverlays(layout: LayoutLite): ZoneOverlay[] {
+  const zones = Array.isArray(layout.zones) ? layout.zones : [];
+  const spanX = Math.max(1, layout.bounds.maxX - layout.bounds.minX);
+  const spanZ = Math.max(1, layout.bounds.maxZ - layout.bounds.minZ);
+  const out: ZoneOverlay[] = [];
+  for (const zone of zones) {
+    if (!zone || typeof zone.id !== "string") continue;
+    if (!zone.center || typeof zone.center.x !== "number" || typeof zone.center.z !== "number") continue;
+    const radius = typeof zone.radius === "number" && zone.radius > 0 ? zone.radius : 0;
+    if (radius <= 0) continue;
+    const point = projectToPercent(layout.bounds, zone.center.x, zone.center.z);
+    const width = Math.max(2, Math.min(100, (radius * 2 * 100) / spanX));
+    const height = Math.max(2, Math.min(100, (radius * 2 * 100) / spanZ));
+    out.push({
+      id: zone.id,
+      name: zoneName(zones, zone.id),
+      unlocked: zone.unlocked !== false,
+      left: point.left,
+      top: point.top,
+      width,
+      height,
+    });
+  }
+  return out;
 }

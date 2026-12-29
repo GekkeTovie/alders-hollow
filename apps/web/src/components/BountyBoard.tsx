@@ -19,6 +19,7 @@ import {
   boardSignature,
   countLabel,
   deriveBoardView,
+  formatBountyReward,
   isExampleBounty,
   ringProgress,
   safeHttpUrl,
@@ -402,6 +403,10 @@ function BountyNote({ bounty, onSubmitted }: { bounty: BountyWithSubmissions; on
       <p className={styles.prompt}>{bounty.prompt_text}</p>
 
       <div className={styles.noteMetaRow}>
+        <span className={styles.counter} data-testid={`bounty-reward-${bounty.id}`}>
+          <Icon name="spark" className="h-3 w-3" />
+          {formatBountyReward(bounty)}
+        </span>
         <span className={styles.counter}>
           <Icon name="mail" className="h-3 w-3" />
           {countLabel(bounty.submission_count, "entry", "entries")} received
@@ -410,7 +415,12 @@ function BountyNote({ bounty, onSubmitted }: { bounty: BountyWithSubmissions; on
           <Icon name="heart" className="h-3 w-3" />
           {countLabel(approved.length, "entry", "entries")} pinned
         </span>
-        {unpinned > 0 ? <p className={styles.pendingHint}>The Maker reviews entries before they are pinned.</p> : null}
+        {unpinned > 0 ? (
+          <p className={styles.pendingHint}>
+            The Maker reviews entries before they are pinned; a rejected entry pays nothing and the reward is paid once on
+            the first approval.
+          </p>
+        ) : null}
       </div>
 
       <section className={styles.entries} aria-label={`Pinned entries for ${bounty.title}`}>

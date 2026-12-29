@@ -507,6 +507,122 @@
   pointer-events: none;
 }
 
+.zoneLayer {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.zoneOverlay {
+  position: absolute;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 1px dashed rgba(255, 184, 76, 0.5);
+  background: rgba(255, 184, 76, 0.055);
+  box-sizing: border-box;
+}
+
+.zoneOpen {
+  border-style: solid;
+}
+
+.zoneLocked {
+  border-color: rgba(208, 135, 112, 0.68);
+  background: rgba(208, 135, 112, 0.08);
+}
+
+.zoneLabel {
+  margin-top: 3px;
+  max-width: 92%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: ui-monospace, SFMono-Regular, monospace;
+  font-size: 7px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 224, 170, 0.9);
+  text-shadow: 0 1px 2px rgba(8, 7, 5, 0.95);
+}
+
+.zoneLocked .zoneLabel {
+  color: rgba(242, 200, 184, 0.9);
+}
+
+.propLayer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.propMarker {
+  position: absolute;
+  display: flex;
+  width: 28px;
+  height: 28px;
+  align-items: center;
+  justify-content: center;
+  transform: translate(-50%, -50%);
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.propMarker:focus-visible {
+  outline: 2px solid var(--atlas-amber);
+  outline-offset: 2px;
+}
+
+.propDot {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  transform: rotate(45deg);
+  border: 1px solid rgba(255, 184, 76, 0.9);
+  background: #14100a;
+  box-shadow: 0 0 0 2px rgba(11, 13, 18, 0.8);
+}
+
+.propDot[data-kind="water"] {
+  transform: none;
+  border-radius: 999px;
+  border-color: rgba(143, 200, 224, 0.9);
+  background: rgba(111, 183, 214, 0.75);
+}
+
+.propDot[data-kind="shard"] {
+  border-radius: 2px;
+  background: #d8c7a4;
+}
+
+.propDot[data-kind="cabinet"] {
+  background: #8fb8a4;
+}
+
+.propDot[data-kind="storage"] {
+  background: #c1762f;
+}
+
+.propMarkerLocked {
+  opacity: 0.62;
+}
+
+.propMarkerSelected .propDot {
+  box-shadow:
+    0 0 0 2px #0b0d12,
+    0 0 0 5px rgba(255, 184, 76, 0.75);
+}
+
 .poiDot {
   position: absolute;
   width: 10px;

@@ -2,10 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { WANT_KIND_META, type BountyBoardCard } from "@alders-hollow/shared";
-import { fetchBountyBoard } from "@/lib/api";
+import { fetchBountyBoard, fetchResidentWants } from "@/lib/api";
 import { usePolled } from "@/lib/hooks";
 import { buildWantsView, changedWantIds } from "@/lib/wantsView";
 import { Icon } from "@/components/Icon";
+import { ResidentWantsBoard } from "@/components/ResidentWantsBoard";
 import { CONTAINER, ErrorBlock, cn } from "@/components/Ui";
 import {
   EmptyWorkbench,
@@ -27,6 +28,7 @@ const FORM_ACCENTS: Record<keyof typeof WANT_KIND_META, string> = {
 export default function WantsPage() {
   // Same endpoint as the Bounty Board: one source, no second truth for requests.
   const { data, loading, error, refresh } = usePolled(fetchBountyBoard, 15000);
+  const residentWants = usePolled(fetchResidentWants, 15000);
   const view = useMemo(() => (data ? buildWantsView(data) : null), [data]);
 
   const previousRef = useRef<BountyBoardCard[] | null>(null);
@@ -104,6 +106,12 @@ export default function WantsPage() {
           <>
             <LedgerStrip view={view} />
             <StatusLegend view={view} />
+            <ResidentWantsBoard
+              data={residentWants.data}
+              loading={residentWants.loading}
+              error={residentWants.error}
+              refresh={residentWants.refresh}
+            />
 
             {view.isEmpty ? <EmptyWorkbench view={view} /> : null}
 

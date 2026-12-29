@@ -2,13 +2,17 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import type { WorldPropRecord } from "@alders-hollow/shared";
 import { town as staticTown } from "@/lib/config";
 import { INTERIOR_ROOMS } from "@/lib/interiorsConfig";
 import {
   buildBuildings,
   buildCallout,
   buildPois,
+  buildPropMarkers,
   buildSummary,
+  buildZoneOverlays,
+  describePropState,
   cleanCoordinate,
   groupPoisByKind,
   placeDescription,
@@ -69,6 +73,18 @@ async function fetchAtlasLayout(): Promise<AtlasData> {
   };
 }
 
+async function fetchAtlasProps(): Promise<WorldPropRecord[]> {
+  const response = await fetch("/api/v1/world/props", {
+    cache: "no-store",
+    headers: { Accept: "application/json" },
+  });
+  if (!response.ok) {
+    throw new Error(`The prop state answered with status ${response.status}.`);
+  }
+  const raw = (await response.json()) as { props?: unknown };
+  return Array.isArray(raw.props) ? (raw.props as WorldPropRecord[]) : [];
+}
+
 function MapSkeleton() {
   return (
     <div className={cn(styles.plate, "p-4 sm:p-5")} role="status" aria-live="polite" aria-busy="true" data-testid="loading-skeleton">
@@ -98,6 +114,10 @@ export function MapAtlas() {
   const [filter, setFilter] = useState<PlaceFilter>("all");
   const [showPois, setShowPois] = useState(true);
   const [showCallout, setShowCallout] = useState(true);
+  const [showProps, setShowProps] = useState(true);
+  const [props, setProps] = useState<WorldPropRecord[]>([]);
+  const [propsError, setPropsError] = useState<string | null>(null);
+  const [selectedPropId, setSelectedPropId] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -119,6 +139,24 @@ export function MapAtlas() {
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [attempt]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchAtlasProps()
+      .then((next) => {
+        if (cancelled) return;
+        setProps(next);
+        setPropsError(null);
+      })
+      .catch((cause: unknown) => {
+        if (cancelled) return;
+        setProps([]);
+        setPropsError(cause instanceof Error ? cause.message : "The live prop state could not be read.");
       });
     return () => {
       cancelled = true;
@@ -155,6 +193,12 @@ export function MapAtlas() {
   const buildings = useMemo(() => buildBuildings(layout, interiors), [layout, interiors]);
   const summary = useMemo(() => buildSummary(layout, interiors), [layout, interiors]);
   const callout = useMemo(() => buildCallout(layout, interiors, selectedId, zones), [layout, interiors, selectedId, zones]);
+  const propMarkers = useMemo(() => buildPropMarkers(layout, interiors, props), [layout, interiors, props]);
+  const zoneOverlays = useMemo(() => buildZoneOverlays(layout), [layout]);
+  const selectedProp = useMemo(
+    () => propMarkers.find((prop) => prop.id === selectedPropId) ?? null,
+    [propMarkers, selectedPropId],
+  );
 
   const markers = useMemo(
     () =>
@@ -317,6 +361,18 @@ export function MapAtlas() {
                   </span>
                   Callout
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setShowProps((value) => !value)}
+                  aria-pressed={showProps}
+                  className={cn(styles.chip, showProps && styles.chipActive)}
+                  data-testid="map-toggle-props"
+                >
+                  <span className={styles.legendDot} aria-hidden="true">
+                    ◆
+                  </span>
+                  Live props {propMarkers.length}
+                </button>
                 <span className={styles.layerHint}>
                   {summary.lanternPois} lantern waypoints · {summary.bridges} bridge ·{" "}
                   {summary.lockedZones === 1 ? "1 zone still locked" : `${summary.lockedZones} zones still locked`}
@@ -340,6 +396,25 @@ export function MapAtlas() {
                     />
                   </picture>
 
+                  <div className={styles.zoneLayer} data-testid="map-zone-layer">
+                    {zoneOverlays.map((zone) => (
+                      <span
+                        key={zone.id}
+                        className={cn(styles.zoneOverlay, zone.unlocked ? styles.zoneOpen : styles.zoneLocked)}
+                        data-testid={`map-zone-${zone.id}`}
+                        title={`${zone.name} · ${zone.unlocked ? "unlocked" : "locked"}`}
+                        style={{
+                          left: `${zone.left}%`,
+                          top: `${zone.top}%`,
+                          width: `${zone.width}%`,
+                          height: `${zone.height}%`,
+                        }}
+                      >
+                        <span className={styles.zoneLabel}>{zone.name}</span>
+                      </span>
+                    ))}
+                  </div>
+
                   {showPois ? (
                     <div className={styles.poiLayer} aria-hidden="true" data-testid="map-poi-layer">
                       {pois.map((poi) => (
@@ -351,6 +426,30 @@ export function MapAtlas() {
                           style={{ left: `${poi.left}%`, top: `${poi.top}%` }}
                           title={`${poi.name} · ${poi.kindLabel}${poi.lantern ? " · lantern" : ""}`}
                         />
+                      ))}
+                    </div>
+                  ) : null}
+
+                  {showProps ? (
+                    <div className={styles.propLayer} role="group" aria-label="Live world props" data-testid="map-prop-layer">
+                      {propMarkers.map((prop) => (
+                        <button
+                          key={prop.id}
+                          type="button"
+                          data-testid={`map-prop-${prop.id}`}
+                          aria-label={`${prop.name}, ${prop.kindLabel}, ${prop.detail}`}
+                          aria-pressed={selectedPropId === prop.id}
+                          title={`${prop.name} · ${prop.kindLabel} · ${prop.detail}${prop.locked ? " · locked" : ""}`}
+                          onClick={() => setSelectedPropId(prop.id)}
+                          className={cn(
+                            styles.propMarker,
+                            prop.locked && styles.propMarkerLocked,
+                            selectedPropId === prop.id && styles.propMarkerSelected,
+                          )}
+                          style={{ left: `${prop.left}%`, top: `${prop.top}%` }}
+                        >
+                          <span className={styles.propDot} data-kind={prop.kind} />
+                        </button>
                       ))}
                     </div>
                   ) : null}
@@ -767,6 +866,66 @@ export function MapAtlas() {
                     ))}
                   </ul>
                 </details>
+              </section>
+
+              <section
+                className={cn(styles.sheet, "min-w-0 p-4 sm:p-5 lg:col-span-2")}
+                aria-labelledby="props-title"
+                data-testid="map-props-section"
+              >
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <div>
+                    <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-hollow-lantern">
+                      Live world state
+                    </p>
+                    <h2 id="props-title" className="mt-1.5 font-display text-2xl text-hollow-parchment">
+                      {propMarkers.length} props from world_props_state
+                    </h2>
+                  </div>
+                  <span className="text-[11px] text-[rgba(232,217,184,0.62)]">
+                    doors · cabinets · shards · pond water · storage
+                  </span>
+                </div>
+                {propsError ? (
+                  <p role="alert" className="mt-3 rounded-lg border border-[#D08770]/45 bg-[#D08770]/10 px-3 py-2 text-sm text-[#f2c8b8]">
+                    Live prop state unavailable: {propsError}. Zone overlays and the layout still come from the live layout.
+                  </p>
+                ) : null}
+                {selectedProp ? (
+                  <p className="mt-3 rounded-lg border border-[rgba(255,184,76,0.45)] bg-[rgba(255,184,76,0.08)] px-3 py-2 text-sm text-hollow-parchment">
+                    <strong>{selectedProp.name}</strong> · {selectedProp.zoneName} · {selectedProp.detail}
+                    {selectedProp.locked ? " · zone locked" : ""} · updated by {selectedProp.updated_by}
+                  </p>
+                ) : null}
+                {propMarkers.length === 0 ? (
+                  <p className="mt-4 rounded-lg border border-dashed border-[rgba(232,217,184,0.24)] px-4 py-6 text-center text-sm text-[rgba(232,217,184,0.66)]">
+                    {propsError ? "No prop state could be read right now." : "No world props recorded yet."}
+                  </p>
+                ) : (
+                  <ul className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3" data-testid="map-prop-list">
+                    {props.map((prop) => {
+                      const marker = propMarkers.find((item) => item.id === prop.id);
+                      return (
+                        <li key={prop.id}>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedPropId(prop.id)}
+                            aria-pressed={selectedPropId === prop.id}
+                            className={cn(styles.buildingCard, selectedPropId === prop.id && styles.buildingCardActive)}
+                          >
+                            <span className={styles.buildingName}>{prop.label?.trim() || prop.id}</span>
+                            <span className={styles.buildingMeta}>
+                              {marker?.kindLabel ?? prop.kind} · {zoneName(zones, prop.zone_id)} · {describePropState(prop)}
+                            </span>
+                            <span className={styles.buildingMeta}>
+                              {prop.locked ? "Zone locked" : "Unlocked zone"} · updated by {prop.updated_by}
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
               </section>
             </div>
           </>

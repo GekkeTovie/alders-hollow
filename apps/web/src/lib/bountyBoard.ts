@@ -24,7 +24,8 @@ export const BOUNTY_STATUS_LEGEND: ReadonlyArray<{ status: BountyStatus; meaning
 export const BOUNTY_MARK_LEGEND = {
   example: "Sample prompt: one of the three starter questions, not posted by Alder.",
   pinned: "Pinned entry: an approved visitor entry, shown as a print under its prompt.",
-  review: "Entries under review stay hidden until the Maker approves them.",
+  review:
+    "Entries under review stay hidden until the Maker approves them; a rejected entry pays nothing and the reward is paid once on the first approval.",
 } as const;
 
 export const RING_RADIUS = 22;
@@ -37,6 +38,16 @@ export function safeHttpUrl(value: string | null | undefined): string | null {
 
 export function countLabel(count: number, singular: string, plural: string): string {
   return `${count} ${count === 1 ? singular : plural}`;
+}
+
+export function bountyRewardEmbers(bounty: Pick<BountyWithSubmissions, "reward_embers">): number {
+  const amount = Number(bounty.reward_embers ?? 0);
+  return Number.isFinite(amount) && amount > 0 ? Math.floor(amount) : 0;
+}
+
+export function formatBountyReward(bounty: Pick<BountyWithSubmissions, "reward_embers">): string {
+  const amount = bountyRewardEmbers(bounty);
+  return amount > 0 ? `${amount} Embers` : "No Ember reward";
 }
 
 export function isExampleBounty(bounty: Pick<BountyWithSubmissions, "is_example">): boolean {

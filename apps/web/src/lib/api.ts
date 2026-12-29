@@ -24,6 +24,7 @@ import type {
   NowResponse,
   OfferingsResponse,
   OfferingInput,
+  ResidentWantsResponse,
   VendingGiftInput,
   VendingGiftResponse,
   WantRecord,
@@ -266,6 +267,10 @@ export async function fetchWants(): Promise<WantsResponse> {
 
 export async function fetchBountyBoard(): Promise<BountyBoardResponse> {
   return request<BountyBoardResponse>("/api/v1/bounty-board");
+}
+
+export async function fetchResidentWants(): Promise<ResidentWantsResponse> {
+  return request<ResidentWantsResponse>("/api/v1/wants/residents");
 }
 
 export async function fetchWorldSpace(): Promise<WorldSpaceResponse> {
