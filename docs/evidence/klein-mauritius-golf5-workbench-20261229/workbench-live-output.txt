@@ -1,0 +1,520 @@
+{
+  "at": "2026-12-29T03:32:52.163Z",
+  "base": "https://alder.tovie.it.com",
+  "before": {
+    "prop_id": "workbench:roost",
+    "label": "Roost workbench",
+    "x": 7.2,
+    "z": -28.8,
+    "parts": [
+      {
+        "id": "brass_cup",
+        "prop_id": "item:brass_cup",
+        "state": "free",
+        "available": true
+      },
+      {
+        "id": "paper_lantern",
+        "prop_id": "item:paper_lantern",
+        "state": "free",
+        "available": true
+      },
+      {
+        "id": "spare_hat",
+        "prop_id": "hat:spare",
+        "state": "free",
+        "available": true
+      }
+    ],
+    "recipe_ids": [
+      "lantern_cup",
+      "lantern_hat"
+    ],
+    "success_count": 4,
+    "failed_count": 4,
+    "prototypes": [
+      {
+        "id": "prototype-2429530a",
+        "outcome": "success",
+        "recipe_id": "lantern_cup",
+        "output_id": "lantern_cup",
+        "output_label": "Lantern cup",
+        "code": "OK",
+        "parts": [
+          "brass_cup",
+          "paper_lantern"
+        ],
+        "created_by": "Visitor-b79cb3f1"
+      },
+      {
+        "id": "prototype-67983a6b",
+        "outcome": "failed",
+        "recipe_id": null,
+        "output_id": null,
+        "output_label": "Failed prototype",
+        "code": "WORKBENCH_NO_RECIPE",
+        "parts": [
+          "brass_cup",
+          "spare_hat"
+        ],
+        "created_by": "Visitor-b79cb3f1"
+      },
+      {
+        "id": "prototype-193e41f7",
+        "outcome": "success",
+        "recipe_id": "lantern_cup",
+        "output_id": "lantern_cup",
+        "output_label": "Lantern cup",
+        "code": "OK",
+        "parts": [
+          "brass_cup",
+          "paper_lantern"
+        ],
+        "created_by": "Visitor-40509891"
+      },
+      {
+        "id": "prototype-a25d31bd",
+        "outcome": "failed",
+        "recipe_id": null,
+        "output_id": null,
+        "output_label": "Failed prototype",
+        "code": "WORKBENCH_NO_RECIPE",
+        "parts": [
+          "brass_cup",
+          "spare_hat"
+        ],
+        "created_by": "Visitor-40509891"
+      },
+      {
+        "id": "prototype-d8dbb70e",
+        "outcome": "success",
+        "recipe_id": "lantern_cup",
+        "output_id": "lantern_cup",
+        "output_label": "Lantern cup",
+        "code": "OK",
+        "parts": [
+          "brass_cup",
+          "paper_lantern"
+        ],
+        "created_by": "Visitor-a6059838"
+      },
+      {
+        "id": "prototype-db54cad3",
+        "outcome": "failed",
+        "recipe_id": null,
+        "output_id": null,
+        "output_label": "Failed prototype",
+        "code": "WORKBENCH_NO_RECIPE",
+        "parts": [
+          "brass_cup",
+          "spare_hat"
+        ],
+        "created_by": "Visitor-a6059838"
+      },
+      {
+        "id": "prototype-cb550f38",
+        "outcome": "success",
+        "recipe_id": "lantern_cup",
+        "output_id": "lantern_cup",
+        "output_label": "Lantern cup",
+        "code": "OK",
+        "parts": [
+          "brass_cup",
+          "paper_lantern"
+        ],
+        "created_by": "Visitor-496742e8"
+      },
+      {
+        "id": "prototype-b659ce2a",
+        "outcome": "failed",
+        "recipe_id": null,
+        "output_id": null,
+        "output_label": "Failed prototype",
+        "code": "WORKBENCH_NO_RECIPE",
+        "parts": [
+          "brass_cup",
+          "spare_hat"
+        ],
+        "created_by": "Visitor-496742e8"
+      }
+    ]
+  },
+  "pages": {
+    "390": {
+      "status": 200,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "mobile": true,
+      "visual": {
+        "id": "workbench:roost",
+        "kind": "workbench",
+        "model": "workbench",
+        "anchor": "ground",
+        "attachedTo": "ground",
+        "x": 7.2,
+        "z": -28.8,
+        "visible": true
+      },
+      "beforePanel": "WORKBENCH\n\nRoost workbench · 7.2, -28.8\n\nClose\n\nPick two or three parts from the world. Failed attempts stay as prototypes.\n\nSmall brass cup\nFREE IN THE WORLD\nPaper lantern\nFREE IN THE WORLD\nSpare brimmed hat\nFREE IN THE WORLD\nSelected: none\nCombine\n\nRECIPES\n\nSmall brass cup + Paper lantern → Lantern cup\nPaper lantern + Spare brimmed hat → Lantern hat\n\nPROTOTYPES\n\nmade 5 · failed 5\n\nFailed prototype\nFAILED · WORKBENCH_NO_RECIPE\n\nParts: Small brass cup + Spare brimmed hat · Visitor-ae992c0c\n\nLantern cup\nSUCCESS · OK\n\nParts: Small brass cup + Paper lantern · Visitor-ae992c0c\n\nFailed prototype\nFAILED · WORKBENCH_NO_RECIPE\n\nParts: Small brass cup + Spare brimmed hat · Visitor-496742e8\n\nLantern cup\nSUCCESS · OK\n\nParts: Small brass cup + Paper lantern · Visitor-496742e8\n\nFailed prototype\nFAILED · WORKBENCH_NO_RECIPE\n\nParts: Small brass cup + Spare brimmed hat · Visitor-a6059838",
+      "afterPanel": "WORKBENCH\n\nRoost workbench · 7.2, -28.8\n\nClose\n\nPick two or three parts from the world. Failed attempts stay as prototypes.\n\nSmall brass cup\nFREE IN THE WORLD\nPaper lantern\nFREE IN THE WORLD\nSpare brimmed hat\nFREE IN THE WORLD\nSelected: none\nCombine\n\nRECIPES\n\nSmall brass cup + Paper lantern → Lantern cup\nPaper lantern + Spare brimmed hat → Lantern hat\n\nPROTOTYPES\n\nmade 6 · failed 6\n\nFailed prototype\nFAILED · WORKBENCH_NO_RECIPE\n\nParts: Small brass cup + Spare brimmed hat · Visitor-871a1b86\n\nLantern cup\nSUCCESS · OK\n\nParts: Small brass cup + Paper lantern · Visitor-871a1b86\n\nFailed prototype\nFAILED · WORKBENCH_NO_RECIPE\n\nParts: Small brass cup + Spare brimmed hat · Visitor-ae992c0c\n\nLantern cup\nSUCCESS · OK\n\nParts: Small brass cup + Paper lantern · Visitor-ae992c0c\n\nFailed prototype\nFAILED · WORKBENCH_NO_RECIPE\n\nParts: Small brass cup + Spare brimmed hat · Visitor-496742e8\n\nNo recipe matches Small brass cup + Spare brimmed hat. The failed prototype stays on the workbench as evidence. Error code: WORKBENCH_NO_RECIPE.",
+      "successNote": "Alder combined Small brass cup + Paper lantern into Lantern cup.",
+      "afterSuccessCounts": "made 6 · failed 5",
+      "successProto": {
+        "outcome": "success",
+        "code": "OK",
+        "text": "Lantern cupsuccess · OKParts: Small brass cup + Paper lantern · Visitor-871a1b86"
+      },
+      "errorText": "No recipe matches Small brass cup + Spare brimmed hat. The failed prototype stays on the workbench as evidence. Error code: WORKBENCH_NO_RECIPE.",
+      "afterFailedCounts": "made 6 · failed 6",
+      "failedProto": {
+        "outcome": "failed",
+        "code": "WORKBENCH_NO_RECIPE",
+        "text": "Failed prototypefailed · WORKBENCH_NO_RECIPEParts: Small brass cup + Spare brimmed hat · Visitor-871a1b86"
+      },
+      "combineResponses": [
+        {
+          "url": "https://alder.tovie.it.com/api/v1/workbench/combine",
+          "status": 201,
+          "accepted": true,
+          "code": "OK",
+          "prototype": {
+            "outcome": "success",
+            "code": "OK",
+            "output_label": "Lantern cup",
+            "parts": [
+              "brass_cup",
+              "paper_lantern"
+            ]
+          }
+        },
+        {
+          "url": "https://alder.tovie.it.com/api/v1/workbench/combine",
+          "status": 200,
+          "accepted": false,
+          "code": "WORKBENCH_NO_RECIPE",
+          "prototype": {
+            "outcome": "failed",
+            "code": "WORKBENCH_NO_RECIPE",
+            "output_label": "Failed prototype",
+            "parts": [
+              "brass_cup",
+              "spare_hat"
+            ]
+          }
+        }
+      ],
+      "layout": {
+        "innerWidth": 390,
+        "innerHeight": 844,
+        "docScrollWidth": 390,
+        "overflowX": false,
+        "panel": {
+          "left": 8,
+          "right": 382,
+          "top": 320,
+          "bottom": 767,
+          "scrollWidth": 372,
+          "clientWidth": 372
+        }
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failed": [],
+      "badResponses": []
+    },
+    "desktop": {
+      "status": 200,
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "mobile": false,
+      "visual": {
+        "id": "workbench:roost",
+        "kind": "workbench",
+        "model": "workbench",
+        "anchor": "ground",
+        "attachedTo": "ground",
+        "x": 7.2,
+        "z": -28.8,
+        "visible": true
+      },
+      "beforePanel": "WORKBENCH\n\nRoost workbench · 7.2, -28.8\n\nPick two or three parts from the world. Failed attempts stay as prototypes.\n\nSmall brass cup\nFREE IN THE WORLD\nPaper lantern\nFREE IN THE WORLD\nSpare brimmed hat\nFREE IN THE WORLD\nSelected: none\nCombine\n\nRECIPES\n\nSmall brass cup + Paper lantern → Lantern cup\nPaper lantern + Spare brimmed hat → Lantern hat\n\nPROTOTYPES\n\nmade 4 · failed 4\n\nFailed prototype\nFAILED · WORKBENCH_NO_RECIPE\n\nParts: Small brass cup + Spare brimmed hat · Visitor-496742e8\n\nLantern cup\nSUCCESS · OK\n\nParts: Small brass cup + Paper lantern · Visitor-496742e8\n\nFailed prototype\nFAILED · WORKBENCH_NO_RECIPE\n\nParts: Small brass cup + Spare brimmed hat · Visitor-a6059838\n\nLantern cup\nSUCCESS · OK\n\nParts: Small brass cup + Paper lantern · Visitor-a6059838\n\nFailed prototype\nFAILED · WORKBENCH_NO_RECIPE\n\nParts: Small brass cup + Spare brimmed hat · Visitor-40509891",
+      "afterPanel": "WORKBENCH\n\nRoost workbench · 7.2, -28.8\n\nPick two or three parts from the world. Failed attempts stay as prototypes.\n\nSmall brass cup\nFREE IN THE WORLD\nPaper lantern\nFREE IN THE WORLD\nSpare brimmed hat\nFREE IN THE WORLD\nSelected: none\nCombine\n\nRECIPES\n\nSmall brass cup + Paper lantern → Lantern cup\nPaper lantern + Spare brimmed hat → Lantern hat\n\nPROTOTYPES\n\nmade 5 · failed 5\n\nFailed prototype\nFAILED · WORKBENCH_NO_RECIPE\n\nParts: Small brass cup + Spare brimmed hat · Visitor-ae992c0c\n\nLantern cup\nSUCCESS · OK\n\nParts: Small brass cup + Paper lantern · Visitor-ae992c0c\n\nFailed prototype\nFAILED · WORKBENCH_NO_RECIPE\n\nParts: Small brass cup + Spare brimmed hat · Visitor-496742e8\n\nLantern cup\nSUCCESS · OK\n\nParts: Small brass cup + Paper lantern · Visitor-496742e8\n\nFailed prototype\nFAILED · WORKBENCH_NO_RECIPE\n\nParts: Small brass cup + Spare brimmed hat · Visitor-a6059838\n\nNo recipe matches Small brass cup + Spare brimmed hat. The failed prototype stays on the workbench as evidence. Error code: WORKBENCH_NO_RECIPE.",
+      "successNote": "Alder combined Small brass cup + Paper lantern into Lantern cup.",
+      "afterSuccessCounts": "made 5 · failed 4",
+      "successProto": {
+        "outcome": "success",
+        "code": "OK",
+        "text": "Lantern cupsuccess · OKParts: Small brass cup + Paper lantern · Visitor-ae992c0c"
+      },
+      "errorText": "No recipe matches Small brass cup + Spare brimmed hat. The failed prototype stays on the workbench as evidence. Error code: WORKBENCH_NO_RECIPE.",
+      "afterFailedCounts": "made 5 · failed 5",
+      "failedProto": {
+        "outcome": "failed",
+        "code": "WORKBENCH_NO_RECIPE",
+        "text": "Failed prototypefailed · WORKBENCH_NO_RECIPEParts: Small brass cup + Spare brimmed hat · Visitor-ae992c0c"
+      },
+      "combineResponses": [
+        {
+          "url": "https://alder.tovie.it.com/api/v1/workbench/combine",
+          "status": 201,
+          "accepted": true,
+          "code": "OK",
+          "prototype": {
+            "outcome": "success",
+            "code": "OK",
+            "output_label": "Lantern cup",
+            "parts": [
+              "brass_cup",
+              "paper_lantern"
+            ]
+          }
+        },
+        {
+          "url": "https://alder.tovie.it.com/api/v1/workbench/combine",
+          "status": 200,
+          "accepted": false,
+          "code": "WORKBENCH_NO_RECIPE",
+          "prototype": {
+            "outcome": "failed",
+            "code": "WORKBENCH_NO_RECIPE",
+            "output_label": "Failed prototype",
+            "parts": [
+              "brass_cup",
+              "spare_hat"
+            ]
+          }
+        }
+      ],
+      "layout": {
+        "innerWidth": 1440,
+        "innerHeight": 900,
+        "docScrollWidth": 1440,
+        "overflowX": false,
+        "panel": null
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failed": [],
+      "badResponses": []
+    }
+  },
+  "serverRefusals": {
+    "unknownPart": {
+      "status": 400,
+      "code": "UNKNOWN_WORKBENCH_PART",
+      "issues": [
+        {
+          "path": "parts.1",
+          "message": "Invalid enum value. Expected 'brass_cup' | 'paper_lantern' | 'spare_hat', received 'banana'"
+        }
+      ]
+    },
+    "onePart": {
+      "status": 400,
+      "code": "VALIDATION_ERROR",
+      "issues": [
+        {
+          "path": "parts",
+          "message": "choose at least two parts"
+        }
+      ]
+    }
+  },
+  "after": {
+    "prop_id": "workbench:roost",
+    "label": "Roost workbench",
+    "x": 7.2,
+    "z": -28.8,
+    "parts": [
+      {
+        "id": "brass_cup",
+        "prop_id": "item:brass_cup",
+        "state": "free",
+        "available": true
+      },
+      {
+        "id": "paper_lantern",
+        "prop_id": "item:paper_lantern",
+        "state": "free",
+        "available": true
+      },
+      {
+        "id": "spare_hat",
+        "prop_id": "hat:spare",
+        "state": "free",
+        "available": true
+      }
+    ],
+    "recipe_ids": [
+      "lantern_cup",
+      "lantern_hat"
+    ],
+    "success_count": 6,
+    "failed_count": 6,
+    "prototypes": [
+      {
+        "id": "prototype-2429530a",
+        "outcome": "success",
+        "recipe_id": "lantern_cup",
+        "output_id": "lantern_cup",
+        "output_label": "Lantern cup",
+        "code": "OK",
+        "parts": [
+          "brass_cup",
+          "paper_lantern"
+        ],
+        "created_by": "Visitor-b79cb3f1"
+      },
+      {
+        "id": "prototype-67983a6b",
+        "outcome": "failed",
+        "recipe_id": null,
+        "output_id": null,
+        "output_label": "Failed prototype",
+        "code": "WORKBENCH_NO_RECIPE",
+        "parts": [
+          "brass_cup",
+          "spare_hat"
+        ],
+        "created_by": "Visitor-b79cb3f1"
+      },
+      {
+        "id": "prototype-193e41f7",
+        "outcome": "success",
+        "recipe_id": "lantern_cup",
+        "output_id": "lantern_cup",
+        "output_label": "Lantern cup",
+        "code": "OK",
+        "parts": [
+          "brass_cup",
+          "paper_lantern"
+        ],
+        "created_by": "Visitor-40509891"
+      },
+      {
+        "id": "prototype-a25d31bd",
+        "outcome": "failed",
+        "recipe_id": null,
+        "output_id": null,
+        "output_label": "Failed prototype",
+        "code": "WORKBENCH_NO_RECIPE",
+        "parts": [
+          "brass_cup",
+          "spare_hat"
+        ],
+        "created_by": "Visitor-40509891"
+      },
+      {
+        "id": "prototype-d8dbb70e",
+        "outcome": "success",
+        "recipe_id": "lantern_cup",
+        "output_id": "lantern_cup",
+        "output_label": "Lantern cup",
+        "code": "OK",
+        "parts": [
+          "brass_cup",
+          "paper_lantern"
+        ],
+        "created_by": "Visitor-a6059838"
+      },
+      {
+        "id": "prototype-db54cad3",
+        "outcome": "failed",
+        "recipe_id": null,
+        "output_id": null,
+        "output_label": "Failed prototype",
+        "code": "WORKBENCH_NO_RECIPE",
+        "parts": [
+          "brass_cup",
+          "spare_hat"
+        ],
+        "created_by": "Visitor-a6059838"
+      },
+      {
+        "id": "prototype-cb550f38",
+        "outcome": "success",
+        "recipe_id": "lantern_cup",
+        "output_id": "lantern_cup",
+        "output_label": "Lantern cup",
+        "code": "OK",
+        "parts": [
+          "brass_cup",
+          "paper_lantern"
+        ],
+        "created_by": "Visitor-496742e8"
+      },
+      {
+        "id": "prototype-b659ce2a",
+        "outcome": "failed",
+        "recipe_id": null,
+        "output_id": null,
+        "output_label": "Failed prototype",
+        "code": "WORKBENCH_NO_RECIPE",
+        "parts": [
+          "brass_cup",
+          "spare_hat"
+        ],
+        "created_by": "Visitor-496742e8"
+      },
+      {
+        "id": "prototype-b4cefddb",
+        "outcome": "success",
+        "recipe_id": "lantern_cup",
+        "output_id": "lantern_cup",
+        "output_label": "Lantern cup",
+        "code": "OK",
+        "parts": [
+          "brass_cup",
+          "paper_lantern"
+        ],
+        "created_by": "Visitor-ae992c0c"
+      },
+      {
+        "id": "prototype-688cf0db",
+        "outcome": "failed",
+        "recipe_id": null,
+        "output_id": null,
+        "output_label": "Failed prototype",
+        "code": "WORKBENCH_NO_RECIPE",
+        "parts": [
+          "brass_cup",
+          "spare_hat"
+        ],
+        "created_by": "Visitor-ae992c0c"
+      },
+      {
+        "id": "prototype-9ec3364e",
+        "outcome": "success",
+        "recipe_id": "lantern_cup",
+        "output_id": "lantern_cup",
+        "output_label": "Lantern cup",
+        "code": "OK",
+        "parts": [
+          "brass_cup",
+          "paper_lantern"
+        ],
+        "created_by": "Visitor-871a1b86"
+      },
+      {
+        "id": "prototype-a19349e8",
+        "outcome": "failed",
+        "recipe_id": null,
+        "output_id": null,
+        "output_label": "Failed prototype",
+        "code": "WORKBENCH_NO_RECIPE",
+        "parts": [
+          "brass_cup",
+          "spare_hat"
+        ],
+        "created_by": "Visitor-871a1b86"
+      }
+    ]
+  },
+  "failures": [],
+  "verdict": "PASS"
+}
+EXIT:0
