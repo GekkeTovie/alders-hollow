@@ -221,4 +221,82 @@ describe("Golf 3 — visible movable props", () => {
     rig.dispose();
     expect(rig.group.children).toHaveLength(0);
   });
+
+  it("renders the nest, approved gifts and broken pot shards, and hides tossed gifts and cleaned shards", () => {
+    const nestProp = {
+      ...base,
+      id: "nest:roost",
+      kind: "nest" as const,
+      label: "Roost nest",
+      state: { x: 0, z: -29.4, favorite: null },
+    };
+    const bellApproved = {
+      ...base,
+      id: "gift:roost:bell",
+      kind: "gift" as const,
+      label: "Little brass bell",
+      state: { status: "approved", x: 2.2, z: -28.9 },
+    };
+    const leafTossed = {
+      ...base,
+      id: "gift:roost:leaf",
+      kind: "gift" as const,
+      label: "Pressed moon leaf",
+      state: { status: "tossed", x: 0, z: -28.7 },
+    };
+    const clayBroken = {
+      ...base,
+      id: "pot:roost:clay",
+      kind: "pot" as const,
+      label: "Terracotta herb pot",
+      state: { status: "broken", x: 0.6, z: -29.6, shard_count: 3 },
+    };
+    const glazedCleaned = {
+      ...base,
+      id: "pot:roost:glazed",
+      kind: "pot" as const,
+      label: "Blue-glazed pot",
+      state: { status: "cleaned", x: -2.5, z: -28.9, shard_count: 0 },
+    };
+
+    expect(resolveMovablePose(nestProp)).toMatchObject({ model: "nest", anchor: "ground", x: 0, z: -29.4 });
+    expect(resolveMovablePose(bellApproved)).toMatchObject({ model: "gift_bell", anchor: "ground", x: 2.2, z: -28.9 });
+    expect(resolveMovablePose(leafTossed)).toBeNull();
+    expect(resolveMovablePose(clayBroken)).toMatchObject({ model: "pot_shards", anchor: "ground", x: 0.6, z: -29.6 });
+    expect(resolveMovablePose(glazedCleaned)).toBeNull();
+
+    const rig = createMovablePropsRig({ groundY: () => 0.25 });
+    const alder = new THREE.Group();
+    rig.setProps([nestProp, bellApproved, leafTossed, clayBroken, glazedCleaned]);
+    rig.update(1 / 60, 1, alder);
+    const nest = rig.group.getObjectByName("movable-prop-nest:roost") as THREE.Group;
+    expect(nest.position.y).toBeCloseTo(0.25);
+    expect(nest.getObjectByName("model-nest-rim")).toBeTruthy();
+    const bell = rig.group.getObjectByName("movable-prop-gift:roost:bell") as THREE.Group;
+    expect(bell.position.x).toBeCloseTo(2.2);
+    expect(bell.position.z).toBeCloseTo(-28.9);
+    expect(bell.getObjectByName("model-gift-bell-body")).toBeTruthy();
+    expect(rig.group.getObjectByName("movable-prop-gift:roost:leaf")).toBeUndefined();
+    const shards = rig.group.getObjectByName("movable-prop-pot:roost:clay") as THREE.Group;
+    expect(shards.position.x).toBeCloseTo(0.6);
+    expect(shards.getObjectByName("model-pot-shard-1")).toBeTruthy();
+    expect(shards.getObjectByName("model-pot-shard-3")).toBeTruthy();
+    expect(rig.group.getObjectByName("movable-prop-pot:roost:glazed")).toBeUndefined();
+    expect(rig.debugState().props.map((prop) => prop.id).sort()).toEqual([
+      "gift:roost:bell",
+      "nest:roost",
+      "pot:roost:clay",
+    ]);
+
+    rig.setProps([
+      nestProp,
+      { ...bellApproved, state: { status: "tossed", x: 2.2, z: -28.9 } },
+      { ...clayBroken, state: { status: "cleaned", x: 0.6, z: -29.6, shard_count: 0 } },
+    ]);
+    expect(rig.group.getObjectByName("movable-prop-gift:roost:bell")).toBeUndefined();
+    expect(rig.group.getObjectByName("movable-prop-pot:roost:clay")).toBeUndefined();
+    expect(rig.group.getObjectByName("movable-prop-nest:roost")).toBeTruthy();
+    rig.dispose();
+    expect(rig.group.children).toHaveLength(0);
+  });
 });

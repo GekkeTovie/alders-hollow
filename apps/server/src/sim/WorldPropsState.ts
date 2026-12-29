@@ -1,6 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import {
+  NEST_GIFTS,
+  NEST_ID,
+  NEST_POTS,
+  NEST_SEED_POSITION,
   WORKBENCH_ID,
   WORKBENCH_PARTS,
   WORKBENCH_PROTOTYPE_HISTORY_MAX,
@@ -61,6 +65,52 @@ export interface WorkbenchStoredState {
   x: number;
   z: number;
   prototypes: WorkbenchPrototype[];
+}
+
+export interface NestStoredState {
+  x: number;
+  z: number;
+  favorite: {
+    gift_id: string;
+    slug: string;
+    label: string;
+    pick_count: number;
+    line: string;
+    obsession: string;
+    chosen_at: string;
+  } | null;
+}
+
+export interface GiftStoredState {
+  status: "waiting" | "approved" | "tossed";
+  slug: string;
+  label: string;
+  blurb: string;
+  x: number;
+  z: number;
+  approved_x: number;
+  approved_z: number;
+  inspected: boolean;
+  inspected_by: string | null;
+  inspected_at: string | null;
+  decided_by: string | null;
+  decided_at: string | null;
+  pick_count: number;
+  message: string | null;
+}
+
+export interface PotStoredState {
+  status: "intact" | "broken" | "cleaned";
+  slug: string;
+  label: string;
+  x: number;
+  z: number;
+  shard_count: number;
+  placed_by: string | null;
+  placed_at: string | null;
+  cleaned_by: string | null;
+  cleaned_at: string | null;
+  message: string | null;
 }
 
 export interface LetterBoardStoredState {
@@ -151,7 +201,7 @@ export class WorldPropsState {
     const createSql = `
       CREATE TABLE IF NOT EXISTS world_props_state (
         id TEXT PRIMARY KEY,
-        kind TEXT NOT NULL CHECK (kind IN ('door','cabinet','shard','water','storage','item','hat','letter_board','workbench')),
+        kind TEXT NOT NULL CHECK (kind IN ('door','cabinet','shard','water','storage','item','hat','letter_board','workbench','nest','gift','pot')),
         zone_id TEXT,
         building_id TEXT,
         location_id TEXT,
@@ -169,7 +219,13 @@ export class WorldPropsState {
       const schemaSql = str(schemaRow?.sql);
       if (
         schemaSql &&
-        (!schemaSql.includes("'item'") || !schemaSql.includes("'hat'") || !schemaSql.includes("'letter_board'") || !schemaSql.includes("'workbench'"))
+        (!schemaSql.includes("'item'") ||
+          !schemaSql.includes("'hat'") ||
+          !schemaSql.includes("'letter_board'") ||
+          !schemaSql.includes("'workbench'") ||
+          !schemaSql.includes("'nest'") ||
+          !schemaSql.includes("'gift'") ||
+          !schemaSql.includes("'pot'"))
       ) {
         // Existing tables have a CHECK without the newer prop kinds; rebuild in place.
         db.exec(`
@@ -360,6 +416,67 @@ export class WorldPropsState {
       label: "Roost workbench",
       state: { x: WORKBENCH_SEED_POSITION.x, z: WORKBENCH_SEED_POSITION.z, prototypes: [] },
     });
+
+    // Golf 6 nest at the Roost: one nest prop with gifts, pots and Alder's favorite.
+    seeds.push({
+      id: NEST_ID,
+      kind: "nest",
+      zone_id: this.zoneForPoint(NEST_SEED_POSITION.x, NEST_SEED_POSITION.z),
+      building_id: null,
+      location_id: "roost",
+      label: "Roost nest",
+      state: { x: NEST_SEED_POSITION.x, z: NEST_SEED_POSITION.z, favorite: null },
+    });
+    for (const gift of NEST_GIFTS) {
+      seeds.push({
+        id: gift.id,
+        kind: "gift",
+        zone_id: this.zoneForPoint(gift.waiting.x, gift.waiting.z),
+        building_id: null,
+        location_id: "roost",
+        label: gift.label,
+        state: {
+          status: "waiting",
+          slug: gift.slug,
+          label: gift.label,
+          blurb: gift.blurb,
+          x: gift.waiting.x,
+          z: gift.waiting.z,
+          approved_x: gift.approved.x,
+          approved_z: gift.approved.z,
+          inspected: false,
+          inspected_by: null,
+          inspected_at: null,
+          decided_by: null,
+          decided_at: null,
+          pick_count: 0,
+          message: null,
+        },
+      });
+    }
+    for (const pot of NEST_POTS) {
+      seeds.push({
+        id: pot.id,
+        kind: "pot",
+        zone_id: this.zoneForPoint(pot.x, pot.z),
+        building_id: null,
+        location_id: "roost",
+        label: pot.label,
+        state: {
+          status: "intact",
+          slug: pot.slug,
+          label: pot.label,
+          x: pot.x,
+          z: pot.z,
+          shard_count: 0,
+          placed_by: null,
+          placed_at: null,
+          cleaned_by: null,
+          cleaned_at: null,
+          message: null,
+        },
+      });
+    }
 
     return seeds;
   }
@@ -582,6 +699,160 @@ export class WorldPropsState {
     }
   }
 
+  private cleanOptionalText(value: unknown, max: number): string | null {
+    if (value === null || value === undefined) return null;
+    const text = String(value).trim().slice(0, max);
+    return text || null;
+  }
+
+  /** Store the nest prop with Alder's favorite item and obsession. */
+  setNestState(
+    id: string,
+    next: NestStoredState,
+    opts: { actor: string; now?: string },
+  ): WorldPropUpdateResult {
+    const db = this.db();
+    if (!db) return { ok: false, error: "unavailable", message: "World prop state is not available." };
+    const cleanId = String(id ?? "").trim();
+    const current = this.get(cleanId);
+    if (!current) return { ok: false, error: "not_found", message: "Unknown world prop." };
+    if (current.kind !== "nest") return { ok: false, error: "invalid_state", message: "Only a nest stores the favorite." };
+    if (current.locked) return { ok: false, error: "locked_zone", message: "That place is still closed." };
+    if (!Number.isFinite(next.x) || !Number.isFinite(next.z)) {
+      return { ok: false, error: "invalid_state", message: "The nest needs finite coordinates." };
+    }
+    const rawFavorite = next.favorite;
+    const favorite = rawFavorite
+      ? {
+          gift_id: String(rawFavorite.gift_id ?? "").trim().slice(0, 48),
+          slug: String(rawFavorite.slug ?? "").trim().slice(0, 32),
+          label: String(rawFavorite.label ?? "").trim().slice(0, 60),
+          pick_count: Math.max(1, Math.min(999, Math.floor(Number(rawFavorite.pick_count) || 1))),
+          line: String(rawFavorite.line ?? "").trim().slice(0, 160),
+          obsession: String(rawFavorite.obsession ?? "").trim().slice(0, 200),
+          chosen_at: String(rawFavorite.chosen_at ?? "").trim().slice(0, 40),
+        }
+      : null;
+    const state: NestStoredState = { x: round3(next.x), z: round3(next.z), favorite };
+    const now = opts.now ?? this.nowIso();
+    const actor = String(opts.actor ?? "visitor").trim().slice(0, 40) || "visitor";
+    try {
+      db.prepare("UPDATE world_props_state SET state_json = ?, updated_at = ?, updated_by = ? WHERE id = ?").run(
+        JSON.stringify(state),
+        now,
+        actor,
+        cleanId,
+      );
+      const updated = this.get(cleanId);
+      if (!updated) return { ok: false, error: "unavailable", message: "World prop state could not be read." };
+      return { ok: true, prop: updated };
+    } catch {
+      return { ok: false, error: "unavailable", message: "World prop state could not be stored." };
+    }
+  }
+
+  /** Store one nest gift's inspect/decision/favorite state. */
+  setGiftState(
+    id: string,
+    next: GiftStoredState,
+    opts: { actor: string; now?: string },
+  ): WorldPropUpdateResult {
+    const db = this.db();
+    if (!db) return { ok: false, error: "unavailable", message: "World prop state is not available." };
+    const cleanId = String(id ?? "").trim();
+    const current = this.get(cleanId);
+    if (!current) return { ok: false, error: "not_found", message: "Unknown world prop." };
+    if (current.kind !== "gift") return { ok: false, error: "invalid_state", message: "Only a nest gift stores gift state." };
+    if (current.locked) return { ok: false, error: "locked_zone", message: "That place is still closed." };
+    const def = NEST_GIFTS.find((entry) => entry.id === cleanId);
+    if (!def) return { ok: false, error: "invalid_state", message: "That gift is not on the nest whitelist." };
+    const status = next.status === "approved" || next.status === "tossed" ? next.status : "waiting";
+    if (!Number.isFinite(next.x) || !Number.isFinite(next.z)) {
+      return { ok: false, error: "invalid_state", message: "The gift needs finite coordinates." };
+    }
+    const state: GiftStoredState = {
+      status,
+      slug: def.slug,
+      label: def.label,
+      blurb: def.blurb,
+      x: status === "approved" ? def.approved.x : round3(next.x),
+      z: status === "approved" ? def.approved.z : round3(next.z),
+      approved_x: def.approved.x,
+      approved_z: def.approved.z,
+      inspected: next.inspected === true,
+      inspected_by: this.cleanOptionalText(next.inspected_by, 40),
+      inspected_at: this.cleanOptionalText(next.inspected_at, 40),
+      decided_by: this.cleanOptionalText(next.decided_by, 40),
+      decided_at: this.cleanOptionalText(next.decided_at, 40),
+      pick_count: Math.max(0, Math.min(999, Math.floor(Number(next.pick_count) || 0))),
+      message: this.cleanOptionalText(next.message, 240),
+    };
+    const now = opts.now ?? this.nowIso();
+    const actor = String(opts.actor ?? "visitor").trim().slice(0, 40) || "visitor";
+    try {
+      db.prepare("UPDATE world_props_state SET state_json = ?, updated_at = ?, updated_by = ? WHERE id = ?").run(
+        JSON.stringify(state),
+        now,
+        actor,
+        cleanId,
+      );
+      const updated = this.get(cleanId);
+      if (!updated) return { ok: false, error: "unavailable", message: "World prop state could not be read." };
+      return { ok: true, prop: updated };
+    } catch {
+      return { ok: false, error: "unavailable", message: "World prop state could not be stored." };
+    }
+  }
+
+  /** Store one nest pot's intact/broken/cleaned state and shard count. */
+  setPotState(
+    id: string,
+    next: PotStoredState,
+    opts: { actor: string; now?: string },
+  ): WorldPropUpdateResult {
+    const db = this.db();
+    if (!db) return { ok: false, error: "unavailable", message: "World prop state is not available." };
+    const cleanId = String(id ?? "").trim();
+    const current = this.get(cleanId);
+    if (!current) return { ok: false, error: "not_found", message: "Unknown world prop." };
+    if (current.kind !== "pot") return { ok: false, error: "invalid_state", message: "Only a nest pot stores pot state." };
+    if (current.locked) return { ok: false, error: "locked_zone", message: "That place is still closed." };
+    const def = NEST_POTS.find((entry) => entry.id === cleanId);
+    if (!def) return { ok: false, error: "invalid_state", message: "That pot is not on the nest whitelist." };
+    const status = next.status === "broken" || next.status === "cleaned" ? next.status : "intact";
+    if (!Number.isFinite(next.x) || !Number.isFinite(next.z)) {
+      return { ok: false, error: "invalid_state", message: "The pot needs finite coordinates." };
+    }
+    const state: PotStoredState = {
+      status,
+      slug: def.slug,
+      label: def.label,
+      x: round3(next.x),
+      z: round3(next.z),
+      shard_count: status === "broken" ? Math.max(0, Math.min(5, Math.floor(Number(next.shard_count) || 0))) : 0,
+      placed_by: this.cleanOptionalText(next.placed_by, 40),
+      placed_at: this.cleanOptionalText(next.placed_at, 40),
+      cleaned_by: this.cleanOptionalText(next.cleaned_by, 40),
+      cleaned_at: this.cleanOptionalText(next.cleaned_at, 40),
+      message: this.cleanOptionalText(next.message, 240),
+    };
+    const now = opts.now ?? this.nowIso();
+    const actor = String(opts.actor ?? "visitor").trim().slice(0, 40) || "visitor";
+    try {
+      db.prepare("UPDATE world_props_state SET state_json = ?, updated_at = ?, updated_by = ? WHERE id = ?").run(
+        JSON.stringify(state),
+        now,
+        actor,
+        cleanId,
+      );
+      const updated = this.get(cleanId);
+      if (!updated) return { ok: false, error: "unavailable", message: "World prop state could not be read." };
+      return { ok: true, prop: updated };
+    } catch {
+      return { ok: false, error: "unavailable", message: "World prop state could not be stored." };
+    }
+  }
+
   /** Store the letter board queue and per-visitor rate history on world_props_state. */
   setLetterBoardState(
     id: string,
@@ -730,6 +1001,9 @@ export class WorldPropsState {
       hat: [],
       letter_board: [],
       workbench: [],
+      nest: [],
+      gift: [],
+      pot: [],
     };
     for (const key of keys) {
       if (!allowed[kind].includes(key)) {

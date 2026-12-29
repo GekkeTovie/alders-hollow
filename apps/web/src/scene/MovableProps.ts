@@ -1,5 +1,10 @@
 import * as THREE from "three";
-import { WORKBENCH_SEED_POSITION, type HandName, type WorldPropRecord } from "@alders-hollow/shared";
+import {
+  NEST_SEED_POSITION,
+  WORKBENCH_SEED_POSITION,
+  type HandName,
+  type WorldPropRecord,
+} from "@alders-hollow/shared";
 
 /**
  * Golf 3 visible lathe-free props: the brass cup, paper lantern and spare hat on
@@ -7,12 +12,23 @@ import { WORKBENCH_SEED_POSITION, type HandName, type WorldPropRecord } from "@a
  * carried props hang from Alder's left or right hand; a worn hat sits on Alder's head.
  */
 
-export type MovableModelKind = "cup" | "lantern" | "hat" | "letter_board" | "workbench";
+export type MovableModelKind =
+  | "cup"
+  | "lantern"
+  | "hat"
+  | "letter_board"
+  | "workbench"
+  | "nest"
+  | "gift_bell"
+  | "gift_leaf"
+  | "gift_tin"
+  | "pot"
+  | "pot_shards";
 export type MovableVisualAnchor = "ground" | "left-hand" | "right-hand" | "alder-head";
 
 export interface MovableVisualPose {
   id: string;
-  kind: "item" | "hat" | "letter_board" | "workbench";
+  kind: "item" | "hat" | "letter_board" | "workbench" | "nest" | "gift" | "pot";
   label: string;
   model: MovableModelKind;
   anchor: MovableVisualAnchor;
@@ -25,7 +41,7 @@ export interface MovableVisualPose {
 
 export interface MovableVisualDebugEntry {
   id: string;
-  kind: "item" | "hat" | "letter_board" | "workbench";
+  kind: "item" | "hat" | "letter_board" | "workbench" | "nest" | "gift" | "pot";
   label: string;
   model: MovableModelKind;
   anchor: MovableVisualAnchor;
@@ -52,9 +68,16 @@ export interface MovablePropsRig {
 function modelFor(prop: Pick<WorldPropRecord, "id" | "kind">): MovableModelKind {
   if (prop.kind === "letter_board") return "letter_board";
   if (prop.kind === "workbench") return "workbench";
+  if (prop.kind === "nest") return "nest";
   if (prop.id === "item:paper_lantern") return "lantern";
   if (prop.id === "hat:spare" || prop.kind === "hat") return "hat";
   return "cup";
+}
+
+function giftModelFor(propId: string): MovableModelKind {
+  if (propId.endsWith(":bell")) return "gift_bell";
+  if (propId.endsWith(":leaf")) return "gift_leaf";
+  return "gift_tin";
 }
 
 export function parseMovableProps(raw: unknown): WorldPropRecord[] {
@@ -68,7 +91,10 @@ export function parseMovableProps(raw: unknown): WorldPropRecord[] {
       record.kind !== "item" &&
       record.kind !== "hat" &&
       record.kind !== "letter_board" &&
-      record.kind !== "workbench"
+      record.kind !== "workbench" &&
+      record.kind !== "nest" &&
+      record.kind !== "gift" &&
+      record.kind !== "pot"
     )
       continue;
     const state =
@@ -95,10 +121,70 @@ export function parseMovableProps(raw: unknown): WorldPropRecord[] {
 export function resolveMovablePose(
   prop: Pick<WorldPropRecord, "id" | "kind" | "label" | "state">,
 ): MovableVisualPose | null {
-  if (prop.kind !== "item" && prop.kind !== "hat" && prop.kind !== "letter_board" && prop.kind !== "workbench") {
+  if (
+    prop.kind !== "item" &&
+    prop.kind !== "hat" &&
+    prop.kind !== "letter_board" &&
+    prop.kind !== "workbench" &&
+    prop.kind !== "nest" &&
+    prop.kind !== "gift" &&
+    prop.kind !== "pot"
+  ) {
     return null;
   }
   const state = prop.state ?? {};
+  if (prop.kind === "nest") {
+    const nx = Number(state.x);
+    const nz = Number(state.z);
+    return {
+      id: prop.id,
+      kind: "nest",
+      label: prop.label || "Roost nest",
+      model: "nest",
+      anchor: "ground",
+      x: Number.isFinite(nx) ? nx : NEST_SEED_POSITION.x,
+      z: Number.isFinite(nz) ? nz : NEST_SEED_POSITION.z,
+      heldBy: null,
+      hand: null,
+      wornBy: null,
+    };
+  }
+  if (prop.kind === "gift") {
+    const status = state.status === "approved" ? "approved" : state.status === "tossed" ? "tossed" : "waiting";
+    if (status === "tossed") return null;
+    const gx = Number(state.x);
+    const gz = Number(state.z);
+    return {
+      id: prop.id,
+      kind: "gift",
+      label: prop.label || prop.id,
+      model: giftModelFor(prop.id),
+      anchor: "ground",
+      x: Number.isFinite(gx) ? gx : 0,
+      z: Number.isFinite(gz) ? gz : 0,
+      heldBy: null,
+      hand: null,
+      wornBy: null,
+    };
+  }
+  if (prop.kind === "pot") {
+    const status = state.status === "broken" ? "broken" : state.status === "cleaned" ? "cleaned" : "intact";
+    if (status === "cleaned") return null;
+    const px = Number(state.x);
+    const pz = Number(state.z);
+    return {
+      id: prop.id,
+      kind: "pot",
+      label: prop.label || prop.id,
+      model: status === "broken" ? "pot_shards" : "pot",
+      anchor: "ground",
+      x: Number.isFinite(px) ? px : 0,
+      z: Number.isFinite(pz) ? pz : 0,
+      heldBy: null,
+      hand: null,
+      wornBy: null,
+    };
+  }
   if (prop.kind === "workbench") {
     const wx = Number(state.x);
     const wz = Number(state.z);
@@ -350,11 +436,113 @@ function buildWorkbench(): THREE.Group {
   return group;
 }
 
+function buildNest(): THREE.Group {
+  const group = new THREE.Group();
+  group.name = "model-nest";
+  const twig = standard("#6f5334", { roughness: 0.9 });
+  const straw = standard("#a8894f", { roughness: 0.95 });
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.14, 8, 20), twig);
+  rim.name = "model-nest-rim";
+  rim.rotation.x = Math.PI / 2;
+  rim.position.y = 0.16;
+  const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.68, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), straw);
+  bowl.name = "model-nest-bowl";
+  bowl.scale.y = -0.45;
+  bowl.position.y = 0.42;
+  const lining = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.42, 0.08, 16), standard("#caa96a", { roughness: 1 }));
+  lining.name = "model-nest-lining";
+  lining.position.y = 0.18;
+  group.add(rim, bowl, lining);
+  return group;
+}
+
+function buildGift(model: "gift_bell" | "gift_leaf" | "gift_tin"): THREE.Group {
+  const group = new THREE.Group();
+  group.name = `model-${model.replace("_", "-")}`;
+  if (model === "gift_bell") {
+    const brass = standard("#d9ad4f", { roughness: 0.35, metalness: 0.7 });
+    const body = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.26, 12), brass);
+    body.name = "model-gift-bell-body";
+    body.position.y = 0.2;
+    const loop = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.018, 6, 12), brass);
+    loop.name = "model-gift-bell-loop";
+    loop.position.y = 0.36;
+    const clapper = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), standard("#7a5a2b", { roughness: 0.5, metalness: 0.5 }));
+    clapper.name = "model-gift-bell-clapper";
+    clapper.position.y = 0.06;
+    group.add(body, loop, clapper);
+    return group;
+  }
+  if (model === "gift_leaf") {
+    const leaf = standard("#7fa36b", { roughness: 0.8 });
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.025, 0.18), leaf);
+    blade.name = "model-gift-leaf-blade";
+    blade.position.y = 0.05;
+    blade.rotation.y = 0.4;
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.22, 6), standard("#5c7a4b", { roughness: 0.85 }));
+    stem.name = "model-gift-leaf-stem";
+    stem.rotation.z = Math.PI / 2;
+    stem.rotation.y = 0.4;
+    stem.position.set(0.2, 0.055, -0.08);
+    group.add(blade, stem);
+    return group;
+  }
+  const tin = standard("#8c9aa3", { roughness: 0.45, metalness: 0.55 });
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.24, 14), tin);
+  body.name = "model-gift-tin-body";
+  body.position.y = 0.15;
+  const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.035, 14), standard("#b7c2c8", { roughness: 0.4, metalness: 0.6 }));
+  lid.name = "model-gift-tin-lid";
+  lid.position.y = 0.285;
+  group.add(body, lid);
+  return group;
+}
+
+function buildPot(): THREE.Group {
+  const group = new THREE.Group();
+  group.name = "model-pot";
+  const clay = standard("#b86a45", { roughness: 0.8 });
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.2, 0.46, 16), clay);
+  body.name = "model-pot-body";
+  body.position.y = 0.26;
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.29, 0.045, 8, 18), standard("#c97b53", { roughness: 0.75 }));
+  rim.name = "model-pot-rim";
+  rim.rotation.x = Math.PI / 2;
+  rim.position.y = 0.5;
+  group.add(body, rim);
+  return group;
+}
+
+function buildPotShards(): THREE.Group {
+  const group = new THREE.Group();
+  group.name = "model-pot-shards";
+  const clay = standard("#b86a45", { roughness: 0.85 });
+  const glaze = standard("#5a88a3", { roughness: 0.55, metalness: 0.2 });
+  const spots: Array<[number, number, number, number]> = [
+    [0, 0.05, 0, 0.2],
+    [0.22, 0.04, 0.12, 0.24],
+    [-0.2, 0.045, 0.14, 0.18],
+    [0.08, 0.04, -0.22, 0.16],
+  ];
+  spots.forEach(([x, y, z, size], index) => {
+    const shard = new THREE.Mesh(new THREE.ConeGeometry(size, 0.11, 4), index % 2 === 0 ? clay : glaze);
+    shard.name = `model-pot-shard-${index + 1}`;
+    shard.position.set(x, y, z);
+    shard.rotation.set(0.2 * index, 0.7 * index, 0.15 * index);
+    group.add(shard);
+  });
+  return group;
+}
+
 function buildModel(model: MovableModelKind): THREE.Group {
   if (model === "cup") return buildCup();
   if (model === "lantern") return buildLantern();
   if (model === "letter_board") return buildLetterBoard();
   if (model === "workbench") return buildWorkbench();
+  if (model === "nest") return buildNest();
+  if (model === "gift_bell" || model === "gift_leaf" || model === "gift_tin") return buildGift(model);
+  if (model === "pot") return buildPot();
+  if (model === "pot_shards") return buildPotShards();
   return buildHat();
 }
 
@@ -447,7 +635,7 @@ export function createMovablePropsRig(options: { groundY?: (x: number, z: number
         propGroup.position.set(pose.x, groundY(pose.x, pose.z), pose.z);
         propGroup.quaternion.identity();
         propGroup.rotation.y =
-          pose.model === "letter_board" || pose.model === "workbench"
+          pose.model === "letter_board" || pose.model === "workbench" || pose.model === "nest"
             ? 0
             : Math.round(pose.x * 0.37 + pose.z * 0.21) * 0.35;
         propGroup.scale.setScalar(1);

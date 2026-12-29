@@ -39,6 +39,11 @@ import type {
   WorkbenchCombineResponse,
   WorkbenchPartId,
   WorkbenchResponse,
+  NestGiftActionResponse,
+  NestGiftId,
+  NestPotActionResponse,
+  NestPotId,
+  NestResponse,
 } from "@alders-hollow/shared";
 import type { ClaimShopResponse, PurseResponse, ShopResponse } from "./winkel";
 
@@ -419,6 +424,59 @@ export async function combineWorkbench(visitorId: string, parts: WorkbenchPartId
   return request<WorkbenchCombineResponse>(
     "/api/v1/workbench/combine",
     { method: "POST", body: JSON.stringify({ visitor_id: visitorId, parts }) },
+    10000,
+  );
+}
+
+export async function fetchNest(): Promise<NestResponse> {
+  return request<NestResponse>("/api/v1/nest", {}, 10000);
+}
+
+async function postNestGiftAction(
+  action: "inspect" | "approve" | "toss" | "pick",
+  visitorId: string,
+  giftId: NestGiftId,
+): Promise<NestGiftActionResponse> {
+  return request<NestGiftActionResponse>(
+    `/api/v1/nest/gifts/${action}`,
+    { method: "POST", body: JSON.stringify({ visitor_id: visitorId, gift_id: giftId }) },
+    10000,
+  );
+}
+
+export async function inspectNestGift(visitorId: string, giftId: NestGiftId): Promise<NestGiftActionResponse> {
+  return postNestGiftAction("inspect", visitorId, giftId);
+}
+
+export async function approveNestGift(visitorId: string, giftId: NestGiftId): Promise<NestGiftActionResponse> {
+  return postNestGiftAction("approve", visitorId, giftId);
+}
+
+export async function tossNestGift(visitorId: string, giftId: NestGiftId): Promise<NestGiftActionResponse> {
+  return postNestGiftAction("toss", visitorId, giftId);
+}
+
+export async function pickNestGift(visitorId: string, giftId: NestGiftId): Promise<NestGiftActionResponse> {
+  return postNestGiftAction("pick", visitorId, giftId);
+}
+
+export async function placeNestPot(
+  visitorId: string,
+  potId: NestPotId,
+  x: number,
+  z: number,
+): Promise<NestPotActionResponse> {
+  return request<NestPotActionResponse>(
+    "/api/v1/nest/pots/place",
+    { method: "POST", body: JSON.stringify({ visitor_id: visitorId, pot_id: potId, x, z }) },
+    10000,
+  );
+}
+
+export async function cleanNestPot(visitorId: string, potId: NestPotId): Promise<NestPotActionResponse> {
+  return request<NestPotActionResponse>(
+    "/api/v1/nest/pots/clean",
+    { method: "POST", body: JSON.stringify({ visitor_id: visitorId, pot_id: potId }) },
     10000,
   );
 }

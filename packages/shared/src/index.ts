@@ -3,6 +3,7 @@ export * from "./drawing.js";
 export * from "./actions.js";
 export * from "./api-schemas.js";
 export * from "./workbench.js";
+export * from "./nest.js";
 export * from "./needs.js";
 export * from "./help.js";
 export * from "./world.js";

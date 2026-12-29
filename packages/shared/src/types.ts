@@ -703,7 +703,7 @@ export interface MusicPatchContent {
 
 /* --------------------------- World prop state --------------------------- */
 
-export type WorldPropKind = "door" | "cabinet" | "shard" | "water" | "storage" | "item" | "hat" | "letter_board" | "workbench";
+export type WorldPropKind = "door" | "cabinet" | "shard" | "water" | "storage" | "item" | "hat" | "letter_board" | "workbench" | "nest" | "gift" | "pot";
 
 /** Hand slot for carrying a movable world prop. */
 export type HandName = "left" | "right";

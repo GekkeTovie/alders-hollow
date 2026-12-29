@@ -40,6 +40,7 @@ import { DayNightClock } from "./DayNightClock";
 import { HandsPanel } from "./HandsPanel";
 import { LetterBoardPanel } from "./LetterBoardPanel";
 import { WorkbenchPanel } from "./WorkbenchPanel";
+import { NestPanel } from "./NestPanel";
 import { Icon } from "./Icon";
 import { InventoryDrawer } from "./InventoryDrawer";
 import { MiniMap } from "./MiniMap";
@@ -166,6 +167,7 @@ export default function HomeClient() {
   const [handsOpen, setHandsOpen] = useState(false);
   const [letterOpen, setLetterOpen] = useState(false);
   const [workbenchOpen, setWorkbenchOpen] = useState(false);
+  const [nestOpen, setNestOpen] = useState(false);
   const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null);
   const [joystick, setJoystick] = useState<JoystickVector | null>(null);
   const [pointCooldownUntil, setPointCooldownUntil] = useState(0);
@@ -465,6 +467,7 @@ export default function HomeClient() {
     setDrawerOpen(false);
     setHandsOpen(false);
     setWorkbenchOpen(false);
+    setNestOpen(false);
     setPanel(view);
   }, []);
 
@@ -681,6 +684,14 @@ export default function HomeClient() {
                 className="shrink-0"
               />
             ) : null}
+            {visitorId ? (
+              <NestPanel
+                visitorId={visitorId}
+                viewerState={viewerState}
+                worldPropsTick={worldPropsTick}
+                className="shrink-0"
+              />
+            ) : null}
           </div>
 
           {/* Desktop right column: wordmark, tools and the log */}
@@ -881,7 +892,7 @@ export default function HomeClient() {
           {/* Mobile bottom bar */}
           {!chromeHidden ? (
             <div className="absolute inset-x-0 bottom-0 z-40 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:hidden">
-              <div className="world-card pointer-events-auto grid grid-cols-7 gap-1 rounded-[18px] p-1.5">
+              <div className="world-card pointer-events-auto grid grid-cols-8 gap-1 rounded-[18px] p-1.5">
                 {[
                   { id: "behavior" as const, label: "Now", icon: "spark", testId: "mobile-drawer-behavior" },
                   { id: "stats" as const, label: "Needs", icon: "stats", testId: "mobile-drawer-needs" },
@@ -914,6 +925,7 @@ export default function HomeClient() {
                     setMapOpen(false);
                     setHandsOpen(false);
                     setWorkbenchOpen(false);
+                    setNestOpen(false);
                     setLetterOpen((value) => !value);
                   }}
                   className={cn(
@@ -935,6 +947,7 @@ export default function HomeClient() {
                     setMapOpen(false);
                     setLetterOpen(false);
                     setWorkbenchOpen(false);
+                    setNestOpen(false);
                     setHandsOpen((value) => !value);
                   }}
                   className={cn(
@@ -956,6 +969,7 @@ export default function HomeClient() {
                     setMapOpen(false);
                     setLetterOpen(false);
                     setHandsOpen(false);
+                    setNestOpen(false);
                     setWorkbenchOpen((value) => !value);
                   }}
                   className={cn(
@@ -967,6 +981,28 @@ export default function HomeClient() {
                 >
                   <Icon name="hammer" className="h-4 w-4" />
                   Bench
+                </button>
+                <button
+                  type="button"
+                  data-testid="mobile-nest-button"
+                  aria-pressed={nestOpen}
+                  onClick={() => {
+                    setPanel(null);
+                    setMapOpen(false);
+                    setLetterOpen(false);
+                    setHandsOpen(false);
+                    setWorkbenchOpen(false);
+                    setNestOpen((value) => !value);
+                  }}
+                  className={cn(
+                    "inline-flex min-h-[46px] flex-col items-center justify-center gap-0.5 rounded-[13px] text-[10px] font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hollow-lantern/50",
+                    nestOpen
+                      ? "bg-hollow-lantern/20 text-hollow-lantern"
+                      : "text-white/65 hover:bg-white/[0.06]",
+                  )}
+                >
+                  <Icon name="gift" className="h-4 w-4" />
+                  Nest
                 </button>
               </div>
             </div>
@@ -1004,6 +1040,19 @@ export default function HomeClient() {
                 worldPropsTick={worldPropsTick}
                 variant="mobile"
                 onClose={() => setWorkbenchOpen(false)}
+                className="max-h-[62vh] overflow-y-auto"
+              />
+            </div>
+          ) : null}
+
+          {nestOpen && visitorId && !chromeHidden ? (
+            <div className="pointer-events-auto absolute bottom-[4.8rem] left-2 right-2 z-50 lg:hidden">
+              <NestPanel
+                visitorId={visitorId}
+                viewerState={viewerState}
+                worldPropsTick={worldPropsTick}
+                variant="mobile"
+                onClose={() => setNestOpen(false)}
                 className="max-h-[62vh] overflow-y-auto"
               />
             </div>

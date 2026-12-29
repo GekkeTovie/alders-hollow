@@ -13,6 +13,9 @@ import {
   HandsPlaceInputSchema,
   InteractPointInputSchema,
   LetterBoardPostInputSchema,
+  NestGiftActionInputSchema,
+  NestPotCleanInputSchema,
+  NestPotPlaceInputSchema,
   LetterBoardReadInputSchema,
   LetterBoardRemoveInputSchema,
   ShopClaimInputSchema,
@@ -38,6 +41,10 @@ import {
   type LetterBoardReadResponse,
   type LetterBoardRemoveResponse,
   type LetterBoardResponse,
+  type NestGiftActionResponse,
+  type NestGiftId,
+  type NestPotActionResponse,
+  type NestResponse,
   type PurseResponse,
   type ResidentWantsResponse,
   type ShopClaimResponse,
@@ -67,6 +74,7 @@ import { WorldPropsState } from "../sim/WorldPropsState";
 import { HandsService, type HandsError } from "../sim/HandsService";
 import { LetterBoardService } from "../sim/LetterBoardService";
 import { WorkbenchService } from "../sim/WorkbenchService";
+import { NestService, type NestError, type NestGiftResult, type NestPotResult } from "../sim/NestService";
 import { ResidentWants } from "../sim/ResidentWants";
 import { ProfessionManager } from "../sim/ProfessionManager";
 import { InventoryEngine } from "../sim/v21/InventoryEngine";
@@ -172,6 +180,7 @@ export function registerV21Routes(app: FastifyInstance, deps: V21RouteDeps): voi
   });
   const letterBoard = new LetterBoardService(worldProps, { nowMs: deps.nowMs });
   const workbench = new WorkbenchService(worldProps, { nowMs: deps.nowMs });
+  const nest = new NestService(worldProps, { nowMs: deps.nowMs });
 
   const parseHandsVisitor = (raw: string | undefined): string | null => {
     try {
@@ -991,6 +1000,130 @@ export function registerV21Routes(app: FastifyInstance, deps: V21RouteDeps): voi
     });
     reply.header("Cache-Control", "no-store");
     return reply.code(result.accepted ? 201 : 200).send(response);
+  });
+
+  /* --------------------------------- Nest ---------------------------------- */
+
+  const failNest = (reply: FastifyReply, error: NestError, message: string): FastifyReply => {
+    switch (error) {
+      case "not_found":
+        return fail(reply, 404, "NOT_FOUND", message);
+      case "locked_zone":
+        return fail(reply, 409, "ZONE_LOCKED", message);
+      case "invalid_place":
+        return fail(reply, 409, "INVALID_PLACE", message);
+      case "gift_not_inspected":
+        return fail(reply, 409, "GIFT_NOT_INSPECTED", message);
+      case "gift_already_approved":
+        return fail(reply, 409, "GIFT_ALREADY_APPROVED", message);
+      case "gift_tossed":
+        return fail(reply, 409, "GIFT_TOSSED", message);
+      case "gift_not_approved":
+        return fail(reply, 409, "GIFT_NOT_APPROVED", message);
+      case "pot_not_intact":
+        return fail(reply, 409, "POT_NOT_INTACT", message);
+      case "pot_not_broken":
+        return fail(reply, 409, "POT_NOT_BROKEN", message);
+      case "pot_cleaned":
+        return fail(reply, 409, "POT_CLEANED", message);
+      default:
+        return fail(reply, 503, "UNAVAILABLE", message);
+    }
+  };
+
+  app.get("/api/v1/nest", async (_request, reply) => {
+    const result = nest.view();
+    if (!result.ok) return failNest(reply, result.error, result.message);
+    const response: NestResponse = envelope({ nest: result.nest });
+    reply.header("Cache-Control", "no-store");
+    return response;
+  });
+
+  const runNestGiftAction = async (
+    action: (visitorId: string, giftId: NestGiftId) => NestGiftResult,
+    request: FastifyRequest,
+    reply: FastifyReply,
+  ) => {
+    const parsed = NestGiftActionInputSchema.safeParse(request.body);
+    if (!parsed.success) {
+      const unknownGift = parsed.error.issues.some(
+        (issue) => issue.path[0] === "gift_id" && (issue.code === "invalid_enum_value" || issue.code === "invalid_type"),
+      );
+      if (unknownGift) {
+        return fail(reply, 400, "UNKNOWN_NEST_GIFT", "That gift is not on the nest whitelist.", {
+          issues: validationIssues(parsed.error),
+        });
+      }
+      return fail(reply, 400, "VALIDATION_ERROR", "The nest gift action is not valid.", {
+        issues: validationIssues(parsed.error),
+      });
+    }
+    const result = action(parsed.data.visitor_id, parsed.data.gift_id);
+    if (!result.ok) return failNest(reply, result.error, result.message);
+    hub.broadcast({ type: "world_props_updated", at: nowIso(), data: { prop: result.prop } });
+    const response: NestGiftActionResponse = envelope({ gift: result.gift, nest: result.nest });
+    reply.header("Cache-Control", "no-store");
+    return response;
+  };
+
+  app.post("/api/v1/nest/gifts/inspect", async (request, reply) =>
+    runNestGiftAction((visitorId, giftId) => nest.inspectGift(visitorId, giftId), request, reply),
+  );
+  app.post("/api/v1/nest/gifts/approve", async (request, reply) =>
+    runNestGiftAction((visitorId, giftId) => nest.approveGift(visitorId, giftId), request, reply),
+  );
+  app.post("/api/v1/nest/gifts/toss", async (request, reply) =>
+    runNestGiftAction((visitorId, giftId) => nest.tossGift(visitorId, giftId), request, reply),
+  );
+  app.post("/api/v1/nest/gifts/pick", async (request, reply) =>
+    runNestGiftAction((visitorId, giftId) => nest.pickGift(visitorId, giftId), request, reply),
+  );
+
+  const sendNestPotResult = (reply: FastifyReply, result: NestPotResult) => {
+    if (!result.ok) return failNest(reply, result.error, result.message);
+    hub.broadcast({ type: "world_props_updated", at: nowIso(), data: { prop: result.prop } });
+    const response: NestPotActionResponse = envelope({ pot: result.pot, nest: result.nest });
+    reply.header("Cache-Control", "no-store");
+    return response;
+  };
+
+  app.post("/api/v1/nest/pots/place", async (request, reply) => {
+    const parsed = NestPotPlaceInputSchema.safeParse(request.body);
+    if (!parsed.success) {
+      const unknownPot = parsed.error.issues.some(
+        (issue) => issue.path[0] === "pot_id" && (issue.code === "invalid_enum_value" || issue.code === "invalid_type"),
+      );
+      if (unknownPot) {
+        return fail(reply, 400, "UNKNOWN_NEST_POT", "That pot is not on the nest whitelist.", {
+          issues: validationIssues(parsed.error),
+        });
+      }
+      return fail(reply, 400, "VALIDATION_ERROR", "The pot placement is not valid.", {
+        issues: validationIssues(parsed.error),
+      });
+    }
+    return sendNestPotResult(
+      reply,
+      nest.placePot(parsed.data.visitor_id, parsed.data.pot_id, parsed.data.x, parsed.data.z),
+    );
+  });
+
+  app.post("/api/v1/nest/pots/clean", async (request, reply) => {
+    const parsed = NestPotCleanInputSchema.safeParse(request.body);
+    if (!parsed.success) {
+      const unknownPot = parsed.error.issues.some(
+        (issue) => issue.path[0] === "pot_id" && (issue.code === "invalid_enum_value" || issue.code === "invalid_type"),
+      );
+      if (unknownPot) {
+        return fail(reply, 400, "UNKNOWN_NEST_POT", "That pot is not on the nest whitelist.", {
+          issues: validationIssues(parsed.error),
+        });
+      }
+      return fail(reply, 400, "VALIDATION_ERROR", "The pot clean action is not valid.", {
+        issues: validationIssues(parsed.error),
+      });
+    }
+    return sendNestPotResult(reply, nest.cleanPot(parsed.data.visitor_id, parsed.data.pot_id));
   });
 
   /* --------------------------- Visitor world point ------------------------- */
