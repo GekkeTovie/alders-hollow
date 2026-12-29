@@ -91,11 +91,19 @@ function makeApp(h: ReturnType<typeof setup>): { app: FastifyInstance; events: R
 }
 
 describe("WorldPropsState", () => {
-  it("seeds doors, cabinets, shards, pond water and stored items as one source of truth", () => {
+  it("seeds doors, cabinets, shards, pond water, stored items and movable props as one source of truth", () => {
     const h = setup();
     const list = h.props.list();
     const kinds = new Set(list.map((p) => p.kind));
-    expect(kinds).toEqual(new Set(["door", "cabinet", "shard", "water", "storage"]));
+    expect(kinds).toEqual(new Set(["door", "cabinet", "shard", "water", "storage", "item", "hat"]));
+    expect(list.find((p) => p.id === "item:brass_cup")?.state).toMatchObject({
+      x: 4.5,
+      z: -27,
+      held_by: null,
+      hand: null,
+      worn_by: null,
+    });
+    expect(list.find((p) => p.id === "hat:spare")?.kind).toBe("hat");
     expect(list.some((p) => p.id === "door:archive")).toBe(true);
     expect(list.some((p) => p.id.startsWith("cabinet:archive:"))).toBe(true);
     expect(list.find((p) => p.id === "shards:glass")?.state).toEqual({ count: 0 });

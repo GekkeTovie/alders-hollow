@@ -2,7 +2,7 @@ import type { IncomingMessage } from "node:http";
 import type { Duplex } from "node:stream";
 import type { FastifyInstance } from "fastify";
 import { WebSocket, WebSocketServer } from "ws";
-import type { RealtimeEvent } from "@alders-hollow/shared";
+import { VisitorIdSchema, type RealtimeEvent } from "@alders-hollow/shared";
 
 /** Abstracte hub zodat routes en tests los van echte sockets kunnen werken. */
 export interface RealtimeHub {
@@ -44,6 +44,7 @@ export interface AttachedRealtimeSocket {
 
 interface ClientRecord {
   ws: WebSocket;
+  visitorId: string | null;
   cleanup: () => void;
 }
 
@@ -63,6 +64,8 @@ export function attachRealtimeSocket(
     isOriginAllowed?: (origin: string) => boolean;
     maxClients?: number;
     maxPayloadBytes?: number;
+    /** Called after the last identified socket for a visitor closes. */
+    onVisitorDisconnect?: (visitorId: string) => void;
   } = {},
 ): AttachedRealtimeSocket {
   const wsPath = options.path ?? "/ws/world";
@@ -84,7 +87,17 @@ export function attachRealtimeSocket(
     return { type: "hello", at, data };
   };
 
-  wss.on("connection", (ws: WebSocket) => {
+  wss.on("connection", (ws: WebSocket, request: IncomingMessage) => {
+    let visitorId: string | null = null;
+    try {
+      const parsed = VisitorIdSchema.safeParse(
+        new URL(request.url ?? "/", "http://localhost").searchParams.get("visitor_id") ?? "",
+      );
+      if (parsed.success) visitorId = parsed.data;
+    } catch {
+      visitorId = null;
+    }
+
     const send = (payload: unknown): void => {
       if (ws.readyState !== WebSocket.OPEN) return;
       try {
@@ -97,12 +110,23 @@ export function attachRealtimeSocket(
     send(safeHello());
 
     const unsubscribe = hub.subscribe((event) => send(event));
-    const record: ClientRecord = { ws, cleanup: () => unsubscribe() };
+    const record: ClientRecord = { ws, visitorId, cleanup: () => unsubscribe() };
     clients.add(record);
 
+    let cleaned = false;
     const cleanup = (): void => {
+      if (cleaned) return;
+      cleaned = true;
       unsubscribe();
       clients.delete(record);
+      if (!visitorId) return;
+      const stillConnected = [...clients].some((client) => client.visitorId === visitorId);
+      if (stillConnected) return;
+      try {
+        options.onVisitorDisconnect?.(visitorId);
+      } catch {
+        // Een fout bij het laten vallen mag de socket-cleanup nooit blokkeren.
+      }
     };
 
     ws.on("message", (raw) => {

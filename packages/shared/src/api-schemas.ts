@@ -378,5 +378,44 @@ export const WorldPropPatchSchema = z
 
 export type WorldPropPatch = z.infer<typeof WorldPropPatchSchema>;
 
+/** Visitor id used in hands routes and the world WebSocket query. */
+export const VisitorIdSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(40)
+  .regex(/^[\p{L}\p{N} ._'’-]+$/u, "use only letters, digits and simple punctuation");
+
+/** Pick up one movable prop into a hand. */
+export const HandsPickupInputSchema = z
+  .object({
+    prop_id: z.string().trim().min(1).max(80),
+    hand: z.enum(["left", "right"]).optional(),
+  })
+  .strict();
+
+export type HandsPickupInput = z.infer<typeof HandsPickupInputSchema>;
+
+/** Place the prop in one hand at a valid world position. */
+export const HandsPlaceInputSchema = z
+  .object({
+    hand: z.enum(["left", "right"]),
+    x: z.number().finite().min(-1000).max(1000),
+    z: z.number().finite().min(-1000).max(1000),
+  })
+  .strict();
+
+export type HandsPlaceInput = z.infer<typeof HandsPlaceInputSchema>;
+
+/** Put a carried hat on Alder or take Alder's hat into a free hand. */
+export const HandsHatInputSchema = z
+  .object({
+    action: z.enum(["put_on", "take_off"]),
+    hand: z.enum(["left", "right"]).optional(),
+  })
+  .strict();
+
+export type HandsHatInput = z.infer<typeof HandsHatInputSchema>;
+
 /** WebSocket-berichten. */
 export type ClientWsMessage = { type: "ping" } | { type: "subscribe" };

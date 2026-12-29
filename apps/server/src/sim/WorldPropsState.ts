@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import type { WorldPropKind, WorldPropPatch, WorldPropRecord, WorldPropStoredItem } from "@alders-hollow/shared";
+import type { HandName, WorldPropKind, WorldPropPatch, WorldPropRecord, WorldPropStoredItem } from "@alders-hollow/shared";
 import type { AppConfig } from "../config";
 import type { WorldStore } from "../contracts";
 import { asRow, asRows, rawDb, str, type Row, type SqlDb } from "./v21/db";
@@ -27,6 +27,25 @@ interface InteriorFileShape {
 }
 
 const SLUG_RE = /^[a-z0-9_]{2,48}$/;
+const MOVABLE_KINDS: WorldPropKind[] = ["item", "hat"];
+const PLACE_MARGIN = 0.5;
+const PLACE_MIN_SPACING = 1.0;
+
+export interface MovableState {
+  x: number;
+  z: number;
+  held_by: string | null;
+  hand: HandName | null;
+  worn_by: "alder" | null;
+}
+
+export type PlacementResult =
+  | { ok: true; zoneId: string | null }
+  | { ok: false; error: "invalid_place" | "locked_zone"; message: string };
+
+function isMovableKind(kind: WorldPropKind): boolean {
+  return MOVABLE_KINDS.includes(kind);
+}
 
 function cleanSlug(value: unknown): string {
   return String(value ?? "")
@@ -87,24 +106,48 @@ export class WorldPropsState {
   private ensureSchema(): void {
     const db = this.db();
     if (!db) return;
+    const createSql = `
+      CREATE TABLE IF NOT EXISTS world_props_state (
+        id TEXT PRIMARY KEY,
+        kind TEXT NOT NULL CHECK (kind IN ('door','cabinet','shard','water','storage','item','hat')),
+        zone_id TEXT,
+        building_id TEXT,
+        location_id TEXT,
+        label TEXT NOT NULL DEFAULT '',
+        state_json TEXT NOT NULL DEFAULT '{}',
+        updated_at TEXT NOT NULL,
+        updated_by TEXT NOT NULL DEFAULT 'seed'
+      );
+    `;
     try {
+      db.exec(createSql);
+      const schemaRow = asRow(
+        db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'world_props_state'").get(),
+      );
+      const schemaSql = str(schemaRow?.sql);
+      if (schemaSql && (!schemaSql.includes("'item'") || !schemaSql.includes("'hat'"))) {
+        // Existing golf 2 tables have a CHECK without the movable kinds; rebuild in place.
+        db.exec(`
+          BEGIN;
+          ALTER TABLE world_props_state RENAME TO world_props_state_golf2;
+          ${createSql}
+          INSERT INTO world_props_state (id, kind, zone_id, building_id, location_id, label, state_json, updated_at, updated_by)
+          SELECT id, kind, zone_id, building_id, location_id, label, state_json, updated_at, updated_by FROM world_props_state_golf2;
+          DROP TABLE world_props_state_golf2;
+          COMMIT;
+        `);
+      }
       db.exec(`
-        CREATE TABLE IF NOT EXISTS world_props_state (
-          id TEXT PRIMARY KEY,
-          kind TEXT NOT NULL CHECK (kind IN ('door','cabinet','shard','water','storage')),
-          zone_id TEXT,
-          building_id TEXT,
-          location_id TEXT,
-          label TEXT NOT NULL DEFAULT '',
-          state_json TEXT NOT NULL DEFAULT '{}',
-          updated_at TEXT NOT NULL,
-          updated_by TEXT NOT NULL DEFAULT 'seed'
-        );
         CREATE INDEX IF NOT EXISTS idx_world_props_kind ON world_props_state(kind);
         CREATE INDEX IF NOT EXISTS idx_world_props_zone ON world_props_state(zone_id);
       `);
     } catch {
       // schema fallback; table creation is best effort
+      try {
+        db.exec("ROLLBACK;");
+      } catch {
+        // ignore rollback failure
+      }
     }
   }
 
@@ -233,6 +276,24 @@ export class WorldPropsState {
       state: { items: [] },
     });
 
+    // Golf 3: movable props near the Roost that visitors can pick up, carry and place.
+    const movableSeeds: Array<{ id: string; kind: "item" | "hat"; label: string; x: number; z: number }> = [
+      { id: "item:brass_cup", kind: "item", label: "Small brass cup", x: 4.5, z: -27 },
+      { id: "item:paper_lantern", kind: "item", label: "Paper lantern", x: -4.5, z: -27 },
+      { id: "hat:spare", kind: "hat", label: "Spare brimmed hat", x: 4.5, z: -31 },
+    ];
+    for (const seed of movableSeeds) {
+      seeds.push({
+        id: seed.id,
+        kind: seed.kind,
+        zone_id: this.zoneForPoint(seed.x, seed.z),
+        building_id: null,
+        location_id: "roost",
+        label: seed.label,
+        state: { x: seed.x, z: seed.z, held_by: null, hand: null, worn_by: null },
+      });
+    }
+
     return seeds;
   }
 
@@ -275,6 +336,113 @@ export class WorldPropsState {
     if (!zoneId) return false;
     const zone = (this.config.town.zones ?? []).find((entry) => entry.id === zoneId);
     return Boolean(zone && zone.unlocked !== true);
+  }
+
+  /** Read the normalised movable state of an item or hat prop (null for fixed props). */
+  movableState(prop: WorldPropRecord): MovableState | null {
+    if (!isMovableKind(prop.kind)) return null;
+    const state = prop.state ?? {};
+    const x = Number(state.x);
+    const z = Number(state.z);
+    const heldBy = typeof state.held_by === "string" && state.held_by.trim() ? state.held_by.trim() : null;
+    const hand = state.hand === "left" || state.hand === "right" ? state.hand : null;
+    const wornBy = state.worn_by === "alder" ? "alder" : null;
+    return { x: Number.isFinite(x) ? x : 0, z: Number.isFinite(z) ? z : 0, held_by: heldBy, hand, worn_by: wornBy };
+  }
+
+  /** Check whether a moving prop may rest at this point: bounds, open zone, water and spacing. */
+  validatePlacement(x: number, z: number, opts: { ignorePropId?: string } = {}): PlacementResult {
+    if (!Number.isFinite(x) || !Number.isFinite(z)) {
+      return { ok: false, error: "invalid_place", message: "The place needs finite coordinates." };
+    }
+    const bounds = this.config.town.bounds;
+    if (
+      x < bounds.minX + PLACE_MARGIN ||
+      x > bounds.maxX - PLACE_MARGIN ||
+      z < bounds.minZ + PLACE_MARGIN ||
+      z > bounds.maxZ - PLACE_MARGIN
+    ) {
+      return { ok: false, error: "invalid_place", message: "That place is outside the Hollow." };
+    }
+    const zoneId = this.zoneForPoint(x, z);
+    if (!zoneId) return { ok: false, error: "invalid_place", message: "Place it inside an open zone." };
+    if (this.zoneLocked(zoneId)) return { ok: false, error: "locked_zone", message: "That place is still closed." };
+    const water = (this.config.town as unknown as {
+      water?: Array<{ x?: unknown; z?: unknown; rx?: unknown; rz?: unknown }>;
+    }).water ?? [];
+    for (const pond of water) {
+      const px = Number(pond.x);
+      const pz = Number(pond.z);
+      const rx = Number(pond.rx);
+      const rz = Number(pond.rz);
+      if (![px, pz, rx, rz].every(Number.isFinite) || rx <= 0 || rz <= 0) continue;
+      const nx = (x - px) / (rx + 0.3);
+      const nz = (z - pz) / (rz + 0.3);
+      if (nx * nx + nz * nz <= 1) {
+        return { ok: false, error: "invalid_place", message: "You cannot place that in the water." };
+      }
+    }
+    for (const prop of this.list()) {
+      if (prop.id === opts.ignorePropId || !isMovableKind(prop.kind)) continue;
+      const state = this.movableState(prop);
+      if (!state || state.held_by || state.worn_by) continue;
+      if (Math.hypot(x - state.x, z - state.z) < PLACE_MIN_SPACING) {
+        return { ok: false, error: "invalid_place", message: "Something already rests there." };
+      }
+    }
+    return { ok: true, zoneId };
+  }
+
+  /** Update a movable item/hat state without exposing these fields on the public prop patch. */
+  setMovableState(
+    id: string,
+    next: MovableState,
+    opts: { actor: string; now?: string },
+  ): WorldPropUpdateResult {
+    const db = this.db();
+    if (!db) return { ok: false, error: "unavailable", message: "World prop state is not available." };
+    const cleanId = String(id ?? "").trim();
+    const current = this.get(cleanId);
+    if (!current) return { ok: false, error: "not_found", message: "Unknown world prop." };
+    if (!isMovableKind(current.kind)) {
+      return { ok: false, error: "invalid_state", message: "Only movable items and hats can be carried." };
+    }
+    if (current.locked) return { ok: false, error: "locked_zone", message: "That place is still closed." };
+    if (!Number.isFinite(next.x) || !Number.isFinite(next.z)) {
+      return { ok: false, error: "invalid_state", message: "The place needs finite coordinates." };
+    }
+    const heldBy = next.held_by === null ? null : String(next.held_by).trim();
+    if (heldBy !== null && (heldBy.length < 1 || heldBy.length > 40)) {
+      return { ok: false, error: "invalid_state", message: "held_by must be a short visitor id or null." };
+    }
+    const hand = next.hand === "left" || next.hand === "right" ? next.hand : null;
+    const wornBy = next.worn_by === "alder" ? "alder" : null;
+    if (next.hand !== null && hand === null) {
+      return { ok: false, error: "invalid_state", message: "hand must be left, right or null." };
+    }
+    if (next.worn_by !== null && wornBy === null) {
+      return { ok: false, error: "invalid_state", message: "worn_by must be alder or null." };
+    }
+    if (heldBy !== null && (hand === null || wornBy !== null)) {
+      return { ok: false, error: "invalid_state", message: "A held prop needs one free hand and cannot be worn." };
+    }
+    if (heldBy === null && hand !== null) {
+      return { ok: false, error: "invalid_state", message: "A prop without a holder cannot occupy a hand." };
+    }
+    const state = { x: round3(next.x), z: round3(next.z), held_by: heldBy, hand, worn_by: wornBy };
+    const zoneId = this.zoneForPoint(state.x, state.z);
+    const now = opts.now ?? this.nowIso();
+    const actor = String(opts.actor ?? "visitor").trim().slice(0, 40) || "visitor";
+    try {
+      db.prepare(
+        "UPDATE world_props_state SET state_json = ?, zone_id = ?, updated_at = ?, updated_by = ? WHERE id = ?",
+      ).run(JSON.stringify(state), zoneId, now, actor, cleanId);
+      const updated = this.get(cleanId);
+      if (!updated) return { ok: false, error: "unavailable", message: "World prop state could not be read." };
+      return { ok: true, prop: updated };
+    } catch {
+      return { ok: false, error: "unavailable", message: "World prop state could not be stored." };
+    }
   }
 
   private mapRow(row: Row): WorldPropRecord {
@@ -337,6 +505,8 @@ export class WorldPropsState {
       shard: ["count"],
       water: ["level"],
       storage: ["items"],
+      item: [],
+      hat: [],
     };
     for (const key of keys) {
       if (!allowed[kind].includes(key)) {

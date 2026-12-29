@@ -3,6 +3,8 @@ import type { RealtimeEvent } from "@alders-hollow/shared";
 import { endpointHost, loadConfig } from "./config";
 import { AppDatabase } from "./db/Database";
 import { WorldEngine } from "./sim/WorldEngine";
+import { WorldPropsState } from "./sim/WorldPropsState";
+import { HandsService } from "./sim/HandsService";
 import { DecisionWorker } from "./brain/DecisionWorker";
 import { buildServer, isOriginAllowed } from "./api/app";
 import { attachRealtimeSocket, WsHub } from "./api/wsHub";
@@ -39,8 +41,16 @@ async function main(): Promise<void> {
     onEvent: emit,
   });
 
+  const handsForDisconnect = new HandsService(new WorldPropsState(store, config));
   const attached = attachRealtimeSocket(app, hub, () => engine.getNow(), {
     isOriginAllowed: (origin) => isOriginAllowed(origin, config),
+    onVisitorDisconnect: (visitorId) => {
+      const dropped = handsForDisconnect.dropAll(visitorId);
+      if (!dropped.ok) return;
+      for (const prop of dropped.props) {
+        emit({ type: "world_props_updated", at: new Date().toISOString(), data: { prop } });
+      }
+    },
   });
 
   worker.start();

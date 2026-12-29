@@ -703,7 +703,10 @@ export interface MusicPatchContent {
 
 /* --------------------------- World prop state --------------------------- */
 
-export type WorldPropKind = "door" | "cabinet" | "shard" | "water" | "storage";
+export type WorldPropKind = "door" | "cabinet" | "shard" | "water" | "storage" | "item" | "hat";
+
+/** Hand slot for carrying a movable world prop. */
+export type HandName = "left" | "right";
 
 export interface WorldPropStoredItem {
   slug: string;
@@ -726,6 +729,19 @@ export interface WorldPropRecord {
 
 export interface WorldPropsResponse {
   props: WorldPropRecord[];
+}
+
+export interface HandsView {
+  visitor_id: string;
+  hands: { left: WorldPropRecord | null; right: WorldPropRecord | null };
+  hat_on_alder: boolean;
+  movable_props: WorldPropRecord[];
+}
+
+export interface HandsResponse extends ApiEnvelope, HandsView {}
+
+export interface HandsActionResponse extends ApiEnvelope, HandsView {
+  prop: WorldPropRecord;
 }
 
 export type RealtimeEventType =

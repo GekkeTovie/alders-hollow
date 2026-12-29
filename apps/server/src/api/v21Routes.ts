@@ -8,8 +8,12 @@ import {
   BountySubmissionInputSchema,
   EconomyBuyInputSchema,
   EconomySellInputSchema,
+  HandsHatInputSchema,
+  HandsPickupInputSchema,
+  HandsPlaceInputSchema,
   InteractPointInputSchema,
   ShopClaimInputSchema,
+  VisitorIdSchema,
   WorldPropPatchSchema,
   TrellisJobCompleteInputSchema,
   TrellisJobNextQuerySchema,
@@ -24,6 +28,8 @@ import {
   type CreateBountySubmissionResponse,
   type EconomyResponse,
   type EconomyTradeResponse,
+  type HandsActionResponse,
+  type HandsResponse,
   type PurseResponse,
   type ResidentWantsResponse,
   type ShopClaimResponse,
@@ -48,6 +54,7 @@ import { buildBrainMri } from "../sim/v21/BrainMri";
 import { EconomyEngine } from "../sim/EconomyEngine";
 import { WinkelEngine } from "../sim/WinkelEngine";
 import { WorldPropsState } from "../sim/WorldPropsState";
+import { HandsService, type HandsError } from "../sim/HandsService";
 import { ResidentWants } from "../sim/ResidentWants";
 import { ProfessionManager } from "../sim/ProfessionManager";
 import { InventoryEngine } from "../sim/v21/InventoryEngine";
@@ -147,6 +154,44 @@ export function registerV21Routes(app: FastifyInstance, deps: V21RouteDeps): voi
   const POINT_COOLDOWN_MS = 6000;
   const pointCooldowns = new Map<string, number>();
   const worldProps = new WorldPropsState(store, config, { nowMs: deps.nowMs });
+  const hands = new HandsService(worldProps);
+
+  const parseHandsVisitor = (raw: string | undefined): string | null => {
+    try {
+      const parsed = VisitorIdSchema.safeParse(decodeURIComponent(String(raw ?? "")));
+      return parsed.success ? parsed.data : null;
+    } catch {
+      return null;
+    }
+  };
+  const failHands = (reply: FastifyReply, error: HandsError, message: string): FastifyReply => {
+    switch (error) {
+      case "not_found":
+        return fail(reply, 404, "NOT_FOUND", message);
+      case "locked_zone":
+        return fail(reply, 409, "ZONE_LOCKED", message);
+      case "invalid_place":
+        return fail(reply, 409, "INVALID_PLACE", message);
+      case "hand_full":
+        return fail(reply, 409, "HAND_FULL", message);
+      case "hands_full":
+        return fail(reply, 409, "HANDS_FULL", message);
+      case "already_held":
+        return fail(reply, 409, "ALREADY_HELD", message);
+      case "worn":
+        return fail(reply, 409, "PROP_WORN", message);
+      case "not_held":
+        return fail(reply, 409, "NOT_HELD", message);
+      case "already_worn":
+        return fail(reply, 409, "ALREADY_WORN", message);
+      case "not_worn":
+        return fail(reply, 409, "NOT_WEARING", message);
+      case "not_movable":
+        return fail(reply, 409, "NOT_MOVABLE", message);
+      default:
+        return fail(reply, 503, "UNAVAILABLE", message);
+    }
+  };
 
   const requireWorker = (request: FastifyRequest, reply: FastifyReply): boolean => {
     if (hasWorkerAuth(request, config)) return true;
@@ -699,6 +744,67 @@ export function registerV21Routes(app: FastifyInstance, deps: V21RouteDeps): voi
     hub.broadcast({ type: "world_props_updated", at: nowIso(), data: { prop: result.prop } });
     reply.header("Cache-Control", "no-store");
     return envelope({ prop: result.prop });
+  });
+
+  /* ----------------------------- Two hands --------------------------------- */
+
+  app.get("/api/v1/hands/:visitor_id", async (request, reply) => {
+    const visitorId = parseHandsVisitor((request.params as { visitor_id?: string }).visitor_id);
+    if (!visitorId) return fail(reply, 400, "VALIDATION_ERROR", "visitor_id is not valid.");
+    const response: HandsResponse = envelope({ ...hands.view(visitorId) });
+    reply.header("Cache-Control", "no-store");
+    return response;
+  });
+
+  app.post("/api/v1/hands/:visitor_id/pickup", async (request, reply) => {
+    const visitorId = parseHandsVisitor((request.params as { visitor_id?: string }).visitor_id);
+    if (!visitorId) return fail(reply, 400, "VALIDATION_ERROR", "visitor_id is not valid.");
+    const parsed = HandsPickupInputSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return fail(reply, 400, "VALIDATION_ERROR", "The pickup request is not valid.", {
+        issues: validationIssues(parsed.error),
+      });
+    }
+    const result = hands.pickup(visitorId, parsed.data.prop_id, parsed.data.hand);
+    if (!result.ok) return failHands(reply, result.error, result.message);
+    hub.broadcast({ type: "world_props_updated", at: nowIso(), data: { prop: result.prop } });
+    const response: HandsActionResponse = envelope({ ...result.view, prop: result.prop });
+    reply.header("Cache-Control", "no-store");
+    return response;
+  });
+
+  app.post("/api/v1/hands/:visitor_id/place", async (request, reply) => {
+    const visitorId = parseHandsVisitor((request.params as { visitor_id?: string }).visitor_id);
+    if (!visitorId) return fail(reply, 400, "VALIDATION_ERROR", "visitor_id is not valid.");
+    const parsed = HandsPlaceInputSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return fail(reply, 400, "VALIDATION_ERROR", "The place request is not valid.", {
+        issues: validationIssues(parsed.error),
+      });
+    }
+    const result = hands.place(visitorId, parsed.data.hand, parsed.data.x, parsed.data.z);
+    if (!result.ok) return failHands(reply, result.error, result.message);
+    hub.broadcast({ type: "world_props_updated", at: nowIso(), data: { prop: result.prop } });
+    const response: HandsActionResponse = envelope({ ...result.view, prop: result.prop });
+    reply.header("Cache-Control", "no-store");
+    return response;
+  });
+
+  app.post("/api/v1/hands/:visitor_id/hat", async (request, reply) => {
+    const visitorId = parseHandsVisitor((request.params as { visitor_id?: string }).visitor_id);
+    if (!visitorId) return fail(reply, 400, "VALIDATION_ERROR", "visitor_id is not valid.");
+    const parsed = HandsHatInputSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return fail(reply, 400, "VALIDATION_ERROR", "The hat request is not valid.", {
+        issues: validationIssues(parsed.error),
+      });
+    }
+    const result = hands.hat(visitorId, parsed.data.action, parsed.data.hand);
+    if (!result.ok) return failHands(reply, result.error, result.message);
+    hub.broadcast({ type: "world_props_updated", at: nowIso(), data: { prop: result.prop } });
+    const response: HandsActionResponse = envelope({ ...result.view, prop: result.prop });
+    reply.header("Cache-Control", "no-store");
+    return response;
   });
 
   /* --------------------------- Visitor world point ------------------------- */
