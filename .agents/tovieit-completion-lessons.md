@@ -284,6 +284,12 @@
 - **Les:** vergelijk catalogus-URL's (`item_catalog.asset_status = 'ready'`, `model_glb_url`, `photo_url`) met de bestanden die echt in de deploy staan. Laat de server alleen bestaande bestanden aanbieden en zet een ontbrekend model terug op `placeholder` (met unit-test op een ontbrekend bestand); een live check moet console- en paginafouten als harde failure tellen, ook als alle functionele acties slagen.
 - **Bewijs/referentie:** `apps/server/src/sim/v21/InventoryEngine.ts` (`withExistingAssets`), `apps/server/test/revision3.test.ts`; live `/api/v1/inventory` gaf daarna voor `glass_bead` `asset_status: "placeholder"`, `model_glb_url: null`; `docs/evidence/klein-mauritius-golf3-20261229/verify-live.mjs` PASS met 0 consolefouten; commits `202bbef` en `0e8b715`.
 
+## 2026-12-29 — Alder's Hollow golf 4: live bewijs tijdens Alder-slaapvenster
+
+- **Trigger:** een live browsercheck voor pickup/place moet draaien terwijl Alder tussen 09:00 en 16:00 wereldtijd slaapt; hij staat dan exact op de Roost-knoop (0, -30) en geen enkel voorwerp ligt binnen 4,5 m.
+- **Les:** laat het bewijs-script eerst een bereikbaar voorwerp checken en pas daarna op slaap wachten (niet omgekeerd), en stage voor een slaapvenster één vrij voorwerp tijdelijk via `world_props_state` (snapshot van de rij, daarna exact terugzetten). Doe pickup via de UI en de `TOO_FAR`-place via de live API, leg de stagering als `staged` in het rapport vast, en test sqlite-stdin via ssh met `stdio: ["pipe","pipe","pipe"]`.
+- **Bewijs/referentie:** `docs/evidence/klein-mauritius-golf4-slices-20261229/verify-step3.mjs` gaf op desktop en 390 px 409 `TOO_FAR` voor `hat:spare` op (6, -30) en zette de hoed terug op (4.5, -31); `step3-live.json` PASS, 0 fouten.
+
 ## 2026-12-29 — Alder's Hollow golf 3: verwachte 4xx geeft consolefout in live browsercheck
 
 - **Trigger:** een live browsercheck telt consolefouten hard en de UI roept voor een verwachte weigering (te ver weg, plank vol, rate limit) een API-route aan die 4xx teruggeeft.
