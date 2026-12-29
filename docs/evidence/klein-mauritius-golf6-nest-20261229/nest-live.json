@@ -1,0 +1,1035 @@
+{
+  "at": "2026-12-29T04:02:40.912Z",
+  "base": "https://alder.tovie.it.com",
+  "before": {
+    "prop_id": "nest:roost",
+    "label": "Roost nest",
+    "x": 0,
+    "z": -29.4,
+    "gifts": [
+      {
+        "id": "gift:roost:bell",
+        "slug": "bell",
+        "status": "waiting",
+        "inspected": false,
+        "inspected_by": null,
+        "x": -1.4,
+        "z": -29.2,
+        "visible": true,
+        "pick_count": 0,
+        "message": null
+      },
+      {
+        "id": "gift:roost:leaf",
+        "slug": "leaf",
+        "status": "waiting",
+        "inspected": false,
+        "inspected_by": null,
+        "x": 0,
+        "z": -28.7,
+        "visible": true,
+        "pick_count": 0,
+        "message": null
+      },
+      {
+        "id": "gift:roost:tin",
+        "slug": "tin",
+        "status": "waiting",
+        "inspected": false,
+        "inspected_by": null,
+        "x": 1.4,
+        "z": -29.2,
+        "visible": true,
+        "pick_count": 0,
+        "message": null
+      }
+    ],
+    "pots": [
+      {
+        "id": "pot:roost:clay",
+        "slug": "clay",
+        "status": "intact",
+        "x": -1.9,
+        "z": -28.3,
+        "shard_count": 0,
+        "visible": true,
+        "message": null
+      },
+      {
+        "id": "pot:roost:glazed",
+        "slug": "glazed",
+        "status": "intact",
+        "x": -2.5,
+        "z": -28.9,
+        "shard_count": 0,
+        "visible": true,
+        "message": null
+      }
+    ],
+    "favorite": null,
+    "counts": {
+      "waiting": 3,
+      "approved": 0,
+      "tossed": 0,
+      "intact": 2,
+      "broken": 0,
+      "cleaned": 0,
+      "shards_remaining": 0
+    }
+  },
+  "pages": {
+    "390": {
+      "status": 200,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "mobile": true,
+      "initialVisuals": [
+        {
+          "id": "gift:roost:bell",
+          "kind": "gift",
+          "model": "gift_bell",
+          "anchor": "ground",
+          "x": 2.2,
+          "z": -28.9,
+          "position": {
+            "x": 2.2,
+            "y": 2.78,
+            "z": -28.9
+          },
+          "visible": true
+        },
+        {
+          "id": "gift:roost:tin",
+          "kind": "gift",
+          "model": "gift_tin",
+          "anchor": "ground",
+          "x": 1.4,
+          "z": -29.2,
+          "position": {
+            "x": 1.4,
+            "y": 2.78,
+            "z": -29.2
+          },
+          "visible": true
+        },
+        {
+          "id": "hat:spare",
+          "kind": "hat",
+          "model": "hat",
+          "anchor": "ground",
+          "x": 4.5,
+          "z": -31,
+          "position": {
+            "x": 4.5,
+            "y": 3.28,
+            "z": -31
+          },
+          "visible": true
+        },
+        {
+          "id": "item:brass_cup",
+          "kind": "item",
+          "model": "cup",
+          "anchor": "ground",
+          "x": -28.7,
+          "z": 32.2,
+          "position": {
+            "x": -28.7,
+            "y": 1.056,
+            "z": 32.2
+          },
+          "visible": true
+        },
+        {
+          "id": "item:paper_lantern",
+          "kind": "item",
+          "model": "lantern",
+          "anchor": "ground",
+          "x": -4.5,
+          "z": -27,
+          "position": {
+            "x": -4.5,
+            "y": 2.172,
+            "z": -27
+          },
+          "visible": true
+        },
+        {
+          "id": "letter_board:roost",
+          "kind": "letter_board",
+          "model": "letter_board",
+          "anchor": "ground",
+          "x": 0.6,
+          "z": -27.4,
+          "position": {
+            "x": 0.6,
+            "y": 2.779,
+            "z": -27.4
+          },
+          "visible": true
+        },
+        {
+          "id": "nest:roost",
+          "kind": "nest",
+          "model": "nest",
+          "anchor": "ground",
+          "x": 0,
+          "z": -29.4,
+          "position": {
+            "x": 0,
+            "y": 2.78,
+            "z": -29.4
+          },
+          "visible": true
+        },
+        {
+          "id": "pot:roost:glazed",
+          "kind": "pot",
+          "model": "pot",
+          "anchor": "ground",
+          "x": -2.5,
+          "z": -28.9,
+          "position": {
+            "x": -2.5,
+            "y": 2.779,
+            "z": -28.9
+          },
+          "visible": true
+        },
+        {
+          "id": "workbench:roost",
+          "kind": "workbench",
+          "model": "workbench",
+          "anchor": "ground",
+          "x": 7.2,
+          "z": -28.8,
+          "position": {
+            "x": 7.2,
+            "y": 2.372,
+            "z": -28.8
+          },
+          "visible": true
+        }
+      ],
+      "mobileVisualsBefore": [
+        {
+          "id": "gift:roost:bell",
+          "kind": "gift",
+          "model": "gift_bell",
+          "anchor": "ground",
+          "x": 2.2,
+          "z": -28.9,
+          "position": {
+            "x": 2.2,
+            "y": 2.78,
+            "z": -28.9
+          },
+          "visible": true
+        },
+        {
+          "id": "gift:roost:tin",
+          "kind": "gift",
+          "model": "gift_tin",
+          "anchor": "ground",
+          "x": 1.4,
+          "z": -29.2,
+          "position": {
+            "x": 1.4,
+            "y": 2.78,
+            "z": -29.2
+          },
+          "visible": true
+        },
+        {
+          "id": "hat:spare",
+          "kind": "hat",
+          "model": "hat",
+          "anchor": "ground",
+          "x": 4.5,
+          "z": -31,
+          "position": {
+            "x": 4.5,
+            "y": 3.28,
+            "z": -31
+          },
+          "visible": true
+        },
+        {
+          "id": "item:brass_cup",
+          "kind": "item",
+          "model": "cup",
+          "anchor": "ground",
+          "x": -28.7,
+          "z": 32.2,
+          "position": {
+            "x": -28.7,
+            "y": 1.056,
+            "z": 32.2
+          },
+          "visible": true
+        },
+        {
+          "id": "item:paper_lantern",
+          "kind": "item",
+          "model": "lantern",
+          "anchor": "ground",
+          "x": -4.5,
+          "z": -27,
+          "position": {
+            "x": -4.5,
+            "y": 2.172,
+            "z": -27
+          },
+          "visible": true
+        },
+        {
+          "id": "letter_board:roost",
+          "kind": "letter_board",
+          "model": "letter_board",
+          "anchor": "ground",
+          "x": 0.6,
+          "z": -27.4,
+          "position": {
+            "x": 0.6,
+            "y": 2.779,
+            "z": -27.4
+          },
+          "visible": true
+        },
+        {
+          "id": "nest:roost",
+          "kind": "nest",
+          "model": "nest",
+          "anchor": "ground",
+          "x": 0,
+          "z": -29.4,
+          "position": {
+            "x": 0,
+            "y": 2.78,
+            "z": -29.4
+          },
+          "visible": true
+        },
+        {
+          "id": "pot:roost:glazed",
+          "kind": "pot",
+          "model": "pot",
+          "anchor": "ground",
+          "x": -2.5,
+          "z": -28.9,
+          "position": {
+            "x": -2.5,
+            "y": 2.779,
+            "z": -28.9
+          },
+          "visible": true
+        },
+        {
+          "id": "workbench:roost",
+          "kind": "workbench",
+          "model": "workbench",
+          "anchor": "ground",
+          "x": 7.2,
+          "z": -28.8,
+          "position": {
+            "x": 7.2,
+            "y": 2.372,
+            "z": -28.8
+          },
+          "visible": true
+        }
+      ],
+      "mobileVisualsAfter": [
+        {
+          "id": "gift:roost:bell",
+          "kind": "gift",
+          "model": "gift_bell",
+          "anchor": "ground",
+          "x": 2.2,
+          "z": -28.9,
+          "position": {
+            "x": 2.2,
+            "y": 2.78,
+            "z": -28.9
+          },
+          "visible": true
+        },
+        {
+          "id": "gift:roost:tin",
+          "kind": "gift",
+          "model": "gift_tin",
+          "anchor": "ground",
+          "x": 1.4,
+          "z": -29.2,
+          "position": {
+            "x": 1.4,
+            "y": 2.78,
+            "z": -29.2
+          },
+          "visible": true
+        },
+        {
+          "id": "hat:spare",
+          "kind": "hat",
+          "model": "hat",
+          "anchor": "ground",
+          "x": 4.5,
+          "z": -31,
+          "position": {
+            "x": 4.5,
+            "y": 3.28,
+            "z": -31
+          },
+          "visible": true
+        },
+        {
+          "id": "item:brass_cup",
+          "kind": "item",
+          "model": "cup",
+          "anchor": "ground",
+          "x": -28.7,
+          "z": 32.2,
+          "position": {
+            "x": -28.7,
+            "y": 1.056,
+            "z": 32.2
+          },
+          "visible": true
+        },
+        {
+          "id": "item:paper_lantern",
+          "kind": "item",
+          "model": "lantern",
+          "anchor": "ground",
+          "x": -4.5,
+          "z": -27,
+          "position": {
+            "x": -4.5,
+            "y": 2.172,
+            "z": -27
+          },
+          "visible": true
+        },
+        {
+          "id": "letter_board:roost",
+          "kind": "letter_board",
+          "model": "letter_board",
+          "anchor": "ground",
+          "x": 0.6,
+          "z": -27.4,
+          "position": {
+            "x": 0.6,
+            "y": 2.779,
+            "z": -27.4
+          },
+          "visible": true
+        },
+        {
+          "id": "nest:roost",
+          "kind": "nest",
+          "model": "nest",
+          "anchor": "ground",
+          "x": 0,
+          "z": -29.4,
+          "position": {
+            "x": 0,
+            "y": 2.78,
+            "z": -29.4
+          },
+          "visible": true
+        },
+        {
+          "id": "pot:roost:glazed",
+          "kind": "pot",
+          "model": "pot",
+          "anchor": "ground",
+          "x": -2.5,
+          "z": -28.9,
+          "position": {
+            "x": -2.5,
+            "y": 2.779,
+            "z": -28.9
+          },
+          "visible": true
+        },
+        {
+          "id": "workbench:roost",
+          "kind": "workbench",
+          "model": "workbench",
+          "anchor": "ground",
+          "x": 7.2,
+          "z": -28.8,
+          "position": {
+            "x": 7.2,
+            "y": 2.372,
+            "z": -28.8
+          },
+          "visible": true
+        }
+      ],
+      "beforePanel": "NEST\n\nRoost nest · 0.0, -29.4\n\nClose\n\nInspect a gift, then approve it for a fixed place or toss it out. Tossed gifts are gone for good.\n\nALDER'S FAVORITE\n\nLittle brass bell · picked 2×\n\nAlder keeps reaching for the Little brass bell.\n\nAlder turns the Little brass bell over and talks about it while tidying the nest.\n\nGIFTS\n\nLittle brass bell\nAPPROVED · 2.2, -28.9\n\nPick up\n\nPressed moon leaf\nTOSSED\n\nGone from the nest and no longer pickable.\n\nTiny tea tin\nWAITING\n\nA dented tin that still smells of mint.\n\nInspect\nApprove\nToss out\n\nPOTS\n\nTerracotta herb pot\nCLEANED\n\nShards swept away.\n\nBlue-glazed pot\nINTACT\n\nPlace here",
+      "initialView": {
+        "bellStatus": "approved",
+        "bellPickCount": "2",
+        "leafStatus": "tossed",
+        "clayStatus": "cleaned",
+        "glazedStatus": "intact",
+        "favoriteLabel": "Little brass bell · picked 2×",
+        "favoriteLine": "Alder keeps reaching for the Little brass bell.",
+        "obsession": "Alder turns the Little brass bell over and talks about it while tidying the nest."
+      },
+      "afterPick": {
+        "bellStatus": "approved",
+        "bellPickCount": "3",
+        "favoriteLabel": "Little brass bell · picked 3×",
+        "favoriteLine": "Alder keeps reaching for the Little brass bell.",
+        "obsession": "Alder turns the Little brass bell over and talks about it while tidying the nest."
+      },
+      "pickNote": "Alder picked up Little brass bell again. Alder keeps reaching for the Little brass bell.",
+      "bellMobileVisual": {
+        "id": "gift:roost:bell",
+        "kind": "gift",
+        "model": "gift_bell",
+        "anchor": "ground",
+        "attachedTo": "ground",
+        "x": 2.2,
+        "z": -28.9,
+        "position": {
+          "x": 2.2,
+          "y": 2.78,
+          "z": -28.9
+        },
+        "visible": true
+      },
+      "leafMobileVisual": null,
+      "clayMobileVisual": null,
+      "glazedMobileVisual": {
+        "id": "pot:roost:glazed",
+        "kind": "pot",
+        "model": "pot",
+        "anchor": "ground",
+        "attachedTo": "ground",
+        "x": -2.5,
+        "z": -28.9,
+        "position": {
+          "x": -2.5,
+          "y": 2.779,
+          "z": -28.9
+        },
+        "visible": true
+      },
+      "actionResponses": [
+        {
+          "url": "https://alder.tovie.it.com/api/v1/nest/gifts/pick",
+          "status": 200,
+          "gift": {
+            "status": "approved",
+            "x": 2.2,
+            "z": -28.9,
+            "visible": true,
+            "pick_count": 3
+          },
+          "pot": null,
+          "favorite": {
+            "gift_id": "gift:roost:bell",
+            "pick_count": 3
+          },
+          "error": null
+        }
+      ],
+      "layout": {
+        "innerWidth": 390,
+        "innerHeight": 844,
+        "docScrollWidth": 390,
+        "overflowX": false,
+        "panel": {
+          "left": 8,
+          "right": 382,
+          "top": 244,
+          "bottom": 767,
+          "scrollWidth": 372,
+          "clientWidth": 372
+        }
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failed": [],
+      "badResponses": []
+    },
+    "desktop": {
+      "status": 200,
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "mobile": false,
+      "initialVisuals": [
+        {
+          "id": "gift:roost:bell",
+          "kind": "gift",
+          "model": "gift_bell",
+          "anchor": "ground",
+          "x": -1.4,
+          "z": -29.2,
+          "position": {
+            "x": -1.4,
+            "y": 2.78,
+            "z": -29.2
+          },
+          "visible": true
+        },
+        {
+          "id": "gift:roost:leaf",
+          "kind": "gift",
+          "model": "gift_leaf",
+          "anchor": "ground",
+          "x": 0,
+          "z": -28.7,
+          "position": {
+            "x": 0,
+            "y": 2.78,
+            "z": -28.7
+          },
+          "visible": true
+        },
+        {
+          "id": "gift:roost:tin",
+          "kind": "gift",
+          "model": "gift_tin",
+          "anchor": "ground",
+          "x": 1.4,
+          "z": -29.2,
+          "position": {
+            "x": 1.4,
+            "y": 2.78,
+            "z": -29.2
+          },
+          "visible": true
+        },
+        {
+          "id": "hat:spare",
+          "kind": "hat",
+          "model": "hat",
+          "anchor": "ground",
+          "x": 4.5,
+          "z": -31,
+          "position": {
+            "x": 4.5,
+            "y": 3.28,
+            "z": -31
+          },
+          "visible": true
+        },
+        {
+          "id": "item:brass_cup",
+          "kind": "item",
+          "model": "cup",
+          "anchor": "ground",
+          "x": -28.7,
+          "z": 32.2,
+          "position": {
+            "x": -28.7,
+            "y": 1.056,
+            "z": 32.2
+          },
+          "visible": true
+        },
+        {
+          "id": "item:paper_lantern",
+          "kind": "item",
+          "model": "lantern",
+          "anchor": "ground",
+          "x": -4.5,
+          "z": -27,
+          "position": {
+            "x": -4.5,
+            "y": 2.172,
+            "z": -27
+          },
+          "visible": true
+        },
+        {
+          "id": "letter_board:roost",
+          "kind": "letter_board",
+          "model": "letter_board",
+          "anchor": "ground",
+          "x": 0.6,
+          "z": -27.4,
+          "position": {
+            "x": 0.6,
+            "y": 2.779,
+            "z": -27.4
+          },
+          "visible": true
+        },
+        {
+          "id": "nest:roost",
+          "kind": "nest",
+          "model": "nest",
+          "anchor": "ground",
+          "x": 0,
+          "z": -29.4,
+          "position": {
+            "x": 0,
+            "y": 2.78,
+            "z": -29.4
+          },
+          "visible": true
+        },
+        {
+          "id": "pot:roost:clay",
+          "kind": "pot",
+          "model": "pot",
+          "anchor": "ground",
+          "x": -1.9,
+          "z": -28.3,
+          "position": {
+            "x": -1.9,
+            "y": 2.78,
+            "z": -28.3
+          },
+          "visible": true
+        },
+        {
+          "id": "pot:roost:glazed",
+          "kind": "pot",
+          "model": "pot",
+          "anchor": "ground",
+          "x": -2.5,
+          "z": -28.9,
+          "position": {
+            "x": -2.5,
+            "y": 2.779,
+            "z": -28.9
+          },
+          "visible": true
+        },
+        {
+          "id": "workbench:roost",
+          "kind": "workbench",
+          "model": "workbench",
+          "anchor": "ground",
+          "x": 7.2,
+          "z": -28.8,
+          "position": {
+            "x": 7.2,
+            "y": 2.372,
+            "z": -28.8
+          },
+          "visible": true
+        }
+      ],
+      "beforePanel": "NEST\n\nRoost nest · 0.0, -29.4\n\nInspect a gift, then approve it for a fixed place or toss it out. Tossed gifts are gone for good.\n\nALDER'S FAVORITE\n\nNo favorite yet. Approve a gift to give Alder something to obsess over.\n\nGIFTS\n\nLittle brass bell\nWAITING\n\nA tiny bell with a warm chime.\n\nInspect\nApprove\nToss out\n\nPressed moon leaf\nWAITING\n\nA silver-green leaf pressed flat between two pages.\n\nInspect\nApprove\nToss out\n\nTiny tea tin\nWAITING\n\nA dented tin that still smells of mint.\n\nInspect\nApprove\nToss out\n\nPOTS\n\nTerracotta herb pot\nINTACT\n\nPlace here\n\nBlue-glazed pot\nINTACT\n\nPlace here",
+      "afterPanel": "NEST\n\nRoost nest · 0.0, -29.4\n\nInspect a gift, then approve it for a fixed place or toss it out. Tossed gifts are gone for good.\n\nALDER'S FAVORITE\n\nLittle brass bell · picked 2×\n\nAlder keeps reaching for the Little brass bell.\n\nAlder turns the Little brass bell over and talks about it while tidying the nest.\n\nGIFTS\n\nLittle brass bell\nAPPROVED · 2.2, -28.9\n\nPick up\n\nPressed moon leaf\nTOSSED\n\nGone from the nest and no longer pickable.\n\nTiny tea tin\nWAITING\n\nA dented tin that still smells of mint.\n\nInspect\nApprove\nToss out\n\nPOTS\n\nTerracotta herb pot\nCLEANED\n\nShards swept away.\n\nBlue-glazed pot\nINTACT\n\nPlace here\n\nAlder swept up the shards from Terracotta herb pot.",
+      "inspectNote": "Alder inspected Little brass bell: A tiny bell with a warm chime.",
+      "approveNote": "Alder approved Little brass bell and put it in its fixed place in the Roost.",
+      "pickNote": "Alder picked up Little brass bell again. Alder keeps reaching for the Little brass bell.",
+      "favoriteAfterApprove": {
+        "label": "Little brass bell · picked 1×",
+        "line": "Alder keeps reaching for the Little brass bell.",
+        "obsession": "Alder turns the Little brass bell over and talks about it while tidying the nest."
+      },
+      "favoriteAfterPick": {
+        "label": "Little brass bell · picked 2×",
+        "line": "Alder keeps reaching for the Little brass bell.",
+        "obsession": "Alder turns the Little brass bell over and talks about it while tidying the nest."
+      },
+      "bellPickCount": "2",
+      "bellFixedVisual": {
+        "id": "gift:roost:bell",
+        "kind": "gift",
+        "model": "gift_bell",
+        "anchor": "ground",
+        "attachedTo": "ground",
+        "x": 2.2,
+        "z": -28.9,
+        "position": {
+          "x": 2.2,
+          "y": 2.78,
+          "z": -28.9
+        },
+        "visible": true
+      },
+      "tossNote": "Alder tossed Pressed moon leaf out of the nest. It is gone and cannot be picked up again.",
+      "leafView": {
+        "status": "tossed",
+        "visible": "false",
+        "text": "Pressed moon leaf\nTOSSED\n\nGone from the nest and no longer pickable."
+      },
+      "leafTossedVisual": null,
+      "placeNote": "Alder set down Terracotta herb pot. It broke; 3 shards stay on the ground.",
+      "clayBrokenView": {
+        "status": "broken",
+        "shards": "3",
+        "text": "Terracotta herb pot\nBROKEN · 3 SHARDS\n\nBroken at 3.2, -25.5. Shards stay until swept up.\n\nClean up"
+      },
+      "clayBrokenVisual": {
+        "id": "pot:roost:clay",
+        "kind": "pot",
+        "model": "pot_shards",
+        "anchor": "ground",
+        "attachedTo": "ground",
+        "x": 3.196,
+        "z": -25.524,
+        "position": {
+          "x": 3.196,
+          "y": 1.954,
+          "z": -25.524
+        },
+        "visible": true
+      },
+      "cleanNote": "Alder swept up the shards from Terracotta herb pot.",
+      "clayCleanedView": {
+        "status": "cleaned",
+        "shards": "0"
+      },
+      "clayCleanedVisual": null,
+      "actionResponses": [
+        {
+          "url": "https://alder.tovie.it.com/api/v1/nest/gifts/inspect",
+          "status": 200,
+          "gift": {
+            "status": "waiting",
+            "x": -1.4,
+            "z": -29.2,
+            "visible": true,
+            "pick_count": 0
+          },
+          "pot": null,
+          "favorite": null,
+          "error": null
+        },
+        {
+          "url": "https://alder.tovie.it.com/api/v1/nest/gifts/approve",
+          "status": 200,
+          "gift": {
+            "status": "approved",
+            "x": 2.2,
+            "z": -28.9,
+            "visible": true,
+            "pick_count": 1
+          },
+          "pot": null,
+          "favorite": {
+            "gift_id": "gift:roost:bell",
+            "pick_count": 1
+          },
+          "error": null
+        },
+        {
+          "url": "https://alder.tovie.it.com/api/v1/nest/gifts/pick",
+          "status": 200,
+          "gift": {
+            "status": "approved",
+            "x": 2.2,
+            "z": -28.9,
+            "visible": true,
+            "pick_count": 2
+          },
+          "pot": null,
+          "favorite": {
+            "gift_id": "gift:roost:bell",
+            "pick_count": 2
+          },
+          "error": null
+        },
+        {
+          "url": "https://alder.tovie.it.com/api/v1/nest/gifts/inspect",
+          "status": 200,
+          "gift": {
+            "status": "waiting",
+            "x": 0,
+            "z": -28.7,
+            "visible": true,
+            "pick_count": 0
+          },
+          "pot": null,
+          "favorite": {
+            "gift_id": "gift:roost:bell",
+            "pick_count": 2
+          },
+          "error": null
+        },
+        {
+          "url": "https://alder.tovie.it.com/api/v1/nest/gifts/toss",
+          "status": 200,
+          "gift": {
+            "status": "tossed",
+            "x": 0,
+            "z": -28.7,
+            "visible": false,
+            "pick_count": 0
+          },
+          "pot": null,
+          "favorite": {
+            "gift_id": "gift:roost:bell",
+            "pick_count": 2
+          },
+          "error": null
+        },
+        {
+          "url": "https://alder.tovie.it.com/api/v1/nest/pots/place",
+          "status": 200,
+          "gift": null,
+          "pot": {
+            "status": "broken",
+            "x": 3.196,
+            "z": -25.524,
+            "shard_count": 3,
+            "visible": true
+          },
+          "favorite": {
+            "gift_id": "gift:roost:bell",
+            "pick_count": 2
+          },
+          "error": null
+        },
+        {
+          "url": "https://alder.tovie.it.com/api/v1/nest/pots/clean",
+          "status": 200,
+          "gift": null,
+          "pot": {
+            "status": "cleaned",
+            "x": 3.196,
+            "z": -25.524,
+            "shard_count": 0,
+            "visible": false
+          },
+          "favorite": {
+            "gift_id": "gift:roost:bell",
+            "pick_count": 2
+          },
+          "error": null
+        }
+      ],
+      "layout": {
+        "innerWidth": 1440,
+        "innerHeight": 900,
+        "docScrollWidth": 1440,
+        "overflowX": false,
+        "panel": null
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failed": [],
+      "badResponses": []
+    }
+  },
+  "serverRefusals": {
+    "unknownGift": {
+      "status": 400,
+      "code": "UNKNOWN_NEST_GIFT"
+    },
+    "extraField": {
+      "status": 400,
+      "code": "VALIDATION_ERROR"
+    },
+    "earlyApprove": {
+      "status": 409,
+      "code": "GIFT_NOT_INSPECTED"
+    },
+    "pickTossed": {
+      "status": 409,
+      "code": "GIFT_TOSSED"
+    },
+    "unknownPot": {
+      "status": 400,
+      "code": "UNKNOWN_NEST_POT"
+    },
+    "invalidPlace": {
+      "status": 409,
+      "code": "INVALID_PLACE"
+    },
+    "cleanIntact": {
+      "status": 409,
+      "code": "POT_NOT_BROKEN"
+    }
+  },
+  "after": {
+    "prop_id": "nest:roost",
+    "label": "Roost nest",
+    "x": 0,
+    "z": -29.4,
+    "gifts": [
+      {
+        "id": "gift:roost:bell",
+        "slug": "bell",
+        "status": "approved",
+        "inspected": true,
+        "inspected_by": "Visitor-a6956395",
+        "x": 2.2,
+        "z": -28.9,
+        "visible": true,
+        "pick_count": 3,
+        "message": "Alder picked up Little brass bell again. Alder keeps reaching for the Little brass bell."
+      },
+      {
+        "id": "gift:roost:leaf",
+        "slug": "leaf",
+        "status": "tossed",
+        "inspected": true,
+        "inspected_by": "Visitor-a6956395",
+        "x": 0,
+        "z": -28.7,
+        "visible": false,
+        "pick_count": 0,
+        "message": "Alder tossed Pressed moon leaf out of the nest. It is gone and cannot be picked up again."
+      },
+      {
+        "id": "gift:roost:tin",
+        "slug": "tin",
+        "status": "waiting",
+        "inspected": false,
+        "inspected_by": null,
+        "x": 1.4,
+        "z": -29.2,
+        "visible": true,
+        "pick_count": 0,
+        "message": null
+      }
+    ],
+    "pots": [
+      {
+        "id": "pot:roost:clay",
+        "slug": "clay",
+        "status": "cleaned",
+        "x": 3.196,
+        "z": -25.524,
+        "shard_count": 0,
+        "visible": false,
+        "message": "Alder swept up the shards from Terracotta herb pot."
+      },
+      {
+        "id": "pot:roost:glazed",
+        "slug": "glazed",
+        "status": "intact",
+        "x": -2.5,
+        "z": -28.9,
+        "shard_count": 0,
+        "visible": true,
+        "message": null
+      }
+    ],
+    "favorite": {
+      "gift_id": "gift:roost:bell",
+      "slug": "bell",
+      "label": "Little brass bell",
+      "pick_count": 3,
+      "line": "Alder keeps reaching for the Little brass bell.",
+      "obsession": "Alder turns the Little brass bell over and talks about it while tidying the nest."
+    },
+    "counts": {
+      "waiting": 1,
+      "approved": 1,
+      "tossed": 1,
+      "intact": 1,
+      "broken": 0,
+      "cleaned": 1,
+      "shards_remaining": 0
+    }
+  },
+  "failures": [],
+  "verdict": "PASS"
+}
