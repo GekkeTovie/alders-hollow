@@ -1,0 +1,279 @@
+{
+  "at": "2026-12-29T01:59:21.222Z",
+  "base": "https://alder.tovie.it.com",
+  "pages": {
+    "desktop": {
+      "status": 200,
+      "visitorId": "Visitor-88e4ac13",
+      "initialBoard": {
+        "prop_id": "letter_board:roost",
+        "label": "Roost letter board",
+        "x": 0.6,
+        "z": -27.4,
+        "capacity": 12,
+        "count": 0,
+        "remaining": 12,
+        "max_length": 140,
+        "rate_limit": {
+          "max": 2,
+          "window_sec": 600
+        },
+        "letters": [],
+        "visitor": {
+          "remaining": 2,
+          "retry_after_sec": 0
+        }
+      },
+      "board3d": {
+        "id": "letter_board:roost",
+        "kind": "letter_board",
+        "label": "Roost letter board",
+        "model": "letter_board",
+        "anchor": "ground",
+        "attachedTo": "ground",
+        "x": 0.6,
+        "z": -27.4,
+        "position": {
+          "x": 0.6,
+          "y": 2.779,
+          "z": -27.4
+        },
+        "visible": true
+      },
+      "quotaBefore": "You can leave 2 more of 2 per 10 min",
+      "firstNote": "Letter left on the board.",
+      "secondNote": "Letter left on the board.",
+      "afterFirst": {
+        "prop_id": "letter_board:roost",
+        "label": "Roost letter board",
+        "x": 0.6,
+        "z": -27.4,
+        "capacity": 12,
+        "count": 1,
+        "remaining": 11,
+        "max_length": 140,
+        "rate_limit": {
+          "max": 2,
+          "window_sec": 600
+        },
+        "letters": [
+          {
+            "id": "letter-7a61a795",
+            "visitor_id": "Visitor-88e4ac13",
+            "text": "Hello Alder, the letter board is open!",
+            "created_at": "2026-12-29T01:59:33.323Z"
+          }
+        ],
+        "visitor": {
+          "remaining": 1,
+          "retry_after_sec": 0
+        }
+      },
+      "afterSecond": {
+        "prop_id": "letter_board:roost",
+        "label": "Roost letter board",
+        "x": 0.6,
+        "z": -27.4,
+        "capacity": 12,
+        "count": 2,
+        "remaining": 10,
+        "max_length": 140,
+        "rate_limit": {
+          "max": 2,
+          "window_sec": 600
+        },
+        "letters": [
+          {
+            "id": "letter-7a61a795",
+            "visitor_id": "Visitor-88e4ac13",
+            "text": "Hello Alder, the letter board is open!",
+            "created_at": "2026-12-29T01:59:33.323Z"
+          },
+          {
+            "id": "letter-dc8e1b2d",
+            "visitor_id": "Visitor-88e4ac13",
+            "text": "A second short note from the desk.",
+            "created_at": "2026-12-29T01:59:34.773Z"
+          }
+        ],
+        "visitor": {
+          "remaining": 0,
+          "retry_after_sec": 599
+        }
+      },
+      "lettersOnBoard": [
+        "Hello Alder, the letter board is open!",
+        "A second short note from the desk."
+      ],
+      "propAfterFirst": {
+        "id": "letter_board:roost",
+        "kind": "letter_board",
+        "updated_by": "Visitor-88e4ac13",
+        "letters": 1
+      },
+      "propAfterSecond": {
+        "id": "letter_board:roost",
+        "kind": "letter_board",
+        "updated_by": "Visitor-88e4ac13",
+        "letters": 2,
+        "recent": {
+          "visitor-88e4ac13": [
+            1798509573323,
+            1798509574773
+          ]
+        }
+      },
+      "rateLimitMessage": "You left enough letters for now. Try again in 599 s.",
+      "apiRateLimit": {
+        "status": 429,
+        "code": "RATE_LIMITED",
+        "retryAfter": "598",
+        "retryAfterSeconds": 598
+      },
+      "screenshot": "C:\\Users\\TovieIT\\Projects\\alders-hollow\\docs\\evidence\\klein-mauritius-golf3-slices-20261229\\screenshots\\step3-letter-board-desktop.png",
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failed": [],
+      "badResponses": []
+    },
+    "mobile": {
+      "status": 200,
+      "visitorId": "Visitor-d17979ce",
+      "initialBoard": {
+        "prop_id": "letter_board:roost",
+        "label": "Roost letter board",
+        "x": 0.6,
+        "z": -27.4,
+        "capacity": 12,
+        "count": 2,
+        "remaining": 10,
+        "max_length": 140,
+        "rate_limit": {
+          "max": 2,
+          "window_sec": 600
+        },
+        "letters": [
+          {
+            "id": "letter-7a61a795",
+            "visitor_id": "Visitor-88e4ac13",
+            "text": "Hello Alder, the letter board is open!",
+            "created_at": "2026-12-29T01:59:33.323Z"
+          },
+          {
+            "id": "letter-dc8e1b2d",
+            "visitor_id": "Visitor-88e4ac13",
+            "text": "A second short note from the desk.",
+            "created_at": "2026-12-29T01:59:34.773Z"
+          }
+        ],
+        "visitor": {
+          "remaining": 2,
+          "retry_after_sec": 0
+        }
+      },
+      "board3d": {
+        "id": "letter_board:roost",
+        "kind": "letter_board",
+        "label": "Roost letter board",
+        "model": "letter_board",
+        "anchor": "ground",
+        "attachedTo": "ground",
+        "x": 0.6,
+        "z": -27.4,
+        "position": {
+          "x": 0.6,
+          "y": 2.779,
+          "z": -27.4
+        },
+        "visible": true
+      },
+      "overflowX": false,
+      "note": "Letter left on the board.",
+      "after": {
+        "prop_id": "letter_board:roost",
+        "label": "Roost letter board",
+        "x": 0.6,
+        "z": -27.4,
+        "capacity": 12,
+        "count": 3,
+        "remaining": 9,
+        "max_length": 140,
+        "rate_limit": {
+          "max": 2,
+          "window_sec": 600
+        },
+        "letters": [
+          {
+            "id": "letter-7a61a795",
+            "visitor_id": "Visitor-88e4ac13",
+            "text": "Hello Alder, the letter board is open!",
+            "created_at": "2026-12-29T01:59:33.323Z"
+          },
+          {
+            "id": "letter-dc8e1b2d",
+            "visitor_id": "Visitor-88e4ac13",
+            "text": "A second short note from the desk.",
+            "created_at": "2026-12-29T01:59:34.773Z"
+          },
+          {
+            "id": "letter-9832aa02",
+            "visitor_id": "Visitor-d17979ce",
+            "text": "A short hello from the 390px letter board.",
+            "created_at": "2026-12-29T01:59:44.912Z"
+          }
+        ],
+        "visitor": {
+          "remaining": 1,
+          "retry_after_sec": 0
+        }
+      },
+      "board3dAfter": {
+        "id": "letter_board:roost",
+        "kind": "letter_board",
+        "label": "Roost letter board",
+        "model": "letter_board",
+        "anchor": "ground",
+        "attachedTo": "ground",
+        "x": 0.6,
+        "z": -27.4,
+        "position": {
+          "x": 0.6,
+          "y": 2.779,
+          "z": -27.4
+        },
+        "visible": true
+      },
+      "screenshot": "C:\\Users\\TovieIT\\Projects\\alders-hollow\\docs\\evidence\\klein-mauritius-golf3-slices-20261229\\screenshots\\step3-letter-board-390.png",
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failed": [],
+      "badResponses": []
+    },
+    "roostView": {
+      "status": 200,
+      "board3d": {
+        "id": "letter_board:roost",
+        "kind": "letter_board",
+        "label": "Roost letter board",
+        "model": "letter_board",
+        "anchor": "ground",
+        "attachedTo": "ground",
+        "x": 0.6,
+        "z": -27.4,
+        "position": {
+          "x": 0.6,
+          "y": 2.779,
+          "z": -27.4
+        },
+        "visible": true
+      },
+      "screenshot": "C:\\Users\\TovieIT\\Projects\\alders-hollow\\docs\\evidence\\klein-mauritius-golf3-slices-20261229\\screenshots\\step3-roost-board.png",
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failed": [],
+      "badResponses": []
+    }
+  },
+  "failures": [],
+  "verdict": "PASS"
+}
