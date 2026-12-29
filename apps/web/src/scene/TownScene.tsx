@@ -18,6 +18,7 @@ import {
   TIK_TERRAIN_PROFILE,
   buildNeedMeta,
   sortedMissingNeeds,
+  surfaceHeightAt,
 } from "@alders-hollow/shared";
 import townLayoutJson from "../../../server/config/town-layout.json";
 import { applyBankOverlay } from "@/lib/townOverlay";
@@ -57,6 +58,7 @@ import { applyItemAssetReadyEvent, itemAssetRegistry } from "./ItemAssets";
 import { createItemDisplay, type DisplayItemInput } from "./ItemDisplay";
 import { V21_PORTALS, getV21Collision, roomDisplayName, v21PortalForBuilding, v21RoomForBuilding } from "./roomsV21";
 import { createDoorMarkers } from "./DoorVisuals";
+import { createMovablePropsRig, parseMovableProps } from "./MovableProps";
 import { SCENE_PALETTE } from "./V21Palette";
 import {
   ALDER_BUBBLE_HEIGHT,
@@ -470,6 +472,10 @@ export default function TownScene({
     });
     scene.add(tik.group);
 
+    // Golf 3: visible cup, lantern and hat on world_props_state (ground, hands or Alder's head).
+    const movableRig = createMovablePropsRig({ groundY: (x, z) => surfaceHeightAt(TOWN, x, z) });
+    scene.add(movableRig.group);
+
     /* --------------------- v2.1 item display & hot-swap feed --------------------- */
     const itemDisplay = createItemDisplay({ itemSize: 0.22 });
     scene.add(itemDisplay.group);
@@ -814,6 +820,7 @@ export default function TownScene({
             }
           }
           doorMarkers.setOpenState(openByBuilding);
+          movableRig.setProps(raw);
         })
         .catch(() => undefined);
     };
@@ -1420,6 +1427,8 @@ export default function TownScene({
       alderFillLight.intensity = sky.nightFactor * 14;
       alderRimLight.intensity = sky.nightFactor * 14;
       alder.update(alderNow, dt, elapsed, actorSample?.alder?.yaw);
+      movableRig.group.visible = !activeRoomId;
+      movableRig.update(dt, elapsed, alder.group);
       tik.update(renderSnap.companion ?? FALLBACK_COMPANION, dt, elapsed, actorSample?.tik?.yaw);
       itemDisplay.setAlderPosition(alderVec);
       itemDisplay.update(dt, elapsed);
@@ -1582,6 +1591,8 @@ export default function TownScene({
       interiorRigs.clear();
       scene.remove(doorMarkers.group);
       doorMarkers.dispose();
+      scene.remove(movableRig.group);
+      movableRig.dispose();
       resizeObserver.disconnect();
       window.removeEventListener("resize", resize);
       canvas.removeEventListener("pointerleave", onCanvasPointerLeave);

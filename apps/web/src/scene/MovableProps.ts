@@ -1,0 +1,369 @@
+import * as THREE from "three";
+import type { HandName, WorldPropRecord } from "@alders-hollow/shared";
+
+/**
+ * Golf 3 visible lathe-free props: the brass cup, paper lantern and spare hat on
+ * world_props_state. Resting props stand on the ground at their recorded x/z;
+ * carried props hang from Alder's left or right hand; a worn hat sits on Alder's head.
+ */
+
+export type MovableModelKind = "cup" | "lantern" | "hat";
+export type MovableVisualAnchor = "ground" | "left-hand" | "right-hand" | "alder-head";
+
+export interface MovableVisualPose {
+  id: string;
+  kind: "item" | "hat";
+  label: string;
+  model: MovableModelKind;
+  anchor: MovableVisualAnchor;
+  x: number;
+  z: number;
+  heldBy: string | null;
+  hand: HandName | null;
+  wornBy: "alder" | null;
+}
+
+export interface MovableVisualDebugEntry {
+  id: string;
+  kind: "item" | "hat";
+  label: string;
+  model: MovableModelKind;
+  anchor: MovableVisualAnchor;
+  attachedTo: "ground" | "alder";
+  x: number;
+  z: number;
+  position: { x: number; y: number; z: number };
+  visible: boolean;
+}
+
+export interface MovableVisualDebugState {
+  at: number;
+  props: MovableVisualDebugEntry[];
+}
+
+export interface MovablePropsRig {
+  readonly group: THREE.Group;
+  setProps(raw: unknown): void;
+  update(dt: number, elapsed: number, alderRoot: THREE.Object3D): void;
+  debugState(): MovableVisualDebugState;
+  dispose(): void;
+}
+
+function modelFor(prop: Pick<WorldPropRecord, "id" | "kind">): MovableModelKind {
+  if (prop.id === "item:paper_lantern") return "lantern";
+  if (prop.id === "hat:spare" || prop.kind === "hat") return "hat";
+  return "cup";
+}
+
+export function parseMovableProps(raw: unknown): WorldPropRecord[] {
+  if (!Array.isArray(raw)) return [];
+  const out: WorldPropRecord[] = [];
+  for (const entry of raw) {
+    if (!entry || typeof entry !== "object") continue;
+    const record = entry as Partial<WorldPropRecord>;
+    if (typeof record.id !== "string" || !record.id.trim()) continue;
+    if (record.kind !== "item" && record.kind !== "hat") continue;
+    const state =
+      record.state && typeof record.state === "object" && !Array.isArray(record.state)
+        ? (record.state as Record<string, unknown>)
+        : {};
+    out.push({
+      id: record.id,
+      kind: record.kind,
+      zone_id: typeof record.zone_id === "string" ? record.zone_id : null,
+      building_id: typeof record.building_id === "string" ? record.building_id : null,
+      location_id: typeof record.location_id === "string" ? record.location_id : null,
+      label: typeof record.label === "string" && record.label.trim() ? record.label.trim() : record.id,
+      state,
+      locked: record.locked === true,
+      updated_at: typeof record.updated_at === "string" ? record.updated_at : "",
+      updated_by: typeof record.updated_by === "string" ? record.updated_by : "seed",
+    });
+  }
+  return out;
+}
+
+/** Pure state -> visual anchor mapping. No Three.js objects, easy to test. */
+export function resolveMovablePose(
+  prop: Pick<WorldPropRecord, "id" | "kind" | "label" | "state">,
+): MovableVisualPose | null {
+  if (prop.kind !== "item" && prop.kind !== "hat") return null;
+  const state = prop.state ?? {};
+  const xRaw = Number(state.x);
+  const zRaw = Number(state.z);
+  const heldBy = typeof state.held_by === "string" && state.held_by.trim() ? state.held_by.trim() : null;
+  const hand: HandName | null = state.hand === "left" || state.hand === "right" ? state.hand : null;
+  const wornBy = state.worn_by === "alder" ? "alder" : null;
+  let anchor: MovableVisualAnchor = "ground";
+  if (wornBy === "alder") anchor = "alder-head";
+  else if (heldBy && hand) anchor = hand === "left" ? "left-hand" : "right-hand";
+  return {
+    id: prop.id,
+    kind: prop.kind,
+    label: prop.label || prop.id,
+    model: modelFor(prop),
+    anchor,
+    x: Number.isFinite(xRaw) ? xRaw : 0,
+    z: Number.isFinite(zRaw) ? zRaw : 0,
+    heldBy,
+    hand,
+    wornBy,
+  };
+}
+
+interface AnchorOffsets {
+  left: [number, number, number];
+  right: [number, number, number];
+  head: [number, number, number];
+}
+
+/** Root-local anchor positions for the procedural rig and the rigged GLB. */
+export function alderAnchorOffsets(glbLoaded: boolean): AnchorOffsets {
+  if (glbLoaded) {
+    return {
+      left: [-0.62, 1.95, 0.58],
+      right: [0.62, 1.95, 0.58],
+      head: [0, 2.95, 0.04],
+    };
+  }
+  return {
+    left: [-0.42, 1.24, 0.5],
+    right: [0.42, 1.24, 0.5],
+    head: [0, 1.95, 0.02],
+  };
+}
+
+function standard(color: string, options: Partial<THREE.MeshStandardMaterialParameters> = {}): THREE.MeshStandardMaterial {
+  return new THREE.MeshStandardMaterial({ color, roughness: 0.6, metalness: 0.1, ...options });
+}
+
+function buildCup(): THREE.Group {
+  const group = new THREE.Group();
+  group.name = "model-cup";
+  const brass = standard("#c99745", { roughness: 0.35, metalness: 0.75 });
+  const darkBrass = standard("#7d5b28", { roughness: 0.45, metalness: 0.65 });
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.085, 0.025, 16), darkBrass);
+  base.name = "model-cup-base";
+  base.position.y = 0.0125;
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.034, 0.12, 12), brass);
+  stem.name = "model-cup-stem";
+  stem.position.y = 0.08;
+  const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.07, 0.13, 18), brass);
+  bowl.name = "model-cup-bowl";
+  bowl.position.y = 0.2;
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.014, 8, 20), darkBrass);
+  rim.name = "model-cup-rim";
+  rim.rotation.x = Math.PI / 2;
+  rim.position.y = 0.267;
+  const handle = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.014, 8, 18, Math.PI * 1.35), darkBrass);
+  handle.name = "model-cup-handle";
+  handle.position.set(0.1, 0.2, 0);
+  handle.rotation.z = -Math.PI * 0.35;
+  group.add(base, stem, bowl, rim, handle);
+  return group;
+}
+
+function buildLantern(): THREE.Group {
+  const group = new THREE.Group();
+  group.name = "model-lantern";
+  const paper = standard("#f2dfb0", {
+    roughness: 0.85,
+    metalness: 0,
+    emissive: new THREE.Color("#ffbe66"),
+    emissiveIntensity: 0.65,
+    side: THREE.DoubleSide,
+  });
+  const wood = standard("#4b3526", { roughness: 0.8, metalness: 0.05 });
+  const wire = standard("#9c8246", { roughness: 0.5, metalness: 0.55 });
+  const bottom = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.13, 0.035, 16), wood);
+  bottom.name = "model-lantern-bottom";
+  bottom.position.y = 0.0175;
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.29, 18, 1, true), paper);
+  body.name = "model-lantern-paper";
+  body.position.y = 0.18;
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.12, 0.035, 16), wood);
+  top.name = "model-lantern-top";
+  top.position.y = 0.3425;
+  const loop = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.012, 8, 18, Math.PI), wire);
+  loop.name = "model-lantern-loop";
+  loop.position.y = 0.36;
+  group.add(bottom, body, top, loop);
+  return group;
+}
+
+function buildHat(): THREE.Group {
+  const group = new THREE.Group();
+  group.name = "model-hat";
+  const felt = standard("#6f2634", { roughness: 0.9, metalness: 0.02 });
+  const band = standard("#2b1a20", { roughness: 0.75, metalness: 0.05 });
+  const buckle = standard("#d0a04a", { roughness: 0.35, metalness: 0.7 });
+  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.58, 0.04, 28), felt);
+  brim.name = "model-hat-brim";
+  brim.position.y = 0.02;
+  const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.33, 0.24, 24), felt);
+  crown.name = "model-hat-crown";
+  crown.position.y = 0.15;
+  const bandMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.335, 0.338, 0.07, 24, 1, true), band);
+  bandMesh.name = "model-hat-band";
+  bandMesh.position.y = 0.075;
+  const buckleMesh = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.08, 0.025), buckle);
+  buckleMesh.name = "model-hat-buckle";
+  buckleMesh.position.set(0, 0.075, 0.342);
+  group.add(brim, crown, bandMesh, buckleMesh);
+  return group;
+}
+
+function buildModel(model: MovableModelKind): THREE.Group {
+  if (model === "cup") return buildCup();
+  if (model === "lantern") return buildLantern();
+  return buildHat();
+}
+
+const ANCHOR_TILT: Record<MovableVisualAnchor, [number, number, number]> = {
+  ground: [0, 0, 0],
+  "left-hand": [0.18, 0, 0.12],
+  "right-hand": [0.18, 0, -0.12],
+  "alder-head": [0.04, 0.04, -0.08],
+};
+
+interface Entry {
+  group: THREE.Group;
+  model: MovableModelKind;
+  pose: MovableVisualPose;
+}
+
+/**
+ * World-space visual rig. Props are not parented to the Alder root so a placed
+ * prop stays in the world; hand and head props are projected from the Alder root
+ * each frame, which follows walking, turning, scaling and GLB/procedural handover.
+ */
+export function createMovablePropsRig(options: { groundY?: (x: number, z: number) => number } = {}): MovablePropsRig {
+  const group = new THREE.Group();
+  group.name = "movable-props-rig";
+  const entries = new Map<string, Entry>();
+  const groundY = options.groundY ?? (() => 0);
+  const worldPos = new THREE.Vector3();
+  const localVec = new THREE.Vector3();
+  const worldQuat = new THREE.Quaternion();
+  let debug: MovableVisualDebugState = { at: 0, props: [] };
+
+  const removeEntry = (id: string): void => {
+    const entry = entries.get(id);
+    if (!entry) return;
+    group.remove(entry.group);
+    entry.group.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (mesh.geometry) mesh.geometry.dispose();
+      const mats = Array.isArray(mesh.material) ? mesh.material : mesh.material ? [mesh.material] : [];
+      for (const mat of mats) mat.dispose();
+    });
+    entries.delete(id);
+  };
+
+  const setProps = (raw: unknown): void => {
+    const props = parseMovableProps(raw);
+    const keep = new Set<string>();
+    for (const prop of props) {
+      const pose = resolveMovablePose(prop);
+      if (!pose) continue;
+      keep.add(prop.id);
+      const existing = entries.get(prop.id);
+      if (existing && existing.model !== pose.model) removeEntry(prop.id);
+      if (!entries.has(prop.id)) {
+        const model = buildModel(pose.model);
+        const propGroup = new THREE.Group();
+        propGroup.name = `movable-prop-${prop.id}`;
+        propGroup.userData.propId = prop.id;
+        propGroup.add(model);
+        propGroup.traverse((obj) => {
+          const mesh = obj as THREE.Mesh;
+          if (mesh.isMesh) {
+            mesh.castShadow = true;
+            mesh.receiveShadow = false;
+          }
+        });
+        group.add(propGroup);
+        entries.set(prop.id, { group: propGroup, model: pose.model, pose });
+      } else {
+        entries.get(prop.id)!.pose = pose;
+      }
+    }
+    for (const id of [...entries.keys()]) {
+      if (!keep.has(id)) removeEntry(id);
+    }
+  };
+
+  const debugState = (): MovableVisualDebugState => debug;
+
+  const update = (dt: number, elapsed: number, alderRoot: THREE.Object3D): void => {
+    const safeDt = Number.isFinite(dt) ? dt : 0;
+    const offsets = alderAnchorOffsets(alderRoot.userData?.glbLoaded === true);
+    alderRoot.updateWorldMatrix(true, false);
+    const nextProps: MovableVisualDebugEntry[] = [];
+    for (const entry of entries.values()) {
+      const pose = entry.pose;
+      const propGroup = entry.group;
+      let attachedTo: "ground" | "alder" = "ground";
+      if (pose.anchor === "ground") {
+        propGroup.position.set(pose.x, groundY(pose.x, pose.z), pose.z);
+        propGroup.quaternion.identity();
+        propGroup.rotation.y = Math.round(pose.x * 0.37 + pose.z * 0.21) * 0.35;
+        propGroup.scale.setScalar(1);
+        propGroup.visible = true;
+      } else {
+        attachedTo = "alder";
+        const local = pose.anchor === "alder-head" ? offsets.head : pose.anchor === "left-hand" ? offsets.left : offsets.right;
+        localVec.set(local[0], local[1], local[2]);
+        worldPos.copy(localVec);
+        alderRoot.localToWorld(worldPos);
+        propGroup.position.copy(worldPos);
+        alderRoot.getWorldQuaternion(worldQuat);
+        propGroup.quaternion.copy(worldQuat);
+        const tilt = ANCHOR_TILT[pose.anchor];
+        propGroup.rotateX(tilt[0]);
+        propGroup.rotateY(tilt[1]);
+        propGroup.rotateZ(tilt[2]);
+        if (pose.anchor === "left-hand" || pose.anchor === "right-hand") {
+          const sway = Math.sin(elapsed * 2.2 + (pose.anchor === "left-hand" ? 0 : 1.4)) * 0.035 * safeDt;
+          propGroup.rotateZ(sway);
+        }
+        propGroup.scale.setScalar(1);
+        propGroup.visible = Boolean(alderRoot.visible);
+      }
+      propGroup.userData.anchor = pose.anchor;
+      propGroup.userData.attachedTo = attachedTo;
+      propGroup.userData.model = entry.model;
+      nextProps.push({
+        id: pose.id,
+        kind: pose.kind,
+        label: pose.label,
+        model: entry.model,
+        anchor: pose.anchor,
+        attachedTo,
+        x: pose.x,
+        z: pose.z,
+        position: {
+          x: Math.round(propGroup.position.x * 1000) / 1000,
+          y: Math.round(propGroup.position.y * 1000) / 1000,
+          z: Math.round(propGroup.position.z * 1000) / 1000,
+        },
+        visible: propGroup.visible,
+      });
+    }
+    debug = { at: Date.now(), props: nextProps };
+    group.userData.movableVisuals = debug;
+    if (typeof window !== "undefined") {
+      (window as unknown as { __alderMovableVisuals?: MovableVisualDebugState }).__alderMovableVisuals = debug;
+    }
+  };
+
+  const dispose = (): void => {
+    for (const id of [...entries.keys()]) removeEntry(id);
+    group.userData.movableVisuals = undefined;
+    if (typeof window !== "undefined") {
+      delete (window as unknown as { __alderMovableVisuals?: MovableVisualDebugState }).__alderMovableVisuals;
+    }
+  };
+
+  return { group, setProps, update, debugState, dispose };
+}

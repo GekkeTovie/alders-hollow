@@ -71,6 +71,8 @@ const checks = [
   ["web API and socket expose two hands", () => hasAll("apps/web/src/lib/api.ts", ["getVisitorId", "fetchHands", "pickupHandProp", "placeHandProp", "hatHandAction", "visitor_id="]) && hasAll("apps/web/src/lib/useWorldSocket.ts", ["worldPropsTick", "world_props_updated"])],
   ["HandsPanel renders two hands and hat actions", () => hasAll("apps/web/src/components/HandsPanel.tsx", ["Two hands", "Place here", "Put on Alder", "Take hat off", "pickupHandProp", "placeHandProp", "hatHandAction"])],
   ["golf 3 tests cover hands unit, routes and disconnect", () => hasAll("apps/server/test/hands.test.ts", ["HandsService", "pickup", "place", "hat", "dropAll", "WebSocket", "world_props_updated"]) && hasAll("apps/web/test/golf2Views.test.ts", ['propKindLabel("hat")', "carried by Rook", "worn by Alder"])],
+  ["3D movable props rig renders cup, lantern and hat", () => hasAll("apps/web/src/scene/MovableProps.ts", ["resolveMovablePose(", "createMovablePropsRig(", "model-cup-bowl", "model-lantern-paper", "model-hat-brim", "alder-head", "left-hand", "right-hand"])],
+  ["world scene mounts movable props rig and refreshes from world props", () => hasAll("apps/web/src/scene/TownScene.tsx", ["createMovablePropsRig", "movableRig.setProps(raw)", "movableRig.update(dt, elapsed, alder.group)", "movableRig.dispose()"]) && hasAll("apps/web/test/movableProps.test.ts", ["ground", "left-hand", "alder-head", "GLB"])],
 ];
 
 let passed = 0;
