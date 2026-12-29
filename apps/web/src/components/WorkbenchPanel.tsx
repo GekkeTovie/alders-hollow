@@ -54,7 +54,6 @@ export function WorkbenchPanel({
       .then((next: WorkbenchResponse) => {
         if (cancelled) return;
         setView(next.workbench);
-        setError(null);
       })
       .catch((err) => {
         if (cancelled) return;
