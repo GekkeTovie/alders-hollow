@@ -290,6 +290,12 @@
 - **Les:** laat het bewijs-script eerst een bereikbaar voorwerp checken en pas daarna op slaap wachten (niet omgekeerd), en stage voor een slaapvenster één vrij voorwerp tijdelijk via `world_props_state` (snapshot van de rij, daarna exact terugzetten). Doe pickup via de UI en de `TOO_FAR`-place via de live API, leg de stagering als `staged` in het rapport vast, en test sqlite-stdin via ssh met `stdio: ["pipe","pipe","pipe"]`.
 - **Bewijs/referentie:** `docs/evidence/klein-mauritius-golf4-slices-20261229/verify-step3.mjs` gaf op desktop en 390 px 409 `TOO_FAR` voor `hat:spare` op (6, -30) en zette de hoed terug op (4.5, -31); `step3-live.json` PASS, 0 fouten.
 
+## 2026-12-29 — Alder's Hollow golf 5: weigering aan de werkbank blijft zichtbaar na WebSocket-refresh
+
+- **Trigger:** een live HUD-controle van een geweigerde werkbankcombinatie toont het bewaarde mislukte prototype wel, maar de foutmelding verdwijnt direct.
+- **Les:** laat een achtergrond-refetch (na een `world_props_updated`-broadcast) alleen de view zetten en niet `error` wissen; houd die foutmelding vast tot de volgende gebruikersactie. Test de weigering via de HTTP 200 `accepted:false`-route zodat de browser geen consolefout krijgt, en controleer de melding case-insensitive op de tekst die de server echt teruggeeft.
+- **Bewijs/referentie:** `apps/web/src/components/WorkbenchPanel.tsx` (commit `b706f1b`); `docs/evidence/klein-mauritius-golf5-workbench-20261229/verify-workbench.mjs` PASS op desktop en 390 px met note, foutmelding, 201/200-combine-antwoorden en 0 console-, pagina- en netwerkfouten.
+
 ## 2026-12-29 — Alder's Hollow golf 3: verwachte 4xx geeft consolefout in live browsercheck
 
 - **Trigger:** een live browsercheck telt consolefouten hard en de UI roept voor een verwachte weigering (te ver weg, plank vol, rate limit) een API-route aan die 4xx teruggeeft.
