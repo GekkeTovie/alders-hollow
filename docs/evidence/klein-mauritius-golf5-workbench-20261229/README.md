@@ -42,7 +42,7 @@ De eerste live run liet zien dat de foutmelding na de WebSocket-verversing verdw
 
 - `9351d24` Add Zod-validated workbench with recipes and kept prototypes
 - `b706f1b` Keep workbench refusal message after live refresh
-- evidence-commit volgt hierna.
+- `0822c0d` Add golf 5 workbench live evidence
 
 ## Open punten
 
