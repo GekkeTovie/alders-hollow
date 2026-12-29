@@ -1,6 +1,18 @@
 import fs from "node:fs";
 import path from "node:path";
-import type { HandName, WorldPropKind, WorldPropPatch, WorldPropRecord, WorldPropStoredItem } from "@alders-hollow/shared";
+import {
+  WORKBENCH_ID,
+  WORKBENCH_PARTS,
+  WORKBENCH_PROTOTYPE_HISTORY_MAX,
+  WORKBENCH_SEED_POSITION,
+  type HandName,
+  type WorkbenchPart,
+  type WorkbenchPrototype,
+  type WorldPropKind,
+  type WorldPropPatch,
+  type WorldPropRecord,
+  type WorldPropStoredItem,
+} from "@alders-hollow/shared";
 import type { AppConfig } from "../config";
 import type { WorldStore } from "../contracts";
 import { asRow, asRows, rawDb, str, type Row, type SqlDb } from "./v21/db";
@@ -43,6 +55,12 @@ export interface LetterBoardStoredLetter {
 export interface LetterBoardStoredReadLetter extends LetterBoardStoredLetter {
   read_at: string;
   read_by: string;
+}
+
+export interface WorkbenchStoredState {
+  x: number;
+  z: number;
+  prototypes: WorkbenchPrototype[];
 }
 
 export interface LetterBoardStoredState {
@@ -133,7 +151,7 @@ export class WorldPropsState {
     const createSql = `
       CREATE TABLE IF NOT EXISTS world_props_state (
         id TEXT PRIMARY KEY,
-        kind TEXT NOT NULL CHECK (kind IN ('door','cabinet','shard','water','storage','item','hat','letter_board')),
+        kind TEXT NOT NULL CHECK (kind IN ('door','cabinet','shard','water','storage','item','hat','letter_board','workbench')),
         zone_id TEXT,
         building_id TEXT,
         location_id TEXT,
@@ -151,7 +169,7 @@ export class WorldPropsState {
       const schemaSql = str(schemaRow?.sql);
       if (
         schemaSql &&
-        (!schemaSql.includes("'item'") || !schemaSql.includes("'hat'") || !schemaSql.includes("'letter_board'"))
+        (!schemaSql.includes("'item'") || !schemaSql.includes("'hat'") || !schemaSql.includes("'letter_board'") || !schemaSql.includes("'workbench'"))
       ) {
         // Existing tables have a CHECK without the newer prop kinds; rebuild in place.
         db.exec(`
@@ -332,6 +350,17 @@ export class WorldPropsState {
       state: { x: LETTER_BOARD_SEED.x, z: LETTER_BOARD_SEED.z, letters: [], recent: {} },
     });
 
+    // Golf 5 workbench at the Roost: fixed bench with prototypes kept as evidence.
+    seeds.push({
+      id: WORKBENCH_ID,
+      kind: "workbench",
+      zone_id: this.zoneForPoint(WORKBENCH_SEED_POSITION.x, WORKBENCH_SEED_POSITION.z),
+      building_id: null,
+      location_id: "roost",
+      label: "Roost workbench",
+      state: { x: WORKBENCH_SEED_POSITION.x, z: WORKBENCH_SEED_POSITION.z, prototypes: [] },
+    });
+
     return seeds;
   }
 
@@ -475,6 +504,76 @@ export class WorldPropsState {
       db.prepare(
         "UPDATE world_props_state SET state_json = ?, zone_id = ?, updated_at = ?, updated_by = ? WHERE id = ?",
       ).run(JSON.stringify(state), zoneId, now, actor, cleanId);
+      const updated = this.get(cleanId);
+      if (!updated) return { ok: false, error: "unavailable", message: "World prop state could not be read." };
+      return { ok: true, prop: updated };
+    } catch {
+      return { ok: false, error: "unavailable", message: "World prop state could not be stored." };
+    }
+  }
+
+  /** Store the workbench prototypes on world_props_state. */
+  setWorkbenchState(
+    id: string,
+    next: WorkbenchStoredState,
+    opts: { actor: string; now?: string },
+  ): WorldPropUpdateResult {
+    const db = this.db();
+    if (!db) return { ok: false, error: "unavailable", message: "World prop state is not available." };
+    const cleanId = String(id ?? "").trim();
+    const current = this.get(cleanId);
+    if (!current) return { ok: false, error: "not_found", message: "Unknown world prop." };
+    if (current.kind !== "workbench") {
+      return { ok: false, error: "invalid_state", message: "Only a workbench stores prototypes." };
+    }
+    if (current.locked) return { ok: false, error: "locked_zone", message: "That place is still closed." };
+    if (!Number.isFinite(next.x) || !Number.isFinite(next.z)) {
+      return { ok: false, error: "invalid_state", message: "The workbench needs finite coordinates." };
+    }
+    const partMap = new Map(WORKBENCH_PARTS.map((part) => [part.id, part]));
+    const prototypes: WorkbenchPrototype[] = [];
+    for (const entry of Array.isArray(next.prototypes) ? next.prototypes.slice(-WORKBENCH_PROTOTYPE_HISTORY_MAX) : []) {
+      if (!entry || typeof entry !== "object") continue;
+      const id = String(entry.id ?? "").trim().slice(0, 64);
+      const outcome = entry.outcome === "success" || entry.outcome === "failed" ? entry.outcome : null;
+      const outputLabel = String(entry.output_label ?? "").trim().slice(0, 80);
+      const message = String(entry.message ?? "").trim().slice(0, 240);
+      const createdAt = String(entry.created_at ?? "").trim().slice(0, 40);
+      const createdBy = String(entry.created_by ?? "").trim().slice(0, 40) || "visitor";
+      const code = entry.code === "WORKBENCH_NO_RECIPE" ? "WORKBENCH_NO_RECIPE" : entry.code === "OK" ? "OK" : null;
+      const recipeId = entry.recipe_id === null || entry.recipe_id === undefined ? null : String(entry.recipe_id).trim().slice(0, 48) || null;
+      const outputId = entry.output_id === null || entry.output_id === undefined ? null : String(entry.output_id).trim().slice(0, 48) || null;
+      const parts: WorkbenchPart[] = [];
+      for (const rawPart of Array.isArray(entry.parts) ? entry.parts.slice(0, 3) : []) {
+        const partId = typeof rawPart === "string" ? rawPart : String((rawPart as { id?: unknown })?.id ?? "");
+        const part = partMap.get(partId as WorkbenchPart["id"]);
+        if (part && !parts.some((existing) => existing.id === part.id)) parts.push({ ...part });
+      }
+      if (!id || !outcome || !outputLabel || !message || !createdAt || !code || parts.length < 2) continue;
+      prototypes.push({
+        id,
+        outcome,
+        recipe_id: recipeId,
+        output_id: outputId,
+        output_label: outputLabel,
+        parts,
+        code,
+        message,
+        created_at: createdAt,
+        created_by: createdBy,
+      });
+    }
+    const state: WorkbenchStoredState = {
+      x: round3(next.x),
+      z: round3(next.z),
+      prototypes,
+    };
+    const now = opts.now ?? this.nowIso();
+    const actor = String(opts.actor ?? "visitor").trim().slice(0, 40) || "visitor";
+    try {
+      db.prepare(
+        "UPDATE world_props_state SET state_json = ?, updated_at = ?, updated_by = ? WHERE id = ?",
+      ).run(JSON.stringify(state), now, actor, cleanId);
       const updated = this.get(cleanId);
       if (!updated) return { ok: false, error: "unavailable", message: "World prop state could not be read." };
       return { ok: true, prop: updated };
@@ -630,6 +729,7 @@ export class WorldPropsState {
       item: [],
       hat: [],
       letter_board: [],
+      workbench: [],
     };
     for (const key of keys) {
       if (!allowed[kind].includes(key)) {

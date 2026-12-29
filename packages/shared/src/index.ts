@@ -2,6 +2,7 @@ export * from "./types.js";
 export * from "./drawing.js";
 export * from "./actions.js";
 export * from "./api-schemas.js";
+export * from "./workbench.js";
 export * from "./needs.js";
 export * from "./help.js";
 export * from "./world.js";

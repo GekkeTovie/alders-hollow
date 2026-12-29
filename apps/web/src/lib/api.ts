@@ -36,6 +36,9 @@ import type {
   WantsResponse,
   WhoResponse,
   WorldSpaceResponse,
+  WorkbenchCombineResponse,
+  WorkbenchPartId,
+  WorkbenchResponse,
 } from "@alders-hollow/shared";
 import type { ClaimShopResponse, PurseResponse, ShopResponse } from "./winkel";
 
@@ -404,6 +407,18 @@ export async function postLetterBoardLetter(visitorId: string, text: string): Pr
   return request<LetterBoardPostResponse>(
     "/api/v1/letter-board/letters",
     { method: "POST", body: JSON.stringify({ visitor_id: visitorId, text }) },
+    10000,
+  );
+}
+
+export async function fetchWorkbench(): Promise<WorkbenchResponse> {
+  return request<WorkbenchResponse>("/api/v1/workbench", {}, 10000);
+}
+
+export async function combineWorkbench(visitorId: string, parts: WorkbenchPartId[]): Promise<WorkbenchCombineResponse> {
+  return request<WorkbenchCombineResponse>(
+    "/api/v1/workbench/combine",
+    { method: "POST", body: JSON.stringify({ visitor_id: visitorId, parts }) },
     10000,
   );
 }

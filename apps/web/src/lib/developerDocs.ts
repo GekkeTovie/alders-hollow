@@ -341,6 +341,20 @@ export const ENDPOINTS: EndpointDoc[] = [
   },
   {
     method: "GET",
+    path: "/api/v1/workbench",
+    group: "data",
+    summary: "Read the Roost workbench",
+    detail: "Returns workbench from world_props_state: prop_id (workbench:roost), label, x, z, the fixed part whitelist with live state (free, held, worn, missing), fixed recipes, kept prototypes (max 24) with outcome, recipe_id, output_id, output_label, used parts, code, message, created_by and created_at, and counts.",
+  },
+  {
+    method: "POST",
+    path: "/api/v1/workbench/combine",
+    group: "data",
+    summary: "Combine whitelisted parts at the workbench",
+    detail: "Body: visitor_id and parts (strict; 2–3 different parts from brass_cup, paper_lantern, spare_hat). A recipe returns 201 with accepted true, code OK and a success prototype. A valid combination without a recipe returns 200 with accepted false, code WORKBENCH_NO_RECIPE and a kept failed prototype with its used parts. Broadcasts world_props_updated. 400 UNKNOWN_WORKBENCH_PART, 400 VALIDATION_ERROR, 404 NOT_FOUND, 409 ZONE_LOCKED or WORKBENCH_PART_UNAVAILABLE.",
+  },
+  {
+    method: "GET",
     path: "/api/v1/world/space",
     group: "data",
     summary: "World space state",

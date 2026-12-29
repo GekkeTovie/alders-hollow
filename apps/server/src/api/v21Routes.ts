@@ -17,6 +17,7 @@ import {
   LetterBoardRemoveInputSchema,
   ShopClaimInputSchema,
   VisitorIdSchema,
+  WorkbenchCombineInputSchema,
   WorldPropPatchSchema,
   TrellisJobCompleteInputSchema,
   TrellisJobNextQuerySchema,
@@ -50,6 +51,8 @@ import {
   type WantsResponse,
   type WallArtEntry,
   type WallArtResponse,
+  type WorkbenchCombineResponse,
+  type WorkbenchResponse,
   type WorldLayoutResponse,
   type WorldSpaceResponse,
   WALL_ART_CAPACITY,
@@ -63,6 +66,7 @@ import { WinkelEngine } from "../sim/WinkelEngine";
 import { WorldPropsState } from "../sim/WorldPropsState";
 import { HandsService, type HandsError } from "../sim/HandsService";
 import { LetterBoardService } from "../sim/LetterBoardService";
+import { WorkbenchService } from "../sim/WorkbenchService";
 import { ResidentWants } from "../sim/ResidentWants";
 import { ProfessionManager } from "../sim/ProfessionManager";
 import { InventoryEngine } from "../sim/v21/InventoryEngine";
@@ -167,6 +171,7 @@ export function registerV21Routes(app: FastifyInstance, deps: V21RouteDeps): voi
     return { x: Number(position.x), z: Number(position.z) };
   });
   const letterBoard = new LetterBoardService(worldProps, { nowMs: deps.nowMs });
+  const workbench = new WorkbenchService(worldProps, { nowMs: deps.nowMs });
 
   const parseHandsVisitor = (raw: string | undefined): string | null => {
     try {
@@ -940,6 +945,52 @@ export function registerV21Routes(app: FastifyInstance, deps: V21RouteDeps): voi
     });
     reply.header("Cache-Control", "no-store");
     return response;
+  });
+
+  /* ------------------------------- Workbench ------------------------------- */
+
+  app.get("/api/v1/workbench", async (_request, reply) => {
+    const result = workbench.view();
+    if (!result.ok) {
+      if (result.error === "not_found") return fail(reply, 404, "NOT_FOUND", result.message);
+      return fail(reply, 503, "UNAVAILABLE", result.message);
+    }
+    const response: WorkbenchResponse = envelope({ workbench: result.workbench });
+    reply.header("Cache-Control", "no-store");
+    return response;
+  });
+
+  app.post("/api/v1/workbench/combine", async (request, reply) => {
+    const parsed = WorkbenchCombineInputSchema.safeParse(request.body);
+    if (!parsed.success) {
+      const unknownPart = parsed.error.issues.some(
+        (issue) => issue.path[0] === "parts" && (issue.code === "invalid_enum_value" || issue.code === "invalid_type"),
+      );
+      if (unknownPart) {
+        return fail(reply, 400, "UNKNOWN_WORKBENCH_PART", "That part is not on the workbench whitelist.", {
+          issues: validationIssues(parsed.error),
+        });
+      }
+      return fail(reply, 400, "VALIDATION_ERROR", "The workbench combination is not valid.", {
+        issues: validationIssues(parsed.error),
+      });
+    }
+    const result = workbench.combine(parsed.data.visitor_id, parsed.data.parts);
+    if (!result.ok) {
+      if (result.error === "not_found") return fail(reply, 404, "NOT_FOUND", result.message);
+      if (result.error === "locked_zone") return fail(reply, 409, "ZONE_LOCKED", result.message);
+      if (result.error === "part_unavailable") return fail(reply, 409, "WORKBENCH_PART_UNAVAILABLE", result.message);
+      return fail(reply, 503, "UNAVAILABLE", result.message);
+    }
+    hub.broadcast({ type: "world_props_updated", at: nowIso(), data: { prop: result.prop } });
+    const response: WorkbenchCombineResponse = envelope({
+      accepted: result.accepted,
+      code: result.code,
+      prototype: result.prototype,
+      workbench: result.workbench,
+    });
+    reply.header("Cache-Control", "no-store");
+    return reply.code(result.accepted ? 201 : 200).send(response);
   });
 
   /* --------------------------- Visitor world point ------------------------- */

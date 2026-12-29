@@ -154,6 +154,40 @@ describe("Golf 3 — visible movable props", () => {
     expect(rig.group.children).toHaveLength(0);
   });
 
+  it("renders the workbench as a grounded 3D model", () => {
+    const benchProp = {
+      ...base,
+      id: "workbench:roost",
+      kind: "workbench" as const,
+      label: "Roost workbench",
+      state: { x: 7.2, z: -28.8, prototypes: [] },
+    };
+    expect(resolveMovablePose(benchProp)).toMatchObject({
+      model: "workbench",
+      anchor: "ground",
+      x: 7.2,
+      z: -28.8,
+    });
+    const rig = createMovablePropsRig({ groundY: () => 0.75 });
+    const alder = new THREE.Group();
+    rig.setProps([benchProp]);
+    rig.update(1 / 60, 1, alder);
+    const bench = rig.group.getObjectByName("movable-prop-workbench:roost") as THREE.Group;
+    expect(bench).toBeTruthy();
+    expect(bench.position.y).toBeCloseTo(0.75);
+    expect(bench.getObjectByName("model-workbench-top")).toBeTruthy();
+    expect(bench.getObjectByName("model-workbench-vise")).toBeTruthy();
+    expect(rig.debugState().props[0]).toMatchObject({
+      id: "workbench:roost",
+      kind: "workbench",
+      model: "workbench",
+      anchor: "ground",
+      attachedTo: "ground",
+    });
+    rig.dispose();
+    expect(rig.group.children).toHaveLength(0);
+  });
+
   it("renders the letter board as a grounded 3D model", () => {
     const boardProp = {
       ...base,

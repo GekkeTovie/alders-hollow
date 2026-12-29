@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import type { HandName, WorldPropRecord } from "@alders-hollow/shared";
+import { WORKBENCH_SEED_POSITION, type HandName, type WorldPropRecord } from "@alders-hollow/shared";
 
 /**
  * Golf 3 visible lathe-free props: the brass cup, paper lantern and spare hat on
@@ -7,12 +7,12 @@ import type { HandName, WorldPropRecord } from "@alders-hollow/shared";
  * carried props hang from Alder's left or right hand; a worn hat sits on Alder's head.
  */
 
-export type MovableModelKind = "cup" | "lantern" | "hat" | "letter_board";
+export type MovableModelKind = "cup" | "lantern" | "hat" | "letter_board" | "workbench";
 export type MovableVisualAnchor = "ground" | "left-hand" | "right-hand" | "alder-head";
 
 export interface MovableVisualPose {
   id: string;
-  kind: "item" | "hat" | "letter_board";
+  kind: "item" | "hat" | "letter_board" | "workbench";
   label: string;
   model: MovableModelKind;
   anchor: MovableVisualAnchor;
@@ -25,7 +25,7 @@ export interface MovableVisualPose {
 
 export interface MovableVisualDebugEntry {
   id: string;
-  kind: "item" | "hat" | "letter_board";
+  kind: "item" | "hat" | "letter_board" | "workbench";
   label: string;
   model: MovableModelKind;
   anchor: MovableVisualAnchor;
@@ -51,6 +51,7 @@ export interface MovablePropsRig {
 
 function modelFor(prop: Pick<WorldPropRecord, "id" | "kind">): MovableModelKind {
   if (prop.kind === "letter_board") return "letter_board";
+  if (prop.kind === "workbench") return "workbench";
   if (prop.id === "item:paper_lantern") return "lantern";
   if (prop.id === "hat:spare" || prop.kind === "hat") return "hat";
   return "cup";
@@ -63,7 +64,13 @@ export function parseMovableProps(raw: unknown): WorldPropRecord[] {
     if (!entry || typeof entry !== "object") continue;
     const record = entry as Partial<WorldPropRecord>;
     if (typeof record.id !== "string" || !record.id.trim()) continue;
-    if (record.kind !== "item" && record.kind !== "hat" && record.kind !== "letter_board") continue;
+    if (
+      record.kind !== "item" &&
+      record.kind !== "hat" &&
+      record.kind !== "letter_board" &&
+      record.kind !== "workbench"
+    )
+      continue;
     const state =
       record.state && typeof record.state === "object" && !Array.isArray(record.state)
         ? (record.state as Record<string, unknown>)
@@ -88,8 +95,26 @@ export function parseMovableProps(raw: unknown): WorldPropRecord[] {
 export function resolveMovablePose(
   prop: Pick<WorldPropRecord, "id" | "kind" | "label" | "state">,
 ): MovableVisualPose | null {
-  if (prop.kind !== "item" && prop.kind !== "hat" && prop.kind !== "letter_board") return null;
+  if (prop.kind !== "item" && prop.kind !== "hat" && prop.kind !== "letter_board" && prop.kind !== "workbench") {
+    return null;
+  }
   const state = prop.state ?? {};
+  if (prop.kind === "workbench") {
+    const wx = Number(state.x);
+    const wz = Number(state.z);
+    return {
+      id: prop.id,
+      kind: "workbench",
+      label: prop.label || prop.id,
+      model: "workbench",
+      anchor: "ground",
+      x: Number.isFinite(wx) ? wx : WORKBENCH_SEED_POSITION.x,
+      z: Number.isFinite(wz) ? wz : WORKBENCH_SEED_POSITION.z,
+      heldBy: null,
+      hand: null,
+      wornBy: null,
+    };
+  }
   if (prop.kind === "letter_board") {
     const bx = Number(state.x);
     const bz = Number(state.z);
@@ -276,10 +301,60 @@ function buildLetterBoard(): THREE.Group {
   return group;
 }
 
+function buildWorkbench(): THREE.Group {
+  const group = new THREE.Group();
+  group.name = "model-workbench";
+  const wood = standard("#76512f", { roughness: 0.85, metalness: 0.03 });
+  const darkWood = standard("#3f2b1b", { roughness: 0.9, metalness: 0.02 });
+  const iron = standard("#5b6068", { roughness: 0.5, metalness: 0.55 });
+  const brass = standard("#c99745", { roughness: 0.35, metalness: 0.75 });
+  const paper = standard("#efe3c6", { roughness: 0.95, metalness: 0 });
+  const top = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.13, 0.9), wood);
+  top.name = "model-workbench-top";
+  top.position.y = 0.86;
+  const apron = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.18, 0.72), darkWood);
+  apron.name = "model-workbench-apron";
+  apron.position.y = 0.72;
+  group.add(top, apron);
+  const legPositions: Array<[number, number]> = [
+    [-0.78, -0.34],
+    [0.78, -0.34],
+    [-0.78, 0.34],
+    [0.78, 0.34],
+  ];
+  legPositions.forEach(([x, z], index) => {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.82, 0.13), darkWood);
+    leg.name = `model-workbench-leg-${index + 1}`;
+    leg.position.set(x, 0.41, z);
+    group.add(leg);
+  });
+  const vise = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.24, 0.28), iron);
+  vise.name = "model-workbench-vise";
+  vise.position.set(0.62, 1.0, -0.22);
+  const screw = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.34, 12), brass);
+  screw.name = "model-workbench-screw";
+  screw.rotation.z = Math.PI / 2;
+  screw.position.set(0.86, 0.98, -0.22);
+  const hammerHead = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.11, 0.12), iron);
+  hammerHead.name = "model-workbench-hammer-head";
+  hammerHead.position.set(-0.48, 0.98, 0.12);
+  const hammerHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.48, 10), wood);
+  hammerHandle.name = "model-workbench-hammer-handle";
+  hammerHandle.rotation.z = Math.PI / 2;
+  hammerHandle.position.set(-0.28, 0.96, 0.12);
+  const sheet = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.02, 0.26), paper);
+  sheet.name = "model-workbench-sheet";
+  sheet.position.set(0.06, 0.94, 0.18);
+  sheet.rotation.y = 0.18;
+  group.add(vise, screw, hammerHead, hammerHandle, sheet);
+  return group;
+}
+
 function buildModel(model: MovableModelKind): THREE.Group {
   if (model === "cup") return buildCup();
   if (model === "lantern") return buildLantern();
   if (model === "letter_board") return buildLetterBoard();
+  if (model === "workbench") return buildWorkbench();
   return buildHat();
 }
 
@@ -371,7 +446,10 @@ export function createMovablePropsRig(options: { groundY?: (x: number, z: number
       if (pose.anchor === "ground") {
         propGroup.position.set(pose.x, groundY(pose.x, pose.z), pose.z);
         propGroup.quaternion.identity();
-        propGroup.rotation.y = pose.model === "letter_board" ? 0 : Math.round(pose.x * 0.37 + pose.z * 0.21) * 0.35;
+        propGroup.rotation.y =
+          pose.model === "letter_board" || pose.model === "workbench"
+            ? 0
+            : Math.round(pose.x * 0.37 + pose.z * 0.21) * 0.35;
         propGroup.scale.setScalar(1);
         propGroup.visible = true;
       } else {
