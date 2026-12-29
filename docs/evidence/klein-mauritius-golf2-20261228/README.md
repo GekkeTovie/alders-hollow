@@ -40,7 +40,7 @@ zijn niet gewijzigd, niet gestaged en niet meegedeployed.
 
 ### CI
 
-De repo en `origin/main` hadden geen bestaande CI-workflow (geen `.github`, geen workflows op GitHub). Daarom is `.github/workflows/ci.yml` nieuw toegevoegd: job `build` draait checkout, pnpm 10.34.10, Node 22, `pnpm install --frozen-lockfile`, daarna `npm run verify` en pas als die slaagt `pnpm -r build`. Een kapotte statische check stopt dus de build. De workflow is nog niet op GitHub uitgevoerd in deze ronde; hij wordt actief na de push.
+De repo en `origin/main` hadden geen bestaande CI-workflow (geen `.github`, geen workflows op GitHub). Daarom is `.github/workflows/ci.yml` nieuw toegevoegd: job `build` draait checkout, pnpm 10.34.10, Node 22, `pnpm install --frozen-lockfile`, daarna `npm run verify` en pas als die slaagt `pnpm -r build`. Een kapotte statische check stopt dus de build. De workflow is na de push uitgevoerd voor commit `d29b40f` en slaagde (`status: completed`, `conclusion: success`).
 
 ### Live bounty-review (testbounty id 4)
 
