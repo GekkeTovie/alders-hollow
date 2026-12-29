@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { ApiEnvelope, TownLayout } from "../types.js";
+import type { ApiEnvelope, NeedKey, TownLayout } from "../types.js";
 import type { InteriorRoomDef } from "../interiors.js";
 import type { Collider2D, DoorTrigger, ExteriorCollisionConfig } from "../collision.js";
 import type { CanonicalRoomId } from "./locations.js";
@@ -251,6 +251,62 @@ export interface WantsResponse extends ApiEnvelope {
   pending_count: number;
   open_slots: number;
   can_submit: boolean;
+  residents: ResidentSummary[];
+  resident_wants: ResidentWantRecord[];
+}
+
+/* --------------------------- Resident wants ------------------------------ */
+
+export const RESIDENT_WANT_STATUSES = ["planned", "active", "fulfilled", "blocked", "expired"] as const;
+export type ResidentWantStatus = (typeof RESIDENT_WANT_STATUSES)[number];
+
+export interface ResidentWantStep {
+  index: number;
+  action_id: string;
+  location_id: string;
+  label: string;
+  duration_sec: number;
+  need_deltas: Partial<Record<NeedKey, number>>;
+}
+
+export interface ResidentWantRecord {
+  id: number;
+  resident_id: string;
+  resident_name: string;
+  kind: "alder" | "companion" | "merchant";
+  need_key: NeedKey;
+  title: string;
+  zone_id: string | null;
+  location_id: string;
+  action_id: string;
+  status: ResidentWantStatus;
+  plan: ResidentWantStep[];
+  current_step: number;
+  progress_sec: number;
+  created_day: number;
+  created_at: string;
+  updated_at: string;
+  resolved_at: string | null;
+  reason: string;
+  reaction: string;
+  speech: string;
+}
+
+export interface ResidentSummary {
+  id: string;
+  name: string;
+  kind: "alder" | "companion" | "merchant";
+  role: string;
+  needs: Partial<Record<NeedKey, number>>;
+  active_want_id: number | null;
+  last_reaction: string;
+}
+
+export interface ResidentWantsResponse extends ApiEnvelope {
+  residents: ResidentSummary[];
+  wants: ResidentWantRecord[];
+  active_count: number;
+  fulfilled_count: number;
 }
 
 /** POST /api/v1/admin/wants/:id (Maker approve/decline). */
@@ -278,6 +334,8 @@ export interface BountySubmission {
   caption: string;
   moderation_status: BountyModerationStatus;
   alder_reaction: string | null;
+  review_note?: string;
+  reviewed_at?: string | null;
   created_at: string;
 }
 
@@ -287,6 +345,8 @@ export interface Bounty {
   prompt_text: string;
   status: BountyStatus;
   created_day: number;
+  /** Embers paid to the first approved entry; paid at most once. */
+  reward_embers?: number;
   /** True for the small starter set seeded with the world; false for prompts from Alder. */
   is_example?: boolean;
 }
@@ -322,6 +382,42 @@ export type BountySubmissionInput = z.output<typeof BountySubmissionInputSchema>
 
 export interface CreateBountySubmissionResponse extends ApiEnvelope {
   submission: BountySubmission;
+}
+
+export interface BountyRewardRecord {
+  bounty_id: number;
+  submission_id: number;
+  visitor_name: string;
+  amount_embers: number;
+  paid_at: string;
+}
+
+export const BountyReviewInputSchema = z
+  .object({
+    submission_id: z.number().int().positive(),
+    decision: z.enum(["approved", "rejected"]),
+    note: z.string().trim().max(300).optional().default(""),
+    alder_reaction: z.string().trim().max(280).nullable().optional(),
+  })
+  .strict();
+export type BountyReviewInput = z.output<typeof BountyReviewInputSchema>;
+
+export const BountyCloseInputSchema = z
+  .object({
+    note: z.string().trim().max(300).optional().default(""),
+  })
+  .strict();
+export type BountyCloseInput = z.output<typeof BountyCloseInputSchema>;
+
+export interface BountyReviewResponse extends ApiEnvelope {
+  bounty: BountyWithSubmissions;
+  submission: BountySubmission;
+  reward: BountyRewardRecord | null;
+}
+
+export interface BountyCloseResponse extends ApiEnvelope {
+  bounty: BountyWithSubmissions;
+  rejected_entries: number;
 }
 
 /* ------------------------------ Vending gift ------------------------------ */

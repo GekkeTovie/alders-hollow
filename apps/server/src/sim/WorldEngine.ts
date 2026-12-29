@@ -94,6 +94,7 @@ import { EconomyEngine } from "./EconomyEngine";
 import { BankEngine } from "./BankEngine";
 import { LearningBrowserEngine, loadLearningBrowserConfig } from "../brain/LearningBrowserEngine";
 import { WorldPropsState } from "./WorldPropsState";
+import { ResidentWants } from "./ResidentWants";
 import { WorldSpaceManager } from "./v21/WorldSpaceManager";
 import { canonicalLocationId, canonicalRoomId } from "./v21/db";
 import { FOOD_DRINK_SLUGS, SCAVENGE_SLUGS, TRINKET_SLUGS } from "./v21/seedCatalog";
@@ -268,6 +269,8 @@ export interface WorldEngineOptions {
   nowMs?: number;
   tickMs?: number;
   seed?: number;
+  /** Enable deterministic resident wants (production entrypoint turns this on). */
+  residentWants?: boolean;
 }
 
 interface PlannedMove {
@@ -466,6 +469,8 @@ function musicBpm(value: unknown): number {
 export class WorldEngine implements WorldEnginePort {
   private readonly config: AppConfig;
   private readonly store: WorldStore;
+  private readonly residentWants: ResidentWants;
+  private readonly residentWantsEnabled: boolean;
   private readonly time: TimeSystem;
   private readonly pathfinder: Pathfinder;
   private readonly interiors: InteriorSystem;
@@ -601,6 +606,8 @@ export class WorldEngine implements WorldEnginePort {
     this.learningBrowser = new LearningBrowserEngine(store, loadLearningBrowserConfig(config.rootDir));
     this.worldProps = new WorldPropsState(store, config, { nowMs: () => Date.now() });
     this.repo = new V21Repository(store);
+    this.residentWants = new ResidentWants(config, store, this.repo);
+    this.residentWantsEnabled = options.residentWants === true;
     const makerCfg = (config.character as unknown as {
       maker_protocol?: { cooldown_cycles?: number; max_open_requests?: number };
     }).maker_protocol;
@@ -2501,6 +2508,7 @@ export class WorldEngine implements WorldEnginePort {
       this.handleCompanionTick(this.companion.tick(this.day, this.minute, this.tickMs));
     }
     if (!this.sleeping) this.maybeCompanionGift();
+    if (this.residentWantsEnabled && !this.sleeping) this.tickResidentWants(deltaSeconds);
     if (this.focus) this.updateFocus(this.simNowMs);
 
     // 4. Beweging, actievoortgang en idle-detectie.
@@ -2624,6 +2632,81 @@ export class WorldEngine implements WorldEnginePort {
     if (!this.maybeStartHelp()) this.requestDecision("startup");
   }
 
+  private tickResidentWants(deltaSeconds: number): void {
+    const nowIso = this.isoNow();
+    const worldMinute = worldMinuteAbsolute(this.day, this.minute);
+    const updates = this.residentWants.tickNpcResidents(this.day, worldMinute, nowIso, deltaSeconds);
+    if (updates.length > 0) {
+      this.emit("resident_wants_updated", {
+        wants: updates.map((entry) => entry.want),
+        residents: this.residentWants.summarizeResidents(this.needs),
+      });
+    }
+  }
+
+  /**
+   * Try to put Alder's deterministic want plan on the real action queue. Returns true when a
+   * plan (or a fair blocked reaction) handled this decision, so no LLM beat is needed for that step.
+   */
+  private tryStartAlderWantPlan(): boolean {
+    if (!this.residentWantsEnabled || !this.residentWants.available) return false;
+    if (this.sleeping || this.focus) return false;
+    if (this.active || this.walking || this.interiorWalk || this.queue.length > 0) return false;
+    const nowIso = this.isoNow();
+    const worldMinute = worldMinuteAbsolute(this.day, this.minute);
+    let want = this.repo.activeResidentWant("alder");
+    if (!want) {
+      want = this.residentWants.createAlderWant(this.needs, this.day, worldMinute, nowIso);
+      if (!want) return false;
+    }
+    if (!this.residentWants.isZoneOpen(want.zone_id)) {
+      const blocked = this.residentWants.blockAlderWant(want.id, "zone_locked", nowIso);
+      if (blocked) {
+        this.emit("resident_wants_updated", {
+          wants: [blocked],
+          residents: this.residentWants.summarizeResidents(this.needs),
+        });
+      }
+      return true;
+    }
+    const remaining = want.plan.slice(want.current_step).slice(0, 3);
+    if (remaining.length === 0) {
+      this.residentWants.completeAlderStep(want.id, want.plan.length - 1, nowIso);
+      return true;
+    }
+    const moves = remaining.map((step) => ({
+      action: step.action_id,
+      target: step.location_id,
+      params: { want_id: want!.id, want_step: step.index },
+      why: `Resident want: ${want!.title}`,
+      speech: step.index === want!.current_step && want!.speech ? want!.speech : null,
+    }));
+    const result = this.applyDecision(
+      {
+        feeling_words: describeFeeling(this.mood, this.energy),
+        thought: `My own plan: ${want.title}.`,
+        moves,
+      },
+      { source: "want_plan", trigger: "idle", note: "resident want plan" },
+    );
+    if (result.accepted === 0) {
+      const blocked = this.residentWants.blockAlderWant(want.id, "plan_rejected", nowIso);
+      if (blocked) {
+        this.emit("resident_wants_updated", {
+          wants: [blocked],
+          residents: this.residentWants.summarizeResidents(this.needs),
+        });
+      }
+      return true;
+    }
+    const active = this.residentWants.markAlderWantActive(want.id, nowIso) ?? want;
+    this.emit("resident_wants_updated", {
+      wants: [active],
+      residents: this.residentWants.summarizeResidents(this.needs),
+    });
+    return true;
+  }
+
   private handleIdle(nowMs: number): void {
     if (this.active || this.walking || this.interiorWalk || this.queue.length > 0) {
       this.idleSinceMs = nowMs;
@@ -2652,6 +2735,12 @@ export class WorldEngine implements WorldEnginePort {
   private requestDecision(trigger: TriggerReason): void {
     if (this.sleeping) return;
     if (this.awaitingDecision || this.active || this.walking || this.interiorWalk || this.queue.length > 0) return;
+    if (
+      (trigger === "idle" || trigger === "action_complete" || trigger === "startup") &&
+      this.tryStartAlderWantPlan()
+    ) {
+      return;
+    }
     this.awaitingDecision = true;
     this.lastDecisionRequestMs = this.simNowMs;
     this.idleSinceMs = this.simNowMs;
@@ -4180,6 +4269,27 @@ export class WorldEngine implements WorldEnginePort {
       created_at: nowIso,
     };
     this.store.insertActionLog(logInput);
+
+    if (this.residentWantsEnabled && move.params && move.params.want_id !== undefined) {
+      const rawWantId = move.params.want_id;
+      const rawStep = move.params.want_step;
+      const wantId = typeof rawWantId === "number" ? rawWantId : Number(rawWantId);
+      const stepIndex = typeof rawStep === "number" ? rawStep : Number(rawStep ?? 0);
+      if (Number.isInteger(wantId) && wantId > 0) {
+        const step = this.residentWants.completeAlderStep(
+          wantId,
+          Number.isFinite(stepIndex) ? Math.max(0, Math.floor(stepIndex)) : 0,
+          nowIso,
+        );
+        if (step.want) {
+          if (step.fulfilled && step.want.reaction) this.setSpeech(step.want.reaction, move.action);
+          this.emit("resident_wants_updated", {
+            wants: [step.want],
+            residents: this.residentWants.summarizeResidents(this.needs),
+          });
+        }
+      }
+    }
 
     this.emit("action_completed", {
       action: move.action,

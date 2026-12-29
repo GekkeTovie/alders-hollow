@@ -1,0 +1,100 @@
+{
+  "version": 1,
+  "state_key": "resident_wants_v1",
+  "description": "Residents of the Hollow besides Alder: Tik and Echo. Each has needs on the same seven needs as Alder and a small set of plans that use real town actions and zones. Alder plans from his own needs and the action list.",
+  "alder": {
+    "cadence_minutes": 25,
+    "max_open_wants": 1,
+    "max_plan_steps": 2
+  },
+  "residents": [
+    {
+      "id": "tik",
+      "name": "Tik",
+      "kind": "companion",
+      "role": "Alder's clockwork companion",
+      "needs": { "curiosity": 0.55, "social": 0.6, "rest": 0.75 },
+      "decay_per_minute": { "curiosity": 0.0014, "social": 0.001, "rest": 0.0007 },
+      "cooldown_minutes": 12,
+      "wants": [
+        {
+          "id": "tik_pond_ripples",
+          "need_key": "curiosity",
+          "title": "Roll out to the pond and watch the ripples",
+          "location_id": "pond",
+          "action_id": "observe_ripples",
+          "zone_id": "hearth_ring",
+          "duration_sec": 24,
+          "need_deltas": { "curiosity": 0.18, "quiet": 0.04 },
+          "speech": "Tik clicks off toward the pond."
+        },
+        {
+          "id": "tik_roost_corner",
+          "need_key": "rest",
+          "title": "Tuck into the warm corner of the Roost",
+          "location_id": "roost",
+          "action_id": "rest_at_roost",
+          "zone_id": "hearth_ring",
+          "duration_sec": 30,
+          "need_deltas": { "rest": 0.22, "quiet": 0.06 },
+          "speech": "Tik curls up near the warm window."
+        },
+        {
+          "id": "tik_market_watch",
+          "need_key": "social",
+          "title": "Watch the night market from the stall edge",
+          "location_id": "night_market",
+          "action_id": "browse_stall",
+          "zone_id": "hearth_ring",
+          "duration_sec": 22,
+          "need_deltas": { "social": 0.18, "curiosity": 0.05 },
+          "speech": "Tik rolls over to the market lights."
+        }
+      ]
+    },
+    {
+      "id": "echo",
+      "name": "Echo",
+      "kind": "merchant",
+      "role": "Night-market trader",
+      "needs": { "social": 0.5, "curiosity": 0.55, "expression": 0.6 },
+      "decay_per_minute": { "social": 0.0012, "curiosity": 0.001, "expression": 0.0008 },
+      "cooldown_minutes": 18,
+      "wants": [
+        {
+          "id": "echo_market_call",
+          "need_key": "social",
+          "title": "Call out to the path and tend the night-market stall",
+          "location_id": "night_market",
+          "action_id": "haggle_with_echo",
+          "zone_id": "hearth_ring",
+          "duration_sec": 26,
+          "need_deltas": { "social": 0.18, "stimulation": 0.04 },
+          "speech": "Echo straightens the stall and calls out to the path."
+        },
+        {
+          "id": "echo_notice_board",
+          "need_key": "curiosity",
+          "title": "Read the notices at the newsstand",
+          "location_id": "museum_newsstand",
+          "action_id": "browse_notice_board",
+          "zone_id": "hearth_ring",
+          "duration_sec": 20,
+          "need_deltas": { "curiosity": 0.16, "social": 0.04 },
+          "speech": "Echo drifts over to the notice board."
+        },
+        {
+          "id": "echo_stall_sign",
+          "need_key": "expression",
+          "title": "Sketch a new sign for the stall",
+          "location_id": "atelier",
+          "action_id": "ink_sketch",
+          "zone_id": "hearth_ring",
+          "duration_sec": 28,
+          "need_deltas": { "expression": 0.2, "quiet": 0.04 },
+          "speech": "Echo borrows a corner of the atelier bench."
+        }
+      ]
+    }
+  ]
+}

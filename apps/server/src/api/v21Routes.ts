@@ -3,6 +3,8 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import {
   AdminWantUpdateInputSchema,
   BountyBoardResponse,
+  BountyCloseInputSchema,
+  BountyReviewInputSchema,
   BountySubmissionInputSchema,
   EconomyBuyInputSchema,
   EconomySellInputSchema,
@@ -14,6 +16,8 @@ import {
   VendingGiftInputSchema,
   type BountiesResponse,
   type Bounty,
+  type BountyCloseResponse,
+  type BountyReviewResponse,
   type BrainMriResponse,
   type CraftingRecipeView,
   type CraftingResponse,
@@ -21,6 +25,7 @@ import {
   type EconomyResponse,
   type EconomyTradeResponse,
   type PurseResponse,
+  type ResidentWantsResponse,
   type ShopClaimResponse,
   type ShopResponse,
   type InventoryResponse,
@@ -43,6 +48,7 @@ import { buildBrainMri } from "../sim/v21/BrainMri";
 import { EconomyEngine } from "../sim/EconomyEngine";
 import { WinkelEngine } from "../sim/WinkelEngine";
 import { WorldPropsState } from "../sim/WorldPropsState";
+import { ResidentWants } from "../sim/ResidentWants";
 import { ProfessionManager } from "../sim/ProfessionManager";
 import { InventoryEngine } from "../sim/v21/InventoryEngine";
 import { V21Repository } from "../sim/v21/V21Repository";
@@ -124,6 +130,7 @@ const ACTION_TOAST_ICONS: Record<string, string> = {
  */
 export function registerV21Routes(app: FastifyInstance, deps: V21RouteDeps): void {
   const { config, store, engine, hub, inventory, repository, envelope, fail, nowIso } = deps;
+  const residentWants = new ResidentWants(config, store, repository);
   const professions = new ProfessionManager(store, config.professions);
   const economy = new EconomyEngine(store, inventory, {
     recipes: config.crafting?.recipes ?? [],
@@ -174,6 +181,21 @@ export function registerV21Routes(app: FastifyInstance, deps: V21RouteDeps): voi
       pending_count: ledger.pending_count,
       open_slots: ledger.open_slots,
       can_submit: ledger.can_submit,
+      residents: residentWants.summarizeResidents(),
+      resident_wants: residentWants.listWants(),
+    });
+    reply.header("Cache-Control", "no-store");
+    return response;
+  });
+
+  app.get("/api/v1/wants/residents", async (_request, reply) => {
+    const residents = residentWants.summarizeResidents();
+    const wants = residentWants.listWants();
+    const response: ResidentWantsResponse = envelope({
+      residents,
+      wants,
+      active_count: wants.filter((want) => want.status === "planned" || want.status === "active").length,
+      fulfilled_count: wants.filter((want) => want.status === "fulfilled").length,
     });
     reply.header("Cache-Control", "no-store");
     return response;
@@ -268,6 +290,73 @@ export function registerV21Routes(app: FastifyInstance, deps: V21RouteDeps): voi
     const response: CreateBountySubmissionResponse = envelope({ submission });
     reply.header("Cache-Control", "no-store");
     return reply.code(201).send(response);
+  });
+
+  app.post("/api/v1/bounties/:id/review", async (request, reply) => {
+    const params = request.params as { id?: string };
+    const id = parsePositiveId(params.id);
+    if (id === null) return fail(reply, 400, "VALIDATION_ERROR", "id moet een positief geheel getal zijn.");
+    const parsed = BountyReviewInputSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return fail(reply, 400, "VALIDATION_ERROR", "The bounty review is not valid.", {
+        issues: validationIssues(parsed.error),
+      });
+    }
+    const nowMs = deps.nowMs();
+    const limit = deps.limiter.check(`bounty-review:${request.ip || request.socket.remoteAddress || "onbekend"}`, nowMs);
+    if (!limit.allowed) {
+      reply.header("Retry-After", String(limit.retryAfterSec));
+      return fail(reply, 429, "RATE_LIMITED", "Too many reviews in a short time. Wait a moment and try again.", {
+        retry_after_seconds: limit.retryAfterSec,
+      });
+    }
+    const result = repository.reviewBountySubmission(
+      id,
+      {
+        submission_id: parsed.data.submission_id,
+        decision: parsed.data.decision,
+        note: parsed.data.note,
+        alder_reaction: parsed.data.alder_reaction ?? null,
+      },
+      nowIso(),
+    );
+    if (!result.ok) {
+      if (result.error === "not_found" || result.error === "submission_not_found") {
+        return fail(reply, 404, "NOT_FOUND", result.message);
+      }
+      if (result.error === "already_reviewed") return fail(reply, 409, "ALREADY_REVIEWED", result.message);
+      return fail(reply, 409, "BOUNTY_CLOSED", result.message);
+    }
+    const response: BountyReviewResponse = envelope({
+      bounty: result.bounty,
+      submission: result.submission,
+      reward: result.reward,
+    });
+    reply.header("Cache-Control", "no-store");
+    return response;
+  });
+
+  app.post("/api/v1/bounties/:id/close", async (request, reply) => {
+    const params = request.params as { id?: string };
+    const id = parsePositiveId(params.id);
+    if (id === null) return fail(reply, 400, "VALIDATION_ERROR", "id moet een positief geheel getal zijn.");
+    const parsed = BountyCloseInputSchema.safeParse(request.body ?? {});
+    if (!parsed.success) {
+      return fail(reply, 400, "VALIDATION_ERROR", "The bounty close request is not valid.", {
+        issues: validationIssues(parsed.error),
+      });
+    }
+    const result = repository.closeBounty(id, parsed.data.note, nowIso());
+    if (!result.ok) {
+      if (result.error === "not_found") return fail(reply, 404, "NOT_FOUND", result.message);
+      return fail(reply, 409, "BOUNTY_NOT_OPEN", result.message);
+    }
+    const response: BountyCloseResponse = envelope({
+      bounty: result.bounty,
+      rejected_entries: result.rejected_entries,
+    });
+    reply.header("Cache-Control", "no-store");
+    return response;
   });
 
   /* ------------------------------ Vending gift ----------------------------- */

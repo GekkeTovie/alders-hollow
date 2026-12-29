@@ -471,11 +471,14 @@ Naast de hierboven uitgewerkte routes kent de server deze actieve endpoints (zie
 | GET | `/api/v1/learning` | Leerpaden: `data` met tracks (voortgang, tier, huidige stage/titel) en self-efficacyregels |
 | GET | `/api/v1/maker/requests` | Legacy bestandslog (`maker-requests.json`) met `meta` (5/2), `requests`, `pending_count`, `unacknowledged_count`, `can_submit`, `cooldown_remaining_cycles` en `open_slots`; de levende bord-/Wants-spiegel gebruikt SQLite via `/api/v1/wants` en `/api/v1/bounty-board` |
 | GET | `/api/v1/brain/mri` | Live MRI-snapshot: ringen, knopen, vitals, geheugenpartities, verdringingslog |
-| GET | `/api/v1/wants` | Maker-verzoeken met `meta` (`cooldown_cycles: 5`, `max_open_requests: 2`), `requests`, `pending_count`, `open_slots` en `can_submit` |
+| GET | `/api/v1/wants` | Maker-verzoeken met `meta` (`cooldown_cycles: 5`, `max_open_requests: 2`), `requests`, `pending_count`, `open_slots` en `can_submit`, plus `residents` en `resident_wants` (bewonerswensen en plannen uit echte behoeften, zones en acties) |
+| GET | `/api/v1/wants/residents` | Bewonerswensen en plannen van Alder, Tik en Echo: `residents` (`needs`, `active_want_id`, `last_reaction`), `wants` (`need_key`, `zone_id`, `plan` met echte `action_id`/`location_id`, `status`, `progress_sec`, `reason`, `reaction`), `active_count` en `fulfilled_count` |
 | POST | `/api/v1/admin/wants/:id` | Maker beslist: body `{ "status": "granted" of "declined", "maker_note"?: string }` (max 600 tekens); antwoord `{ request }`, `404` bij onbekende id |
 | GET | `/api/v1/bounty-board` | Bounty Board zoals op locatie `bounty_board`: positie, `capacity`, `occupied`, `cards` (Maker-verzoeken), plus `requests` (alle kaarten zonder capaciteitsknip) en hetzelfde `meta`/`pending_count`/`open_slots`/`can_submit` als `/api/v1/wants`; de Wants-pagina leest deze ene bron |
-| GET | `/api/v1/bounties` | Bounties met goedgekeurde inzendingen en reacties (`items`, `count`); de drie startvragen van de wereld hebben `is_example: true`, vragen van Alder `false` |
+| GET | `/api/v1/bounties` | Bounties met `reward_embers`, goedgekeurde inzendingen en reacties (`items`, `count`); de drie startvragen van de wereld hebben `is_example: true`, vragen van Alder `false` |
 | POST | `/api/v1/bounties/:id/submit` | Inzending toevoegen: body `{ "visitor_name", "image_url", "caption"? }` (http(s)-URL max 500, caption max 300); `201 { submission }`, `404` bij onbekende bounty |
+| POST | `/api/v1/bounties/:id/review` | Inzending beoordelen: body `{ "submission_id", "decision": "approved" of "rejected", "note"?, "alder_reaction"? }` (strikt; note max 300, reactie max 280). `rejected` geeft `review_note`/`reviewed_at` en geen beloning, de bounty blijft open. De eerste `approved` inzending keert `reward_embers` één keer uit (`bounty_rewards`), zet de bounty op `fulfilled` en antwoordt `{ bounty, submission, reward }`. `404 NOT_FOUND`, `409 ALREADY_REVIEWED`, `409 BOUNTY_CLOSED`, `429 RATE_LIMITED` |
+| POST | `/api/v1/bounties/:id/close` | Open bounty sluiten: body `{ "note"?: string }` (max 300). Wachtende inzendingen worden afgewezen met de notitie en er wordt geen beloning uitgekeerd. Antwoord `{ bounty, rejected_entries }`; `404 NOT_FOUND`, `409 BOUNTY_NOT_OPEN` |
 | GET | `/api/v1/world/space` | Actuele wereldruimte: stations (capaciteit, gebruikt, vrij), wereldgrid, bounds en `expanded` |
 | GET | `/api/v1/world/layout` | `layout` (17 locaties, 24 waypoints, bounds, zones, waypoint_graph), `interiors`, `colliders` en `trellis_manifest` |
 | GET | `/api/v1/world/art-wall` | Kunstmuur in The Ruins: `items` met de tekeningen die een `wall_slot` (1–40) hebben, gesorteerd op slot, plus `capacity: 40` |
@@ -544,6 +547,7 @@ Elk event heeft de vorm `{ "type": "...", "at": "<ISO>", "data": ... }`:
 | `wall_art_updated` | kunstmuur: `artifact_id`, `wall_slot`, `title`, `image_url`, `archived_to_ruins` |
 | `visitor_point` | bezoeker wijst een punt aan: `x`, `z`, `visitor_id`, `text`, `place` (de 3D-scène toont een rimpel) |
 | `world_props_updated` | gewijzigde propstaat: `prop` (volledige `WorldPropRecord` met kind, zone, state en `locked`) |
+| `resident_wants_updated` | nieuwe of afgeronde bewonerswens: `wants` (gewijzigde `ResidentWantRecord`s) en `residents` (samenvatting met behoeften en laatste reactie) |
 | `inventory_updated` | `reason`, `item_slug`, `quantity`, `storage_slot`, `source` |
 | `effect_started` | actief effect: `effect_key`, `source_item_slug`, `label`, `visual_fx`, `started_at`, `expires_at` |
 | `item_asset_ready` | `item_slug`, `target_type`, `model_glb_url`, `photo_url`, `asset_status` |

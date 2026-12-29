@@ -14,7 +14,7 @@ async function main(): Promise<void> {
   const hub = new WsHub();
   const emit = (event: RealtimeEvent): void => hub.broadcast(event);
 
-  const engine = new WorldEngine(config, store);
+  const engine = new WorldEngine(config, store, { residentWants: true });
   const worker = new DecisionWorker({ config, store, engine, onEvent: emit });
 
   let ready = true;

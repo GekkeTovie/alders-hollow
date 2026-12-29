@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import dotenv from "dotenv";
-import type { CharacterCore, HelpActionsConfig, NeedsConfig, PacingConfig, ProfessionsConfig, RunesConfig, SmithRecipeDef, TownLayout, WorldSpaceConfig } from "@alders-hollow/shared";
+import type { CharacterCore, HelpActionsConfig, NeedKey, NeedsConfig, PacingConfig, ProfessionsConfig, RunesConfig, SmithRecipeDef, TownLayout, WorldSpaceConfig } from "@alders-hollow/shared";
 import type { CraftingLimits, InterestLibraryEntry, LlmTier } from "./contracts";
 import type { WeatherConfig } from "./sim/WeatherSystem";
 
@@ -49,6 +49,36 @@ export interface LlmEndpointConfig {
   configured?: boolean;
 }
 
+export interface ResidentWantDef {
+  id: string;
+  need_key: NeedKey;
+  title: string;
+  location_id: string;
+  action_id: string;
+  zone_id: string | null;
+  duration_sec: number;
+  need_deltas: Partial<Record<NeedKey, number>>;
+  speech: string;
+}
+
+export interface ResidentDef {
+  id: string;
+  name: string;
+  kind: "companion" | "merchant";
+  role: string;
+  needs: Partial<Record<NeedKey, number>>;
+  decay_per_minute: Partial<Record<NeedKey, number>>;
+  cooldown_minutes: number;
+  wants: ResidentWantDef[];
+}
+
+export interface ResidentsConfig {
+  version: number;
+  state_key?: string;
+  alder: { cadence_minutes: number; max_open_wants: number; max_plan_steps: number };
+  residents: ResidentDef[];
+}
+
 export interface AppConfig {
   rootDir: string;
   port: number;
@@ -86,6 +116,8 @@ export interface AppConfig {
   /** Fase 4 rune recipes (runes.json). */
   runes: RunesConfig;
   town: TownLayout;
+  /** Resident wants and deterministic plans for Alder, Tik and Echo (residents.json). */
+  residents: ResidentsConfig;
   /** Display-station capacities and world grid expansion (world-space.json). */
   worldSpace: WorldSpaceConfig;
   needs: NeedsConfig;
@@ -257,6 +289,10 @@ export function loadConfig(options: { env?: NodeJS.ProcessEnv; rootDir?: string;
   };
   const interestLibrary = loadInterestLibrary(rootDir);
   const town = readJson<TownLayout>(path.join(configDir, "town-layout.json"));
+  const residentsPath = path.join(configDir, "residents.json");
+  const residents = fs.existsSync(residentsPath)
+    ? readJson<ResidentsConfig>(residentsPath)
+    : { version: 1, alder: { cadence_minutes: 25, max_open_wants: 1, max_plan_steps: 2 }, residents: [] };
   const professionsPath = path.join(configDir, "professions.json");
   const professions: ProfessionsConfig = fs.existsSync(professionsPath)
     ? readJson<ProfessionsConfig>(professionsPath)
@@ -435,6 +471,7 @@ export function loadConfig(options: { env?: NodeJS.ProcessEnv; rootDir?: string;
     craftingLimits,
     interestLibrary,
     town,
+    residents,
     professions,
     crafting,
     runes,

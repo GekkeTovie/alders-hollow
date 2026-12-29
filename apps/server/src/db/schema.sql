@@ -96,7 +96,7 @@ CREATE TABLE IF NOT EXISTS action_log (
   payload_json TEXT,
   reason_why TEXT,
   speech TEXT,
-  decision_source TEXT NOT NULL CHECK (decision_source IN ('small_model','big_model','queued','autopilot','fallback')),
+  decision_source TEXT NOT NULL CHECK (decision_source IN ('small_model','big_model','queued','autopilot','fallback','want_plan')),
   model_name TEXT,
   prompt_tokens INTEGER,
   completion_tokens INTEGER,

@@ -2,9 +2,13 @@ import { WALL_ART_CAPACITY } from "@alders-hollow/shared";
 import type {
   Bounty,
   BountyModerationStatus,
+  BountyRewardRecord,
   BountyStatus,
   BountySubmission,
   BountyWithSubmissions,
+  ResidentWantRecord,
+  ResidentWantStatus,
+  ResidentWantStep,
   WantChannel,
   WantRecord,
   WantRequestType,
@@ -96,6 +100,8 @@ export class V21Repository {
       caption: str(row.caption),
       moderation_status: (str(row.moderation_status, "pending") as BountyModerationStatus) || "pending",
       alder_reaction: nullableStr(row.alder_reaction),
+      review_note: str(row.review_note),
+      reviewed_at: nullableStr(row.reviewed_at),
       created_at: str(row.created_at) || new Date(0).toISOString(),
     };
   }
@@ -107,7 +113,18 @@ export class V21Repository {
       prompt_text: str(row.prompt_text),
       status: (str(row.status, "open") as BountyStatus) || "open",
       created_day: Math.max(1, Math.floor(num(row.created_day, 1))),
+      reward_embers: Math.max(0, Math.floor(num(row.reward_embers, 0))),
       is_example: num(row.is_example, 0) === 1,
+    };
+  }
+
+  private mapReward(row: Row): BountyRewardRecord {
+    return {
+      bounty_id: Math.max(1, Math.floor(num(row.bounty_id, 1))),
+      submission_id: Math.max(1, Math.floor(num(row.submission_id, 1))),
+      visitor_name: str(row.visitor_name),
+      amount_embers: Math.max(0, Math.floor(num(row.amount_embers, 0))),
+      paid_at: str(row.paid_at) || new Date(0).toISOString(),
     };
   }
 
@@ -135,6 +152,40 @@ export class V21Repository {
     return row ? this.mapBounty(row) : null;
   }
 
+  getBountyWithSubmissions(id: number): BountyWithSubmissions | null {
+    if (!this.db) return null;
+    const row = asRow(this.db.prepare("SELECT * FROM bounties WHERE id = ?").get(id));
+    if (!row) return null;
+    const bounty = this.mapBounty(row);
+    const submissions = asRows(
+      this.db.prepare("SELECT * FROM bounty_submissions WHERE bounty_id = ? ORDER BY id ASC").all(bounty.id),
+    ).map((r) => this.mapSubmission(r));
+    return {
+      ...bounty,
+      submission_count: submissions.length,
+      approved_submissions: submissions.filter((s) => s.moderation_status === "approved"),
+    };
+  }
+
+  getBountySubmission(id: number): BountySubmission | null {
+    if (!this.db) return null;
+    const row = asRow(this.db.prepare("SELECT * FROM bounty_submissions WHERE id = ?").get(id));
+    return row ? this.mapSubmission(row) : null;
+  }
+
+  getBountyReward(bountyId: number): BountyRewardRecord | null {
+    if (!this.db) return null;
+    const row = asRow(this.db.prepare("SELECT * FROM bounty_rewards WHERE bounty_id = ?").get(bountyId));
+    return row ? this.mapReward(row) : null;
+  }
+
+  listBountyRewards(limit = 50): BountyRewardRecord[] {
+    if (!this.db) return [];
+    return asRows(this.db.prepare("SELECT * FROM bounty_rewards ORDER BY paid_at DESC, id DESC LIMIT ?").all(limit)).map(
+      (row) => this.mapReward(row),
+    );
+  }
+
   createBountySubmission(
     bountyId: number,
     input: { visitor_name: string; image_url: string; caption: string },
@@ -144,14 +195,298 @@ export class V21Repository {
     const result = this.db
       .prepare(
         `INSERT INTO bounty_submissions
-          (bounty_id, visitor_name, image_url, caption, moderation_status, alder_reaction, created_at)
-         VALUES (?, ?, ?, ?, 'pending', NULL, ?)`,
+          (bounty_id, visitor_name, image_url, caption, moderation_status, alder_reaction, review_note, reviewed_at, created_at)
+         VALUES (?, ?, ?, ?, 'pending', NULL, '', NULL, ?)`,
       )
       .run(bountyId, input.visitor_name, input.image_url, input.caption, nowIso);
     const row = asRow(
       this.db.prepare("SELECT * FROM bounty_submissions WHERE id = ?").get(Number(result.lastInsertRowid ?? 0)),
     );
     return row ? this.mapSubmission(row) : null;
+  }
+
+  /**
+   * Fair review: a rejected entry never pays and leaves the bounty open; the first approved
+   * entry pays the reward once and fulfils the bounty. Closed/fulfilled bounties cannot be reviewed.
+   */
+  reviewBountySubmission(
+    bountyId: number,
+    input: { submission_id: number; decision: "approved" | "rejected"; note: string; alder_reaction?: string | null },
+    nowIso: string,
+  ):
+    | { ok: true; bounty: BountyWithSubmissions; submission: BountySubmission; reward: BountyRewardRecord | null }
+    | { ok: false; error: "not_found" | "submission_not_found" | "bounty_closed" | "already_reviewed"; message: string } {
+    if (!this.db) return { ok: false, error: "not_found", message: "Bounty not found." };
+    const bountyRow = asRow(this.db.prepare("SELECT * FROM bounties WHERE id = ?").get(bountyId));
+    if (!bountyRow) return { ok: false, error: "not_found", message: "Bounty not found." };
+    const bounty = this.mapBounty(bountyRow);
+    const submissionRow = asRow(
+      this.db.prepare("SELECT * FROM bounty_submissions WHERE id = ? AND bounty_id = ?").get(input.submission_id, bountyId),
+    );
+    if (!submissionRow) {
+      return { ok: false, error: "submission_not_found", message: "Entry not found on this bounty." };
+    }
+    const submission = this.mapSubmission(submissionRow);
+    if (submission.moderation_status !== "pending") {
+      return { ok: false, error: "already_reviewed", message: "This entry has already been reviewed." };
+    }
+    if (bounty.status !== "open") {
+      return { ok: false, error: "bounty_closed", message: "This bounty is no longer open for review." };
+    }
+
+    if (input.decision === "rejected") {
+      const result = this.db
+        .prepare(
+          `UPDATE bounty_submissions
+           SET moderation_status = 'rejected', alder_reaction = ?, review_note = ?, reviewed_at = ?
+           WHERE id = ? AND moderation_status = 'pending'`,
+        )
+        .run(input.alder_reaction ?? null, input.note, nowIso, input.submission_id);
+      if (result.changes === 0) {
+        return { ok: false, error: "already_reviewed", message: "This entry has already been reviewed." };
+      }
+      return {
+        ok: true,
+        bounty: this.getBountyWithSubmissions(bountyId)!,
+        submission: this.getBountySubmission(input.submission_id)!,
+        reward: null,
+      };
+    }
+
+    if (this.getBountyReward(bountyId)) {
+      return { ok: false, error: "bounty_closed", message: "This bounty already paid its reward." };
+    }
+    const updatedSubmission = this.db
+      .prepare(
+        `UPDATE bounty_submissions
+         SET moderation_status = 'approved', alder_reaction = ?, review_note = ?, reviewed_at = ?
+         WHERE id = ? AND moderation_status = 'pending'`,
+      )
+      .run(input.alder_reaction ?? null, input.note, nowIso, input.submission_id);
+    if (updatedSubmission.changes === 0) {
+      return { ok: false, error: "already_reviewed", message: "This entry has already been reviewed." };
+    }
+    const fulfilled = this.db
+      .prepare("UPDATE bounties SET status = 'fulfilled' WHERE id = ? AND status = 'open'")
+      .run(bountyId);
+    if (fulfilled.changes === 0) {
+      this.db
+        .prepare("UPDATE bounty_submissions SET moderation_status = 'pending', alder_reaction = NULL, review_note = '', reviewed_at = NULL WHERE id = ?")
+        .run(input.submission_id);
+      return { ok: false, error: "bounty_closed", message: "This bounty is no longer open for review." };
+    }
+    try {
+      this.db
+        .prepare(
+          `INSERT INTO bounty_rewards (bounty_id, submission_id, visitor_name, amount_embers, paid_at)
+           VALUES (?, ?, ?, ?, ?)`,
+        )
+        .run(bountyId, input.submission_id, submission.visitor_name, bounty.reward_embers, nowIso);
+    } catch {
+      this.db.prepare("UPDATE bounties SET status = 'open' WHERE id = ?").run(bountyId);
+      this.db
+        .prepare("UPDATE bounty_submissions SET moderation_status = 'pending', alder_reaction = NULL, review_note = '', reviewed_at = NULL WHERE id = ?")
+        .run(input.submission_id);
+      return { ok: false, error: "bounty_closed", message: "This bounty already paid its reward." };
+    }
+    return {
+      ok: true,
+      bounty: this.getBountyWithSubmissions(bountyId)!,
+      submission: this.getBountySubmission(input.submission_id)!,
+      reward: this.getBountyReward(bountyId),
+    };
+  }
+
+  /** Close an open bounty; pending entries become rejected with a fair note and no reward. */
+  closeBounty(
+    bountyId: number,
+    note: string,
+    nowIso: string,
+  ):
+    | { ok: true; bounty: BountyWithSubmissions; rejected_entries: number }
+    | { ok: false; error: "not_found" | "not_open"; message: string } {
+    if (!this.db) return { ok: false, error: "not_found", message: "Bounty not found." };
+    const bountyRow = asRow(this.db.prepare("SELECT * FROM bounties WHERE id = ?").get(bountyId));
+    if (!bountyRow) return { ok: false, error: "not_found", message: "Bounty not found." };
+    const bounty = this.mapBounty(bountyRow);
+    if (bounty.status !== "open") {
+      return { ok: false, error: "not_open", message: "Only an open bounty can be closed." };
+    }
+    const reason = note || "The bounty closed before this entry was reviewed.";
+    const rejected = this.db
+      .prepare(
+        `UPDATE bounty_submissions
+         SET moderation_status = 'rejected', alder_reaction = NULL, review_note = ?, reviewed_at = ?
+         WHERE bounty_id = ? AND moderation_status = 'pending'`,
+      )
+      .run(reason, nowIso, bountyId);
+    this.db.prepare("UPDATE bounties SET status = 'closed' WHERE id = ? AND status = 'open'").run(bountyId);
+    return {
+      ok: true,
+      bounty: this.getBountyWithSubmissions(bountyId)!,
+      rejected_entries: Number(rejected.changes ?? 0),
+    };
+  }
+
+  /* ----------------------------- Resident wants ---------------------------- */
+
+  private mapResidentWant(row: Row): ResidentWantRecord {
+    let plan: ResidentWantStep[] = [];
+    try {
+      const parsed = JSON.parse(str(row.plan_json, "[]")) as unknown;
+      if (Array.isArray(parsed)) plan = parsed as ResidentWantStep[];
+    } catch {
+      plan = [];
+    }
+    return {
+      id: Math.max(1, Math.floor(num(row.id, 1))),
+      resident_id: str(row.resident_id),
+      resident_name: str(row.resident_name),
+      kind: (str(row.kind, "companion") as ResidentWantRecord["kind"]) || "companion",
+      need_key: str(row.need_key, "curiosity") as ResidentWantRecord["need_key"],
+      title: str(row.title),
+      zone_id: nullableStr(row.zone_id),
+      location_id: str(row.location_id),
+      action_id: str(row.action_id),
+      status: (str(row.status, "planned") as ResidentWantStatus) || "planned",
+      plan,
+      current_step: Math.max(0, Math.floor(num(row.current_step, 0))),
+      progress_sec: Math.max(0, Number(row.progress_sec ?? 0)),
+      created_day: Math.max(1, Math.floor(num(row.created_day, 1))),
+      created_at: str(row.created_at) || new Date(0).toISOString(),
+      updated_at: str(row.updated_at) || str(row.created_at) || new Date(0).toISOString(),
+      resolved_at: nullableStr(row.resolved_at),
+      reason: str(row.reason),
+      reaction: str(row.reaction),
+      speech: str(row.speech),
+    };
+  }
+
+  createResidentWant(input: {
+    resident_id: string;
+    resident_name: string;
+    kind: ResidentWantRecord["kind"];
+    need_key: ResidentWantRecord["need_key"];
+    title: string;
+    zone_id: string | null;
+    location_id: string;
+    action_id: string;
+    status: ResidentWantStatus;
+    plan: ResidentWantStep[];
+    created_day: number;
+    created_at: string;
+    speech: string;
+  }): ResidentWantRecord | null {
+    if (!this.db) return null;
+    const result = this.db
+      .prepare(
+        `INSERT INTO resident_wants
+          (resident_id, resident_name, kind, need_key, title, zone_id, location_id, action_id, status, plan_json, current_step, progress_sec, created_day, created_at, updated_at, resolved_at, reason, reaction, speech)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, NULL, '', '', ?)`,
+      )
+      .run(
+        input.resident_id,
+        input.resident_name,
+        input.kind,
+        input.need_key,
+        input.title,
+        input.zone_id,
+        input.location_id,
+        input.action_id,
+        input.status,
+        JSON.stringify(input.plan),
+        input.created_day,
+        input.created_at,
+        input.created_at,
+        input.speech,
+      );
+    return this.getResidentWant(Number(result.lastInsertRowid ?? 0));
+  }
+
+  getResidentWant(id: number): ResidentWantRecord | null {
+    if (!this.db) return null;
+    const row = asRow(this.db.prepare("SELECT * FROM resident_wants WHERE id = ?").get(id));
+    return row ? this.mapResidentWant(row) : null;
+  }
+
+  listResidentWants(limit = 60): ResidentWantRecord[] {
+    if (!this.db) return [];
+    return asRows(this.db.prepare("SELECT * FROM resident_wants ORDER BY id DESC LIMIT ?").all(limit)).map((row) =>
+      this.mapResidentWant(row),
+    );
+  }
+
+  activeResidentWant(residentId: string): ResidentWantRecord | null {
+    if (!this.db) return null;
+    const row = asRow(
+      this.db
+        .prepare(
+          "SELECT * FROM resident_wants WHERE resident_id = ? AND status IN ('planned','active') ORDER BY id DESC LIMIT 1",
+        )
+        .get(residentId),
+    );
+    return row ? this.mapResidentWant(row) : null;
+  }
+
+  lastResidentWant(residentId: string): ResidentWantRecord | null {
+    if (!this.db) return null;
+    const row = asRow(
+      this.db.prepare("SELECT * FROM resident_wants WHERE resident_id = ? ORDER BY id DESC LIMIT 1").get(residentId),
+    );
+    return row ? this.mapResidentWant(row) : null;
+  }
+
+  updateResidentWant(
+    id: number,
+    patch: Partial<{
+      status: ResidentWantStatus;
+      plan: ResidentWantStep[];
+      current_step: number;
+      progress_sec: number;
+      updated_at: string;
+      resolved_at: string | null;
+      reason: string;
+      reaction: string;
+      speech: string;
+    }>,
+  ): ResidentWantRecord | null {
+    if (!this.db) return null;
+    const sets: string[] = [];
+    const values: unknown[] = [];
+    const columns: Array<[keyof typeof patch, string]> = [
+      ["status", "status"],
+      ["plan", "plan_json"],
+      ["current_step", "current_step"],
+      ["progress_sec", "progress_sec"],
+      ["updated_at", "updated_at"],
+      ["resolved_at", "resolved_at"],
+      ["reason", "reason"],
+      ["reaction", "reaction"],
+      ["speech", "speech"],
+    ];
+    for (const [key, column] of columns) {
+      if (!(key in patch)) continue;
+      sets.push(`${column} = ?`);
+      const value = patch[key];
+      values.push(key === "plan" ? JSON.stringify(value ?? []) : value);
+    }
+    if (sets.length === 0) return this.getResidentWant(id);
+    values.push(id);
+    const result = this.db.prepare(`UPDATE resident_wants SET ${sets.join(", ")} WHERE id = ?`).run(...values);
+    if (result.changes === 0) return null;
+    return this.getResidentWant(id);
+  }
+
+  hasZoneUnlock(zoneId: string): boolean {
+    const getter = (this.store as unknown as { getZoneUnlock?: (id: string) => unknown }).getZoneUnlock;
+    if (typeof getter === "function") {
+      try {
+        return Boolean(getter.call(this.store, zoneId));
+      } catch {
+        return false;
+      }
+    }
+    return false;
   }
 
   /* ------------------------- Shrine offering likes -------------------------- */

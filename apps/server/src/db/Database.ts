@@ -270,6 +270,43 @@ CREATE INDEX IF NOT EXISTS idx_world_props_kind ON world_props_state(kind);
 CREATE INDEX IF NOT EXISTS idx_world_props_zone ON world_props_state(zone_id);
 `;
 
+/** Terugval voor de resident wants en bounty rewards migratie (2026-12-28). */
+const RESIDENT_WANTS_SQL_FALLBACK = `
+CREATE TABLE IF NOT EXISTS resident_wants (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  resident_id TEXT NOT NULL,
+  resident_name TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('alder','companion','merchant')),
+  need_key TEXT NOT NULL,
+  title TEXT NOT NULL,
+  zone_id TEXT,
+  location_id TEXT NOT NULL,
+  action_id TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'planned' CHECK (status IN ('planned','active','fulfilled','blocked','expired')),
+  plan_json TEXT NOT NULL DEFAULT '[]',
+  current_step INTEGER NOT NULL DEFAULT 0,
+  progress_sec REAL NOT NULL DEFAULT 0,
+  created_day INTEGER NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  resolved_at TEXT,
+  reason TEXT NOT NULL DEFAULT '',
+  reaction TEXT NOT NULL DEFAULT '',
+  speech TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_resident_wants_resident ON resident_wants(resident_id, status, id DESC);
+CREATE INDEX IF NOT EXISTS idx_resident_wants_status ON resident_wants(status, updated_at DESC);
+CREATE TABLE IF NOT EXISTS bounty_rewards (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  bounty_id INTEGER NOT NULL UNIQUE REFERENCES bounties(id) ON DELETE CASCADE,
+  submission_id INTEGER NOT NULL REFERENCES bounty_submissions(id) ON DELETE CASCADE,
+  visitor_name TEXT NOT NULL,
+  amount_embers INTEGER NOT NULL,
+  paid_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_bounty_rewards_paid ON bounty_rewards(paid_at DESC);
+`;
+
 /** Terugval voor de winkel-/beursmigratie (2026-12-24). */
 const WINKEL_SQL_FALLBACK = `
 CREATE TABLE IF NOT EXISTS winkel_sales (
@@ -579,24 +616,27 @@ function buildFtsMatch(query: string): string {
 }
 
 /** Small starter set of bounties; marked is_example so Alder's own prompts stand apart. */
-export const EXAMPLE_BOUNTIES: ReadonlyArray<{ title: string; prompt_text: string; created_day: number }> = [
+export const EXAMPLE_BOUNTIES: ReadonlyArray<{ title: string; prompt_text: string; created_day: number; reward_embers: number }> = [
   {
     title: "Rain on the pond",
     prompt_text:
       "Draw the rain meeting the pond at dusk: ripples on the dark water, lantern light on the reeds, and the waterwheel turning behind it.",
     created_day: 1,
+    reward_embers: 18,
   },
   {
     title: "A small clockwork thing",
     prompt_text:
       "Make a little clockwork object from scrap you found in the Hollow. Something that turns, clicks or keeps a small secret.",
     created_day: 1,
+    reward_embers: 24,
   },
   {
     title: "The lantern you would follow home",
     prompt_text:
       "Photograph the lantern you would follow home on a dark night, and tell Alder why that one and not another.",
     created_day: 1,
+    reward_embers: 15,
   },
 ];
 
@@ -661,18 +701,58 @@ export class AppDatabase implements WorldStore, V21Store {
     const seed = this.raw.transaction(() => {
       const exists = this.raw.prepare("SELECT 1 AS found FROM bounties WHERE title = ? LIMIT 1");
       const insert = this.raw.prepare(
-        `INSERT INTO bounties (title, prompt_text, status, created_day, is_example)
-         VALUES (?, ?, 'open', ?, 1)`,
+        `INSERT INTO bounties (title, prompt_text, status, created_day, is_example, reward_embers)
+         VALUES (?, ?, 'open', ?, 1, ?)`,
       );
       let inserted = 0;
       for (const row of EXAMPLE_BOUNTIES) {
         if (exists.get(row.title)) continue;
-        insert.run(row.title, row.prompt_text, row.created_day);
+        insert.run(row.title, row.prompt_text, row.created_day, row.reward_embers);
         inserted += 1;
       }
       return inserted;
     });
     return Number(seed());
+  }
+
+  /**
+   * Widen the action_log decision_source CHECK once for want_plan (golf 2). SQLite cannot alter a
+   * CHECK constraint in place, so rebuild the table only when the old constraint is still present.
+   */
+  private migrateActionLogDecisionSource(): void {
+    const row = this.raw
+      .prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'action_log'")
+      .get() as { sql?: string } | undefined;
+    const sql = String(row?.sql ?? "");
+    if (!sql || sql.includes("'want_plan'")) return;
+    const tx = this.raw.transaction(() => {
+      this.raw.exec(`
+        ALTER TABLE action_log RENAME TO action_log_legacy_want_plan;
+        CREATE TABLE action_log (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          world_day INTEGER NOT NULL,
+          world_minute REAL NOT NULL,
+          action_type TEXT NOT NULL,
+          target_location TEXT,
+          payload_json TEXT,
+          reason_why TEXT,
+          speech TEXT,
+          decision_source TEXT NOT NULL CHECK (decision_source IN ('small_model','big_model','queued','autopilot','fallback','want_plan')),
+          model_name TEXT,
+          prompt_tokens INTEGER,
+          completion_tokens INTEGER,
+          latency_ms INTEGER,
+          created_at TEXT NOT NULL
+        );
+        INSERT INTO action_log (id, world_day, world_minute, action_type, target_location, payload_json, reason_why, speech, decision_source, model_name, prompt_tokens, completion_tokens, latency_ms, created_at)
+          SELECT id, world_day, world_minute, action_type, target_location, payload_json, reason_why, speech, decision_source, model_name, prompt_tokens, completion_tokens, latency_ms, created_at
+          FROM action_log_legacy_want_plan;
+        DROP TABLE action_log_legacy_want_plan;
+        CREATE INDEX IF NOT EXISTS idx_action_log_day ON action_log(world_day, id);
+        CREATE INDEX IF NOT EXISTS idx_action_log_created ON action_log(created_at);
+      `);
+    });
+    tx();
   }
 
   private ensureColumn(table: string, column: string, definition: string): void {
@@ -764,6 +844,23 @@ export class AppDatabase implements WorldStore, V21Store {
     let worldPropsSql = WORLD_PROPS_SQL_FALLBACK;
     if (fs.existsSync(worldPropsMigrationPath)) worldPropsSql = fs.readFileSync(worldPropsMigrationPath, "utf8");
     this.raw.exec(worldPropsSql);
+    // Golf 2 (2026-12-28): resident wants/plans, bounty rewards and review fields (additive).
+    const residentMigrationPath = path.join(path.dirname(schemaPath), "migrations", "20261228_resident_wants_bounty_rewards.sql");
+    let residentSql = RESIDENT_WANTS_SQL_FALLBACK;
+    if (fs.existsSync(residentMigrationPath)) residentSql = fs.readFileSync(residentMigrationPath, "utf8");
+    this.raw.exec(residentSql);
+    this.ensureColumn("bounties", "is_example", "INTEGER NOT NULL DEFAULT 0");
+    this.ensureColumn("bounties", "reward_embers", "INTEGER NOT NULL DEFAULT 0");
+    this.ensureColumn("bounty_submissions", "review_note", "TEXT NOT NULL DEFAULT ''");
+    this.ensureColumn("bounty_submissions", "reviewed_at", "TEXT");
+    this.ensureColumn("bounty_submissions", "visitor_name", "TEXT NOT NULL DEFAULT ''");
+    // Backfill rewards for the three starter prompts on existing databases (idempotent).
+    for (const row of EXAMPLE_BOUNTIES) {
+      this.raw
+        .prepare("UPDATE bounties SET reward_embers = ? WHERE title = ? AND is_example = 1 AND reward_embers = 0")
+        .run(row.reward_embers, row.title);
+    }
+    this.migrateActionLogDecisionSource();
     this.ensureColumn("item_catalog", "item_kind", "TEXT NOT NULL DEFAULT 'misc'");
     this.ensureColumn("item_catalog", "stats_json", "TEXT");
     this.ensureColumn("item_catalog", "enchant_slots", "INTEGER NOT NULL DEFAULT 0");

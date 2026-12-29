@@ -33,7 +33,8 @@ export type DecisionSource =
   | "big_model"
   | "queued"
   | "autopilot"
-  | "fallback";
+  | "fallback"
+  | "want_plan";
 
 export type ArtifactKind = "drawing" | "code" | "diary" | "music_patch" | "compass";
 export type MemoryKind = "episodic" | "social" | "creation" | "discovery";
@@ -755,7 +756,8 @@ export type RealtimeEventType =
   | "economy_updated"
   | "actor_positions"
   | "bounty_board_updated"
-  | "world_space_updated";
+  | "world_space_updated"
+  | "resident_wants_updated";
 
 export interface RealtimeEvent<T = unknown> {
   type: RealtimeEventType;

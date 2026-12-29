@@ -194,7 +194,14 @@ export const ENDPOINTS: EndpointDoc[] = [
     path: "/api/v1/wants",
     group: "maker",
     summary: "Wants ledger (mirror)",
-    detail: "Maker requests from Alder with status (pending, granted, declined), maker_note, pending_count, open_slots and can_submit, plus the cooldown limits (5/2). The Wants page reads the same snapshot from /api/v1/bounty-board.",
+    detail: "Maker requests from Alder with status (pending, granted, declined), maker_note, pending_count, open_slots and can_submit, plus the cooldown limits (5/2) and the resident wants (residents and resident_wants) planned from real needs, zones and town actions. The Wants page reads the same snapshot from /api/v1/bounty-board.",
+  },
+  {
+    method: "GET",
+    path: "/api/v1/wants/residents",
+    group: "maker",
+    summary: "Resident wants and plans",
+    detail: "Deterministic wants for Alder, Tik and Echo: residents (needs, active_want_id, last_reaction) plus wants with need_key, zone_id, plan steps (real action_id and location_id), status (planned, active, fulfilled, blocked, expired), progress, resolved_at, reason and reaction. Alder's plan runs on the normal action queue with decision_source want_plan, without an LLM call per step.",
   },
   {
     method: "GET",
@@ -215,7 +222,7 @@ export const ENDPOINTS: EndpointDoc[] = [
     path: "/api/v1/bounties",
     group: "maker",
     summary: "Visitor bounties",
-    detail: "Open, fulfilled and closed bounties with submission_count and approved_submissions (including Alder's reaction). The starter prompts carry is_example: true.",
+    detail: "Open, fulfilled and closed bounties with reward_embers, submission_count and approved_submissions (including Alder's reaction and review note). The starter prompts carry is_example: true.",
   },
   {
     method: "POST",
@@ -223,6 +230,20 @@ export const ENDPOINTS: EndpointDoc[] = [
     group: "maker",
     summary: "Submit a bounty entry",
     detail: "Body: visitor_name (1–40 chars), image_url (http(s), max 500) and optional caption (max 300). Creates a pending entry; 404 for an unknown bounty and 409 when the bounty is not open. Rate limited per IP.",
+  },
+  {
+    method: "POST",
+    path: "/api/v1/bounties/:id/review",
+    group: "maker",
+    summary: "Approve or reject a bounty entry",
+    detail: "Body: submission_id (positive integer), decision (approved or rejected), optional note (max 300) and optional alder_reaction (max 280). A rejected entry gets review_note/reviewed_at and no reward; the bounty stays open. The first approved entry pays reward_embers once, records one bounty_rewards row and fulfils the bounty; later reviews return 409 ALREADY_REVIEWED or BOUNTY_CLOSED. 404 for unknown bounty or entry, 429 rate limited.",
+  },
+  {
+    method: "POST",
+    path: "/api/v1/bounties/:id/close",
+    group: "maker",
+    summary: "Close a bounty fairly",
+    detail: "Body: optional note (max 300). Closes an open bounty, marks every pending entry rejected with the note and pays no reward. Returns the bounty and rejected_entries; 404 for unknown bounty, 409 BOUNTY_NOT_OPEN when it is already closed or fulfilled.",
   },
   {
     method: "POST",
@@ -502,6 +523,7 @@ export const EVENTS = [
   "actor_positions",
   "bounty_board_updated",
   "world_space_updated",
+  "resident_wants_updated",
 ] as const;
 
 export const STATUS_CODES = [
@@ -556,6 +578,18 @@ export function buildExamples(origin: string): EndpointExample[] {
       code: `curl -s -X POST ${base}/api/v1/admin/wants/2 \\
   -H "Content-Type: application/json" \\
   -d '{"status":"granted","maker_note":"I will place a reading bench in the atelier."}'`,
+    },
+    {
+      title: "Read residents' plans",
+      note: "Alder, Tik and Echo plan from the same seven needs and real town actions without an LLM call per step.",
+      code: `curl -s ${base}/api/v1/wants/residents \\
+  -H "Accept: application/json"`,
+    },
+    {
+      title: "Read the live props behind /map",
+      note: "Every door, cabinet, shard pile, pond level and storage state in world_props_state.",
+      code: `curl -s ${base}/api/v1/world/props \\
+  -H "Accept: application/json"`,
     },
     {
       title: "Read the layout behind /map",
