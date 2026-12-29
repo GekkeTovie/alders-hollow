@@ -1,0 +1,116 @@
+{
+  "at": "2026-12-29T01:47:22.082Z",
+  "base": "https://alder.tovie.it.com",
+  "pages": {
+    "desktop": {
+      "status": 200,
+      "visitorId": "Visitor-95f6c97e",
+      "alder": {
+        "x": -34.1,
+        "z": 24.7
+      },
+      "reach": 4.5,
+      "dists": [
+        {
+          "id": "hat:spare",
+          "label": "Spare brimmed hat",
+          "d": 67.76761763556397,
+          "x": 4.5,
+          "z": -31
+        },
+        {
+          "id": "item:brass_cup",
+          "label": "Small brass cup",
+          "d": 9.241753080449623,
+          "x": -28.7,
+          "z": 32.2
+        },
+        {
+          "id": "item:paper_lantern",
+          "label": "Paper lantern",
+          "d": 59.57390368273679,
+          "x": -4.5,
+          "z": -27
+        }
+      ],
+      "far": {
+        "id": "hat:spare",
+        "label": "Spare brimmed hat",
+        "d": 67.76761763556397,
+        "x": 4.5,
+        "z": -31
+      },
+      "reachText": "Alder at -34.1, 24.7 · reach 4.5 m",
+      "errorText": "Alder is too far away. Move him closer to the prop first.",
+      "handsAfter": {
+        "left": null,
+        "right": null
+      },
+      "api": {
+        "status": 409,
+        "code": "TOO_FAR",
+        "message": "Alder is too far from that prop. Move Alder within 4.5 m to pick it up."
+      },
+      "screenshot": "C:\\Users\\TovieIT\\Projects\\alders-hollow\\docs\\evidence\\klein-mauritius-golf3-slices-20261229\\screenshots\\step2-too-far-desktop.png",
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failed": []
+    },
+    "mobile": {
+      "status": 200,
+      "visitorId": "Visitor-f49ed9d3",
+      "alder": {
+        "x": -34.1,
+        "z": 24.7
+      },
+      "reach": 4.5,
+      "dists": [
+        {
+          "id": "hat:spare",
+          "label": "Spare brimmed hat",
+          "d": 67.76761763556397,
+          "x": 4.5,
+          "z": -31
+        },
+        {
+          "id": "item:brass_cup",
+          "label": "Small brass cup",
+          "d": 9.241753080449623,
+          "x": -28.7,
+          "z": 32.2
+        },
+        {
+          "id": "item:paper_lantern",
+          "label": "Paper lantern",
+          "d": 59.57390368273679,
+          "x": -4.5,
+          "z": -27
+        }
+      ],
+      "far": {
+        "id": "hat:spare",
+        "label": "Spare brimmed hat",
+        "d": 67.76761763556397,
+        "x": 4.5,
+        "z": -31
+      },
+      "reachText": "Alder at -34.1, 24.7 · reach 4.5 m",
+      "errorText": "Alder is too far away. Move him closer to the prop first.",
+      "handsAfter": {
+        "left": null,
+        "right": null
+      },
+      "api": {
+        "status": 409,
+        "code": "TOO_FAR",
+        "message": "Alder is too far from that prop. Move Alder within 4.5 m to pick it up."
+      },
+      "screenshot": "C:\\Users\\TovieIT\\Projects\\alders-hollow\\docs\\evidence\\klein-mauritius-golf3-slices-20261229\\screenshots\\step2-too-far-390.png",
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failed": []
+    }
+  },
+  "failures": [],
+  "verdict": "PASS"
+}
