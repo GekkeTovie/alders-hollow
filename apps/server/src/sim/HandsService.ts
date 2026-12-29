@@ -13,6 +13,7 @@ export type HandsError =
   | "locked_zone"
   | "already_worn"
   | "not_worn"
+  | "too_far"
   | "unavailable";
 
 export type HandsResult =
@@ -22,6 +23,8 @@ export type HandsResult =
 type DropResult = { ok: true; props: WorldPropRecord[] } | { ok: false; error: HandsError; message: string };
 
 const HANDS: HandName[] = ["left", "right"];
+/** Alder must stand within this distance of a prop to pick it up or place it. */
+export const HANDS_REACH = 4.5;
 
 /**
  * Golf 3 two-hand slice: pick up, carry and place movable props from world_props_state without
@@ -29,9 +32,23 @@ const HANDS: HandName[] = ["left", "right"];
  */
 export class HandsService {
   private readonly props: WorldPropsState;
+  private readonly alderPosition: () => { x: number; z: number };
 
-  constructor(props: WorldPropsState) {
+  constructor(props: WorldPropsState, alderPosition: () => { x: number; z: number }) {
     this.props = props;
+    this.alderPosition = alderPosition;
+  }
+
+  private alderPoint(): { x: number; z: number } {
+    const raw = this.alderPosition();
+    const x = Number(raw?.x);
+    const z = Number(raw?.z);
+    return { x: Number.isFinite(x) ? x : 0, z: Number.isFinite(z) ? z : 0 };
+  }
+
+  private distanceTo(x: number, z: number): number {
+    const alder = this.alderPoint();
+    return Math.hypot(alder.x - x, alder.z - z);
   }
 
   private movableProps(): WorldPropRecord[] {
@@ -74,6 +91,8 @@ export class HandsService {
       hands: { left: left ?? null, right: right ?? null },
       hat_on_alder: movable.some((prop) => prop.kind === "hat" && this.stateOf(prop).worn_by === "alder"),
       movable_props: movable,
+      alder: this.alderPoint(),
+      reach: HANDS_REACH,
     };
   }
 
@@ -98,6 +117,13 @@ export class HandsService {
       target = this.freeHand(visitorId);
       if (!target) return { ok: false, error: "hands_full", message: "Both hands are already full." };
     }
+    if (this.distanceTo(state.x, state.z) > HANDS_REACH) {
+      return {
+        ok: false,
+        error: "too_far",
+        message: `Alder is too far from that prop. Move Alder within ${HANDS_REACH} m to pick it up.`,
+      };
+    }
 
     const updated = this.props.setMovableState(
       prop.id,
@@ -120,6 +146,13 @@ export class HandsService {
     const placement = this.props.validatePlacement(x, z, { ignorePropId: prop.id });
     if (!placement.ok) {
       return { ok: false, error: placement.error, message: placement.message };
+    }
+    if (this.distanceTo(x, z) > HANDS_REACH) {
+      return {
+        ok: false,
+        error: "too_far",
+        message: `Alder is too far from that spot. Place it within ${HANDS_REACH} m of Alder.`,
+      };
     }
     const state = this.stateOf(prop);
     const updated = this.props.setMovableState(

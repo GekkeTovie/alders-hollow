@@ -61,6 +61,8 @@ function handsErrorMessage(err: unknown): string {
         return "Alder is already wearing a hat.";
       case "NOT_WEARING":
         return "Alder is not wearing a hat.";
+      case "TOO_FAR":
+        return "Alder is too far away. Move him closer first.";
       default:
         return err.message;
     }
@@ -123,6 +125,13 @@ export function HandsPanel({
   const hands = view?.hands ?? { left: null, right: null };
   const movable = view?.movable_props ?? [];
   const bothFull = Boolean(hands.left && hands.right);
+  const tooFarFromAlder = useCallback(
+    (x: number, z: number): boolean => {
+      if (!view?.alder || !(view.reach > 0)) return false;
+      return Math.hypot(view.alder.x - x, view.alder.z - z) > view.reach;
+    },
+    [view],
+  );
 
   return (
     <section
@@ -169,6 +178,11 @@ export function HandsPanel({
                       if (!viewerState) return;
                       const x = Math.round(viewerState.viewerX * 10) / 10;
                       const z = Math.round(viewerState.viewerZ * 10) / 10;
+                      if (tooFarFromAlder(x, z)) {
+                        setNote(null);
+                        setError("Alder is too far away. Move him closer to that spot first.");
+                        return;
+                      }
                       void run(() => placeHandProp(visitorId, { hand, x, z }), `Placed ${prop.label} at ${x}, ${z}.`);
                     }}
                     className="rounded-full border border-hollow-lantern/50 bg-hollow-lantern/15 px-2 py-1 text-[10px] font-semibold text-hollow-lantern disabled:opacity-40"
@@ -241,12 +255,17 @@ export function HandsPanel({
                   type="button"
                   data-testid={`${prefix}-pickup-${prop.id}`}
                   disabled={busy || bothFull}
-                  onClick={() =>
+                  onClick={() => {
+                    if (tooFarFromAlder(state.x, state.z)) {
+                      setNote(null);
+                      setError("Alder is too far away. Move him closer to the prop first.");
+                      return;
+                    }
                     void run(
                       () => pickupHandProp(visitorId, { prop_id: prop.id }),
                       `Picked up ${prop.label}.`,
-                    )
-                  }
+                    );
+                  }}
                   className="shrink-0 rounded-full border border-hollow-lantern/50 bg-hollow-lantern/15 px-2 py-1 text-[10px] font-semibold text-hollow-lantern disabled:opacity-40"
                 >
                   Pick up
@@ -263,6 +282,11 @@ export function HandsPanel({
       </ul>
 
       {view && bothFull ? <p className="mt-1 text-[10px] text-white/45">Both hands full: place something first.</p> : null}
+      {view?.alder ? (
+        <p data-testid={`${prefix}-reach`} className="mt-1 text-[10px] text-white/45">
+          Alder at {view.alder.x.toFixed(1)}, {view.alder.z.toFixed(1)} · reach {view.reach} m
+        </p>
+      ) : null}
     </section>
   );
 }

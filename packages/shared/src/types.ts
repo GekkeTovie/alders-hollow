@@ -736,6 +736,10 @@ export interface HandsView {
   hands: { left: WorldPropRecord | null; right: WorldPropRecord | null };
   hat_on_alder: boolean;
   movable_props: WorldPropRecord[];
+  /** Alder's live position on the server; pickup and place require him within reach. */
+  alder: { x: number; z: number };
+  /** Maximum distance in meters between Alder and a prop to pick up or place. */
+  reach: number;
 }
 
 export interface HandsResponse extends ApiEnvelope, HandsView {}

@@ -41,7 +41,7 @@ async function main(): Promise<void> {
     onEvent: emit,
   });
 
-  const handsForDisconnect = new HandsService(new WorldPropsState(store, config));
+  const handsForDisconnect = new HandsService(new WorldPropsState(store, config), () => ({ x: 0, z: 0 }));
   const attached = attachRealtimeSocket(app, hub, () => engine.getNow(), {
     isOriginAllowed: (origin) => isOriginAllowed(origin, config),
     onVisitorDisconnect: (visitorId) => {

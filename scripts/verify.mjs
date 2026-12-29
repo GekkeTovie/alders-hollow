@@ -73,6 +73,7 @@ const checks = [
   ["golf 3 tests cover hands unit, routes and disconnect", () => hasAll("apps/server/test/hands.test.ts", ["HandsService", "pickup", "place", "hat", "dropAll", "WebSocket", "world_props_updated"]) && hasAll("apps/web/test/golf2Views.test.ts", ['propKindLabel("hat")', "carried by Rook", "worn by Alder"])],
   ["3D movable props rig renders cup, lantern and hat", () => hasAll("apps/web/src/scene/MovableProps.ts", ["resolveMovablePose(", "createMovablePropsRig(", "model-cup-bowl", "model-lantern-paper", "model-hat-brim", "alder-head", "left-hand", "right-hand"])],
   ["world scene mounts movable props rig and refreshes from world props", () => hasAll("apps/web/src/scene/TownScene.tsx", ["createMovablePropsRig", "movableRig.setProps(raw)", "movableRig.update(dt, elapsed, alder.group)", "movableRig.dispose()"]) && hasAll("apps/web/test/movableProps.test.ts", ["ground", "left-hand", "alder-head", "GLB"])],
+  ["hands enforce Alder walking distance for pickup and place", () => hasAll("apps/server/src/sim/HandsService.ts", ["HANDS_REACH", "too_far", "distanceTo("]) && hasAll("packages/shared/src/types.ts", ["alder: { x: number; z: number }", "reach: number"]) && hasAll("apps/server/src/api/v21Routes.ts", ["TOO_FAR"]) && hasAll("apps/server/test/hands.test.ts", ["TOO_FAR", "too_far"]) && hasAll("apps/web/src/components/HandsPanel.tsx", ["TOO_FAR", "reach"])],
 ];
 
 let passed = 0;

@@ -154,7 +154,10 @@ export function registerV21Routes(app: FastifyInstance, deps: V21RouteDeps): voi
   const POINT_COOLDOWN_MS = 6000;
   const pointCooldowns = new Map<string, number>();
   const worldProps = new WorldPropsState(store, config, { nowMs: deps.nowMs });
-  const hands = new HandsService(worldProps);
+  const hands = new HandsService(worldProps, () => {
+    const position = engine.getNow(nowIso()).position;
+    return { x: Number(position.x), z: Number(position.z) };
+  });
 
   const parseHandsVisitor = (raw: string | undefined): string | null => {
     try {
@@ -188,6 +191,8 @@ export function registerV21Routes(app: FastifyInstance, deps: V21RouteDeps): voi
         return fail(reply, 409, "NOT_WEARING", message);
       case "not_movable":
         return fail(reply, 409, "NOT_MOVABLE", message);
+      case "too_far":
+        return fail(reply, 409, "TOO_FAR", message);
       default:
         return fail(reply, 503, "UNAVAILABLE", message);
     }

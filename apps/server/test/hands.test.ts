@@ -69,9 +69,15 @@ function setup() {
   const repository = new V21Repository(store);
   const engine = new WorldEngine(config, store, { nowMs: T0, tickMs: 1000, seed: 42 });
   const props = new WorldPropsState(store, config, { nowMs: () => T0 });
-  const hands = new HandsService(props);
+  const alderPos = { x: 4.5, z: -27 };
+  const hands = new HandsService(props, () => alderPos);
+  const originalGetNow = engine.getNow.bind(engine);
+  engine.getNow = (at?: string) => {
+    const now = originalGetNow(at);
+    return { ...now, position: { ...now.position, x: alderPos.x, y: now.position.y, z: alderPos.z } };
+  };
   cleanups.push(() => store.close());
-  return { config, store, inventory, repository, engine, props, hands };
+  return { config, store, inventory, repository, engine, props, hands, alderPos };
 }
 
 function makeApp(h: ReturnType<typeof setup>): { app: FastifyInstance; events: RealtimeEvent[] } {
@@ -98,6 +104,11 @@ function json(response: { body: string }): any {
   return JSON.parse(response.body);
 }
 
+function moveAlder(h: ReturnType<typeof setup>, x: number, z: number): void {
+  h.alderPos.x = x;
+  h.alderPos.z = z;
+}
+
 async function waitFor(check: () => boolean, timeoutMs = 2000): Promise<boolean> {
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
@@ -117,6 +128,7 @@ describe("Golf 3 — HandsService", () => {
       expect(first.view.hands.right).toBeNull();
       expect(first.prop.state).toMatchObject({ held_by: "rook", hand: "left", worn_by: null });
     }
+    moveAlder(h, -4.5, -27);
     const second = h.hands.pickup("rook", "item:paper_lantern");
     expect(second.ok).toBe(true);
     if (second.ok) expect(second.view.hands.right?.id).toBe("item:paper_lantern");
@@ -174,8 +186,10 @@ describe("Golf 3 — HandsService", () => {
     // Fill both hands before taking a worn hat off.
     expect(h.hands.hat("rook", "put_on", "left")).toMatchObject({ ok: true });
     expect(h.hands.hat("rook", "take_off", "right")).toMatchObject({ ok: false, error: "hand_full" });
+    moveAlder(h, -4.5, -27);
     expect(h.hands.pickup("full", "item:paper_lantern", "left")).toMatchObject({ ok: true });
     expect(h.hands.pickup("rook", "item:brass_cup", "left")).toMatchObject({ ok: false, error: "already_held" });
+    moveAlder(h, 1, -24);
     expect(h.hands.place("rook", "right", 0, -24)).toMatchObject({ ok: true });
     expect(h.hands.place("full", "left", 0, -24.4)).toMatchObject({ ok: false, error: "invalid_place" });
     expect(h.hands.place("full", "left", -1, -22)).toMatchObject({ ok: true });
@@ -190,10 +204,33 @@ describe("Golf 3 — HandsService", () => {
     expect(h.hands.hat("rook", "put_on")).toMatchObject({ ok: false, error: "not_held" });
   });
 
+  it("requires Alder within reach for pickup and place", () => {
+    const h = setup();
+    moveAlder(h, 50, 50);
+    const farPickup = h.hands.pickup("rook", "item:brass_cup");
+    expect(farPickup).toMatchObject({ ok: false, error: "too_far" });
+    if (!farPickup.ok) expect(farPickup.message).toContain("4.5");
+    expect(h.hands.view("rook").hands).toEqual({ left: null, right: null });
+
+    // Exactly at reach (4.5 m) is allowed.
+    moveAlder(h, 4.5 + 4.5, -27);
+    expect(h.hands.pickup("rook", "item:brass_cup", "left")).toMatchObject({ ok: true });
+    moveAlder(h, 50, 50);
+    const farPlace = h.hands.place("rook", "left", 2, -25);
+    expect(farPlace).toMatchObject({ ok: false, error: "too_far" });
+    if (!farPlace.ok) expect(farPlace.message).toContain("4.5");
+    expect(h.props.get("item:brass_cup")?.state).toMatchObject({ held_by: "rook", hand: "left" });
+
+    moveAlder(h, 2, -25);
+    expect(h.hands.place("rook", "left", 2, -25)).toMatchObject({ ok: true });
+  });
+
   it("drops all held props at a free valid spot on disconnect", () => {
     const h = setup();
     expect(h.hands.pickup("drop-tester", "item:brass_cup", "left")).toMatchObject({ ok: true });
+    moveAlder(h, -4.5, -27);
     expect(h.hands.pickup("drop-tester", "item:paper_lantern", "right")).toMatchObject({ ok: true });
+    moveAlder(h, 4.5, -31);
     expect(h.hands.pickup("other", "hat:spare", "left")).toMatchObject({ ok: true });
     const placedHat = h.hands.place("other", "left", 4.5, -27);
     // The cup is held, so its old spot is free; the hat occupies it while the cup drops.
@@ -215,6 +252,26 @@ describe("Golf 3 — HandsService", () => {
 });
 
 describe("Golf 3 — hands routes and disconnect", () => {
+  it("returns TOO_FAR for pickup and place when Alder is away", async () => {
+    const h = setup();
+    const { app } = makeApp(h);
+    const base = "/api/v1/hands/Far%20Tester";
+    moveAlder(h, 60, 60);
+    const pickup = await app.inject({ method: "POST", url: `${base}/pickup`, payload: { prop_id: "item:brass_cup" } });
+    expect(pickup.statusCode).toBe(409);
+    expect(json(pickup).error.code).toBe("TOO_FAR");
+    expect(json(pickup).error.message).toContain("4.5");
+
+    moveAlder(h, 4.5, -27);
+    expect((await app.inject({ method: "POST", url: `${base}/pickup`, payload: { prop_id: "item:brass_cup" } })).statusCode).toBe(200);
+    moveAlder(h, 60, 60);
+    const place = await app.inject({ method: "POST", url: `${base}/place`, payload: { hand: "left", x: 2, z: -25 } });
+    expect(place.statusCode).toBe(409);
+    expect(json(place).error.code).toBe("TOO_FAR");
+    expect(json(place).error.message).toContain("4.5");
+    expect(h.props.get("item:brass_cup")?.state).toMatchObject({ held_by: "Far Tester", hand: "left" });
+  });
+
   it("serves two-hand pickup, place and hat actions with validation and events", async () => {
     const h = setup();
     const { app, events } = makeApp(h);
@@ -226,6 +283,8 @@ describe("Golf 3 — hands routes and disconnect", () => {
       visitor_id: "Hands Tester",
       hands: { left: null, right: null },
       hat_on_alder: false,
+      alder: { x: 4.5, z: -27 },
+      reach: 4.5,
     });
     expect(json(view).movable_props).toHaveLength(3);
     expect((await app.inject({ method: "GET", url: "/api/v1/hands/bad!" })).statusCode).toBe(400);
@@ -245,6 +304,7 @@ describe("Golf 3 — hands routes and disconnect", () => {
     const other = await app.inject({ method: "POST", url: "/api/v1/hands/Other/pickup", payload: { prop_id: "item:brass_cup" } });
     expect(other.statusCode).toBe(409);
     expect(json(other).error.code).toBe("ALREADY_HELD");
+    moveAlder(h, -4.5, -27);
     expect(
       (await app.inject({ method: "POST", url: `${base}/pickup`, payload: { prop_id: "item:paper_lantern" } })).statusCode,
     ).toBe(200);
@@ -264,6 +324,7 @@ describe("Golf 3 — hands routes and disconnect", () => {
     const emptyPlace = await app.inject({ method: "POST", url: "/api/v1/hands/Empty/place", payload: { hand: "left", x: 0, z: -25 } });
     expect(emptyPlace.statusCode).toBe(409);
     expect(json(emptyPlace).error.code).toBe("NOT_HELD");
+    moveAlder(h, 2, -25);
     const placed = await app.inject({ method: "POST", url: `${base}/place`, payload: { hand: "left", x: 2, z: -25 } });
     expect(placed.statusCode).toBe(200);
     expect(json(placed).prop.state).toMatchObject({ x: 2, z: -25, held_by: null, hand: null });
@@ -274,6 +335,7 @@ describe("Golf 3 — hands routes and disconnect", () => {
     expect((await app.inject({ method: "POST", url: `${hatBase}/hat`, payload: { action: "take_off" } })).statusCode).toBe(409);
     expect((await app.inject({ method: "POST", url: `${hatBase}/hat`, payload: { action: "put_on" } })).statusCode).toBe(409);
     expect((await app.inject({ method: "POST", url: `${hatBase}/hat`, payload: { action: "wear" } })).statusCode).toBe(400);
+    moveAlder(h, 4.5, -31);
     expect((await app.inject({ method: "POST", url: `${hatBase}/pickup`, payload: { prop_id: "hat:spare" } })).statusCode).toBe(200);
     const putOn = await app.inject({ method: "POST", url: `${hatBase}/hat`, payload: { action: "put_on" } });
     expect(putOn.statusCode).toBe(200);
@@ -331,6 +393,7 @@ describe("Golf 3 — hands routes and disconnect", () => {
 
     const base = "/api/v1/hands/WS%20Tester";
     expect((await app.inject({ method: "POST", url: `${base}/pickup`, payload: { prop_id: "item:brass_cup" } })).statusCode).toBe(200);
+    moveAlder(h, -4.5, -27);
     expect((await app.inject({ method: "POST", url: `${base}/pickup`, payload: { prop_id: "item:paper_lantern" } })).statusCode).toBe(200);
 
     const socket = new WebSocket(`ws://127.0.0.1:${port}/ws/world?visitor_id=${encodeURIComponent("WS Tester")}`);
