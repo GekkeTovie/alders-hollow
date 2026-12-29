@@ -277,3 +277,9 @@
 - **Trigger:** je voegt een nieuwe waarde toe aan een bestaande CHECK-enum in SQLite (hier `action_log.decision_source = 'want_plan'`) en alleen `schema.sql` aanpassen.
 - **Les:** pas `schema.sql` aan voor nieuwe DB's én voeg in `applyMigrations` een guarded rebuild toe die alleen draait als `sqlite_master.sql` de nieuwe waarde nog mist; test zowel een verse DB als de bestaande DB. Zo niet, dan blokkeert de oude CHECK de eerste schrijfactie in productie terwijl alle unit-tests op een verse DB groen zijn.
 - **Bewijs/referentie:** `apps/server/src/db/Database.ts` (`migrateActionLogDecisionSource`), `apps/server/src/db/schema.sql`, `apps/server/test/golf2WantsBounties.test.ts` 5/5; live na deploy commit `94d28eb`: server actief, `action_log` bevat 1 `want_plan`-rij en `resident_wants` 3 rijen.
+
+## 2026-12-29 — Alder's Hollow golf 3: live catalogus noemt ontbrekend assetbestand
+
+- **Trigger:** een live browsercheck faalt alleen op een console-404 voor een model of foto (hier `/models/items/glass_bead.glb`) terwijl de code lokaal en in tests groen is.
+- **Les:** vergelijk catalogus-URL's (`item_catalog.asset_status = 'ready'`, `model_glb_url`, `photo_url`) met de bestanden die echt in de deploy staan. Laat de server alleen bestaande bestanden aanbieden en zet een ontbrekend model terug op `placeholder` (met unit-test op een ontbrekend bestand); een live check moet console- en paginafouten als harde failure tellen, ook als alle functionele acties slagen.
+- **Bewijs/referentie:** `apps/server/src/sim/v21/InventoryEngine.ts` (`withExistingAssets`), `apps/server/test/revision3.test.ts`; live `/api/v1/inventory` gaf daarna voor `glass_bead` `asset_status: "placeholder"`, `model_glb_url: null`; `docs/evidence/klein-mauritius-golf3-20261229/verify-live.mjs` PASS met 0 consolefouten; commits `202bbef` en `0e8b715`.
