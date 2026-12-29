@@ -297,7 +297,10 @@ export class V21Repository {
     };
   }
 
-  /** Close an open bounty; pending entries become rejected with a fair note and no reward. */
+  /**
+   * Close an open or fulfilled bounty; pending entries become rejected with a fair note and no
+   * reward. Fulfilled bounties keep their existing bounty_rewards row as proof of payment.
+   */
   closeBounty(
     bountyId: number,
     note: string,
@@ -309,8 +312,8 @@ export class V21Repository {
     const bountyRow = asRow(this.db.prepare("SELECT * FROM bounties WHERE id = ?").get(bountyId));
     if (!bountyRow) return { ok: false, error: "not_found", message: "Bounty not found." };
     const bounty = this.mapBounty(bountyRow);
-    if (bounty.status !== "open") {
-      return { ok: false, error: "not_open", message: "Only an open bounty can be closed." };
+    if (bounty.status !== "open" && bounty.status !== "fulfilled") {
+      return { ok: false, error: "not_open", message: "Only an open or fulfilled bounty can be closed." };
     }
     const reason = note || "The bounty closed before this entry was reviewed.";
     const rejected = this.db
@@ -320,7 +323,9 @@ export class V21Repository {
          WHERE bounty_id = ? AND moderation_status = 'pending'`,
       )
       .run(reason, nowIso, bountyId);
-    this.db.prepare("UPDATE bounties SET status = 'closed' WHERE id = ? AND status = 'open'").run(bountyId);
+    this.db
+      .prepare("UPDATE bounties SET status = 'closed' WHERE id = ? AND status IN ('open', 'fulfilled')")
+      .run(bountyId);
     return {
       ok: true,
       bounty: this.getBountyWithSubmissions(bountyId)!,

@@ -271,6 +271,34 @@ describe("golf 2 — bounties reward fairly", () => {
     expect(lateEntry.statusCode).toBe(409);
     expect(json(lateEntry).error.code).toBe("BOUNTY_CLOSED");
 
+    const closeFulfilled = await h.app.inject({
+      method: "POST",
+      url: `/api/v1/bounties/${first.id}/close`,
+      payload: { note: "Testbounty closed after review; reward stays as proof." },
+    });
+    expect(closeFulfilled.statusCode).toBe(200);
+    const closeFulfilledBody = json(closeFulfilled);
+    expect(closeFulfilledBody.bounty.status).toBe("closed");
+    expect(closeFulfilledBody.rejected_entries).toBe(1);
+    expect(h.repo.listBountyRewards()).toHaveLength(1);
+    expect(h.repo.listBountyRewards()[0]).toMatchObject({
+      bounty_id: first.id,
+      submission_id: s2.id,
+      amount_embers: 18,
+    });
+    expect(h.repo.getBountySubmission(s2.id)).toMatchObject({ moderation_status: "approved" });
+    expect(h.repo.getBountySubmission(s3.id)).toMatchObject({
+      moderation_status: "rejected",
+      review_note: "Testbounty closed after review; reward stays as proof.",
+    });
+    const closeFulfilledAgain = await h.app.inject({
+      method: "POST",
+      url: `/api/v1/bounties/${first.id}/close`,
+      payload: {},
+    });
+    expect(closeFulfilledAgain.statusCode).toBe(409);
+    expect(json(closeFulfilledAgain).error.code).toBe("BOUNTY_NOT_OPEN");
+
     const closeMe = h.store.raw
       .prepare("INSERT INTO bounties (title, prompt_text, status, created_day, reward_embers) VALUES (?, ?, 'open', 2, 30)")
       .run("A brittle test bounty", "Bring a small brittle thing to the board.");
