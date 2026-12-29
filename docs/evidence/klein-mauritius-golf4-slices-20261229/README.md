@@ -29,7 +29,7 @@ Live basis: `https://alder.tovie.it.com`. Alle controles draaien op desktop (144
 
 - `281d784` — Connect letter board reading and cleanup to world state
 - `4edf930` — Pass letter priority from the POST route into the board service
-- Volgende commit: dit bewijs (scripts, rapporten, screenshots, README).
+- `55810ea` — Record golf 4 letter board and place-too-far live evidence
 
 ## Open punten
 
