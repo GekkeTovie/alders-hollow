@@ -1,0 +1,340 @@
+{
+  "at": "2026-12-29T02:56:32.279Z",
+  "base": "https://alder.tovie.it.com",
+  "pages": {
+    "desktop": {
+      "status": 200,
+      "visitorId": "Visitor-e081d159",
+      "alderBefore": {
+        "x": 0,
+        "z": -30
+      },
+      "reach": 4.5,
+      "propBefore": {
+        "id": "hat:spare",
+        "label": "Spare brimmed hat",
+        "x": 2,
+        "z": -30,
+        "d": 2
+      },
+      "freeProps": [
+        {
+          "id": "hat:spare",
+          "x": 2,
+          "z": -30,
+          "d": 2
+        },
+        {
+          "id": "item:paper_lantern",
+          "x": -4.5,
+          "z": -27,
+          "d": 5.408326913195984
+        },
+        {
+          "id": "item:brass_cup",
+          "x": -28.7,
+          "z": 32.2,
+          "d": 68.50204376513156
+        }
+      ],
+      "hand": "left",
+      "held": {
+        "status": 200,
+        "hands": {
+          "left": {
+            "id": "hat:spare",
+            "kind": "hat",
+            "zone_id": "hearth_ring",
+            "building_id": null,
+            "location_id": "roost",
+            "label": "Spare brimmed hat",
+            "state": {
+              "x": 2,
+              "z": -30,
+              "held_by": "Visitor-e081d159",
+              "hand": "left",
+              "worn_by": null
+            },
+            "locked": false,
+            "updated_at": "2026-12-29T02:56:41.509Z",
+            "updated_by": "Visitor-e081d159"
+          },
+          "right": null
+        },
+        "state": {
+          "x": 2,
+          "z": -30,
+          "held_by": "Visitor-e081d159",
+          "hand": "left",
+          "worn_by": null
+        }
+      },
+      "visualHeld": {
+        "id": "hat:spare",
+        "kind": "hat",
+        "label": "Spare brimmed hat",
+        "model": "hat",
+        "anchor": "left-hand",
+        "attachedTo": "alder",
+        "x": 2,
+        "z": -30,
+        "position": {
+          "x": -0.732,
+          "y": 5.061,
+          "z": -29.316
+        },
+        "visible": true
+      },
+      "alderAtPlace": {
+        "x": 0,
+        "z": -30
+      },
+      "reachAtPlace": 4.5,
+      "farSpot": {
+        "x": 6,
+        "z": -30
+      },
+      "farResponse": {
+        "status": 409,
+        "code": "TOO_FAR",
+        "message": "Alder is too far from that spot. Place it within 4.5 m of Alder."
+      },
+      "afterFar": {
+        "status": 200,
+        "hands": {
+          "left": {
+            "id": "hat:spare",
+            "kind": "hat",
+            "zone_id": "hearth_ring",
+            "building_id": null,
+            "location_id": "roost",
+            "label": "Spare brimmed hat",
+            "state": {
+              "x": 2,
+              "z": -30,
+              "held_by": "Visitor-e081d159",
+              "hand": "left",
+              "worn_by": null
+            },
+            "locked": false,
+            "updated_at": "2026-12-29T02:56:41.509Z",
+            "updated_by": "Visitor-e081d159"
+          },
+          "right": null
+        },
+        "state": {
+          "x": 2,
+          "z": -30,
+          "held_by": "Visitor-e081d159",
+          "hand": "left",
+          "worn_by": null
+        }
+      },
+      "errorText": "",
+      "restored": {
+        "spot": {
+          "x": 2,
+          "z": -30
+        },
+        "status": 200,
+        "prop_state": {
+          "x": 2,
+          "z": -30,
+          "held_by": null,
+          "hand": null,
+          "worn_by": null
+        }
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failed": [],
+      "badResponses": []
+    },
+    "mobile": {
+      "status": 200,
+      "visitorId": "Visitor-36992d60",
+      "alderBefore": {
+        "x": 0,
+        "z": -30
+      },
+      "reach": 4.5,
+      "propBefore": {
+        "id": "hat:spare",
+        "label": "Spare brimmed hat",
+        "x": 2,
+        "z": -30,
+        "d": 2
+      },
+      "freeProps": [
+        {
+          "id": "hat:spare",
+          "x": 2,
+          "z": -30,
+          "d": 2
+        },
+        {
+          "id": "item:paper_lantern",
+          "x": -4.5,
+          "z": -27,
+          "d": 5.408326913195984
+        },
+        {
+          "id": "item:brass_cup",
+          "x": -28.7,
+          "z": 32.2,
+          "d": 68.50204376513156
+        }
+      ],
+      "hand": "left",
+      "held": {
+        "status": 200,
+        "hands": {
+          "left": {
+            "id": "hat:spare",
+            "kind": "hat",
+            "zone_id": "hearth_ring",
+            "building_id": null,
+            "location_id": "roost",
+            "label": "Spare brimmed hat",
+            "state": {
+              "x": 2,
+              "z": -30,
+              "held_by": "Visitor-36992d60",
+              "hand": "left",
+              "worn_by": null
+            },
+            "locked": false,
+            "updated_at": "2026-12-29T02:57:21.063Z",
+            "updated_by": "Visitor-36992d60"
+          },
+          "right": null
+        },
+        "state": {
+          "x": 2,
+          "z": -30,
+          "held_by": "Visitor-36992d60",
+          "hand": "left",
+          "worn_by": null
+        }
+      },
+      "visualHeld": {
+        "id": "hat:spare",
+        "kind": "hat",
+        "label": "Spare brimmed hat",
+        "model": "hat",
+        "anchor": "left-hand",
+        "attachedTo": "alder",
+        "x": 2,
+        "z": -30,
+        "position": {
+          "x": -0.732,
+          "y": 5.061,
+          "z": -29.316
+        },
+        "visible": true
+      },
+      "alderAtPlace": {
+        "x": 0,
+        "z": -30
+      },
+      "reachAtPlace": 4.5,
+      "farSpot": {
+        "x": 6,
+        "z": -30
+      },
+      "farResponse": {
+        "status": 409,
+        "code": "TOO_FAR",
+        "message": "Alder is too far from that spot. Place it within 4.5 m of Alder."
+      },
+      "afterFar": {
+        "status": 200,
+        "hands": {
+          "left": {
+            "id": "hat:spare",
+            "kind": "hat",
+            "zone_id": "hearth_ring",
+            "building_id": null,
+            "location_id": "roost",
+            "label": "Spare brimmed hat",
+            "state": {
+              "x": 2,
+              "z": -30,
+              "held_by": "Visitor-36992d60",
+              "hand": "left",
+              "worn_by": null
+            },
+            "locked": false,
+            "updated_at": "2026-12-29T02:57:21.063Z",
+            "updated_by": "Visitor-36992d60"
+          },
+          "right": null
+        },
+        "state": {
+          "x": 2,
+          "z": -30,
+          "held_by": "Visitor-36992d60",
+          "hand": "left",
+          "worn_by": null
+        }
+      },
+      "errorText": "",
+      "restored": {
+        "spot": {
+          "x": 2,
+          "z": -30
+        },
+        "status": 200,
+        "prop_state": {
+          "x": 2,
+          "z": -30,
+          "held_by": null,
+          "hand": null,
+          "worn_by": null
+        }
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failed": [],
+      "badResponses": []
+    }
+  },
+  "failures": [],
+  "staged": {
+    "prop_id": "hat:spare",
+    "reason": "Alder sleeps at the Roost node and no free prop is within 4.5 m",
+    "from": {
+      "x": 4.5,
+      "z": -31
+    },
+    "to": {
+      "x": 2,
+      "z": -30
+    },
+    "snapshot": {
+      "id": "hat:spare",
+      "state_json": "{\"x\":4.5,\"z\":-31,\"held_by\":null,\"hand\":null,\"worn_by\":null}",
+      "zone_id": "hearth_ring",
+      "updated_at": "2026-12-29T01:38:59.515Z",
+      "updated_by": "Visitor-25f4e6c1"
+    },
+    "live_after_stage": {
+      "x": 2,
+      "z": -30,
+      "held_by": null
+    }
+  },
+  "restored_world_prop": {
+    "id": "hat:spare",
+    "state": {
+      "x": 4.5,
+      "z": -31,
+      "held_by": null,
+      "hand": null,
+      "worn_by": null
+    },
+    "updated_by": "Visitor-25f4e6c1"
+  },
+  "verdict": "PASS"
+}
+EXIT:0

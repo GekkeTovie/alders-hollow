@@ -1,0 +1,135 @@
+{
+  "at": "2026-12-29T02:46:46.791Z",
+  "base": "https://alder.tovie.it.com",
+  "pages": {
+    "desktop": {
+      "before": {
+        "status": 200,
+        "text": "LETTER BOARD\n\n3/12 letters · 9 spots left\n\nYou can leave 2 more of 2 per 10 min\n\nA short hello from the 390px letter board.\n\nVisitor-d17979ce\n\nPriority letter for Alder: please read me first.\n\nGolf4 Priority\n\nPriority letter for Alder: please read me first.\n\nGolf4 Priority · priority 2\n\nREAD BY ALDER: 2\n\nA second short note from the desk.\n\nVisitor-88e4ac13 · read by alder\n\nHello Alder, the letter board is open!\n\nVisitor-88e4ac13 · read by alder\n\n0/140\nLeave letter",
+        "readCount": "READ BY ALDER: 2",
+        "readList": "A second short note from the desk.\n\nVisitor-88e4ac13 · read by alder\n\nHello Alder, the letter board is open!\n\nVisitor-88e4ac13 · read by alder",
+        "overflow": false,
+        "consoleErrors": [],
+        "pageErrors": [],
+        "failed": [],
+        "badResponses": []
+      },
+      "after": {
+        "status": 200,
+        "text": "LETTER BOARD\n\n0/12 letters · 12 spots left\n\nYou can leave 2 more of 2 per 10 min\n\nNo letters yet. Leave the first one.\n\nREAD BY ALDER: 0\n\nNo letters read yet.\n0/140\nLeave letter",
+        "readCount": "READ BY ALDER: 0",
+        "readList": "No letters read yet.",
+        "overflow": false,
+        "consoleErrors": [],
+        "pageErrors": [],
+        "failed": [],
+        "badResponses": []
+      }
+    },
+    "mobile": {
+      "before": {
+        "status": 200,
+        "text": "LETTER BOARD\n\n3/12 letters · 9 spots left\n\nClose\n\nYou can leave 2 more of 2 per 10 min\n\nA short hello from the 390px letter board.\n\nVisitor-d17979ce\n\nPriority letter for Alder: please read me first.\n\nGolf4 Priority\n\nPriority letter for Alder: please read me first.\n\nGolf4 Priority · priority 2\n\nREAD BY ALDER: 2\n\nA second short note from the desk.\n\nVisitor-88e4ac13 · read by alder\n\nHello Alder, the letter board is open!\n\nVisitor-88e4ac13 · read by alder\n\n0/140\nLeave letter",
+        "readCount": "READ BY ALDER: 2",
+        "readList": "A second short note from the desk.\n\nVisitor-88e4ac13 · read by alder\n\nHello Alder, the letter board is open!\n\nVisitor-88e4ac13 · read by alder",
+        "overflow": false,
+        "consoleErrors": [],
+        "pageErrors": [],
+        "failed": [],
+        "badResponses": []
+      },
+      "after": {
+        "status": 200,
+        "text": "LETTER BOARD\n\n0/12 letters · 12 spots left\n\nClose\n\nYou can leave 2 more of 2 per 10 min\n\nNo letters yet. Leave the first one.\n\nREAD BY ALDER: 0\n\nNo letters read yet.\n0/140\nLeave letter",
+        "readCount": "READ BY ALDER: 0",
+        "readList": "No letters read yet.",
+        "overflow": false,
+        "consoleErrors": [],
+        "pageErrors": [],
+        "failed": [],
+        "badResponses": []
+      }
+    }
+  },
+  "failures": [],
+  "before": {
+    "count": 3,
+    "read_count": 2,
+    "waiting": [
+      {
+        "id": "letter-9832aa02",
+        "text": "A short hello from the 390px letter board.",
+        "visitor_id": "Visitor-d17979ce"
+      },
+      {
+        "id": "letter-44343a03",
+        "text": "Priority letter for Alder: please read me first.",
+        "visitor_id": "Golf4 Priority"
+      },
+      {
+        "id": "letter-fa558ae4",
+        "text": "Priority letter for Alder: please read me first.",
+        "visitor_id": "Golf4 Priority"
+      }
+    ],
+    "read": [
+      {
+        "id": "letter-7a61a795",
+        "text": "Hello Alder, the letter board is open!",
+        "visitor_id": "Visitor-88e4ac13"
+      },
+      {
+        "id": "letter-dc8e1b2d",
+        "text": "A second short note from the desk.",
+        "visitor_id": "Visitor-88e4ac13"
+      }
+    ],
+    "ids": [
+      "letter-9832aa02",
+      "letter-44343a03",
+      "letter-fa558ae4",
+      "letter-7a61a795",
+      "letter-dc8e1b2d"
+    ],
+    "original_test_ids_present": [
+      "letter-7a61a795",
+      "letter-dc8e1b2d",
+      "letter-9832aa02"
+    ]
+  },
+  "noAuth": {
+    "status": 401,
+    "code": "UNAUTHORIZED"
+  },
+  "removed": {
+    "status": 200,
+    "removed": 5,
+    "removed_ids": [
+      "letter-9832aa02",
+      "letter-44343a03",
+      "letter-fa558ae4",
+      "letter-7a61a795",
+      "letter-dc8e1b2d"
+    ],
+    "board": {
+      "count": 0,
+      "read_count": 0,
+      "letters": 0,
+      "read_letters": 0
+    }
+  },
+  "after": {
+    "count": 0,
+    "remaining": 12,
+    "read_count": 0,
+    "letters": 0,
+    "read_letters": 0,
+    "prop_state": {
+      "letters": 0,
+      "read_letters": 0,
+      "updated_by": "letter-board-admin"
+    }
+  },
+  "verdict": "PASS"
+}
+EXIT:0

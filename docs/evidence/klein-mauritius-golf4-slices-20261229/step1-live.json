@@ -1,0 +1,160 @@
+{
+  "at": "2026-12-29T02:43:55.819Z",
+  "base": "https://alder.tovie.it.com",
+  "pages": {
+    "desktop": {
+      "status": 200,
+      "readCountText": "READ BY ALDER: 2",
+      "readListText": "A second short note from the desk.\n\nVisitor-88e4ac13 · read by alder\n\nHello Alder, the letter board is open!\n\nVisitor-88e4ac13 · read by alder",
+      "panelText": "LETTER BOARD\n\n3/12 letters · 9 spots left\n\nYou can leave 2 more of 2 per 10 min\n\nA short hello from the 390px letter board.\n\nVisitor-d17979ce\n\nPriority letter for Alder: please read me first.\n\nGolf4 Priority\n\nPriority letter for Alder: please read me first.\n\nGolf4 Priority · priority 2\n\nREAD BY ALDER: 2\n\nA second short note from the desk.\n\nVisitor-88e4ac13 · read by alder\n\nHello Alder, the letter board is open!\n\nVisitor-88e4ac13 · read by alder\n\n0/140\nLeave letter",
+      "overflow": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failed": [],
+      "badResponses": []
+    },
+    "mobile": {
+      "status": 200,
+      "readCountText": "READ BY ALDER: 2",
+      "readListText": "A second short note from the desk.\n\nVisitor-88e4ac13 · read by alder\n\nHello Alder, the letter board is open!\n\nVisitor-88e4ac13 · read by alder",
+      "panelText": "LETTER BOARD\n\n3/12 letters · 9 spots left\n\nClose\n\nYou can leave 2 more of 2 per 10 min\n\nA short hello from the 390px letter board.\n\nVisitor-d17979ce\n\nPriority letter for Alder: please read me first.\n\nGolf4 Priority\n\nPriority letter for Alder: please read me first.\n\nGolf4 Priority · priority 2\n\nREAD BY ALDER: 2\n\nA second short note from the desk.\n\nVisitor-88e4ac13 · read by alder\n\nHello Alder, the letter board is open!\n\nVisitor-88e4ac13 · read by alder\n\n0/140\nLeave letter",
+      "overflow": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failed": [],
+      "badResponses": []
+    }
+  },
+  "failures": [],
+  "liveState": {
+    "at": "2026-12-29T02:43:56.470Z",
+    "world": {
+      "day": 37,
+      "minute": 586.315333741346,
+      "clock": "09:46",
+      "phase": "sleep",
+      "weather": "mist",
+      "weather_kind": "mist",
+      "weather_prev": "mist",
+      "weather_blend": 1,
+      "temperature_c": 7,
+      "mood_modifier": 0,
+      "sleeping": true,
+      "time_scale": 3
+    },
+    "board": {
+      "count": 3,
+      "remaining": 9,
+      "read_count": 2,
+      "waiting": [
+        {
+          "id": "letter-9832aa02",
+          "visitor_id": "Visitor-d17979ce",
+          "text": "A short hello from the 390px letter board.",
+          "created_at": "2026-12-29T01:59:44.912Z",
+          "priority": 0
+        },
+        {
+          "id": "letter-44343a03",
+          "visitor_id": "Golf4 Priority",
+          "text": "Priority letter for Alder: please read me first.",
+          "created_at": "2026-12-29T02:24:26.974Z",
+          "priority": 0
+        },
+        {
+          "id": "letter-fa558ae4",
+          "visitor_id": "Golf4 Priority",
+          "text": "Priority letter for Alder: please read me first.",
+          "created_at": "2026-12-29T02:31:23.803Z",
+          "priority": 2
+        }
+      ],
+      "read_letters": [
+        {
+          "id": "letter-7a61a795",
+          "visitor_id": "Visitor-88e4ac13",
+          "text": "Hello Alder, the letter board is open!",
+          "created_at": "2026-12-29T01:59:33.323Z",
+          "priority": 0,
+          "read_at": "2026-12-29T02:24:04.797Z",
+          "read_by": "alder"
+        },
+        {
+          "id": "letter-dc8e1b2d",
+          "visitor_id": "Visitor-88e4ac13",
+          "text": "A second short note from the desk.",
+          "created_at": "2026-12-29T01:59:34.773Z",
+          "priority": 0,
+          "read_at": "2026-12-29T02:26:58.918Z",
+          "read_by": "alder"
+        }
+      ]
+    },
+    "read_actions": [
+      {
+        "id": 22920,
+        "world_day": 37,
+        "world_minute": 535.5432837405242,
+        "created_at": "2026-12-29T02:26:58.918Z",
+        "target_location": "roost",
+        "reason_why": "A visitor asked me to read the letter board.",
+        "speech": "I read the letter from Visitor-88e4ac13: \"A second short note from the desk.\"",
+        "decision_source": "fallback",
+        "letter_board": {
+          "read_letter_id": "letter-dc8e1b2d",
+          "visitor_id": "Visitor-88e4ac13",
+          "priority": 0,
+          "count_after": 2,
+          "read_count": 2
+        }
+      },
+      {
+        "id": 22914,
+        "world_day": 37,
+        "world_minute": 526.8372337404362,
+        "created_at": "2026-12-29T02:24:04.797Z",
+        "target_location": "roost",
+        "reason_why": "It is misty and cold; I stay inside.",
+        "speech": "I read the letter from Visitor-88e4ac13: \"Hello Alder, the letter board is open!\"",
+        "decision_source": "fallback",
+        "letter_board": {
+          "read_letter_id": "letter-7a61a795",
+          "visitor_id": "Visitor-88e4ac13",
+          "priority": 0,
+          "count_after": 2,
+          "read_count": 1
+        }
+      }
+    ]
+  },
+  "measurement": {
+    "initial_test_queue": 3,
+    "first_read": {
+      "at": "2026-12-29T02:24:04.797Z",
+      "letter_id": "letter-7a61a795",
+      "count_after": 2,
+      "read_count": 1
+    },
+    "second_read": {
+      "at": "2026-12-29T02:26:58.918Z",
+      "letter_id": "letter-dc8e1b2d",
+      "count_after": 2,
+      "read_count": 2
+    },
+    "current_read_list": [
+      {
+        "id": "letter-7a61a795",
+        "text": "Hello Alder, the letter board is open!",
+        "read_by": "alder",
+        "read_at": "2026-12-29T02:24:04.797Z"
+      },
+      {
+        "id": "letter-dc8e1b2d",
+        "text": "A second short note from the desk.",
+        "read_by": "alder",
+        "read_at": "2026-12-29T02:26:58.918Z"
+      }
+    ]
+  },
+  "verdict": "PASS"
+}

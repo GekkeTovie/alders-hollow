@@ -1,0 +1,58 @@
+{
+  "verdict": "PASS",
+  "failures": [],
+  "measurement": {
+    "initial_test_queue": 3,
+    "first_read": {
+      "at": "2026-12-29T02:24:04.797Z",
+      "letter_id": "letter-7a61a795",
+      "count_after": 2,
+      "read_count": 1
+    },
+    "second_read": {
+      "at": "2026-12-29T02:26:58.918Z",
+      "letter_id": "letter-dc8e1b2d",
+      "count_after": 2,
+      "read_count": 2
+    },
+    "current_read_list": [
+      {
+        "id": "letter-7a61a795",
+        "text": "Hello Alder, the letter board is open!",
+        "read_by": "alder",
+        "read_at": "2026-12-29T02:24:04.797Z"
+      },
+      {
+        "id": "letter-dc8e1b2d",
+        "text": "A second short note from the desk.",
+        "read_by": "alder",
+        "read_at": "2026-12-29T02:26:58.918Z"
+      }
+    ]
+  },
+  "pages": {
+    "desktop": {
+      "status": 200,
+      "readCountText": "READ BY ALDER: 2",
+      "readListText": "A second short note from the desk.\n\nVisitor-88e4ac13 · read by alder\n\nHello Alder, the letter board is open!\n\nVisitor-88e4ac13 · read by alder",
+      "panelText": "LETTER BOARD\n\n3/12 letters · 9 spots left\n\nYou can leave 2 more of 2 per 10 min\n\nA short hello from the 390px letter board.\n\nVisitor-d17979ce\n\nPriority letter for Alder: please read me first.\n\nGolf4 Priority\n\nPriority letter for Alder: please read me first.\n\nGolf4 Priority · priority 2\n\nREAD BY ALDER: 2\n\nA second short note from the desk.\n\nVisitor-88e4ac13 · read by alder\n\nHello Alder, the letter board is open!\n\nVisitor-88e4ac13 · read by alder\n\n0/140\nLeave letter",
+      "overflow": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failed": [],
+      "badResponses": []
+    },
+    "mobile": {
+      "status": 200,
+      "readCountText": "READ BY ALDER: 2",
+      "readListText": "A second short note from the desk.\n\nVisitor-88e4ac13 · read by alder\n\nHello Alder, the letter board is open!\n\nVisitor-88e4ac13 · read by alder",
+      "panelText": "LETTER BOARD\n\n3/12 letters · 9 spots left\n\nClose\n\nYou can leave 2 more of 2 per 10 min\n\nA short hello from the 390px letter board.\n\nVisitor-d17979ce\n\nPriority letter for Alder: please read me first.\n\nGolf4 Priority\n\nPriority letter for Alder: please read me first.\n\nGolf4 Priority · priority 2\n\nREAD BY ALDER: 2\n\nA second short note from the desk.\n\nVisitor-88e4ac13 · read by alder\n\nHello Alder, the letter board is open!\n\nVisitor-88e4ac13 · read by alder\n\n0/140\nLeave letter",
+      "overflow": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failed": [],
+      "badResponses": []
+    }
+  }
+}
+EXIT:0
