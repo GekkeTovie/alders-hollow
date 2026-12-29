@@ -96,7 +96,7 @@ describe("WorldPropsState", () => {
     const list = h.props.list();
     const kinds = new Set(list.map((p) => p.kind));
     expect(kinds).toEqual(
-      new Set(["door", "cabinet", "shard", "water", "storage", "item", "hat", "letter_board", "workbench", "nest", "gift", "pot", "notebook"]),
+      new Set(["door", "cabinet", "shard", "water", "storage", "item", "hat", "letter_board", "workbench", "nest", "gift", "pot", "notebook", "care", "trough"]),
     );
     expect(list.find((p) => p.id === "workbench:roost")?.kind).toBe("workbench");
     expect(list.find((p) => p.id === "workbench:roost")?.state).toMatchObject({

@@ -1,5 +1,8 @@
 import {
+  CARE_ID,
   CraftingStationSchema,
+  careEffects,
+  careValuesFromStored,
   surfaceHeightAt,
   ItemSlugSchema,
   NEED_KEYS,
@@ -3156,9 +3159,22 @@ export class WorldEngine implements WorldEnginePort {
     return Math.max(800, Math.round(IDLE_DECISION_MAX_DELAY_MS - IDLE_DECISION_ACTIVITY_SPAN_MS * activity));
   }
 
+  /** Golf 8: care effects from world_props_state. Never illness or death, only quiet and slower. */
+  private careEffectScales(): { movement: number; pace: number } {
+    const raw = this.worldProps.get(CARE_ID)?.state ?? null;
+    const { thirst, hunger } = careValuesFromStored(raw, this.simNowMs);
+    const effects = careEffects(thirst, hunger);
+    return { movement: effects.movement_scale, pace: effects.pace_scale };
+  }
+
   /** Loopsnelheid volgt licht het ritme: in schemering en nacht iets vlotter. */
   private walkSpeedUnitsPerSec(): number {
-    return WALK_SPEED_UNITS_PER_SEC * (0.95 + 0.1 * this.activityLevel()) * this.tempo.profile().walk_speed_scale;
+    return (
+      WALK_SPEED_UNITS_PER_SEC *
+      (0.95 + 0.1 * this.activityLevel()) *
+      this.tempo.profile().walk_speed_scale *
+      this.careEffectScales().movement
+    );
   }
 
   private startNextQueued(): void {
@@ -3577,6 +3593,8 @@ export class WorldEngine implements WorldEnginePort {
       const recipeSlug = typeof move.params?.recipe === "string" ? move.params.recipe : typeof move.params?.recipe_slug === "string" ? move.params.recipe_slug : "";
       baseDuration = this.inventory.runeDuration(recipeSlug) ?? baseDuration;
     }
+    // Golf 8: hoge dorst of honger vertraagt Alders acties; nooit ziekte of dood.
+    baseDuration = baseDuration * this.careEffectScales().pace;
     // Temporegelaar: ondergrens per categorie, profielschaal en tempobudget.
     const tempoAction =
       move.action === "interact_with_prop" && typeof move.params?.interaction === "string"
@@ -4430,12 +4448,13 @@ export class WorldEngine implements WorldEnginePort {
       ? this.lastPlan
       : this.tempo.planAction(tempoAction, 1);
     const pause = this.tempo.pauseFor(this.tempoState, plan, this.simNowMs, this.ticks + this.day * 1000);
-    if (pause.durationSec <= 0) {
+    const pauseDurationSec = pause.durationSec * this.careEffectScales().pace;
+    if (pauseDurationSec <= 0) {
       this.continueAfterWork();
       return;
     }
     const startedAtMs = this.simNowMs;
-    const untilMs = startedAtMs + Math.round(pause.durationSec * 1000);
+    const untilMs = startedAtMs + Math.round(pauseDurationSec * 1000);
     this.pause = {
       startedAtMs,
       untilMs,
@@ -4451,7 +4470,7 @@ export class WorldEngine implements WorldEnginePort {
       pause_count: this.tempoState.pause_count + 1,
       micro_count: this.tempoState.micro_count + 1,
       rest_count: this.tempoState.rest_count + (pause.isRest ? 1 : 0),
-      total_pause_ms: this.tempoState.total_pause_ms + Math.round(pause.durationSec * 1000),
+      total_pause_ms: this.tempoState.total_pause_ms + Math.round(pauseDurationSec * 1000),
     };
     this.currentAction = "idle_micro";
     this.actionStartedAtMs = startedAtMs;

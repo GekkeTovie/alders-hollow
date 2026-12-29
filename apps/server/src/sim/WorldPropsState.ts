@@ -1,6 +1,17 @@
 import fs from "node:fs";
 import path from "node:path";
 import {
+  CARE_ID,
+  CARE_SEED_POSITION,
+  POCKET_INITIAL_FEED,
+  TROUGH_CAPACITY,
+  TROUGH_ID,
+  TROUGH_INITIAL_FEED,
+  TROUGH_SEED_POSITION,
+  WATER_BUTT_ID,
+  WATER_BUTT_SEED_POSITION,
+  WATER_DITCH_ID,
+  WATER_DITCH_SEED_POSITION,
   MOVED_FIXED_PLACES,
   NEST_GIFTS,
   NEST_ID,
@@ -12,6 +23,8 @@ import {
   WORKBENCH_PARTS,
   WORKBENCH_PROTOTYPE_HISTORY_MAX,
   WORKBENCH_SEED_POSITION,
+  type CareStoredState,
+  type TroughStoredState,
   type HandName,
   type MovedNote,
   type NotebookTrack,
@@ -213,7 +226,7 @@ export class WorldPropsState {
     const createSql = `
       CREATE TABLE IF NOT EXISTS world_props_state (
         id TEXT PRIMARY KEY,
-        kind TEXT NOT NULL CHECK (kind IN ('door','cabinet','shard','water','storage','item','hat','letter_board','workbench','nest','gift','pot','notebook')),
+        kind TEXT NOT NULL CHECK (kind IN ('door','cabinet','shard','water','storage','item','hat','letter_board','workbench','nest','gift','pot','notebook','care','trough')),
         zone_id TEXT,
         building_id TEXT,
         location_id TEXT,
@@ -238,7 +251,9 @@ export class WorldPropsState {
           !schemaSql.includes("'nest'") ||
           !schemaSql.includes("'gift'") ||
           !schemaSql.includes("'pot'") ||
-          !schemaSql.includes("'notebook'"))
+          !schemaSql.includes("'notebook'") ||
+          !schemaSql.includes("'care'") ||
+          !schemaSql.includes("'trough'"))
       ) {
         // Existing tables have a CHECK without the newer prop kinds; rebuild in place.
         db.exec(`
@@ -509,6 +524,59 @@ export class WorldPropsState {
       location_id: "roost",
       label: "Alder's notebook",
       state: { x: NOTEBOOK_POSITION.x, z: NOTEBOOK_POSITION.z, notes: [], tracks: {} },
+    });
+
+    // Golf 8 care: thirst/hunger, water butt, ditch and feed trough on world_props_state.
+    const careNow = this.nowIso();
+    seeds.push({
+      id: CARE_ID,
+      kind: "care",
+      zone_id: this.zoneForPoint(CARE_SEED_POSITION.x, CARE_SEED_POSITION.z),
+      building_id: null,
+      location_id: "roost",
+      label: "Alder's thirst and hunger",
+      state: {
+        thirst: 0.12,
+        hunger: 0.15,
+        last_tick_at: careNow,
+        last_drink_at: null,
+        last_eat_at: null,
+      },
+    });
+    seeds.push({
+      id: WATER_BUTT_ID,
+      kind: "water",
+      zone_id: this.zoneForPoint(WATER_BUTT_SEED_POSITION.x, WATER_BUTT_SEED_POSITION.z),
+      building_id: null,
+      location_id: "roost",
+      label: "Roost water butt",
+      state: { x: WATER_BUTT_SEED_POSITION.x, z: WATER_BUTT_SEED_POSITION.z, level: 1 },
+    });
+    seeds.push({
+      id: WATER_DITCH_ID,
+      kind: "water",
+      zone_id: this.zoneForPoint(WATER_DITCH_SEED_POSITION.x, WATER_DITCH_SEED_POSITION.z),
+      building_id: null,
+      location_id: "kitchen_garden",
+      label: "Kitchen garden ditch",
+      state: { x: WATER_DITCH_SEED_POSITION.x, z: WATER_DITCH_SEED_POSITION.z, level: 1 },
+    });
+    seeds.push({
+      id: TROUGH_ID,
+      kind: "trough",
+      zone_id: this.zoneForPoint(TROUGH_SEED_POSITION.x, TROUGH_SEED_POSITION.z),
+      building_id: null,
+      location_id: "roost",
+      label: "Roost feed trough",
+      state: {
+        x: TROUGH_SEED_POSITION.x,
+        z: TROUGH_SEED_POSITION.z,
+        feed: TROUGH_INITIAL_FEED,
+        capacity: TROUGH_CAPACITY,
+        pocket_feed: POCKET_INITIAL_FEED,
+        last_filled_at: null,
+        last_emptied_at: null,
+      },
     });
 
     return seeds;
@@ -998,6 +1066,87 @@ export class WorldPropsState {
     }
   }
 
+  /** Store Alder's thirst/hunger state on world_props_state. */
+  setCareState(
+    id: string,
+    next: CareStoredState,
+    opts: { actor: string; now?: string },
+  ): WorldPropUpdateResult {
+    const db = this.db();
+    if (!db) return { ok: false, error: "unavailable", message: "World prop state is not available." };
+    const cleanId = String(id ?? "").trim();
+    const current = this.get(cleanId);
+    if (!current) return { ok: false, error: "not_found", message: "Unknown world prop." };
+    if (current.kind !== "care") return { ok: false, error: "invalid_state", message: "Only a care prop stores thirst and hunger." };
+    if (current.locked) return { ok: false, error: "locked_zone", message: "That place is still closed." };
+    if (!Number.isFinite(next.thirst) || !Number.isFinite(next.hunger)) {
+      return { ok: false, error: "invalid_state", message: "Thirst and hunger need finite values." };
+    }
+    const state: CareStoredState = {
+      thirst: round3(Math.min(1, Math.max(0, next.thirst))),
+      hunger: round3(Math.min(1, Math.max(0, next.hunger))),
+      last_tick_at: String(next.last_tick_at ?? "").trim().slice(0, 40) || this.nowIso(),
+      last_drink_at: this.cleanOptionalText(next.last_drink_at, 40),
+      last_eat_at: this.cleanOptionalText(next.last_eat_at, 40),
+    };
+    const now = opts.now ?? this.nowIso();
+    const actor = String(opts.actor ?? "visitor").trim().slice(0, 40) || "visitor";
+    try {
+      db.prepare("UPDATE world_props_state SET state_json = ?, updated_at = ?, updated_by = ? WHERE id = ?").run(
+        JSON.stringify(state),
+        now,
+        actor,
+        cleanId,
+      );
+      const updated = this.get(cleanId);
+      if (!updated) return { ok: false, error: "unavailable", message: "World prop state could not be read." };
+      return { ok: true, prop: updated };
+    } catch {
+      return { ok: false, error: "unavailable", message: "World prop state could not be stored." };
+    }
+  }
+
+  /** Store the feed trough's feed, capacity and pocket feed on world_props_state. */
+  setTroughState(
+    id: string,
+    next: TroughStoredState,
+    opts: { actor: string; now?: string },
+  ): WorldPropUpdateResult {
+    const db = this.db();
+    if (!db) return { ok: false, error: "unavailable", message: "World prop state is not available." };
+    const cleanId = String(id ?? "").trim();
+    const current = this.get(cleanId);
+    if (!current) return { ok: false, error: "not_found", message: "Unknown world prop." };
+    if (current.kind !== "trough") return { ok: false, error: "invalid_state", message: "Only a trough stores feed." };
+    if (current.locked) return { ok: false, error: "locked_zone", message: "That place is still closed." };
+    const capacity = Math.max(1, Math.min(TROUGH_CAPACITY, Math.floor(Number(next.capacity) || TROUGH_CAPACITY)));
+    if (![next.feed, next.pocket_feed].every(Number.isFinite)) {
+      return { ok: false, error: "invalid_state", message: "Feed counts need finite values." };
+    }
+    const state: TroughStoredState = {
+      feed: Math.max(0, Math.min(capacity, Math.floor(next.feed))),
+      capacity,
+      pocket_feed: Math.max(0, Math.min(99, Math.floor(next.pocket_feed))),
+      last_filled_at: this.cleanOptionalText(next.last_filled_at, 40),
+      last_emptied_at: this.cleanOptionalText(next.last_emptied_at, 40),
+    };
+    const now = opts.now ?? this.nowIso();
+    const actor = String(opts.actor ?? "visitor").trim().slice(0, 40) || "visitor";
+    try {
+      db.prepare("UPDATE world_props_state SET state_json = ?, updated_at = ?, updated_by = ? WHERE id = ?").run(
+        JSON.stringify(state),
+        now,
+        actor,
+        cleanId,
+      );
+      const updated = this.get(cleanId);
+      if (!updated) return { ok: false, error: "unavailable", message: "World prop state could not be read." };
+      return { ok: true, prop: updated };
+    } catch {
+      return { ok: false, error: "unavailable", message: "World prop state could not be stored." };
+    }
+  }
+
   /** Store the letter board queue and per-visitor rate history on world_props_state. */
   setLetterBoardState(
     id: string,
@@ -1150,6 +1299,8 @@ export class WorldPropsState {
       gift: [],
       pot: [],
       notebook: [],
+      care: [],
+      trough: [],
     };
     for (const key of keys) {
       if (!allowed[kind].includes(key)) {

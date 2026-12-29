@@ -17,6 +17,8 @@ import {
   NestPotCleanInputSchema,
   NestPotPlaceInputSchema,
   MovedObserveInputSchema,
+  CareDrinkInputSchema,
+  CareVisitorInputSchema,
   LetterBoardReadInputSchema,
   LetterBoardRemoveInputSchema,
   ShopClaimInputSchema,
@@ -48,6 +50,8 @@ import {
   type NestResponse,
   type NotebookObserveResponse,
   type NotebookResponse,
+  type CareActionResponse,
+  type CareResponse,
   type PurseResponse,
   type ResidentWantsResponse,
   type ShopClaimResponse,
@@ -79,6 +83,7 @@ import { LetterBoardService } from "../sim/LetterBoardService";
 import { WorkbenchService } from "../sim/WorkbenchService";
 import { NestService, type NestError, type NestGiftResult, type NestPotResult } from "../sim/NestService";
 import { NotebookService, type NotebookError, type NotebookViewResult } from "../sim/NotebookService";
+import { CareService, type CareActionResult, type CareError, type CareViewResult } from "../sim/CareService";
 import { ResidentWants } from "../sim/ResidentWants";
 import { ProfessionManager } from "../sim/ProfessionManager";
 import { InventoryEngine } from "../sim/v21/InventoryEngine";
@@ -186,6 +191,7 @@ export function registerV21Routes(app: FastifyInstance, deps: V21RouteDeps): voi
   const workbench = new WorkbenchService(worldProps, { nowMs: deps.nowMs });
   const nest = new NestService(worldProps, { nowMs: deps.nowMs });
   const notebook = new NotebookService(worldProps, { nowMs: deps.nowMs });
+  const care = new CareService(worldProps, { nowMs: deps.nowMs });
 
   const parseHandsVisitor = (raw: string | undefined): string | null => {
     try {
@@ -1168,6 +1174,92 @@ export function registerV21Routes(app: FastifyInstance, deps: V21RouteDeps): voi
     });
     reply.header("Cache-Control", "no-store");
     return response;
+  });
+
+  /* --------------------------------- Care ---------------------------------- */
+
+  const failCare = (reply: FastifyReply, error: CareError, message: string): FastifyReply => {
+    switch (error) {
+      case "not_found":
+        return fail(reply, 404, "NOT_FOUND", message);
+      case "locked_zone":
+        return fail(reply, 409, "ZONE_LOCKED", message);
+      case "water_empty":
+        return fail(reply, 409, "WATER_EMPTY", message);
+      case "trough_empty":
+        return fail(reply, 409, "TROUGH_EMPTY", message);
+      case "trough_full":
+        return fail(reply, 409, "TROUGH_FULL", message);
+      case "trough_already_empty":
+        return fail(reply, 409, "TROUGH_ALREADY_EMPTY", message);
+      case "pocket_empty":
+        return fail(reply, 409, "POCKET_EMPTY", message);
+      default:
+        return fail(reply, 503, "UNAVAILABLE", message);
+    }
+  };
+
+  const sendCareView = (reply: FastifyReply, result: CareViewResult) => {
+    if (!result.ok) return failCare(reply, result.error, result.message);
+    const response: CareResponse = envelope({ care: result.care });
+    reply.header("Cache-Control", "no-store");
+    return response;
+  };
+
+  const sendCareAction = (reply: FastifyReply, result: CareActionResult) => {
+    if (!result.ok) return failCare(reply, result.error, result.message);
+    for (const prop of result.changed_props) {
+      hub.broadcast({ type: "world_props_updated", at: nowIso(), data: { prop } });
+    }
+    const response: CareActionResponse = envelope({
+      care: result.care,
+      note: result.note,
+      changed_props: result.changed_props,
+    });
+    reply.header("Cache-Control", "no-store");
+    return response;
+  };
+
+  app.get("/api/v1/care", async (_request, reply) => sendCareView(reply, care.view()));
+
+  app.post("/api/v1/care/drink", async (request, reply) => {
+    const parsed = CareDrinkInputSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return fail(reply, 400, "VALIDATION_ERROR", "The drink action is not valid.", {
+        issues: validationIssues(parsed.error),
+      });
+    }
+    return sendCareAction(reply, care.drink(parsed.data.visitor_id, parsed.data.source));
+  });
+
+  app.post("/api/v1/care/eat", async (request, reply) => {
+    const parsed = CareVisitorInputSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return fail(reply, 400, "VALIDATION_ERROR", "The eat action is not valid.", {
+        issues: validationIssues(parsed.error),
+      });
+    }
+    return sendCareAction(reply, care.eat(parsed.data.visitor_id));
+  });
+
+  app.post("/api/v1/care/trough/empty", async (request, reply) => {
+    const parsed = CareVisitorInputSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return fail(reply, 400, "VALIDATION_ERROR", "The trough empty action is not valid.", {
+        issues: validationIssues(parsed.error),
+      });
+    }
+    return sendCareAction(reply, care.emptyTrough(parsed.data.visitor_id));
+  });
+
+  app.post("/api/v1/care/trough/fill", async (request, reply) => {
+    const parsed = CareVisitorInputSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return fail(reply, 400, "VALIDATION_ERROR", "The trough fill action is not valid.", {
+        issues: validationIssues(parsed.error),
+      });
+    }
+    return sendCareAction(reply, care.fillTrough(parsed.data.visitor_id));
   });
 
   /* --------------------------- Visitor world point ------------------------- */

@@ -46,6 +46,9 @@ import type {
   NestResponse,
   NotebookObserveResponse,
   NotebookResponse,
+  CareActionResponse,
+  CareResponse,
+  CareWaterSource,
 } from "@alders-hollow/shared";
 import type { ClaimShopResponse, PurseResponse, ShopResponse } from "./winkel";
 
@@ -490,6 +493,42 @@ export async function fetchNotebook(): Promise<NotebookResponse> {
 export async function observeNotebook(visitorId: string): Promise<NotebookObserveResponse> {
   return request<NotebookObserveResponse>(
     "/api/v1/notebook/observe",
+    { method: "POST", body: JSON.stringify({ visitor_id: visitorId }) },
+    10000,
+  );
+}
+
+export async function fetchCare(): Promise<CareResponse> {
+  return request<CareResponse>("/api/v1/care", {}, 10000);
+}
+
+export async function drinkCare(visitorId: string, source: CareWaterSource): Promise<CareActionResponse> {
+  return request<CareActionResponse>(
+    "/api/v1/care/drink",
+    { method: "POST", body: JSON.stringify({ visitor_id: visitorId, source }) },
+    10000,
+  );
+}
+
+export async function eatCare(visitorId: string): Promise<CareActionResponse> {
+  return request<CareActionResponse>(
+    "/api/v1/care/eat",
+    { method: "POST", body: JSON.stringify({ visitor_id: visitorId }) },
+    10000,
+  );
+}
+
+export async function emptyTroughCare(visitorId: string): Promise<CareActionResponse> {
+  return request<CareActionResponse>(
+    "/api/v1/care/trough/empty",
+    { method: "POST", body: JSON.stringify({ visitor_id: visitorId }) },
+    10000,
+  );
+}
+
+export async function fillTroughCare(visitorId: string): Promise<CareActionResponse> {
+  return request<CareActionResponse>(
+    "/api/v1/care/trough/fill",
     { method: "POST", body: JSON.stringify({ visitor_id: visitorId }) },
     10000,
   );
