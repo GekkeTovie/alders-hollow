@@ -211,7 +211,12 @@ describe("Autopilot", () => {
 
 describe("ArtifactGenerator", () => {
   it("maakt deterministische, geldige tekeningen", () => {
-    const args = { seed: 1234, palette: config.town.palette, thought: "Ik denk aan de vijver en de maan.", params: {} };
+    const args = {
+      seed: 1234,
+      palette: config.town.palette,
+      thought: "Ik denk aan de vijver en de maan.",
+      params: { provenance_at: "2026-12-16T17:00:00.000Z" },
+    };
     const a = generateDrawingContent(args);
     const b = generateDrawingContent(args);
     expect(a).toEqual(b);

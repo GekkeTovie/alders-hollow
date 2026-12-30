@@ -327,7 +327,7 @@ describe("Alder enters interiors and works inside", () => {
     expect(engine.getActorPositions().alder.room_id).toBeNull();
   });
 
-  it("autopilot periodically enters distinct interiors, interacts inside and leaves again", { timeout: 180000 }, () => {
+  it("autopilot periodically enters distinct interiors, interacts inside and leaves again", { timeout: 180000 }, async () => {
     const { config, engine, store } = setupEngine();
     engine.setCallbacks({ onDecisionNeeded: () => undefined, onEvent: () => undefined });
     const autopilot = new Autopilot(config);
@@ -346,6 +346,9 @@ describe("Alder enters interiors and works inside", () => {
       }
       engine.tick();
       ticks += 1;
+      // Yield now and then: the loop can run for over a minute, and blocking the
+      // worker event loop that long trips Vitest's 60 s RPC timeout (onTaskUpdate).
+      if (ticks % 200 === 0) await new Promise<void>((resolve) => setImmediate(resolve));
       const room = engine.getActorPositions().alder.room_id;
       if (room && engine.getNow().doing.action === "interact_with_prop") roomsSeen.add(room);
     }
