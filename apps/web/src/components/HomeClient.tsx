@@ -17,8 +17,11 @@ import {
 } from "@/lib/quality";
 import { effectRemainingMs, formatRemaining } from "@/lib/v21Ui";
 import {
+  DEFAULT_AMBIENT_VOLUME,
   WeatherAudio,
+  readAmbientVolume,
   readWeatherSoundPreference,
+  writeAmbientVolume,
   writeWeatherSoundPreference,
 } from "@/lib/weatherAudio";
 import {
@@ -189,6 +192,7 @@ export default function HomeClient() {
   const [qualityPreference, setQualityPreference] = useState<QualityPreference>("auto");
   const [quality, setQuality] = useState<QualityLevel>("high");
   const [weatherSound, setWeatherSound] = useState(false);
+  const [ambientVolume, setAmbientVolume] = useState(DEFAULT_AMBIENT_VOLUME);
   const audioRef = useRef<WeatherAudio | null>(null);
 
   const [inventory, setInventory] = useState<InventoryResponse | null>(null);
@@ -221,8 +225,14 @@ export default function HomeClient() {
     writeWeatherSoundPreference(enabled);
   }, []);
 
+  const handleAmbientVolumeChange = useCallback((volume: number) => {
+    setAmbientVolume(volume);
+    writeAmbientVolume(volume);
+  }, []);
+
   useEffect(() => {
     setWeatherSound(readWeatherSoundPreference());
+    setAmbientVolume(readAmbientVolume());
   }, []);
 
   useEffect(() => {
@@ -230,8 +240,9 @@ export default function HomeClient() {
       audioRef.current?.setEnabled(false);
       return;
     }
-    if (!audioRef.current) audioRef.current = new WeatherAudio();
+    if (!audioRef.current) audioRef.current = new WeatherAudio(ambientVolume);
     const audio = audioRef.current;
+    audio.setVolume(ambientVolume);
     audio.setEnabled(true);
     const resume = () => audio.resume();
     window.addEventListener("pointerdown", resume);
@@ -240,7 +251,7 @@ export default function HomeClient() {
       window.removeEventListener("pointerdown", resume);
       window.removeEventListener("keydown", resume);
     };
-  }, [weatherSound]);
+  }, [weatherSound, ambientVolume]);
 
   useEffect(() => {
     if (!weatherSound || !now) return;
@@ -1343,6 +1354,8 @@ export default function HomeClient() {
             onQualityChange={handleQualityChange}
             weatherSound={weatherSound}
             onWeatherSoundChange={handleWeatherSoundChange}
+            ambientVolume={ambientVolume}
+            onAmbientVolumeChange={handleAmbientVolumeChange}
           />
 
           {chromeHidden ? (

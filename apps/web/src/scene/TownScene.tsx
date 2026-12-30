@@ -26,6 +26,7 @@ import characterCoreJson from "../../../server/config/character-core.json";
 import needsConfigJson from "../../../server/config/needs.json";
 import { createAlderMesh } from "./AlderMesh";
 import { createTikMesh } from "./TikMesh";
+import { createMicroNpcRig } from "./MicroNpcMesh";
 import { TownCameraController, type CameraMode, type CameraRoomInfo } from "./CameraController";
 import { createTownWorld } from "./TownWorld";
 import { createInteriorRoom, type InteriorRig } from "./InteriorWorld";
@@ -472,6 +473,9 @@ export default function TownScene({
     });
     scene.add(tik.group);
 
+    const microNpcs = createMicroNpcRig();
+    scene.add(microNpcs.group);
+
     // Golf 3: visible cup, lantern and hat on world_props_state (ground, hands or Alder's head).
     const movableRig = createMovablePropsRig({ groundY: (x, z) => surfaceHeightAt(TOWN, x, z) });
     scene.add(movableRig.group);
@@ -876,6 +880,7 @@ export default function TownScene({
 
     alder.update(initialSnap, 0, 0);
     tik.update(initialSnap.companion, 0, 0);
+    microNpcs.update(initialSnap.micro_npcs ?? [], 0, 0);
 
     /* --------------------------- Visitor point ripple --------------------------- */
     const visitorRipple = new THREE.Group();
@@ -1428,6 +1433,8 @@ export default function TownScene({
       alderRimLight.intensity = sky.nightFactor * 14;
       alder.update(alderNow, dt, elapsed, actorSample?.alder?.yaw);
       movableRig.group.visible = !activeRoomId;
+      microNpcs.group.visible = !activeRoomId;
+      microNpcs.update(renderSnap.micro_npcs ?? [], dt, elapsed);
       movableRig.update(dt, elapsed, alder.group);
       tik.update(renderSnap.companion ?? FALLBACK_COMPANION, dt, elapsed, actorSample?.tik?.yaw);
       itemDisplay.setAlderPosition(alderVec);
@@ -1616,6 +1623,7 @@ export default function TownScene({
       world.dispose();
       alder.dispose();
       tik.dispose();
+      microNpcs.dispose();
       itemDisplay.dispose();
       scene.traverse((obj) => {
         const mesh = obj as THREE.Mesh;

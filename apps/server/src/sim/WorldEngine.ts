@@ -7,6 +7,10 @@ import {
   ItemSlugSchema,
   NEED_KEYS,
   WALK_TO,
+  MICRO_NPCS,
+  MICRO_NPC_REACTION_MS,
+  MICRO_NPC_REACT_RADIUS,
+  microNpcPosition,
   findActionDef,
   locationOfAction,
   type ActionDef,
@@ -33,6 +37,7 @@ import {
   type RealtimeEventType,
   type TownLocation,
   type Vec3,
+  type MicroNpcView,
   type IdleMicroBehavior,
   type TempoPlan,
   type TempoRuntimeState,
@@ -523,6 +528,8 @@ export class WorldEngine implements WorldEnginePort {
   private lastWeatherKind: string | null = null;
   private worldEvents: WorldEvent[] = [];
   private nightQuestDoneDay: number | null = null;
+  /** Short neutral micro-NPC reactions to a nearby visitor point, keyed by micro-NPC id. */
+  private microNpcReactions = new Map<string, { text: string; untilMs: number; yaw: number }>();
   private lastDateKey: string | null = null;
   private shortageKeys = new Set<NeedKey>();
 
@@ -738,6 +745,7 @@ export class WorldEngine implements WorldEnginePort {
         this.emitActorPositions();
       }
     }
+    this.reactMicroNpcsAt(x, z);
     this.recordWorldEvent("visitor_point", `A visitor pointed ${where}.`, "visitor_point");
     return { ok: true, text: `A visitor pointed ${where}.`, place: placeName ?? undefined, trigger: "visitor_point" };
   }
@@ -6023,6 +6031,7 @@ export class WorldEngine implements WorldEnginePort {
         location: this.location,
       },
       companion: this.companion.getState(),
+      micro_npcs: this.microNpcViews(),
       active_offering_count: this.store.countPendingOfferings(),
       interior: this.interior
         ? {
@@ -6039,6 +6048,45 @@ export class WorldEngine implements WorldEnginePort {
           }
         : {}),
     };
+  }
+
+  /** Make every micro-NPC close to the pointed spot turn toward it for a short moment. */
+  private reactMicroNpcsAt(x: number, z: number): void {
+    const absMinute = (this.day - 1) * 1440 + this.minute;
+    for (const def of MICRO_NPCS) {
+      const pos = microNpcPosition(def, absMinute);
+      const dx = x - pos.x;
+      const dz = z - pos.z;
+      if (Math.hypot(dx, dz) > MICRO_NPC_REACT_RADIUS) continue;
+      this.microNpcReactions.set(def.id, {
+        text: def.reaction,
+        untilMs: this.simNowMs + MICRO_NPC_REACTION_MS,
+        yaw: Math.atan2(dx, dz),
+      });
+    }
+  }
+
+  /** Public view of the ambient micro-NPCs: own round position plus any active reaction. */
+  private microNpcViews(): MicroNpcView[] {
+    const absMinute = (this.day - 1) * 1440 + this.minute;
+    return MICRO_NPCS.map((def) => {
+      const pos = microNpcPosition(def, absMinute);
+      const stored = this.microNpcReactions.get(def.id);
+      const active = stored && this.simNowMs < stored.untilMs ? stored : null;
+      if (stored && !active) this.microNpcReactions.delete(def.id);
+      const y = round3(surfaceHeightAt(this.config.town, pos.x, pos.z) + def.hover_m);
+      return {
+        id: def.id,
+        name: def.name,
+        kind: def.kind,
+        color: def.color,
+        x: pos.x,
+        y,
+        z: pos.z,
+        yaw: active ? round3(active.yaw) : round3(pos.yaw),
+        reaction: active ? active.text : null,
+      };
+    });
   }
 
   /** Public view of the rare nightly side quest for the current world day, or null. */

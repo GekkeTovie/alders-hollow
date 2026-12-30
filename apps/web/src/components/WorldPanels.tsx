@@ -724,6 +724,8 @@ export function WorldPanels({
   onQualityChange,
   weatherSound = false,
   onWeatherSoundChange,
+  ambientVolume = 0.25,
+  onAmbientVolumeChange,
 }: {
   view: PanelView | null;
   onSelect: (view: PanelView) => void;
@@ -739,6 +741,8 @@ export function WorldPanels({
   onQualityChange?: (preference: QualityPreference) => void;
   weatherSound?: boolean;
   onWeatherSoundChange?: (enabled: boolean) => void;
+  ambientVolume?: number;
+  onAmbientVolumeChange?: (volume: number) => void;
 }) {
   if (!view) return null;
   const isMenu = view === "menu";
@@ -869,9 +873,9 @@ export function WorldPanels({
             <div className="mt-4 border-t border-white/10 pt-3" data-testid="weather-sound-control">
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="eyebrow">Weather sound</p>
+                  <p className="eyebrow">Ambient sound</p>
                   <p className="mt-1 text-[10px] leading-relaxed text-white/45">
-                    Rain, wind and soft thunder. Off by default.
+                    Rain, wind, soft thunder, night crickets and quiet day birds follow the weather and time. Off by default; starts soft.
                   </p>
                 </div>
                 <button
@@ -888,6 +892,27 @@ export function WorldPanels({
                 >
                   {weatherSound ? "On" : "Off"}
                 </button>
+              </div>
+              <div className="mt-3 flex items-center gap-3" data-testid="ambient-volume-control">
+                <label htmlFor="ambient-volume" className="eyebrow shrink-0 text-white/60">
+                  Volume
+                </label>
+                <input
+                  id="ambient-volume"
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={5}
+                  value={Math.round((Number.isFinite(ambientVolume) ? ambientVolume : 0.25) * 100)}
+                  data-testid="ambient-volume"
+                  aria-label="Ambient sound volume"
+                  aria-valuetext={`${Math.round((Number.isFinite(ambientVolume) ? ambientVolume : 0.25) * 100)} percent`}
+                  onChange={(event) => onAmbientVolumeChange?.(Number(event.target.value) / 100)}
+                  className="h-2 min-w-0 flex-1 cursor-pointer accent-hollow-lantern"
+                />
+                <span data-testid="ambient-volume-value" className="w-10 shrink-0 text-right text-[11px] tabular-nums text-white/65">
+                  {Math.round((Number.isFinite(ambientVolume) ? ambientVolume : 0.25) * 100)}%
+                </span>
               </div>
             </div>
           ) : null}

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { MakerRequestDraftSchema } from "./maker.js";
 import type { CraftingLimitsStatus } from "./v21/rest.js";
+import type { MicroNpcView } from "./microNpcs.js";
 import type { ProfessionRecord } from "./crafting/professions.js";
 import type {
   ApiEnvelope,
@@ -209,6 +210,8 @@ export interface NowResponse extends ApiEnvelope {
   };
   position: { x: number; y: number; z: number; location: string };
   companion: CompanionState;
+  /** Ambient micro-NPCs with their round position and short reaction, when present. */
+  micro_npcs?: MicroNpcView[];
   active_offering_count: number;
   /** Interieurstatus van Alder (null als hij buiten is). */
   interior?: { building_id: string; name_nl: string; prop_id: string | null } | null;
