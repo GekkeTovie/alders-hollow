@@ -313,3 +313,9 @@
 - **Trigger:** een integratietest maakt een `WorldEngine` met vaste `nowMs` (T0) en daarnaast een `WorldPropsState`/service met een fake klok, terwijl de engine zijn eigen `WorldPropsState` met `Date.now()` seedt. Een care-rij kreeg daardoor de echte wandklok als `last_tick_at`; lag T0 in de toekomst, dan rekende `CareService.view()` direct uren passieve stijging en stonden dorst en honger op 1.
 - **Les:** stem in zulke tests de seed-tijd af op de fake klok (overschrijf de care-rij met `last_tick_at = new Date(T0).toISOString()` in de setup) voordat je de eerste view test, en controleer de ruwe seedwaarden apart. Zo test je de echte passieve stijging zonder dat de engine-seed de beginstand beïnvloedt.
 - **Bewijs/referentie:** `apps/server/test/care.test.ts` faalde eerst met `thirst: 1, hunger: 1` en `movement_scale: 0.55` in de seedtest; na het stempelen van `care:alder` op T0 in `setup()` gaven `care.test.ts`, `worldPropsState.test.ts` en `notebook.test.ts` 15/15 groen.
+
+## 2026-12-30 — Alder's Hollow: groot deploy-archief door docs-screenshots
+
+- **Trigger:** je bouwt een deploy-archief met `git archive` en uploadt het met `scp` naar de VPS; de upload loopt vast of de opdracht timeout na 120 s.
+- **Les:** `git archive` nam hier ook `docs/screenshots` (143 MB) mee, waardoor het archief 171 MB werd. Sluit naast de tracked TRELLIS-map ook `docs/` (of minstens `docs/screenshots`) uit bij het hertarreren van het deploy-archief; de VPS heeft die beelden niet nodig voor de build. Werkt de upload toch nog, dan is de extractie op de VPS gewoon doorgegaan.
+- **Bewijs/referentie:** deploy van commit `da5b2c5` op 30 december 2026: archief 171.510.061 B, `scp` timeoutte op 120 s maar het bestand stond daarna volledig op de VPS (171.510.061 B) en de remote build en beide services waren groen; `docs/evidence/klein-mauritius-20261230-dreams/README.md`.
