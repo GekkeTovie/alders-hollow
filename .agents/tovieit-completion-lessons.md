@@ -329,5 +329,5 @@
 ## 2026-12-30 — Alder's Hollow: volledige server-vitestrun crasht op Windows
 
 - **Trigger:** `pnpm --filter @alders-hollow/server exec vitest run` (81 bestanden, threads-pool) eindigde met exitcode 3221225477 (native access violation) zonder eindoverzicht; één bestand (`autopilot.test.ts`) gaf in die run een losse faal die alleen 13/13 groen is.
-- **Les:** vertrouw op deze machine niet op één volledige parallelle serverrun als bewijs. Draai de nieuwe en geraakte testbestanden gericht (plus `sim.engine.test.ts` en `autopilot.test.ts` apart als ze in de grote run omvallen) en noteer de crash eerlijk als omgevingsprobleem; de web-suite draait wel volledig groen.
+- **Les:** vertrouw op deze machine niet op één volledige parallelle serverrun als bewijs. Draai de nieuwe en geraakte testbestanden gericht en noteer een crash of losse faal eerlijk. Bij `autopilot.test.ts` bleek de faal een bestaande tijdsflak: alleen `created_at` verschilt één milliseconde tussen twee directe aanroepen; alleen gedraaid is het bestand 13/13 groen. De volledige web-suite draait wel volledig groen.
 - **Bewijs/referentie:** `docs/evidence/klein-mauritius-20261230-micronpc-ambient/README.md`; commit `7653a82`.
