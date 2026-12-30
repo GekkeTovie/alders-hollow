@@ -528,7 +528,24 @@ export type TriggerReason =
   | "visitor_point"
   | "idle";
 
-export type WorldEventKind = "weather_shift" | "new_art" | "help_completed" | "zone_unlocked" | "visitor_point";
+export type PropEventKind = "workbench" | "nest" | "notebook" | "care";
+
+export type WorldEventKind =
+  | "weather_shift"
+  | "new_art"
+  | "help_completed"
+  | "zone_unlocked"
+  | "visitor_point"
+  | "night_side_quest"
+  | PropEventKind;
+
+/** Extra context for a visitor prop action recorded as event, log line and memory. */
+export interface PropEventOptions {
+  location?: string | null;
+  visitor_id?: string | null;
+  partition?: "episodic" | "social" | "creation" | "discovery";
+  meta?: Record<string, unknown>;
+}
 
 /** One neutral, factual world change for the decision prompt. No feelings, no jokes. */
 export interface WorldEvent {
@@ -711,6 +728,8 @@ export interface EnginePort {
   unlockZone?(zoneId: string, details: { gate_id: string; zone_name: string; message: string; world_day: number; trigger_kind: ZoneUnlockTriggerKind }): boolean | void;
   /** Optioneel: een neutrale wereldgebeurtenis vastleggen en zo nodig een beslissing vragen. */
   recordWorldEvent?(kind: WorldEventKind, text: string, trigger?: TriggerReason): void;
+  /** Optioneel: een bezoekers-propactie (werkbank, nest, notitieboek, verzorging) vastleggen als event, feedregel en herinnering. */
+  recordPropEvent?(kind: PropEventKind, text: string, options?: PropEventOptions): void;
   /** Optioneel: bezoeker wijst een punt in de wereld aan; cooldown en validatie zitten in de route. */
   receiveVisitorPoint?(input: { x: number; z: number; visitor_id?: string | null }): VisitorPointResult;
 }

@@ -49,6 +49,8 @@ import type {
   EngineCallbacks,
   TriggerReason,
   WorldEnginePort,
+  PropEventKind,
+  PropEventOptions,
   WorldEvent,
   WorldEventKind,
   WorldStore,
@@ -64,6 +66,7 @@ import {
   type CreativeArtifactKind,
 } from "./ArtifactGenerator";
 import { CompanionNpc } from "./CompanionNpc";
+import { NIGHT_QUEST_DONE_KV, nightQuestForDay } from "./NightQuest";
 import { MusicReservations, type MusicReservationSnapshot } from "./MusicReservations";
 import {
   actionRelief,
@@ -519,6 +522,7 @@ export class WorldEngine implements WorldEnginePort {
   private weatherMod = 0;
   private lastWeatherKind: string | null = null;
   private worldEvents: WorldEvent[] = [];
+  private nightQuestDoneDay: number | null = null;
   private lastDateKey: string | null = null;
   private shortageKeys = new Set<NeedKey>();
 
@@ -660,6 +664,40 @@ export class WorldEngine implements WorldEnginePort {
       { kind, text: clean, world_day: this.day, world_minute: Math.round(this.minute) },
     ].slice(-8);
     if (trigger) this.requestDecision(trigger);
+  }
+
+  /**
+   * Visitor prop action (workbench, nest, notebook, care): a neutral world event for the brain,
+   * one visible feed/action-log line and a small memory. Does not trigger an LLM decision.
+   */
+  recordPropEvent(kind: PropEventKind, text: string, options: PropEventOptions = {}): void {
+    const clean = text.replace(/\s+/g, " ").trim().slice(0, 180);
+    if (!clean) return;
+    this.recordWorldEvent(kind, clean);
+    const nowIso = this.isoNow();
+    const partition = options.partition ?? "social";
+    const meta = { event: kind, visitor_id: options.visitor_id ?? null, ...(options.meta ?? {}) };
+    const payload = JSON.stringify({ text: clean, ...meta });
+    this.store.insertActionLog({
+      world_day: this.day,
+      world_minute: this.minute,
+      action_type: "visitor_prop_action",
+      target_location: options.location ?? null,
+      payload_json: payload,
+      reason_why: clean,
+      speech: null,
+      decision_source: "fallback",
+      created_at: nowIso,
+    });
+    this.memoryManager.add({
+      text: clean,
+      kind: partition,
+      partition,
+      strength: 0.5,
+      created_day: this.day,
+      created_at: nowIso,
+      meta_json: JSON.stringify({ type: "visitor_prop_action", ...meta }),
+    });
   }
 
   /** A visitor points at a world point: neutral event plus a look/walk reaction when Alder is idle. */
@@ -1336,6 +1374,51 @@ export class WorldEngine implements WorldEnginePort {
     const worldMinutesPerTick = (scale * this.tickMs) / 60_000;
     const probability = Math.min(1, (0.35 * worldMinutesPerTick) / 60);
     if (this.companionGiftSim.next() < probability) this.giveCompanionGift();
+  }
+
+  /**
+   * Rare nightly side quest: fires once on its world day during the active night, at the fixed
+   * quest minute. Leaves one action log line, one episodic memory and one neutral world event.
+   */
+  private maybeRunNightQuest(): void {
+    if (this.sleeping || this.nightQuestDoneDay === this.day) return;
+    const quest = nightQuestForDay(this.day);
+    if (!quest) return;
+    if (this.minute < quest.minute) return;
+    this.nightQuestDoneDay = this.day;
+    this.store.setKv(NIGHT_QUEST_DONE_KV, String(this.day));
+    const nowIso = this.isoNow();
+    const meta = {
+      type: "night_side_quest",
+      quest_id: quest.id,
+      title: quest.label,
+      location_id: quest.location_id,
+      world_day: this.day,
+      world_minute: Math.round(this.minute),
+    };
+    this.store.insertActionLog({
+      world_day: this.day,
+      world_minute: this.minute,
+      action_type: "night_side_quest",
+      target_location: quest.location_id,
+      payload_json: JSON.stringify(meta),
+      reason_why: quest.label,
+      speech: null,
+      decision_source: "fallback",
+      created_at: nowIso,
+    });
+    this.memoryManager.add({
+      text: quest.memory,
+      kind: "episodic",
+      partition: "episodic",
+      strength: 0.6,
+      created_day: this.day,
+      created_at: nowIso,
+      meta_json: JSON.stringify(meta),
+    });
+    this.thought = quest.thought;
+    this.rememberThought(quest.thought);
+    this.recordWorldEvent("night_side_quest", quest.event_text);
   }
 
   private visitorGiftSlug(payload: Record<string, unknown>, note: string): string {
@@ -2024,6 +2107,8 @@ export class WorldEngine implements WorldEnginePort {
   private restoreOrInit(): void {
     const saved = this.store.getAgentState();
     let savedEndsAtMs: number | null = null;
+    const nightQuestDone = Number(this.store.getKv(NIGHT_QUEST_DONE_KV) ?? 0);
+    this.nightQuestDoneDay = Number.isFinite(nightQuestDone) && nightQuestDone > 0 ? Math.floor(nightQuestDone) : null;
 
     if (saved) {
       this.day = Math.max(1, Math.floor(saved.world_day));
@@ -2533,7 +2618,10 @@ export class WorldEngine implements WorldEnginePort {
     if (!motionActive) {
       this.handleCompanionTick(this.companion.tick(this.day, this.minute, this.tickMs));
     }
-    if (!this.sleeping) this.maybeCompanionGift();
+    if (!this.sleeping) {
+      this.maybeRunNightQuest();
+      this.maybeCompanionGift();
+    }
     if (this.residentWantsEnabled && !this.sleeping) this.tickResidentWants(deltaSeconds);
     if (this.focus) this.updateFocus(this.simNowMs);
 
@@ -5918,6 +6006,7 @@ export class WorldEngine implements WorldEnginePort {
         mood_modifier: this.weatherMod,
         sleeping: this.sleeping,
         time_scale: this.time.timeScaleFor(this.sleeping),
+        night_quest: this.nightQuestView(),
       },
       position: {
         x: this.position.x,
@@ -5941,6 +6030,19 @@ export class WorldEngine implements WorldEnginePort {
             professions: this.professions.list(),
           }
         : {}),
+    };
+  }
+
+  /** Public view of the rare nightly side quest for the current world day, or null. */
+  private nightQuestView(): NonNullable<NowResponse["world"]["night_quest"]> | null {
+    const quest = nightQuestForDay(this.day);
+    if (!quest) return null;
+    return {
+      id: quest.id,
+      label: quest.label,
+      location_id: quest.location_id,
+      minute: quest.minute,
+      done: this.nightQuestDoneDay === this.day,
     };
   }
 

@@ -198,6 +198,14 @@ export interface NowResponse extends ApiEnvelope {
     mood_modifier?: number;
     sleeping: boolean;
     time_scale: number;
+    /** Rare nightly side quest for this world day, or null when none is planned. */
+    night_quest?: {
+      id: string;
+      label: string;
+      location_id: string;
+      minute: number;
+      done: boolean;
+    } | null;
   };
   position: { x: number; y: number; z: number; location: string };
   companion: CompanionState;

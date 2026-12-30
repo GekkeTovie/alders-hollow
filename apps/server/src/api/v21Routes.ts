@@ -72,7 +72,7 @@ import {
   WALL_ART_CAPACITY,
 } from "@alders-hollow/shared";
 import type { AppConfig } from "../config";
-import type { WorldEnginePort, WorldStore } from "../contracts";
+import type { PropEventKind, WorldEnginePort, WorldStore } from "../contracts";
 import { buildBountyBoardCards, buildBountyBoardPayload, buildWantsBoardMeta } from "../sim/v21/BountyBoard";
 import { buildBrainMri } from "../sim/v21/BrainMri";
 import { EconomyEngine } from "../sim/EconomyEngine";
@@ -192,6 +192,25 @@ export function registerV21Routes(app: FastifyInstance, deps: V21RouteDeps): voi
   const nest = new NestService(worldProps, { nowMs: deps.nowMs });
   const notebook = new NotebookService(worldProps, { nowMs: deps.nowMs });
   const care = new CareService(worldProps, { nowMs: deps.nowMs });
+
+  const PROP_EVENT_PARTITION: Record<PropEventKind, "social" | "creation" | "discovery"> = {
+    workbench: "creation",
+    nest: "social",
+    notebook: "discovery",
+    care: "social",
+  };
+  const recordPropEvent = (
+    kind: PropEventKind,
+    text: string,
+    options: { location?: string | null; visitorId?: string; meta?: Record<string, unknown> } = {},
+  ): void => {
+    engine.recordPropEvent?.(kind, text, {
+      location: options.location ?? null,
+      visitor_id: options.visitorId ?? null,
+      partition: PROP_EVENT_PARTITION[kind],
+      meta: options.meta,
+    });
+  };
 
   const parseHandsVisitor = (raw: string | undefined): string | null => {
     try {
@@ -1003,6 +1022,18 @@ export function registerV21Routes(app: FastifyInstance, deps: V21RouteDeps): voi
       return fail(reply, 503, "UNAVAILABLE", result.message);
     }
     hub.broadcast({ type: "world_props_updated", at: nowIso(), data: { prop: result.prop } });
+    const partsLabel = result.prototype.parts.map((part) => part.label).join(" and ");
+    recordPropEvent(
+      "workbench",
+      result.accepted
+        ? `A visitor combined ${partsLabel} into ${result.prototype.output_label} on the workbench.`
+        : `A visitor tried ${partsLabel} on the workbench; no recipe matched.`,
+      {
+        location: result.prop.location_id ?? null,
+        visitorId: parsed.data.visitor_id,
+        meta: { prototype_id: result.prototype.id, outcome: result.prototype.outcome },
+      },
+    );
     const response: WorkbenchCombineResponse = envelope({
       accepted: result.accepted,
       code: result.code,
@@ -1051,6 +1082,7 @@ export function registerV21Routes(app: FastifyInstance, deps: V21RouteDeps): voi
   });
 
   const runNestGiftAction = async (
+    verb: "inspected" | "approved" | "tossed" | "picked up",
     action: (visitorId: string, giftId: NestGiftId) => NestGiftResult,
     request: FastifyRequest,
     reply: FastifyReply,
@@ -1072,27 +1104,46 @@ export function registerV21Routes(app: FastifyInstance, deps: V21RouteDeps): voi
     const result = action(parsed.data.visitor_id, parsed.data.gift_id);
     if (!result.ok) return failNest(reply, result.error, result.message);
     hub.broadcast({ type: "world_props_updated", at: nowIso(), data: { prop: result.prop } });
+    recordPropEvent("nest", `A visitor ${verb} the ${result.gift.label} in the nest.`, {
+      location: result.prop.location_id ?? null,
+      visitorId: parsed.data.visitor_id,
+      meta: { gift_id: parsed.data.gift_id, action: verb.replace(/ /g, "_") },
+    });
     const response: NestGiftActionResponse = envelope({ gift: result.gift, nest: result.nest });
     reply.header("Cache-Control", "no-store");
     return response;
   };
 
   app.post("/api/v1/nest/gifts/inspect", async (request, reply) =>
-    runNestGiftAction((visitorId, giftId) => nest.inspectGift(visitorId, giftId), request, reply),
+    runNestGiftAction("inspected", (visitorId, giftId) => nest.inspectGift(visitorId, giftId), request, reply),
   );
   app.post("/api/v1/nest/gifts/approve", async (request, reply) =>
-    runNestGiftAction((visitorId, giftId) => nest.approveGift(visitorId, giftId), request, reply),
+    runNestGiftAction("approved", (visitorId, giftId) => nest.approveGift(visitorId, giftId), request, reply),
   );
   app.post("/api/v1/nest/gifts/toss", async (request, reply) =>
-    runNestGiftAction((visitorId, giftId) => nest.tossGift(visitorId, giftId), request, reply),
+    runNestGiftAction("tossed", (visitorId, giftId) => nest.tossGift(visitorId, giftId), request, reply),
   );
   app.post("/api/v1/nest/gifts/pick", async (request, reply) =>
-    runNestGiftAction((visitorId, giftId) => nest.pickGift(visitorId, giftId), request, reply),
+    runNestGiftAction("picked up", (visitorId, giftId) => nest.pickGift(visitorId, giftId), request, reply),
   );
 
-  const sendNestPotResult = (reply: FastifyReply, result: NestPotResult) => {
+  const sendNestPotResult = (
+    reply: FastifyReply,
+    result: NestPotResult,
+    kind: "place" | "clean",
+    visitorId: string,
+  ) => {
     if (!result.ok) return failNest(reply, result.error, result.message);
     hub.broadcast({ type: "world_props_updated", at: nowIso(), data: { prop: result.prop } });
+    const text =
+      kind === "place"
+        ? `A visitor set down the ${result.pot.label}; it broke and ${result.pot.shard_count} shards stay on the ground.`
+        : `A visitor cleaned up the shards of the ${result.pot.label}.`;
+    recordPropEvent("nest", text, {
+      location: result.prop.location_id ?? null,
+      visitorId,
+      meta: { pot_id: result.pot.id, action: kind, shards: result.pot.shard_count },
+    });
     const response: NestPotActionResponse = envelope({ pot: result.pot, nest: result.nest });
     reply.header("Cache-Control", "no-store");
     return response;
@@ -1116,6 +1167,8 @@ export function registerV21Routes(app: FastifyInstance, deps: V21RouteDeps): voi
     return sendNestPotResult(
       reply,
       nest.placePot(parsed.data.visitor_id, parsed.data.pot_id, parsed.data.x, parsed.data.z),
+      "place",
+      parsed.data.visitor_id,
     );
   });
 
@@ -1134,7 +1187,12 @@ export function registerV21Routes(app: FastifyInstance, deps: V21RouteDeps): voi
         issues: validationIssues(parsed.error),
       });
     }
-    return sendNestPotResult(reply, nest.cleanPot(parsed.data.visitor_id, parsed.data.pot_id));
+    return sendNestPotResult(
+      reply,
+      nest.cleanPot(parsed.data.visitor_id, parsed.data.pot_id),
+      "clean",
+      parsed.data.visitor_id,
+    );
   });
 
   /* ------------------------------- Notebook -------------------------------- */
@@ -1165,6 +1223,13 @@ export function registerV21Routes(app: FastifyInstance, deps: V21RouteDeps): voi
     if (!result.ok) return failNotebook(reply, result.error, result.message);
     if (result.changed) {
       hub.broadcast({ type: "world_props_updated", at: nowIso(), data: { prop: result.prop } });
+    }
+    if (result.note) {
+      recordPropEvent("notebook", `A visitor added a notebook note: ${result.note.text}`, {
+        location: result.prop.location_id ?? null,
+        visitorId: parsed.data.visitor_id,
+        meta: { note_id: result.note.id, note_kind: result.note.kind, prop_id: result.note.prop_id },
+      });
     }
     const response: NotebookObserveResponse = envelope({
       observed: result.observed,
@@ -1206,11 +1271,16 @@ export function registerV21Routes(app: FastifyInstance, deps: V21RouteDeps): voi
     return response;
   };
 
-  const sendCareAction = (reply: FastifyReply, result: CareActionResult) => {
+  const sendCareAction = (reply: FastifyReply, result: CareActionResult, eventText: string, visitorId: string) => {
     if (!result.ok) return failCare(reply, result.error, result.message);
     for (const prop of result.changed_props) {
       hub.broadcast({ type: "world_props_updated", at: nowIso(), data: { prop } });
     }
+    recordPropEvent("care", eventText, {
+      location: result.changed_props[0]?.location_id ?? null,
+      visitorId,
+      meta: { note: result.note },
+    });
     const response: CareActionResponse = envelope({
       care: result.care,
       note: result.note,
@@ -1229,7 +1299,14 @@ export function registerV21Routes(app: FastifyInstance, deps: V21RouteDeps): voi
         issues: validationIssues(parsed.error),
       });
     }
-    return sendCareAction(reply, care.drink(parsed.data.visitor_id, parsed.data.source));
+    return sendCareAction(
+      reply,
+      care.drink(parsed.data.visitor_id, parsed.data.source),
+      parsed.data.source === "butt"
+        ? "A visitor brought Alder a drink from the Roost water butt."
+        : "A visitor brought Alder a drink from the kitchen garden ditch.",
+      parsed.data.visitor_id,
+    );
   });
 
   app.post("/api/v1/care/eat", async (request, reply) => {
@@ -1239,7 +1316,12 @@ export function registerV21Routes(app: FastifyInstance, deps: V21RouteDeps): voi
         issues: validationIssues(parsed.error),
       });
     }
-    return sendCareAction(reply, care.eat(parsed.data.visitor_id));
+    return sendCareAction(
+      reply,
+      care.eat(parsed.data.visitor_id),
+      "A visitor gave Alder a portion from the feed trough.",
+      parsed.data.visitor_id,
+    );
   });
 
   app.post("/api/v1/care/trough/empty", async (request, reply) => {
@@ -1249,7 +1331,12 @@ export function registerV21Routes(app: FastifyInstance, deps: V21RouteDeps): voi
         issues: validationIssues(parsed.error),
       });
     }
-    return sendCareAction(reply, care.emptyTrough(parsed.data.visitor_id));
+    return sendCareAction(
+      reply,
+      care.emptyTrough(parsed.data.visitor_id),
+      "A visitor emptied the feed trough.",
+      parsed.data.visitor_id,
+    );
   });
 
   app.post("/api/v1/care/trough/fill", async (request, reply) => {
@@ -1259,7 +1346,12 @@ export function registerV21Routes(app: FastifyInstance, deps: V21RouteDeps): voi
         issues: validationIssues(parsed.error),
       });
     }
-    return sendCareAction(reply, care.fillTrough(parsed.data.visitor_id));
+    return sendCareAction(
+      reply,
+      care.fillTrough(parsed.data.visitor_id),
+      "A visitor filled the feed trough.",
+      parsed.data.visitor_id,
+    );
   });
 
   /* --------------------------- Visitor world point ------------------------- */

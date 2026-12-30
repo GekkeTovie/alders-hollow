@@ -291,6 +291,9 @@ export async function buildServer(deps: BuildServerDeps): Promise<FastifyInstanc
       return `Travel to ${locationNames.get(record.target_location) ?? record.target_location}`;
     }
     const payload = parsePayload(record.payload_json);
+    if (record.action_type === "visitor_prop_action" && typeof payload?.text === "string" && payload.text.trim()) {
+      return payload.text.trim();
+    }
     if (record.action_type === "idle_micro" && typeof payload?.label === "string" && payload.label.trim()) {
       return payload.label.trim();
     }
