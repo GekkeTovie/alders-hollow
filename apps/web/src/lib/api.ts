@@ -44,6 +44,9 @@ import type {
   NestPotActionResponse,
   NestPotId,
   NestResponse,
+  YardPotBreakResponse,
+  YardPotId,
+  YardPotsResponse,
   NotebookObserveResponse,
   NotebookResponse,
   CareActionResponse,
@@ -482,6 +485,23 @@ export async function cleanNestPot(visitorId: string, potId: NestPotId): Promise
   return request<NestPotActionResponse>(
     "/api/v1/nest/pots/clean",
     { method: "POST", body: JSON.stringify({ visitor_id: visitorId, pot_id: potId }) },
+    10000,
+  );
+}
+
+export async function fetchYardPots(): Promise<YardPotsResponse> {
+  return request<YardPotsResponse>("/api/v1/pots", {}, 10000);
+}
+
+export async function breakYardPot(
+  visitorId: string,
+  potId: YardPotId,
+  action: "push" | "throw",
+  target?: { x: number; z: number },
+): Promise<YardPotBreakResponse> {
+  return request<YardPotBreakResponse>(
+    "/api/v1/pots/break",
+    { method: "POST", body: JSON.stringify({ visitor_id: visitorId, pot_id: potId, action, ...(target ?? {}) }) },
     10000,
   );
 }

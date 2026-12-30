@@ -72,6 +72,7 @@ import {
 } from "./ArtifactGenerator";
 import { CompanionNpc } from "./CompanionNpc";
 import { NIGHT_QUEST_DONE_KV, nightQuestForDay } from "./NightQuest";
+import { YardPotService } from "./YardPotService";
 import { MusicReservations, type MusicReservationSnapshot } from "./MusicReservations";
 import {
   actionRelief,
@@ -564,6 +565,7 @@ export class WorldEngine implements WorldEnginePort {
   private readonly bank: BankEngine;
   private readonly learningBrowser: LearningBrowserEngine;
   private readonly worldProps: WorldPropsState;
+  private readonly yardPots: YardPotService;
   private readonly repo: V21Repository;
   private readonly worldSpace: WorldSpaceManager;
   private readonly makerProtocol: MakerProtocolManager;
@@ -622,6 +624,7 @@ export class WorldEngine implements WorldEnginePort {
     this.bank = new BankEngine(store, this.economy, config.bank, this.inventory);
     this.learningBrowser = new LearningBrowserEngine(store, loadLearningBrowserConfig(config.rootDir));
     this.worldProps = new WorldPropsState(store, config, { nowMs: () => Date.now() });
+    this.yardPots = new YardPotService(this.worldProps, { nowMs: () => this.simNowMs });
     this.letterBoard = new LetterBoardService(this.worldProps, { nowMs: () => this.simNowMs });
     this.repo = new V21Repository(store);
     this.residentWants = new ResidentWants(config, store, this.repo);
@@ -2656,6 +2659,7 @@ export class WorldEngine implements WorldEnginePort {
       if (!this.sleeping && this.pause && this.simNowMs >= this.pause.untilMs) {
         this.finishPause();
       }
+      if (!this.sleeping) this.maybeSweepYardPots();
       if (!this.sleeping && !this.pause) this.handleIdle(this.simNowMs);
     } else {
       this.idleSinceMs = this.simNowMs;
@@ -6063,6 +6067,46 @@ export class WorldEngine implements WorldEnginePort {
         untilMs: this.simNowMs + MICRO_NPC_REACTION_MS,
         yaw: Math.atan2(dx, dz),
       });
+    }
+  }
+
+  /** Alder sweeps up old shards of a broken yard pot when he is at that place and idle. */
+  private maybeSweepYardPots(): void {
+    if (this.sleeping || this.interior || this.walking || this.interiorWalk || this.pause || this.active) return;
+    if (this.queue.length > 0) return;
+    const absMinute = (this.day - 1) * 1440 + this.minute;
+    for (const entry of this.yardPots.dueBrokenPots(absMinute)) {
+      if (this.location !== entry.def.location_id) continue;
+      const cleaned = this.yardPots.cleanPot(entry.def.id, "alder");
+      if (!cleaned.ok) continue;
+      const text = `Alder swept up the shards of the ${entry.def.label.toLowerCase()}.`;
+      const memory = `I swept up the shards of the ${entry.def.label.toLowerCase()} and carried them away.`;
+      this.recordWorldEvent("pot_cleaned", text);
+      const nowIso = this.isoNow();
+      this.store.insertActionLog({
+        world_day: this.day,
+        world_minute: this.minute,
+        action_type: "pot_cleaned",
+        target_location: entry.def.location_id,
+        payload_json: JSON.stringify({ type: "pot_cleaned", text, pot_id: entry.def.id, location_id: entry.def.location_id }),
+        reason_why: text,
+        speech: null,
+        decision_source: "fallback",
+        created_at: nowIso,
+      });
+      try {
+        this.store.insertMemory({
+          text: memory,
+          kind: "episodic",
+          partition: "episodic",
+          strength: 0.6,
+          created_day: this.day,
+          created_at: nowIso,
+          meta_json: JSON.stringify({ type: "pot_cleaned", pot_id: entry.def.id, location_id: entry.def.location_id }),
+        });
+      } catch {
+        // A failed memory write must never break Alder's sweep.
+      }
     }
   }
 

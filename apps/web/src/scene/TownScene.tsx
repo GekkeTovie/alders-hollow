@@ -1322,6 +1322,7 @@ export default function TownScene({
 
         skyDome.update({
           minute,
+          day: renderSnap.world.day,
           weather,
           fogColor: fog.color,
           dayFactor: sky.dayFactor,

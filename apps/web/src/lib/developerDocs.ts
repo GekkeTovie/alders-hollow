@@ -404,6 +404,20 @@ export const ENDPOINTS: EndpointDoc[] = [
   },
   {
     method: "GET",
+    path: "/api/v1/pots",
+    group: "data",
+    summary: "Read the yard pots",
+    detail: "Returns the four breakable yard pots from world_props_state: two by the Offering Altar (pot:shrine:clay, pot:shrine:glaze) and two by the Kitchen Garden (pot:garden:clay, pot:garden:glaze), each with label, location_id, status (intact, broken, cleaned), shard_count, current x/z, broken_by/action/at, cleaned_by/at and message.",
+  },
+  {
+    method: "POST",
+    path: "/api/v1/pots/break",
+    group: "data",
+    summary: "Push over or throw a yard pot",
+    detail: "Body: visitor_id, pot_id (strict yard whitelist), action (push or throw) and for throw a target x and z within 9 m of the pot on a valid spot. Breaks the intact pot into persistent shards, records a neutral world event, feed line and short memory, returns pot plus all yard pots and broadcasts world_props_updated. Alder sweeps old shards when he next is at that place; 400 UNKNOWN_POT or VALIDATION_ERROR, 404 NOT_FOUND, 409 ZONE_LOCKED, INVALID_PLACE, POT_ALREADY_BROKEN or POT_CLEANED.",
+  },
+  {
+    method: "GET",
     path: "/api/v1/notebook",
     group: "data",
     summary: "Read Alder's notebook",

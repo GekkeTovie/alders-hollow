@@ -25,6 +25,7 @@ import {
   VisitorIdSchema,
   WorkbenchCombineInputSchema,
   WorldPropPatchSchema,
+  YardPotBreakInputSchema,
   TrellisJobCompleteInputSchema,
   TrellisJobNextQuerySchema,
   VendingGiftInputSchema,
@@ -67,6 +68,8 @@ import {
   type WallArtResponse,
   type WorkbenchCombineResponse,
   type WorkbenchResponse,
+  type YardPotBreakResponse,
+  type YardPotsResponse,
   type WorldLayoutResponse,
   type WorldSpaceResponse,
   WALL_ART_CAPACITY,
@@ -82,6 +85,7 @@ import { HandsService, type HandsError } from "../sim/HandsService";
 import { LetterBoardService } from "../sim/LetterBoardService";
 import { WorkbenchService } from "../sim/WorkbenchService";
 import { NestService, type NestError, type NestGiftResult, type NestPotResult } from "../sim/NestService";
+import { YardPotService, type YardPotError } from "../sim/YardPotService";
 import { NotebookService, type NotebookError, type NotebookViewResult } from "../sim/NotebookService";
 import { CareService, type CareActionResult, type CareError, type CareViewResult } from "../sim/CareService";
 import { ResidentWants } from "../sim/ResidentWants";
@@ -190,6 +194,7 @@ export function registerV21Routes(app: FastifyInstance, deps: V21RouteDeps): voi
   const letterBoard = new LetterBoardService(worldProps, { nowMs: deps.nowMs });
   const workbench = new WorkbenchService(worldProps, { nowMs: deps.nowMs });
   const nest = new NestService(worldProps, { nowMs: deps.nowMs });
+  const yardPots = new YardPotService(worldProps, { nowMs: deps.nowMs });
   const notebook = new NotebookService(worldProps, { nowMs: deps.nowMs });
   const care = new CareService(worldProps, { nowMs: deps.nowMs });
 
@@ -198,6 +203,7 @@ export function registerV21Routes(app: FastifyInstance, deps: V21RouteDeps): voi
     nest: "social",
     notebook: "discovery",
     care: "social",
+    pot: "social",
   };
   const recordPropEvent = (
     kind: PropEventKind,
@@ -1193,6 +1199,73 @@ export function registerV21Routes(app: FastifyInstance, deps: V21RouteDeps): voi
       "clean",
       parsed.data.visitor_id,
     );
+  });
+
+  /* ------------------------------ Yard pots -------------------------------- */
+
+  const failYardPot = (reply: FastifyReply, error: YardPotError, message: string): FastifyReply => {
+    switch (error) {
+      case "not_found":
+        return fail(reply, 404, "NOT_FOUND", message);
+      case "locked_zone":
+        return fail(reply, 409, "ZONE_LOCKED", message);
+      case "invalid_place":
+        return fail(reply, 409, "INVALID_PLACE", message);
+      case "pot_already_broken":
+        return fail(reply, 409, "POT_ALREADY_BROKEN", message);
+      case "pot_cleaned":
+        return fail(reply, 409, "POT_CLEANED", message);
+      default:
+        return fail(reply, 503, "UNAVAILABLE", message);
+    }
+  };
+
+  app.get("/api/v1/pots", async (_request, reply) => {
+    const result = yardPots.view();
+    if (!result.ok) return failYardPot(reply, result.error, result.message);
+    const response: YardPotsResponse = envelope({ pots: result.pots });
+    reply.header("Cache-Control", "no-store");
+    return response;
+  });
+
+  app.post("/api/v1/pots/break", async (request, reply) => {
+    const parsed = YardPotBreakInputSchema.safeParse(request.body);
+    if (!parsed.success) {
+      const unknownPot = parsed.error.issues.some(
+        (issue) => issue.path[0] === "pot_id" && (issue.code === "invalid_enum_value" || issue.code === "invalid_type"),
+      );
+      if (unknownPot) {
+        return fail(reply, 400, "UNKNOWN_POT", "That pot is not on the yard pot whitelist.", {
+          issues: validationIssues(parsed.error),
+        });
+      }
+      return fail(reply, 400, "VALIDATION_ERROR", "The pot action is not valid.", {
+        issues: validationIssues(parsed.error),
+      });
+    }
+    const world = engine.getNow(nowIso()).world;
+    const worldMinute = (world.day - 1) * 1440 + world.minute;
+    const target =
+      parsed.data.action === "throw" && typeof parsed.data.x === "number" && typeof parsed.data.z === "number"
+        ? { x: parsed.data.x, z: parsed.data.z }
+        : undefined;
+    const result = yardPots.breakPot(parsed.data.visitor_id, parsed.data.pot_id, parsed.data.action, worldMinute, target);
+    if (!result.ok) return failYardPot(reply, result.error, result.message);
+    hub.broadcast({ type: "world_props_updated", at: nowIso(), data: { prop: result.prop } });
+    recordPropEvent("pot", result.pot.message ?? `A visitor broke ${result.pot.label}.`, {
+      location: result.prop.location_id ?? result.pot.location_id,
+      visitorId: parsed.data.visitor_id,
+      meta: {
+        pot_id: result.pot.id,
+        action: parsed.data.action,
+        shards: result.pot.shard_count,
+        x: result.pot.x,
+        z: result.pot.z,
+      },
+    });
+    const response: YardPotBreakResponse = envelope({ pot: result.pot, pots: result.pots });
+    reply.header("Cache-Control", "no-store");
+    return response;
   });
 
   /* ------------------------------- Notebook -------------------------------- */

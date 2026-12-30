@@ -528,7 +528,7 @@ export type TriggerReason =
   | "visitor_point"
   | "idle";
 
-export type PropEventKind = "workbench" | "nest" | "notebook" | "care";
+export type PropEventKind = "workbench" | "nest" | "notebook" | "care" | "pot";
 
 export type WorldEventKind =
   | "weather_shift"
@@ -537,6 +537,7 @@ export type WorldEventKind =
   | "zone_unlocked"
   | "visitor_point"
   | "night_side_quest"
+  | "pot_cleaned"
   | PropEventKind;
 
 /** Extra context for a visitor prop action recorded as event, log line and memory. */

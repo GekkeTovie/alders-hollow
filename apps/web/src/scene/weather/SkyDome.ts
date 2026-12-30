@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import type { QualityLevel, WeatherVisual } from "./weatherVisual";
+import { skyCycleAt, type SkyCyclePalette } from "./skyCycle";
 
-export interface SkyPalette {
+export interface SkyPalette extends SkyCyclePalette {
   night_sky: string;
   dusk_sky: string;
   day_sky: string;
@@ -9,6 +10,8 @@ export interface SkyPalette {
 
 export interface SkyDomeInput {
   minute: number;
+  /** World day for the moon illumination cycle; defaults to 1. */
+  day?: number;
   weather: WeatherVisual;
   fogColor: THREE.Color;
   dayFactor: number;
@@ -36,9 +39,9 @@ void main() {
 const SKY_FRAGMENT = /* glsl */ `
 varying vec3 vDir;
 
-uniform vec3 uNightColor;
-uniform vec3 uDuskColor;
-uniform vec3 uDayColor;
+uniform vec3 uZenithColor;
+uniform vec3 uHorizonColor;
+uniform vec3 uTwilightColor;
 uniform vec3 uFogColor;
 uniform vec3 uSkyTint;
 uniform vec3 uSunColor;
@@ -48,11 +51,13 @@ uniform float uSkyTintStrength;
 uniform float uDayFactor;
 uniform float uNightFactor;
 uniform float uStarOpacity;
+uniform float uStarRotation;
 uniform float uCloudCover;
 uniform float uCloudTime;
 uniform float uStorm;
 uniform float uSunUp;
 uniform float uMoonUp;
+uniform float uMoonIllumination;
 uniform float uHorizonWarm;
 uniform float uQuality;
 uniform float uTime;
@@ -90,10 +95,10 @@ void main() {
   float h = dir.y;
   float day = clamp(uDayFactor, 0.0, 1.0);
 
-  vec3 zenith = mix(uNightColor, uDayColor, smoothstep(0.1, 0.85, day));
-  vec3 horizon = mix(uNightColor, uDuskColor, smoothstep(0.0, 0.35, day));
-  horizon = mix(horizon, uDayColor, smoothstep(0.5, 1.0, day) * 0.62);
-  vec3 col = mix(horizon, zenith, pow(clamp(h, 0.0, 1.0), 0.55));
+  vec3 col = mix(uHorizonColor, uZenithColor, pow(clamp(h, 0.0, 1.0), 0.55));
+  // Warm twilight band above the horizon, strongest at sunrise and sunset.
+  float band = smoothstep(-0.02, 0.12, h) * (1.0 - smoothstep(0.12, 0.5, h));
+  col = mix(col, uTwilightColor, band * uHorizonWarm * 0.22);
 
   vec3 sunDir = normalize(uSunDir);
   float sunDot = max(dot(dir, sunDir), 0.0);
@@ -104,23 +109,36 @@ void main() {
   float sunFlat = dot(normalize(vec3(dir.x, 0.0, dir.z)), normalize(vec3(sunDir.x, 0.0, sunDir.z)));
   float glow = pow(max(sunFlat, 0.0), 5.0);
   glow *= smoothstep(0.5, 0.0, abs(h)) * uHorizonWarm;
-  col += vec3(1.0, 0.56, 0.28) * glow * 0.62;
+  col += uTwilightColor * glow * 0.62;
 
   vec3 moonDir = normalize(uMoonDir);
   float moonDot = max(dot(dir, moonDir), 0.0);
   float moonDisc = smoothstep(0.9990, 0.9996, moonDot);
   float moonHalo = pow(moonDot, 42.0) * 0.22;
-  col += vec3(0.82, 0.88, 1.0) * (moonDisc * 1.6 + moonHalo) * uMoonUp;
+  col += vec3(0.82, 0.88, 1.0) * (moonDisc * 1.6 + moonHalo) * uMoonUp * (0.35 + 0.65 * uMoonIllumination);
 
   if (uQuality > 0.5 && h > 0.02 && uStarOpacity > 0.01) {
-    vec2 suv = vec2(atan(dir.z, dir.x) * 57.2958, asin(clamp(dir.y, -1.0, 1.0)) * 57.2958);
-    suv *= 1.25;
-    vec2 cell = floor(suv);
-    vec2 f = fract(suv) - 0.5;
+    float ca = cos(uStarRotation);
+    float sa = sin(uStarRotation);
+    vec2 sd = vec2(dir.x * ca - dir.z * sa, dir.x * sa + dir.z * ca);
+    vec2 suv = vec2(atan(sd.y, sd.x) * 57.2958, asin(clamp(dir.y, -1.0, 1.0)) * 57.2958);
+    vec2 starUv = suv * 1.25;
+    vec2 cell = floor(starUv);
+    vec2 f = fract(starUv) - 0.5;
     float rnd = hash21(cell);
-    float star = smoothstep(0.12, 0.0, length(f)) * step(0.985, rnd);
-    star *= 0.65 + 0.35 * sin(uTime * (0.5 + rnd * 2.0) + rnd * 30.0);
-    col += vec3(0.94, 0.92, 0.85) * star * uStarOpacity;
+    float star = smoothstep(0.13, 0.0, length(f)) * step(0.984, rnd);
+    star *= 0.6 + 0.4 * sin(uTime * (0.5 + rnd * 2.0) + rnd * 30.0);
+    vec3 starColor = mix(vec3(0.82, 0.88, 1.0), vec3(1.0, 0.93, 0.78), fract(rnd * 7.0));
+    col += starColor * star * uStarOpacity * 1.15;
+
+    // Sparse brighter stars with a soft glow so the night sky reads like a sky.
+    vec2 brightUv = suv * 0.52 + vec2(3.7, 1.9);
+    vec2 bcell = floor(brightUv);
+    vec2 bf = fract(brightUv) - 0.5;
+    float brnd = hash21(bcell);
+    float bright = smoothstep(0.16, 0.0, length(bf)) * step(0.992, brnd);
+    bright *= 0.65 + 0.35 * sin(uTime * (0.3 + brnd * 1.4) + brnd * 19.0);
+    col += vec3(0.92, 0.94, 1.0) * bright * uStarOpacity * 1.6;
   }
 
   float cloud = 0.0;
@@ -160,9 +178,9 @@ export function createSkyDome(palette: SkyPalette): SkyDome {
 
   const geometry = new THREE.SphereGeometry(430, 40, 20);
   const uniforms = {
-    uNightColor: { value: new THREE.Color(palette.night_sky) },
-    uDuskColor: { value: new THREE.Color(palette.dusk_sky) },
-    uDayColor: { value: new THREE.Color(palette.day_sky) },
+    uZenithColor: { value: new THREE.Color(palette.night_sky) },
+    uHorizonColor: { value: new THREE.Color(palette.night_sky) },
+    uTwilightColor: { value: new THREE.Color("#FF9C60") },
     uFogColor: { value: new THREE.Color(palette.night_sky) },
     uSkyTint: { value: new THREE.Color("#7C8FA6") },
     uSunColor: { value: new THREE.Color("#FFD9A0") },
@@ -172,11 +190,13 @@ export function createSkyDome(palette: SkyPalette): SkyDome {
     uDayFactor: { value: 0.5 },
     uNightFactor: { value: 0.5 },
     uStarOpacity: { value: 0 },
+    uStarRotation: { value: 0 },
     uCloudCover: { value: 0.2 },
     uCloudTime: { value: 0 },
     uStorm: { value: 0 },
     uSunUp: { value: 0 },
     uMoonUp: { value: 0 },
+    uMoonIllumination: { value: 1 },
     uHorizonWarm: { value: 0 },
     uQuality: { value: 1 },
     uTime: { value: 0 },
@@ -201,13 +221,14 @@ export function createSkyDome(palette: SkyPalette): SkyDome {
 
   const update = (input: SkyDomeInput): void => {
     const { minute, weather, fogColor, dayFactor, nightFactor, quality } = input;
-    const m = Number.isFinite(minute) ? ((minute % 1440) + 1440) % 1440 : 720;
+    const cycle = skyCycleAt(minute, input.day ?? 1, palette);
+    const m = cycle.minute;
     const angle = ((m - 360) / 720) * Math.PI;
-    const elevation = Math.sin(angle);
+    const elevation = cycle.sunElevation;
 
     sunDir.set(-Math.cos(angle) * 0.78, elevation, -0.32 - 0.28 * Math.cos(angle)).normalize();
     const moonAngle = angle + Math.PI;
-    const moonElevation = Math.sin(moonAngle);
+    const moonElevation = cycle.moonElevation;
     moonDir.set(Math.cos(moonAngle) * 0.55, moonElevation, 0.35 + 0.25 * Math.cos(moonAngle)).normalize();
 
     const sunUp = smoothstep(-0.08, 0.12, elevation);
@@ -218,17 +239,23 @@ export function createSkyDome(palette: SkyPalette): SkyDome {
 
     uniforms.uFogColor.value.copy(fogColor);
     uniforms.uSkyTint.value.set(weather.skyTint);
+    uniforms.uZenithColor.value.set(cycle.zenithColor);
+    uniforms.uHorizonColor.value.set(cycle.horizonColor);
+    uniforms.uTwilightColor.value.set(cycle.twilightColor);
     uniforms.uSunDir.value.copy(sunDir);
     uniforms.uMoonDir.value.copy(moonDir);
     uniforms.uSkyTintStrength.value = weather.skyTintStrength;
     uniforms.uDayFactor.value = dayFactor;
     uniforms.uNightFactor.value = nightFactor;
-    uniforms.uStarOpacity.value = Math.min(1, nightFactor * 1.1) * weather.starFactor * (1 - weather.cloudCover * 0.45);
+    uniforms.uStarOpacity.value =
+      Math.min(1, cycle.starVisibility * 1.1) * weather.starFactor * (1 - weather.cloudCover * 0.45);
+    uniforms.uStarRotation.value = cycle.starRotation;
     uniforms.uCloudCover.value = weather.cloudCover * (quality === "low" ? 0.65 : 1);
     uniforms.uCloudTime.value = time * (0.5 + weather.wind * 2.5);
     uniforms.uStorm.value = Math.min(1, weather.cloudCover * 0.3 + weather.rain * 0.45 + weather.lightning * 0.35);
     uniforms.uSunUp.value = sunUp * (1 - weather.sunDim * 0.65);
     uniforms.uMoonUp.value = moonUp * (1 - weather.cloudCover * 0.75);
+    uniforms.uMoonIllumination.value = cycle.moonIllumination;
     uniforms.uHorizonWarm.value = horizonWarm;
     uniforms.uQuality.value = qualityScalar(quality);
     uniforms.uTime.value = time;

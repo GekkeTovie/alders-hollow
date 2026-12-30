@@ -17,6 +17,7 @@ import {
   NEST_ID,
   NEST_POTS,
   NEST_SEED_POSITION,
+  YARD_POTS,
   NOTEBOOK_ID,
   NOTEBOOK_POSITION,
   WORKBENCH_ID,
@@ -129,6 +130,11 @@ export interface PotStoredState {
   cleaned_by: string | null;
   cleaned_at: string | null;
   message: string | null;
+  /** Yard pots only: who broke the pot, how and when (world minute for Alder's later sweep). */
+  broken_by?: string | null;
+  broken_at?: string | null;
+  broken_action?: "push" | "throw" | "place" | null;
+  broken_world_minute?: number | null;
 }
 
 export interface NotebookStoredState {
@@ -511,6 +517,34 @@ export class WorldPropsState {
           cleaned_by: null,
           cleaned_at: null,
           message: null,
+        },
+      });
+    }
+    // Breakable yard pots on the Offering Altar plaza and by the Kitchen Garden.
+    for (const pot of YARD_POTS) {
+      seeds.push({
+        id: pot.id,
+        kind: "pot",
+        zone_id: this.zoneForPoint(pot.x, pot.z),
+        building_id: null,
+        location_id: pot.location_id,
+        label: pot.label,
+        state: {
+          status: "intact",
+          slug: pot.slug,
+          label: pot.label,
+          x: pot.x,
+          z: pot.z,
+          shard_count: 0,
+          placed_by: null,
+          placed_at: null,
+          cleaned_by: null,
+          cleaned_at: null,
+          message: null,
+          broken_by: null,
+          broken_at: null,
+          broken_action: null,
+          broken_world_minute: null,
         },
       });
     }
@@ -943,8 +977,8 @@ export class WorldPropsState {
     if (!current) return { ok: false, error: "not_found", message: "Unknown world prop." };
     if (current.kind !== "pot") return { ok: false, error: "invalid_state", message: "Only a nest pot stores pot state." };
     if (current.locked) return { ok: false, error: "locked_zone", message: "That place is still closed." };
-    const def = NEST_POTS.find((entry) => entry.id === cleanId);
-    if (!def) return { ok: false, error: "invalid_state", message: "That pot is not on the nest whitelist." };
+    const def = [...NEST_POTS, ...YARD_POTS].find((entry) => entry.id === cleanId);
+    if (!def) return { ok: false, error: "invalid_state", message: "That pot is not on the pot whitelist." };
     const status = next.status === "broken" || next.status === "cleaned" ? next.status : "intact";
     if (!Number.isFinite(next.x) || !Number.isFinite(next.z)) {
       return { ok: false, error: "invalid_state", message: "The pot needs finite coordinates." };
@@ -961,6 +995,16 @@ export class WorldPropsState {
       cleaned_by: this.cleanOptionalText(next.cleaned_by, 40),
       cleaned_at: this.cleanOptionalText(next.cleaned_at, 40),
       message: this.cleanOptionalText(next.message, 240),
+      broken_by: this.cleanOptionalText(next.broken_by, 40),
+      broken_at: this.cleanOptionalText(next.broken_at, 40),
+      broken_action:
+        next.broken_action === "push" || next.broken_action === "throw" || next.broken_action === "place"
+          ? next.broken_action
+          : null,
+      broken_world_minute:
+        typeof next.broken_world_minute === "number" && Number.isFinite(next.broken_world_minute)
+          ? Math.floor(next.broken_world_minute)
+          : null,
     };
     const now = opts.now ?? this.nowIso();
     const actor = String(opts.actor ?? "visitor").trim().slice(0, 40) || "visitor";

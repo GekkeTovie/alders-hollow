@@ -1,12 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import type { NestGiftView, NestPotView, NestResponse, NestView } from "@alders-hollow/shared";
+import type { NestGiftView, NestPotView, NestResponse, NestView, YardPotView } from "@alders-hollow/shared";
 import {
   ApiError,
   approveNestGift,
+  breakYardPot,
   cleanNestPot,
   fetchNest,
+  fetchYardPots,
   inspectNestGift,
   pickNestGift,
   placeNestPot,
@@ -46,6 +48,10 @@ function nestErrorMessage(err: unknown): string {
         return err.message || "Place the pot to break it first.";
       case "POT_CLEANED":
         return err.message || "Those shards are already cleaned up.";
+      case "POT_ALREADY_BROKEN":
+        return err.message || "That pot is already broken; its shards are on the ground.";
+      case "UNKNOWN_POT":
+        return "That pot is not on the yard pot whitelist.";
       case "INVALID_PLACE":
         return "That spot is blocked, wet or outside the open zone.";
       case "ZONE_LOCKED":
@@ -69,6 +75,7 @@ export function NestPanel({
   className,
 }: NestPanelProps) {
   const [view, setView] = useState<NestView | null>(null);
+  const [yardPots, setYardPots] = useState<YardPotView[]>([]);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -86,6 +93,12 @@ export function NestPanel({
         if (cancelled) return;
         setError(nestErrorMessage(err));
       });
+    void fetchYardPots()
+      .then((next) => {
+        if (cancelled) return;
+        setYardPots(next.pots);
+      })
+      .catch(() => undefined);
     return () => {
       cancelled = true;
     };
@@ -134,6 +147,34 @@ export function NestPanel({
             ? await placeNestPot(visitorId, pot.id, viewerState!.viewerX, viewerState!.viewerZ)
             : await cleanNestPot(visitorId, pot.id);
         setView(next.nest);
+        if (next.pot.message) setNote(next.pot.message);
+      } catch (err) {
+        setError(nestErrorMessage(err));
+      } finally {
+        setBusy(false);
+      }
+    },
+    [busy, visitorId, viewerState],
+  );
+
+  const runYardPotAction = useCallback(
+    async (pot: YardPotView, action: "push" | "throw") => {
+      if (busy) return;
+      if (action === "throw" && !viewerState) {
+        setNote(null);
+        setError("Move into the world first so there is a spot to throw the pot at.");
+        return;
+      }
+      setBusy(true);
+      setNote(null);
+      setError(null);
+      try {
+        const target =
+          action === "throw" && viewerState
+            ? { x: Math.round(viewerState.viewerX * 10) / 10, z: Math.round(viewerState.viewerZ * 10) / 10 }
+            : undefined;
+        const next = await breakYardPot(visitorId, pot.id, action, target);
+        setYardPots(next.pots);
         if (next.pot.message) setNote(next.pot.message);
       } catch (err) {
         setError(nestErrorMessage(err));
@@ -319,6 +360,63 @@ export function NestPanel({
                     Clean up
                   </button>
                 </>
+              ) : null}
+              {pot.status === "cleaned" ? <p className="text-[9px] text-white/45">Shards swept away.</p> : null}
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div className="mt-2">
+        <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-white/45">Pots around the Hollow</p>
+        <p className="text-[9px] text-white/40">
+          Push or throw a pot on the altar plaza or by the garden. Its shards stay until Alder sweeps them up.
+        </p>
+        <ul className="mt-1 space-y-1" data-testid={`${prefix}-yard-pots`}>
+          {yardPots.map((pot) => (
+            <li
+              key={pot.id}
+              data-testid={`${prefix}-yard-pot-${pot.slug}`}
+              data-status={pot.status}
+              data-shards={pot.shard_count}
+              className={cn(
+                "rounded-lg border border-white/8 bg-black/15 px-2 py-1.5",
+                pot.status === "cleaned" && "opacity-60",
+              )}
+            >
+              <p className="flex items-center justify-between gap-2 text-[11px]">
+                <span className="font-medium text-white/85">{pot.label}</span>
+                <span className="font-mono text-[8px] uppercase tracking-[0.08em] text-white/45">
+                  {pot.status}
+                  {pot.status === "broken" ? ` · ${pot.shard_count} shards` : ""}
+                </span>
+              </p>
+              {pot.status === "intact" ? (
+                <div className="mt-1 flex flex-wrap gap-1">
+                  <button
+                    type="button"
+                    data-testid={`${prefix}-yard-pot-push-${pot.slug}`}
+                    disabled={busy}
+                    onClick={() => void runYardPotAction(pot, "push")}
+                    className="rounded-md border border-white/15 px-1.5 py-0.5 text-[9px] text-white/75 disabled:opacity-40"
+                  >
+                    Push over
+                  </button>
+                  <button
+                    type="button"
+                    data-testid={`${prefix}-yard-pot-throw-${pot.slug}`}
+                    disabled={busy || !viewerState}
+                    onClick={() => void runYardPotAction(pot, "throw")}
+                    className="rounded-md border border-hollow-lantern/40 bg-hollow-lantern/10 px-1.5 py-0.5 text-[9px] text-hollow-lantern disabled:opacity-40"
+                  >
+                    Throw at my spot
+                  </button>
+                </div>
+              ) : null}
+              {pot.status === "broken" ? (
+                <p className="text-[9px] text-white/45">
+                  Broken at {pot.x.toFixed(1)}, {pot.z.toFixed(1)}. Shards stay until Alder passes by.
+                </p>
               ) : null}
               {pot.status === "cleaned" ? <p className="text-[9px] text-white/45">Shards swept away.</p> : null}
             </li>
