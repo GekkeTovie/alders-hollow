@@ -331,3 +331,9 @@
 - **Trigger:** `pnpm --filter @alders-hollow/server exec vitest run` (81 bestanden, threads-pool) eindigde met exitcode 3221225477 (native access violation) zonder eindoverzicht; één bestand (`autopilot.test.ts`) gaf in die run een losse faal die alleen 13/13 groen is.
 - **Les:** vertrouw op deze machine niet op één volledige parallelle serverrun als bewijs. Draai de nieuwe en geraakte testbestanden gericht en noteer een crash of losse faal eerlijk. Bij `autopilot.test.ts` bleek de faal een bestaande tijdsflak: alleen `created_at` verschilt één milliseconde tussen twee directe aanroepen; alleen gedraaid is het bestand 13/13 groen. De volledige web-suite draait wel volledig groen.
 - **Bewijs/referentie:** `docs/evidence/klein-mauritius-20261230-micronpc-ambient/README.md`; commit `7653a82`.
+
+## 2026-12-30 — Alder's Hollow: opruimhaak in WorldEngine-tick vóór handleIdle
+
+- **Trigger:** een nieuwe Alder-actie (scherven opruimen) in `tick()` werd vóór de beweging gecontroleerd; op de tick dat de wandeling klaar was stond `walking` nog op true, en daarna startte de idle-beslissing meteen een nieuwe actie waardoor de opruiming nooit aan de beurt kwam.
+- **Les:** zet een "Alder is nu ter plekke en idle"-haak in de tick ná de bewegingsstap en vóór `handleIdle`, zodat hij één keer op de aankomsttick kan vuren voordat de volgende beslissing start. Test het met een engine die start zonder callbacks, daarna `onDecisionNeeded: () => undefined` en `walkToPoint(...)` direct na setup (niet eerst ticks draaien, want de eerste tick start anders al een fallback-actie).
+- **Bewijs/referentie:** `apps/server/src/sim/WorldEngine.ts` (`maybeSweepYardPots` vóór `handleIdle`), `apps/server/test/yardPots.test.ts` 3/3 groen; commit `2a70dc6`; `docs/evidence/klein-mauritius-20261230-pot-hat-sky/README.md`.
