@@ -157,7 +157,9 @@ describe("SleepConsolidator", () => {
 
     const diary = store.getLatestArtifact("diary");
     const compass = store.getLatestArtifact("compass");
-    expect(diary).toMatchObject({ kind: "diary", title: "Diary — Day 3", content: VALID_SLEEP.diary_entry, world_day: 3 });
+    expect(diary).toMatchObject({ kind: "diary", title: "Diary — Day 3", world_day: 3 });
+    expect(result.dream).toMatch(/^I dreamed /);
+    expect(diary?.content).toBe(`${VALID_SLEEP.diary_entry}\n\nDream:\n${result.dream}`);
     expect(compass).toMatchObject({ kind: "compass", title: "Compass — Day 3", content: VALID_SLEEP.compass_update });
     expect(events.filter((e) => e.type === "artifact")).toHaveLength(2);
 
@@ -238,6 +240,32 @@ describe("SleepConsolidator", () => {
     expect(llm.calls[1]?.messages[llm.calls[1]!.messages.length - 1]?.content).toContain("invalid");
     expect(store.llmCalls.map((c) => c.outcome)).toEqual(["invalid_output", "consolidated"]);
     expect(store.llmCalls.map((c) => c.ok)).toEqual([0, 1]);
+  });
+
+  it("schrijft een deterministische droom in het dagboek op basis van de echte dag en leernotitie", async () => {
+    const first = makeHarness(() => {
+      throw new LlmError("LLM staat uit", "disabled");
+    });
+    addOutcomeLog(first.store, { world_day: 5, world_minute: 20 * 60, action_type: "draw_in_atelier", target_location: "atelier", moodDelta: 0.1, energyDelta: 0.02 });
+    const firstResult = await first.consolidator.consolidate(5);
+    expect(firstResult.dream).toMatch(/^I dreamed /);
+    expect(firstResult.dream.endsWith(".")).toBe(true);
+    expect(firstResult.dream.length).toBeLessThanOrEqual(240);
+    expect(firstResult.diary).toContain(`Dream:\n${firstResult.dream}`);
+
+    const second = makeHarness(() => {
+      throw new LlmError("LLM staat uit", "disabled");
+    });
+    addOutcomeLog(second.store, { world_day: 5, world_minute: 20 * 60, action_type: "draw_in_atelier", target_location: "atelier", moodDelta: 0.1, energyDelta: 0.02 });
+    const secondResult = await second.consolidator.consolidate(5);
+    expect(secondResult.dream).toBe(firstResult.dream);
+
+    const quiet = makeHarness(() => {
+      throw new LlmError("LLM staat uit", "disabled");
+    });
+    const quietResult = await quiet.consolidator.consolidate(5);
+    expect(quietResult.dream).toBe("I dreamed of the dark between the stars over the Hollow and heard nothing but quiet.");
+    expect(quiet.store.getLatestArtifact("diary")?.content).toContain(quietResult.dream);
   });
 
   it("logt geen llm_call als de LLM uit staat, maar maakt wel dagboek en kompas", async () => {

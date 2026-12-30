@@ -23,6 +23,8 @@ export interface ConsolidationResult {
   day: number;
   source: ConsolidationSource;
   diary: string;
+  /** Deterministic dream line written into the diary at rest. */
+  dream: string;
   compass: string;
   diaryArtifactId: number;
   compassArtifactId: number;
@@ -299,6 +301,27 @@ export class SleepConsolidator {
   private learningLine(note: LearningNote): string {
     const fact = (note.facts[0] ?? note.summary ?? note.topic).replace(/\s+/g, " ").trim();
     return `From "${note.title}" (${note.domain}): ${fact}`.slice(0, 220);
+  }
+
+  /** One short, neutral dream sentence built only from the day's real logs and fresh reading notes. */
+  buildDream(day: number, dayLogs: ActionLogRecord[], learningNotes: LearningNote[]): string {
+    const lastNote = learningNotes[learningNotes.length - 1];
+    const lastLog = dayLogs[dayLogs.length - 1];
+    const pick = Math.abs(Math.trunc(day));
+    if (lastLog) {
+      const where = this.locationName(lastLog.target_location ?? "roost");
+      const what = this.actionLabel(lastLog.action_type).toLowerCase();
+      const options = [
+        `I dreamed I was back at ${where}, and ${what} kept going long after the day had ended.`,
+        `I dreamed the paths around ${where} folded like paper while ${what} waited at the end.`,
+        lastNote
+          ? `I dreamed I was reading "${lastNote.title}" at ${where}, and the words moved like moths.`
+          : `I dreamed of ${where} in the rain, and ${what} turned into a slow, steady rhythm.`,
+      ];
+      return options[pick % options.length]!.slice(0, 240);
+    }
+    if (lastNote) return `I dreamed I was reading "${lastNote.title}", and the words moved like moths.`.slice(0, 240);
+    return "I dreamed of the dark between the stars over the Hollow and heard nothing but quiet.".slice(0, 240);
   }
 
   private buildPromptInput(day: number, logs: ActionLogRecord[]): SleepPromptInput {
@@ -651,6 +674,7 @@ export class SleepConsolidator {
         day,
         source: "fallback",
         diary: existingDiary.content,
+        dream: "",
         compass: existingCompass?.content ?? "",
         diaryArtifactId: existingDiary.id,
         compassArtifactId: existingCompass?.id ?? 0,
@@ -733,9 +757,11 @@ export class SleepConsolidator {
       });
       learningBeliefsUpdated += 1;
     }
-    const diaryContent = learningDiaryLines.length
-      ? `${output.diary_entry}\n\nFrom my reading:\n${learningDiaryLines.join("\n")}`.slice(0, 4000)
-      : output.diary_entry;
+    const dream = this.buildDream(day, dayLogs, learningNotes);
+    const diaryParts = [output.diary_entry];
+    if (learningDiaryLines.length) diaryParts.push(`From my reading:\n${learningDiaryLines.join("\n")}`);
+    diaryParts.push(`Dream:\n${dream}`);
+    const diaryContent = diaryParts.join("\n\n").slice(0, 4000);
     if (learningNotes.length > 0) {
       const lastId = learningNotes[learningNotes.length - 1]!.id;
       this.store.setKv("learning_notes_consolidated_through", String(lastId));
@@ -861,6 +887,7 @@ export class SleepConsolidator {
       day,
       source,
       diary: diaryContent,
+      dream,
       compass: output.compass_update,
       diaryArtifactId: diaryArtifact.id,
       compassArtifactId: compassArtifact.id,
