@@ -325,3 +325,9 @@
 - **Trigger:** je laat een nieuwe gebeurtenis een herinnering schrijven via `MemoryManager.add` en de live `/api/v1/memories` toont hem niet, terwijl de DB-schrijving en de feedregel wel gelukt zijn.
 - **Les:** `MemoryManager.add` is competitief: bij een volle partitie wint de nieuwe herinnering alleen als haar score (`0.45*strength + 0.35*ln(recalled+1) + 0.2*recency`) de zwakste bewoner verslaat. Oude live-herinneringen hebben recall-tellingen in de honderden, dus een verse herinnering met recall 0 verliest altijd en wordt stil niet opgeslagen. Wil je een gebeurtenis gegarandeerd bewaren, schrijf dan rechtstreeks met `store.insertMemory` in de juiste partitie (zoals `recordPropEvent` nu doet) en test live via `/api/v1/memories`, niet alleen met een verse test-DB.
 - **Bewijs/referentie:** `apps/server/src/sim/WorldEngine.ts` (`recordPropEvent`), commit `cd9e611`; live `POST /api/v1/care/drink` gaf eerst wel een feedregel maar 0 herinneringen, na de fix 1 `social`-herinnering in `GET /api/v1/memories`; `docs/evidence/klein-mauritius-20261230-nightquest-prop-events/README.md`.
+
+## 2026-12-30 — Alder's Hollow: volledige server-vitestrun crasht op Windows
+
+- **Trigger:** `pnpm --filter @alders-hollow/server exec vitest run` (81 bestanden, threads-pool) eindigde met exitcode 3221225477 (native access violation) zonder eindoverzicht; één bestand (`autopilot.test.ts`) gaf in die run een losse faal die alleen 13/13 groen is.
+- **Les:** vertrouw op deze machine niet op één volledige parallelle serverrun als bewijs. Draai de nieuwe en geraakte testbestanden gericht (plus `sim.engine.test.ts` en `autopilot.test.ts` apart als ze in de grote run omvallen) en noteer de crash eerlijk als omgevingsprobleem; de web-suite draait wel volledig groen.
+- **Bewijs/referentie:** `docs/evidence/klein-mauritius-20261230-micronpc-ambient/README.md`; commit `7653a82`.
