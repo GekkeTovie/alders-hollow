@@ -689,15 +689,23 @@ export class WorldEngine implements WorldEnginePort {
       decision_source: "fallback",
       created_at: nowIso,
     });
-    this.memoryManager.add({
-      text: clean,
-      kind: partition,
-      partition,
-      strength: 0.5,
-      created_day: this.day,
-      created_at: nowIso,
-      meta_json: JSON.stringify({ type: "visitor_prop_action", ...meta }),
-    });
+    // Direct insert: the competitive memory add can refuse a fresh event when every slot in the
+    // partition is held by memories with high recall counts. A visitor prop action must still be
+    // kept at least once, so it goes straight into the matching partition; normal pruning and
+    // reconciliation still apply to it afterwards like any other memory.
+    try {
+      this.store.insertMemory({
+        text: clean,
+        kind: partition,
+        partition,
+        strength: 0.6,
+        created_day: this.day,
+        created_at: nowIso,
+        meta_json: JSON.stringify({ type: "visitor_prop_action", ...meta }),
+      });
+    } catch {
+      // A failed memory write must never break the visitor action or its feed line.
+    }
   }
 
   /** A visitor points at a world point: neutral event plus a look/walk reaction when Alder is idle. */
